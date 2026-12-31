@@ -9,9 +9,12 @@ public final class DisksForTest {
 
     public static VmDisks small(File dir) { return new VmDisks(dir, 1 << 14, 1 << 15); }
 
-    /** @param between 바꾸는 걸음 사이마다 부른다. 여기서 던지면 그 자리에서 끊긴 것이다 */
-    public static void renew(VmDisks d, Runnable between) throws IOException {
+    /**
+     * @param fresh   사람이 허락한 것. 허락이 없으면 null
+     * @param between 바꾸는 걸음 사이마다 부른다. 여기서 던지면 그 자리에서 끊긴 것이다
+     */
+    public static void renew(VmDisks d, VmDisks.Fresh fresh, Runnable between) throws IOException {
         d.between = between;
-        d.renew();
+        d.renew(() -> fresh);
     }
 }

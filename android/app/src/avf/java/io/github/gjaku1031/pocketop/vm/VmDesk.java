@@ -20,7 +20,11 @@ final class VmDesk implements VmPort {
     interface Remote {
         void watch(VmClient.StatusListener l);
 
+        /** 다 깔린 우분투를 켠다. 덜 깔렸으면 {@link VmWhy.Kind#UNFINISHED} 로 거절된다 */
         void start(int memMb);
+
+        /** 깔려고 켠다. 디스크를 만들 수 있는 길은 이것 하나다 */
+        void install(VmDisks.Permit p);
 
         void stop(boolean force) throws IOException;
 
@@ -169,10 +173,10 @@ final class VmDesk implements VmPort {
         }
     }
 
-    @Override public void install(VmInstall.Watch w) throws IOException {
+    @Override public void install(VmDisks.Fresh fresh, VmInstall.Watch w) throws IOException {
         Remote r = remote.get();
         try {
-            new VmInstall(r, w).run();
+            new VmInstall(r, fresh, w).run();
         } finally {
             r.close();
         }

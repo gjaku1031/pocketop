@@ -79,7 +79,8 @@ public final class UbuntuInfo {
         GuestState g = GuestState.read();
         UbuntuSetup gi = UbuntuSetup.get(app);
         BackupRunner backups = io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app);
-        String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
+        UbuntuSetup.Job job = gi.job();   // 막 시작하거나 끝나는 사이에는 도는 일이 있어도 이름이 없을 수 있다
+        String doing = gi.running() ? (job == null ? "" : job.title() + " · ") + gi.progress() : backups.now();
         GuestWork.Failure f = GuestWork.PROCESS.failed();
         String failed = f == null ? null : f.title() + ": " + f.why();
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);

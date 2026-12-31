@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 우분투가 알리는 것을 흉내 내어 까는 한 번을 끝까지 본다. 사건의 꼴은 vm/system/README.md 의 "앱에 알리는 것" */
 class VmInstallTest {
-    private final Remote remote = new Remote();
+    private Remote remote = new Remote();
     private final List<String> said = new CopyOnWriteArrayList<>();
     private final VmInstall.Times times = new VmInstall.Times();
     private volatile IOException enough;
@@ -45,7 +45,13 @@ class VmInstallTest {
             l.status(now);
         }
 
-        @Override public void start(int memMb) { for (Runnable r : script) r.run(); }
+        VmDisks.Permit permit;
+        @Override public void start(int memMb) { throw new AssertionError("설치는 보통의 켜기를 쓰지 않는다"); }
+
+        @Override public void install(VmDisks.Permit p) {
+            permit = p;
+            for (Runnable r : script) r.run();
+        }
 
         @Override public void stop(boolean force) {
             stops++;
@@ -67,7 +73,7 @@ class VmInstallTest {
     }
 
     private void install() throws IOException {
-        new VmInstall(remote, new VmInstall.Watch() {
+        new VmInstall(remote, VmDisks.Fresh.ALL, new VmInstall.Watch() {
             @Override public void said(InstallStep s) { said.add(s.text()); }
 
             @Override public IOException stop(InstallStep s) { return enough; }
@@ -192,5 +198,61 @@ class VmInstallTest {
         remote.stuck = true;
         enough = new ShownFailure("그만");
         assertTrue(assertThrows(VmInstall.StillOn.class, this::install).text().contains("끌 수 없습니다"));
+    }
+
+    @Test void 허락은_한_번만_주고_그만두면_없다() throws Exception {
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals(VmDisks.Fresh.ALL, remote.permit.take());
+        assertEquals(null, remote.permit.take());
+
+        remote = new Remote();
+        remote.script.add(() -> remote.say(State.STARTING, null, 6));
+        enough = new ShownFailure("그만");
+        fails();
+        assertEquals(null, remote.permit.take(), "뒤늦게 켜져도 디스크를 바꾸지 못한다");
+    }
+
+    @Test void 먼저_켜려다_거절된_것을_제_것으로_알지_않는다() throws Exception {
+        remote.script.clear();
+        remote.script.add(() -> remote.say(State.OFF, VmWhy.of(VmWhy.Kind.UNFINISHED), 6));
+        remote.script.add(() -> remote.say(State.STARTING, null, 7));
+        remote.script.add(() -> remote.say(State.UP, null, 7));
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals(0, remote.stops);
+    }
+
+    /** @return 그만둔 까닭 */
+    private String waits(String... events) {
+        times.waiting = 50;
+        for (String e : events) hear("install", e);
+        return fails();
+    }
+
+    @Test void 시계나_네트워크가_끝내_없으면_끄고_할_일을_말한다() {
+        assertTrue(waits("{'state':'failed','step':1,'of':7,'what':'clock','error':'clock'}").contains("시계를 맞출 수 없습니다"));
+        assertEquals(1, remote.stops);
+        remote = new Remote();
+        quick();
+        assertTrue(waits("{'state':'retrying','step':2,'of':7,'what':'ubuntu','error':'network','retry_s':60}",
+                "{'state':'running','step':2,'of':7,'what':'ubuntu'}").contains("네트워크에 연결할 수 없습니다"), "다시 해 보기만 하고 나아가지 못했다");
+        assertEquals(1, remote.stops);
+    }
+
+    @Test void 조금이라도_나아가면_기다린_시간을_새로_잰다() throws Exception {
+        times.waiting = 300;
+        remote.script.add(() -> new Thread(() -> {
+            try {
+                for (int i = 1; i <= 8; i++) {
+                    remote.event("install", "{'state':'running','step':2,'of':7,'what':'ubuntu','bytes':" + i + ",'total':10}");
+                    remote.event("install", "{'state':'retrying','step':2,'of':7,'what':'ubuntu','bytes':" + i + ",'total':10,'error':'network','retry_s':1}");
+                    Thread.sleep(60);
+                }
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+            remote.event("install", "{'state':'done'}");
+        }).start());
+        install();
+        assertEquals(0, remote.stops);
     }
 }

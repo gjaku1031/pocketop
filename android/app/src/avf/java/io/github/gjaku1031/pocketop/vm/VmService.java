@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -40,6 +41,7 @@ public final class VmService extends Service {
     private static final String CHANNEL = "pocketop-vm";
     private static final int NOTICE = 0x7e40;
     private static final String MEMORY = "memory";
+    private static final String PERMIT = "permit";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RemoteCallbackList<Watcher> watchers = new RemoteCallbackList<>();
@@ -63,6 +65,18 @@ public final class VmService extends Service {
      * @param memMb 메모리 (MB). 0 이면 정해진 크기
      */
     static void start(Context c, int memMb) { c.startForegroundService(new Intent(c, VmService.class).putExtra(MEMORY, memMb)); }
+
+    /**
+     * 우분투를 깔려고 켠다. 이미 켜져 있으면 아무 일 없다.
+     *
+     * @param c     아무 Context
+     * @param giver 디스크를 만들 허락을 물어볼 곳 ({@link VmWire#TAKE})
+     */
+    static void install(Context c, IBinder giver) {
+        Bundle b = new Bundle();
+        b.putBinder(PERMIT, giver);
+        c.startForegroundService(new Intent(c, VmService.class).putExtras(b));
+    }
 
     /**
      * 가상 머신이 쓰는 폴더.
@@ -103,7 +117,11 @@ public final class VmService extends Service {
         lastStart = startId;
         getSystemService(NotificationManager.class)
                 .createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.vm_channel), NotificationManager.IMPORTANCE_LOW));
-        if (intent != null) engine.start(intent.getIntExtra(MEMORY, 0));
+        if (intent != null) {
+            IBinder giver = intent.getExtras() == null ? null : intent.getExtras().getBinder(PERMIT);
+            if (giver == null) engine.start(intent.getIntExtra(MEMORY, 0));
+            else engine.install(VmWire.permit(giver));
+        }
         Notification n = notice(engine.status());
         if (Api.android14()) startForeground(NOTICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(NOTICE, n);

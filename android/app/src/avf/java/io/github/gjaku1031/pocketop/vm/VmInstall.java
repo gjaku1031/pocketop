@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 우분투를 까는 한 번. 까는 것은 가상 머신 안의 우분투가 스스로 하고, 여기는 켜고 듣고 언제 그만둘지 정한다.
@@ -62,6 +63,8 @@ public final class VmInstall {
         long accept = 20_000;
         /** 켜진 우분투가 처음 무엇이든 알리기까지. 켜는 한도는 {@link VmEngine.Times#boot} 가 따로 잰다 */
         long quiet = 180_000;
+        /** 우분투가 네트워크나 시계를 기다리며 조금도 나아가지 못하는 채로 둘 때. 그동안 폰은 자지 못한다 */
+        long waiting = 600_000;
         /** 끄라고 하고 다 꺼지기까지. {@link VmDesk#QUIT_MS} 와 같은 셈이다 */
         long off = VmDesk.QUIT_MS;
     }
@@ -70,6 +73,8 @@ public final class VmInstall {
     private record News(VmStatus status, long run, String name, String json) { }
 
     private final VmDesk.Remote remote;
+    /** 디스크를 만들 허락. {@code :vm} 이 가져갔거나 그만두면 null */
+    private final AtomicReference<VmDisks.Fresh> permit;
     private final Watch watch;
     private final Times times;
     private final Deque<News> queue = new ArrayDeque<>();
@@ -77,11 +82,19 @@ public final class VmInstall {
     /** 켜라고 하기 전의 {@link VmStatus#run}. 이미 돌고 있었으면 -1. 지금 것이 이것과 같으면 켜라는 말이 아직 닿지 않았다 */
     private long before = -1;
     private InstallStep step = InstallStep.STARTING;
+    /** 가장 멀리 간 걸음과 그 걸음에서 한 양 */
+    private int farStep;
+    private long farDone;
+    /** 거기서 더 나아가지 못하고 기다리기 시작한 때. 기다리지 않으면 0 */
+    private long waitingFrom;
+    /** 무엇을 기다리는지 ({@link InstallStep#error}) */
+    private String waitingFor = "";
 
-    VmInstall(VmDesk.Remote remote, Watch watch) { this(remote, watch, new Times()); }
+    VmInstall(VmDesk.Remote remote, VmDisks.Fresh fresh, Watch watch) { this(remote, fresh, watch, new Times()); }
 
-    VmInstall(VmDesk.Remote remote, Watch watch, Times times) {
+    VmInstall(VmDesk.Remote remote, VmDisks.Fresh fresh, Watch watch, Times times) {
         this.remote = remote;
+        permit = new AtomicReference<>(fresh);
         this.watch = watch;
         this.times = times;
     }
@@ -132,6 +145,7 @@ public final class VmInstall {
         try {
             follow();
         } catch (IOException | RuntimeException e) {
+            permit.set(null);   // 켜라는 말이 뒤늦게 닿아도 디스크를 바꾸지 못한다
             if (!off()) throw new StillOn(e);
             throw e;
         }
@@ -142,7 +156,7 @@ public final class VmInstall {
         boolean joined = now.state() == VmClient.State.STARTING || now.state() == VmClient.State.UP;
         if (joined) watch.joined();
         else before = now.run();
-        remote.start(0);
+        remote.install(() -> permit.getAndSet(null));
         long acceptBy = clock() + times.accept, quietBy = 0;
         boolean heard = false;
         while (true) {
@@ -151,7 +165,11 @@ public final class VmInstall {
             if (enough != null) throw enough;
             if (n != null && n.status != null) {
                 now = n.status;
-                if (now.run() != before && !now.live()) throw ended(now);
+                if (now.run() != before && !now.live()) {
+                    // 다른 쪽(모니터의 데스크탑)이 먼저 켜려다 거절된 것이다. 설치가 켜라고 한 것의 답은 이 뒤에 온다
+                    if (now.why() == null || now.why().kind() != VmWhy.Kind.UNFINISHED) throw ended(now);
+                    before = now.run();
+                }
             }
             if (now.run() == before) {
                 if (clock() > acceptBy) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
@@ -160,6 +178,11 @@ public final class VmInstall {
             if (n != null && n.name != null && n.run == now.run()) {
                 heard = true;
                 if (done(n)) return;
+            }
+            if (waitingFrom != 0 && clock() - waitingFrom > times.waiting) {
+                String error = waitingFor;
+                Log.w("PocketopVm", "더 나아가지 못해 그만둠: " + error);
+                throw new ShownFailure(() -> InstallStep.failure(error));
             }
             if (heard || now.state() != VmClient.State.UP) continue;
             if (quietBy == 0) quietBy = clock() + times.quiet;
@@ -192,6 +215,16 @@ public final class VmInstall {
         if (n.name.equals("install")) {
             if (state.equals("done")) return true;
             step = InstallStep.of(e);
+            boolean further = step.step() > farStep || step.step() == farStep && step.done() > farDone;
+            if (further) {
+                farStep = step.step();
+                farDone = step.done();
+                waitingFrom = 0;
+            }
+            if (!error.isEmpty()) {
+                waitingFor = error;
+                if (waitingFrom == 0) waitingFrom = clock();   // 다시 해 볼 때마다 새로 재지 않는다
+            }
         } else if (n.name.equals("boot") && (state.equals("checking") || state.equals("repairing"))) step = InstallStep.CHECKING;
         if (!step.equals(was)) watch.said(step);
         return false;

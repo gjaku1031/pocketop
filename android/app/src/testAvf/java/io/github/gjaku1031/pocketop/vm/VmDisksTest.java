@@ -28,7 +28,11 @@ class VmDisksTest {
 
     @BeforeEach void setUp() { disks = new VmDisks(dir, SYSTEM, HOME); }
 
-    private static Setup wants(Fresh f) { return new Setup(f, false, 0, false, false); }
+    /** 설치가 하듯 표시를 적고 허락을 건넨다 */
+    private void renew(Fresh f) throws IOException {
+        if (disks.setup() == null) disks.write(new Setup(false, 0, false, false, f != Fresh.MISSING));
+        disks.renew(() -> f);
+    }
 
     private static void assertNew(File disk, int size) throws IOException {
         byte[] b = Files.readAllBytes(disk.toPath());
@@ -48,15 +52,14 @@ class VmDisksTest {
 
     @Test void 처음이면_둘_다_새것이고_한_번만_만든다() throws Exception {
         assertNull(disks.setup());
-        disks.write(wants(Fresh.SYSTEM));
-        disks.renew();
+        renew(Fresh.SYSTEM);
         assertNew(disks.system(), SYSTEM);
         assertNew(disks.home(), HOME);
-        assertEquals(Fresh.MISSING, disks.setup().fresh());
+        assertFalse(disks.setup().replacing());
         assertFalse(disks.installed());
 
         byte[] formatted = used(disks.system());
-        disks.renew();
+        renew(Fresh.MISSING);
         assertArrayEquals(formatted, Files.readAllBytes(disks.system().toPath()), "이어서 할 때는 만들지 않는다");
         disks.done();
         assertTrue(disks.installed());
@@ -66,8 +69,7 @@ class VmDisksTest {
     @Test void 다시_깔아도_홈은_한_글자도_바뀌지_않는다() throws Exception {
         used(disks.system());
         byte[] home = used(disks.home());
-        disks.write(wants(Fresh.SYSTEM));
-        disks.renew();
+        renew(Fresh.SYSTEM);
         assertNew(disks.system(), SYSTEM);
         assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()));
     }
@@ -75,8 +77,7 @@ class VmDisksTest {
     @Test void 홈까지_지우라고_할_때만_홈을_새로_만든다() throws Exception {
         used(disks.system());
         used(disks.home());
-        disks.write(wants(Fresh.ALL));
-        disks.renew();
+        renew(Fresh.ALL);
         assertNew(disks.home(), HOME);
         assertNew(disks.system(), SYSTEM);
     }
@@ -86,8 +87,7 @@ class VmDisksTest {
         File held = new File(dir, "held");
         Files.createLink(held.toPath(), disks.system().toPath());
         Files.write(new File(dir, "system.img.new").toPath(), new byte[] {1, 2});
-        disks.write(wants(Fresh.SYSTEM));
-        disks.renew();
+        renew(Fresh.SYSTEM);
         assertNew(disks.system(), SYSTEM);
         assertEquals(8192, held.length(), "옛 파일은 이름만 잃는다");
         assertEquals(7, Files.readAllBytes(held.toPath())[8191]);
@@ -98,40 +98,49 @@ class VmDisksTest {
         byte[] was = used(disks.system());
         used(disks.home());
         Files.write(new File(dir, "installing").toPath(), "{".getBytes(StandardCharsets.US_ASCII));
-        disks.renew();
+        renew(Fresh.MISSING);
         assertArrayEquals(was, Files.readAllBytes(disks.system().toPath()));
         assertTrue(disks.setup().paused());
         assertFalse(disks.installed());
     }
 
-    @Test void 표시가_없으면_아무것도_만들지_않는다() throws Exception {
-        disks.renew();
+    @Test void 표시나_허락이_없으면_아무것도_만들지_않는다() throws Exception {
+        assertEquals(VmWhy.Kind.UNFINISHED, assertThrows(VmWhy.Refused.class, () -> disks.renew(() -> Fresh.ALL)).why.kind());
         assertEquals(0, dir.list().length);
+        byte[] system = used(disks.system()), home = used(disks.home());
+        disks.write(new Setup(false, 0, false, true, true));
+        assertThrows(VmWhy.Refused.class, () -> disks.renew(() -> null));
+        assertArrayEquals(system, Files.readAllBytes(disks.system().toPath()));
+        assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()));
+        assertTrue(disks.setup().old());
+        assertFalse(Files.readString(new File(dir, "installing").toPath()).contains("ALL"), "허락은 디스크에 남지 않는다");
     }
 
     /** 표시를 쓰지 못하면 아무것도 바꾸지 않고, 바꾸다 끊기면 쓰던 것이 그대로라고 하지 않는다 */
     @Test void 디스크를_하나라도_바꿨으면_쓰던_것이_그대로라고_하지_않는다() throws Exception {
         byte[] system = used(disks.system()), home = used(disks.home());
-        disks.write(new Setup(Fresh.ALL, false, 0, false, true));
+        disks.write(new Setup(false, 0, false, true, true));
         File part = new File(dir, "installing.part");
         assertTrue(part.mkdir());
-        assertThrows(IOException.class, disks::renew);
+        assertThrows(IOException.class, () -> renew(Fresh.ALL));
         assertArrayEquals(system, Files.readAllBytes(disks.system().toPath()));
         assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()));
-        assertTrue(disks.setup().untouched());
+        assertTrue(disks.setup().old());
 
         assertTrue(part.delete());
-        File block = new File(dir, "system.img.new");
-        assertTrue(block.mkdir() && new File(block, "x").createNewFile());   // 시스템 디스크를 만들지 못한다
-        assertThrows(IOException.class, disks::renew);
-        assertNew(disks.home(), HOME);
-        assertFalse(disks.setup().untouched(), "홈은 이미 새것이다");
+        File block = new File(dir, "home.img.new");
+        assertTrue(block.mkdir() && new File(block, "x").createNewFile());   // 홈 디스크를 만들지 못한다
+        assertThrows(IOException.class, () -> renew(Fresh.ALL));
+        assertNew(disks.system(), SYSTEM);
+        assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()), "우분투를 먼저 바꾼다: 여기서 끊기면 홈은 그대로다");
+        assertFalse(disks.setup().old(), "우분투는 이미 새것이다");
+        assertTrue(disks.setup().replacing());
     }
 
     @Test void 없어지는_것은_표시가_아니라_있는_파일로_답한다() throws Exception {
         for (Fresh f : Fresh.values()) assertFalse(disks.losesHome(f) || disks.losesSystem(f));
         used(disks.home());
-        disks.write(wants(Fresh.MISSING));
+        disks.write(new Setup(false, 0, false, false, false));
         assertTrue(disks.losesHome(Fresh.ALL));
         assertFalse(disks.losesHome(Fresh.SYSTEM) || disks.losesSystem(Fresh.SYSTEM));
         used(disks.system());

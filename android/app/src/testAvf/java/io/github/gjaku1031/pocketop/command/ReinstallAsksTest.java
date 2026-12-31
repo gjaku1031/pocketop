@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
@@ -91,10 +92,10 @@ class ReinstallAsksTest {
                 @Override public List<String> log(boolean previous, int lines) { throw new AssertionError(); }
                 @Override public String powerOff() throws IOException { at(1); return "OFF"; }
 
-                @Override public void install(VmInstall.Watch w) throws IOException {
+                @Override public void install(VmDisks.Fresh fresh, VmInstall.Watch w) throws IOException {
                     int[] step = {2};
                     try {
-                        DisksForTest.renew(disks, () -> {
+                        DisksForTest.renew(disks, fresh, () -> {
                             try { at(step[0]++); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
                         });
                     } catch (java.io.UncheckedIOException e) { throw e.getCause(); }
@@ -200,7 +201,7 @@ class ReinstallAsksTest {
 
     @Test void 이어서_설치도_모바일_데이터를_묻는다() throws Exception {
         Device d = new Device();
-        d.disks.write(new VmDisks.Setup(VmDisks.Fresh.MISSING, false, 0, true, false));
+        d.disks.write(new VmDisks.Setup(false, 0, true, false, false));
         d.parts.metered = true;
         d.phone.allow = false;
         assertTrue(d.run("ubuntu_desktop_install", Map.of()).error);
@@ -210,10 +211,24 @@ class ReinstallAsksTest {
         assertFalse(d.run("ubuntu_desktop_install", Map.of()).error);
         assertTrue(d.disks.installed());
 
-        d.disks.write(new VmDisks.Setup(VmDisks.Fresh.MISSING, false, 0, true, false));
+        d.disks.write(new VmDisks.Setup(false, 0, true, false, false));
         d.parts.metered = false;
         d.phone.asked.clear();
         assertFalse(d.run("ubuntu_desktop_install", Map.of()).error);
         assertEquals(List.of(), d.phone.asked, "와이파이면 묻지 않는다");
+    }
+
+    @Test void 끄지_못했다고_말한_뒤에_켜려_해도_홈을_지우지_않는다() throws Exception {
+        Device d = new Device();
+        d.cutAt = 1;
+        d.kill = true;
+        try {
+            d.run("ubuntu_replace", Map.of("keep_home", false));
+        } catch (Killed e) { assertTrue(d.homeKept()); }
+        d.kill = false;   // 이제 끄지 못한다고 답한다
+        d.open();
+        assertTrue(d.setup.resume().contains("끌 수 없습니다"));
+        assertThrows(IOException.class, () -> DisksForTest.renew(d.disks, null, () -> { }));
+        assertTrue(d.homeKept());
     }
 }

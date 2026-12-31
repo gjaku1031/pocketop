@@ -65,14 +65,17 @@ final class VmFiles {
     /** @return 디스크. {@code /dev/vda} 부터의 차례 */
     List<File> disks() { return disks.all(); }
 
-    /** 설치가 바란 디스크를 만든다 ({@link VmDisks#renew}) */
-    void renewDisks() throws IOException { disks.renew(); }
+    /** 설치가 허락받은 디스크를 만든다 ({@link VmDisks#renew}) */
+    void renewDisks(VmDisks.Permit p) throws IOException { disks.renew(p); }
+
+    /** @return 우분투가 다 깔려 있으면 true ({@link VmDisks#installed}) */
+    boolean installed() { return disks.installed(); }
 
     File kernel() { return new File(dir, KERNEL); }
 
     File initrd() { return new File(dir, INITRD); }
 
-    /** @return 켜는 데 없는 파일의 이름들. 다 있으면 빈 목록. 설치하는 중이면 디스크는 켜기 바로 전에 만들므로 세지 않는다 */
+    /** @return 켜는 데 없는 파일의 이름들. 다 있으면 빈 목록. 디스크는 {@link #installed} 가 본다 */
     List<String> missing() {
         List<String> gone = new ArrayList<>();
         for (String name : new String[] {KERNEL, INITRD}) {
@@ -82,7 +85,6 @@ final class VmFiles {
                 gone.add(name);
             }
         }
-        if (disks.setup() == null) for (File disk : disks()) if (!VmDisks.holds(disk)) gone.add(disk.getName());
         return gone;
     }
 

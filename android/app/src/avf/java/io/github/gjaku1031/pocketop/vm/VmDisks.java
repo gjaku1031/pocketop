@@ -20,7 +20,8 @@ import java.util.List;
  * 우분투의 디스크 둘과, 설치가 덜 끝났다는 표시({@value #INSTALLING}). 앱의 여러 프로세스가 저마다 만들어 쓴다.
  * <p>
  * 새 디스크를 만드는 곳은 {@link #renew} 하나이고, 부르는 곳은 가상 머신을 켜기 바로 전({@link VmEngine}) 하나다: 디스크를 쥔 것이 없다고
- * 본 뒤라 도는 가상 머신의 디스크를 바꾸는 일이 없다. 무엇을 새로 만들지는 표시에 적어 두므로 어디서 끊겨도 다음에 켤 때 이어진다.
+ * 본 뒤라 도는 가상 머신의 디스크를 바꾸는 일이 없다. 무엇을 새로 만들지는 그때 설치가 쥐고 있는 {@link Permit} 만 안다. 표시에는 적지 않는다:
+ * 적어 두면 끊긴 뒤에 다른 것이 켜면서 사람의 홈을 지운다.
  * <p>
  * 가상 머신은 "새것" 이라고 적힌 디스크를 포맷한다. 그 글은 방금 새로 만든 파일에만 적고, 있던 파일에는 어떤 길로도 적지 않는다.
  */
@@ -31,6 +32,12 @@ public final class VmDisks {
     /** 새 디스크의 끝에 적는 글의 앞. 뒤에 디스크의 크기가 붙는다. 읽는 쪽은 {@code vm/system/init} 이다 */
     private static final String NEW_DISK = "pocketop: new disk ";
     private static final int NEW_DISK_BYTES = 4096;
+
+    /** 디스크를 만들어도 된다는 한 번의 허락. 도는 설치({@link VmInstall}) 하나만 쥐고, 그 설치가 끝나거나 그 프로세스가 죽으면 없다. 어디에도 적지 않는다 */
+    interface Permit {
+        /** @return 새로 만들 것. 이미 주었거나 허락한 설치가 끝났으면 null */
+        Fresh take();
+    }
 
     /** 새로 만들 디스크 */
     public enum Fresh {
@@ -43,27 +50,17 @@ public final class VmDisks {
     }
 
     /**
-     * 덜 끝난 설치.
+     * 덜 끝난 설치. 무엇을 지워도 되는지는 여기 없다 ({@link Permit}).
      *
-     * @param fresh   다음에 켤 때 새로 만들 디스크. 만들고 나면 {@link Fresh#MISSING}
-     * @param metered 데이터가 드는 네트워크로 받아도 된다고 사람이 답했다
-     * @param tries   앱이 스스로 이어서 한 횟수
-     * @param paused  사람이 멈췄거나 안 되어 끝났다: 앱이 스스로 잇지 않는다
-     * @param old     새로 만들기 전까지는 쓰던 우분투가 온전히 있다
+     * @param metered   데이터가 드는 네트워크로 받아도 된다고 사람이 답했다
+     * @param tries     앱이 스스로 이어서 한 횟수
+     * @param paused    사람이 멈췄거나 안 되어 끝났다: 앱이 스스로 잇지 않는다
+     * @param old       쓰던 우분투가 온전히 있다: 이 표시만 지우면 그대로 쓴다
+     * @param replacing 있던 디스크를 새로 만들려던 것이 아직 다 되지 않았다. 끊기면 스스로 잇지 않고 사람에게 다시 묻는다
      */
-    public record Setup(Fresh fresh, boolean metered, int tries, boolean paused, boolean old) {
-        /** @return 쓰던 우분투를 아직 바꾸지 않았으면 true: 이 표시만 지우면 그대로 쓴다 */
-        public boolean untouched() { return old && fresh != Fresh.MISSING; }
-
+    public record Setup(boolean metered, int tries, boolean paused, boolean old, boolean replacing) {
         /** @return 스스로 잇지 않는 것으로 바꾼 것 */
-        public Setup stopped() { return new Setup(fresh, metered, tries, true, old); }
-
-        /**
-         * 홈을 지우는 것은 사람이 그렇게 허락한 바로 그 한 번에서만 한다: 끊긴 것을 잇거나 안 된 채로 끝낼 때는 이것으로 바꾼다.
-         *
-         * @return 홈은 두는 것으로 바꾼 것
-         */
-        public Setup keepingHome() { return fresh == Fresh.ALL ? new Setup(Fresh.SYSTEM, metered, tries, paused, old) : this; }
+        public Setup stopped() { return new Setup(metered, tries, true, old, replacing); }
     }
 
     private final File dir, system, home, mark;
@@ -123,11 +120,10 @@ public final class VmDisks {
         if (!mark.exists()) return null;
         try {
             JSONObject o = new JSONObject(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8));
-            return new Setup(Fresh.valueOf(o.getString("fresh")), o.optBoolean("metered"), o.optInt("tries"), o.optBoolean("paused"), o.optBoolean("old"));
-        } catch (IOException | JSONException | IllegalArgumentException e) {
-            // 읽지 못했다고 디스크를 새로 만들면 안 된다: 있는 것으로 잇는다
+            return new Setup(o.getBoolean("metered"), o.getInt("tries"), o.getBoolean("paused"), o.getBoolean("old"), o.getBoolean("replacing"));
+        } catch (IOException | JSONException e) {
             Log.w(TAG, "덜 끝난 설치의 표시를 읽지 못함", e);
-            return new Setup(Fresh.MISSING, false, 0, true, false);
+            return new Setup(false, 0, true, false, false);
         }
     }
 
@@ -141,7 +137,7 @@ public final class VmDisks {
         dir.mkdirs();
         File part = new File(dir, INSTALLING + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) {
-            JSONObject o = new JSONObject().put("fresh", s.fresh.name()).put("metered", s.metered).put("tries", s.tries).put("paused", s.paused).put("old", s.old);
+            JSONObject o = new JSONObject().put("metered", s.metered).put("tries", s.tries).put("paused", s.paused).put("old", s.old).put("replacing", s.replacing);
             out.write(o.toString().getBytes(StandardCharsets.UTF_8));
             out.getFD().sync();
         } catch (JSONException e) {
@@ -161,21 +157,24 @@ public final class VmDisks {
     }
 
     /**
-     * 적어 둔 대로 디스크를 새로 만든다. 만들 것이 없으면 아무 일 없다. 아무도 디스크를 쥐지 않은 것을 본 뒤에만 부른다.
+     * 허락받은 대로 디스크를 새로 만든다. 아무도 디스크를 쥐지 않은 것을 본 뒤에만 부른다.
      *
-     * @throws IOException 만들지 못함. 다시 부르면 처음부터 다시 만든다
+     * @param p 도는 설치가 쥔 허락. 여기서 쓰고 나면 없다
+     * @throws IOException 허락이 없거나({@link VmWhy.Kind#UNFINISHED}. 아무것도 바꾸지 않았다) 만들지 못함
      */
-    void renew() throws IOException {
+    void renew(Permit p) throws IOException {
         Setup s = setup();
-        if (s == null) return;
+        Fresh f = s == null ? null : p.take();
+        if (f == null) throw VmWhy.of(VmWhy.Kind.UNFINISHED).refused();
         // 바꾸기 전에 적는다: 뒤에 적으면 그 사이에 끊겼을 때 빈 디스크를 쓰던 우분투로 안다
-        if (s.fresh != Fresh.MISSING && s.old) write(new Setup(s.fresh, s.metered, s.tries, s.paused, false));
+        if (f != Fresh.MISSING && s.old) write(new Setup(s.metered, s.tries, s.paused, false, s.replacing));
         between.run();
-        if (s.fresh == Fresh.ALL || !holds(home)) make(home, homeBytes);
+        // 우분투 먼저: 여기서 끊기면 홈은 그대로다
+        if (f != Fresh.MISSING || !holds(system)) make(system, systemBytes);
         between.run();
-        if (s.fresh != Fresh.MISSING || !holds(system)) make(system, systemBytes);
+        if (f == Fresh.ALL || !holds(home)) make(home, homeBytes);
         between.run();
-        if (s.fresh != Fresh.MISSING) write(new Setup(Fresh.MISSING, s.metered, s.tries, s.paused, false));
+        if (s.replacing) write(new Setup(s.metered, s.tries, s.paused, false, false));
     }
 
     /** 새 파일에 만들어 이름을 바꿔 넣는다. 있던 디스크는 통째로 갈린다 */

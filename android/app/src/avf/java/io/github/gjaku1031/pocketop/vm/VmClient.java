@@ -196,6 +196,18 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
      */
     @Override public void start(int memMb) { VmService.start(app, memMb); }
 
+    /** 허락은 보내지 않고 물어볼 곳만 보낸다: {@code :vm} 이 디스크를 만들기 바로 전에 묻고, 그때 이 프로세스가 죽었거나 설치가 끝났으면 받지 못한다 */
+    @Override public void install(VmDisks.Permit p) {
+        VmService.install(app, new Binder() {
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if (code != VmWire.TAKE) return super.onTransact(code, data, reply, flags);
+                VmDisks.Fresh f = p.take();
+                reply.writeString(f == null ? null : f.name());
+                return true;
+            }
+        });
+    }
+
     /**
      * 끄라고 한다.
      *

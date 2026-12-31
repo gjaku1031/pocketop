@@ -99,8 +99,8 @@ final class VmEngine {
     private boolean forceAsked;
     /** 켤 때마다 하나씩 는다. 프로세스가 다시 떠도 겹치지 않게 시각에서 시작한다 */
     private long runs = System.currentTimeMillis();
-    /** 끄는 동안 다시 켜라고 했으면 그 메모리. 아니면 0 */
-    private int again;
+    /** 끄는 동안 다시 켜라고 했으면 그것. 아니면 null */
+    private Wish again;
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
 
@@ -116,6 +116,14 @@ final class VmEngine {
         why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
         state = ended(why);
     }
+
+    /**
+     * 켜라는 말.
+     *
+     * @param memMb  메모리 (MB)
+     * @param permit 디스크를 만들어도 된다는 허락. 설치가 아니면 null 이고, 그러면 다 깔린 우분투만 켜고 디스크를 바꾸는 코드에 닿지 않는다
+     */
+    private record Wish(int memMb, VmDisks.Permit permit) { }
 
     /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
     private static State ended(VmWhy why) {
@@ -217,22 +225,32 @@ final class VmEngine {
      *
      * @param memMb 메모리 (MB). 0 이면 {@link #DEFAULT_MB}
      */
-    synchronized void start(int memMb) {
-        int mb = memMb == 0 ? DEFAULT_MB : memMb;
-        if (state == State.STOPPING) again = mb;
-        else if (state == State.OFF || state == State.DIED) begin(mb);
+    void start(int memMb) { start(new Wish(memMb == 0 ? DEFAULT_MB : memMb, null)); }
+
+    /**
+     * 우분투를 깔려고 켠다. {@link #start(int)} 와 같되, 켜기 바로 전에 허락받은 디스크를 만든다. 이미 켜져 있으면 허락은 쓰이지 않는다.
+     *
+     * @param p 이 설치의 허락
+     */
+    void install(VmDisks.Permit p) { start(new Wish(DEFAULT_MB, p)); }
+
+    private synchronized void start(Wish w) {
+        if (state == State.STOPPING) {
+            if (again == null || w.permit != null) again = w;   // 기다리는 설치를 보통의 켜기가 밀어내지 않는다
+        } else if (state == State.OFF || state == State.DIED) begin(w);
     }
 
-    private void begin(int memMb) {
+    private void begin(Wish w) {
         stopAsked = forceAsked = false;
-        again = 0;
+        again = null;
         runs++;
-        if (held) {
-            set(State.OFF, VmWhy.of(VmWhy.Kind.UPDATING));
+        VmWhy no = held ? VmWhy.of(VmWhy.Kind.UPDATING) : w.permit == null && !files.installed() ? VmWhy.of(VmWhy.Kind.UNFINISHED) : null;
+        if (no != null) {
+            set(State.OFF, no);
             return;
         }
         set(State.STARTING, null);
-        Thread t = new Thread(() -> life(memMb), "vm-life");
+        Thread t = new Thread(() -> life(w), "vm-life");
         t.start();
     }
 
@@ -252,7 +270,7 @@ final class VmEngine {
      * @param force 묻지 않고 바로 끊을지. 쓰던 파일이 상할 수 있다
      */
     synchronized void stop(boolean force) {
-        again = 0;
+        again = null;
         if (state == State.OFF || state == State.DIED) return;
         stopAsked = true;
         forceAsked |= force;
@@ -283,11 +301,11 @@ final class VmEngine {
 
     // ================= 차례 (vm-life) =================
 
-    private void life(int memMb) {
+    private void life(Wish w) {
         State end;
         VmWhy because;
         try {
-            Run r = launch(prepare(memMb));
+            Run r = launch(prepare(w.memMb), w.permit);
             if (r == null) {
                 end = State.OFF;
                 because = null;
@@ -311,9 +329,9 @@ final class VmEngine {
         log.close();
         synchronized (this) {
             run = null;
-            int next = again;
+            Wish next = again;
             set(end, because);
-            if (next != 0) begin(next);
+            if (next != null) begin(next);
         }
     }
 
@@ -355,11 +373,11 @@ final class VmEngine {
     }
 
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
-    private Run launch(VmSpec spec) throws IOException {
+    private Run launch(VmSpec spec, VmDisks.Permit permit) throws IOException {
         log.begin();
         Run r;
         try {
-            r = boot(spec, false);
+            r = boot(spec, false, permit);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -367,7 +385,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline(), true);
+                r = boot(spec.offline(), true, null);   // 디스크는 앞에서 이미 만들었다
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -395,10 +413,11 @@ final class VmEngine {
     /**
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
-     * @param over {@link #waitForDisks}
+     * @param over   {@link #waitForDisks}
+     * @param permit 디스크를 만들 허락. 만들지 않으면 null
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec, boolean over) throws IOException {
+    private Run boot(VmSpec spec, boolean over, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
         long available = phone.availableMb();
         if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
@@ -406,7 +425,13 @@ final class VmEngine {
             if (stopAsked) return null;
         }
         // 디스크를 쥔 것이 없다고 본 바로 뒤이고, 켜지 못할 까닭도 다 본 뒤다: 여기까지 오지 못하면 쓰던 우분투는 그대로다
-        files.renewDisks();
+        if (permit != null) try {
+            files.renewDisks(permit);
+        } catch (VmWhy.Refused e) {
+            throw e;
+        } catch (IOException e) {
+            throw new VmWhy.Refused(VmWhy.of(VmWhy.Kind.DISK_NEW), e);   // 네트워크 탓이 아니다: 네트워크 없이 다시 켜 볼 일이 아니다
+        }
         files.markOn(spec.memMb(), phone.boots(), phone.upMs());
         Run r = new Run(spec);
         try {

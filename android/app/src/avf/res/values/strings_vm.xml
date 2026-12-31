@@ -20,12 +20,14 @@
     <string name="vm_why_no_api">An Android feature the app needs isn’t available: %1$s</string>
     <string name="vm_why_permission">Permission to start virtual machines is missing. Get it in the setup guide</string>
     <string name="vm_why_missing">Missing files: %1$s</string>
+    <string name="vm_why_unfinished">Ubuntu isn’t fully installed. Continue the install in Settings › Ubuntu</string>
     <string name="vm_why_broken">Unusable file: %1$s</string>
     <string name="vm_why_size">%1$s MB of memory isn’t allowed: %2$s to %3$s MB on this phone</string>
     <string name="vm_why_storage">Not enough storage: %1$s MB free, %2$s MB needed</string>
     <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB needed</string>
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
     <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
+    <string name="vm_why_disk_new">Couldn’t create the disk for Ubuntu. Check the phone’s storage</string>
     <string name="vm_why_updating">Pocketop is being updated. Finish or cancel the install first</string>
     <string name="vm_why_start">Android couldn’t start it</string>
     <string name="vm_why_no_answer">Ubuntu didn’t respond within %1$s minutes</string>

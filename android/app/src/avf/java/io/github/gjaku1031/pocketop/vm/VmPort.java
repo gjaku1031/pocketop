@@ -62,13 +62,14 @@ public interface VmPort {
     Closeable hold() throws IOException;
 
     /**
-     * 우분투를 깐다: 켜고 ({@link VmDisks} 에 적힌 대로 디스크를 만들며), 안에서 스스로 까는 것을 다 될 때까지 듣는다. 깔던 것이면 이어진다.
+     * 우분투를 깐다: 허락받은 디스크를 만들어 켜고, 안에서 스스로 까는 것을 다 될 때까지 듣는다. 깔던 것이면 이어진다.
      * 되면 켜 둔 채로, 안 되면 끈 뒤에 돌아온다: 껐다 켜야 남은 것부터 다시 한다.
      *
-     * @param w 진행을 듣고 그만둘 때를 정하는 쪽
+     * @param fresh 새로 만들 디스크. 사람이 이번 한 번에 허락한 것이고, 이 부름이 끝나거나 이 프로세스가 죽으면 허락도 없어진다
+     * @param w     진행을 듣고 그만둘 때를 정하는 쪽
      * @throws IOException 안 됨. 까닭은 {@code ShownFailure} 의 글
      */
-    void install(VmInstall.Watch w) throws IOException;
+    void install(VmDisks.Fresh fresh, VmInstall.Watch w) throws IOException;
 
     /**
      * 콘솔 기록의 끝.

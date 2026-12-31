@@ -46,6 +46,10 @@ class AvfSetupTest {
     private boolean granted = true, paired = true, alone;
     private Net net = Net.FREE;
     private IOException stuck;
+    /** 끄는 동안 */
+    private Runnable whileOff = () -> { };
+    /** 설치에 건네진 허락 */
+    private Fresh permitted;
     private String unable;
     private long free = 10_000 * MB, used;
     private VmDisks disks;
@@ -76,13 +80,15 @@ class AvfSetupTest {
         @Override public List<String> log(boolean previous, int lines) { throw new AssertionError(); }
         @Override public String powerOff() throws IOException {
             did.add("끄기");
+            whileOff.run();
             if (stuck != null) throw stuck;
             return "OFF";
         }
 
-        @Override public void install(VmInstall.Watch w) throws IOException {
-            Setup s = disks.setup();
-            did.add("깔기 " + s.fresh());
+        @Override public void install(Fresh fresh, VmInstall.Watch w) throws IOException {
+            assertNotNull(disks.setup());
+            permitted = fresh;
+            did.add("깔기 " + fresh);
             inside.run(w);
         }
     }
@@ -119,7 +125,7 @@ class AvfSetupTest {
     private void made() throws IOException {
         Setup s = disks.setup();
         have();
-        disks.write(new Setup(Fresh.MISSING, s.metered(), s.tries(), s.paused(), false));
+        disks.write(new Setup(s.metered(), s.tries(), s.paused(), false, false));
     }
 
     private GuestState state() { return AvfGuest.state(disks); }
@@ -221,11 +227,11 @@ class AvfSetupTest {
 
     @Test void 앱이_죽었다_뜨면_세_번까지_스스로_잇는다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.MISSING, false, 3, false, false));
+        disks.write(new Setup(false, 3, false, false, false));
         assertNotNull(setup.resume(), "세 번 이었으면 사람을 기다린다");
         assertTrue(disks.setup().paused() && waiting.isEmpty());
 
-        disks.write(new Setup(Fresh.MISSING, false, 2, false, false));
+        disks.write(new Setup(false, 2, false, false, false));
         inside = w -> assertEquals(3, disks.setup().tries());
         assertNull(setup.resume());
         assertTrue(setup.running());
@@ -235,18 +241,18 @@ class AvfSetupTest {
 
     @Test void 와이파이에서_시작한_것을_모바일_데이터에서_스스로_잇지_않는다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
+        disks.write(new Setup(false, 0, false, false, false));
         net = Net.METERED;
         assertTrue(setup.resume().contains("모바일 데이터"));
         assertTrue(waiting.isEmpty());
-        disks.write(new Setup(Fresh.MISSING, true, 0, false, false));
+        disks.write(new Setup(true, 0, false, false, false));
         assertNull(setup.resume());
         assertEquals(1, waiting.size());
     }
 
     @Test void 디스크를_바꾸기_전에_앱이_죽었으면_쓰던_우분투를_그대로_쓴다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.ALL, false, 0, false, true));
+        disks.write(new Setup(false, 0, false, true, true));
         assertTrue(setup.replaces());
         assertTrue(setup.resume().contains("삭제된 것 없음"));
         assertTrue(disks.installed());
@@ -309,8 +315,8 @@ class AvfSetupTest {
     @Test void 디스크를_바꾸다_죽으면_어디서_죽었든_덜_깔린_것이다() throws Exception {
         for (Fresh f : List.of(Fresh.SYSTEM, Fresh.ALL)) for (int at = 0; at < 3; at++) {
             have();
-            disks.write(new Setup(f, false, 0, false, true));
-            assertThrows(Killed.class, renewUntil(at));
+            disks.write(new Setup(false, 0, false, true, true));
+            assertThrows(Killed.class, renewUntil(f, at));
             byte[] system = Files.readAllBytes(disks.system().toPath());
             String said = setup.resume();
             if (system.length != 1) assertFalse(disks.installed(), "빈 디스크를 다 깔린 우분투로 본다: " + f + " " + at);
@@ -321,16 +327,16 @@ class AvfSetupTest {
         }
     }
 
-    private org.junit.jupiter.api.function.Executable renewUntil(int at) {
+    private org.junit.jupiter.api.function.Executable renewUntil(Fresh f, int at) {
         int[] left = {at};
-        return () -> DisksForTest.renew(disks, () -> { if (left[0]-- == 0) throw new Killed(); });
+        return () -> DisksForTest.renew(disks, f, () -> { if (left[0]-- == 0) throw new Killed(); });
     }
 
     @Test void 홈에_파일이_있으면_덜_깔렸어도_홈까지_지운다고_말한다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.MISSING, false, 0, true, false));   // 홈은 두고 다시 깔다 멈췄다
+        disks.write(new Setup(false, 0, true, false, false));   // 홈은 두고 다시 깔다 멈췄다
         Plan says = setup.plan(Job.BASE, false);
-        inside = w -> assertEquals(Fresh.ALL, disks.setup().fresh());
+        inside = w -> assertEquals(Fresh.ALL, permitted);
         setup.begin(Job.BASE, false, says);
         go();
         assertNull(setup.error());
@@ -352,15 +358,18 @@ class AvfSetupTest {
 
     @Test void 홈까지_지우려다_끊긴_것은_스스로_잇지_않고_홈을_둔다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.ALL, false, 0, false, false));
+        disks.write(new Setup(false, 0, false, false, true));
         assertTrue(setup.resume().contains("홈은 유지"));
-        assertEquals(Fresh.SYSTEM, disks.setup().fresh());
         assertTrue(disks.setup().paused() && waiting.isEmpty());
+        assertEquals(Loss.SYSTEM, setup.plan(Job.REFRESH, false).loss(), "마저 하는 것도 다시 묻는다");
+        setup.begin(Job.REFRESH, false, setup.plan(Job.REFRESH, false));
+        go();
+        assertEquals(Fresh.SYSTEM, permitted);
     }
 
     @Test void 앱만_죽은_사이_모바일_데이터가_됐으면_돌던_가상_머신을_끄고_말한다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
+        disks.write(new Setup(false, 0, false, false, false));
         net = Net.METERED;
         assertTrue(setup.resume().contains("모바일 데이터"));
         assertEquals(List.of("붙잡기", "끄기"), did);
@@ -369,7 +378,7 @@ class AvfSetupTest {
 
     @Test void 끄지_못했으면_멈췄다고_하지_않고_다음에_다시_끈다() throws Exception {
         have();
-        disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
+        disks.write(new Setup(false, 0, false, false, false));
         net = Net.METERED;
         stuck = new IOException("끄지 못함");
         String said = setup.resume();
@@ -417,7 +426,7 @@ class AvfSetupTest {
     @Test void 돌던_설치에_붙은_것은_잇는_횟수로_세지_않는다() throws Exception {
         have();
         for (int i = 0; i < 5; i++) {
-            disks.write(new Setup(Fresh.MISSING, false, disks.setup() == null ? 1 : disks.setup().tries(), false, false));
+            disks.write(new Setup(false, disks.setup() == null ? 1 : disks.setup().tries(), false, false, false));
             inside = w -> {
                 w.joined();
                 throw new Killed();
@@ -428,5 +437,27 @@ class AvfSetupTest {
             make();
             work.free();
         }
+    }
+
+    @Test void 도는_동안에는_언제나_일의_이름이_있다() throws Exception {
+        List<String> bad = new ArrayList<>();
+        setup.addListener(() -> { if (setup.running() && setup.job() == null) bad.add("running() 인데 job() 이 null"); });
+        have();
+        disks.write(new Setup(false, 0, false, false, false));
+        net = Net.METERED;
+        assertNotNull(setup.resume());
+        assertEquals(List.of(), bad);
+    }
+
+    @Test void 끄는_동안_사람이_멈추면_와이파이가_돌아와도_잇지_않는다() throws Exception {
+        have();
+        disks.write(new Setup(false, 0, false, false, false));
+        net = Net.METERED;
+        whileOff = () -> {
+            assertTrue(setup.cancelReplace());
+            net = Net.FREE;
+        };
+        assertNull(setup.resume());
+        assertTrue(waiting.isEmpty() && disks.setup().paused() && !setup.running());
     }
 }

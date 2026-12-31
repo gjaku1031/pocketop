@@ -146,7 +146,7 @@ public final class AvfSetup extends NoSetup {
     /** 우분투가 스스로 하는 일이라 언제든 끄고 이어서 할 수 있다 */
     @Override public boolean replaceStoppable() { return active && !cancelled; }
 
-    @Override public Job job() { return last == null && error == null ? null : Job.BASE; }
+    @Override public Job job() { return active || last != null || error != null ? Job.BASE : null; }
 
     @Override public String step() { return step.get(); }
 
@@ -169,7 +169,7 @@ public final class AvfSetup extends NoSetup {
     /** 쓰던 우분투가 온전히 있는지. 무엇이 지워지는지는 {@link #plan} 이 답한다: 깔다 만 것의 홈에도 사람의 파일이 있다 */
     @Override public boolean replaces() {
         Setup s = disks.setup();
-        return s == null ? disks.installed() : s.untouched();
+        return s == null ? disks.installed() : s.old();
     }
 
     @Override public void addListener(Listener l) { listeners.addIfAbsent(l); }
@@ -219,34 +219,34 @@ public final class AvfSetup extends NoSetup {
     @Override public GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
 
     @Override public Plan plan(Job j, boolean keepHome) {
-        Setup s = wanted(j, keepHome, false);
-        if (s == null) return new Plan(Loss.NONE, 0);
-        Loss loss = disks.losesHome(s.fresh()) ? Loss.HOME : disks.losesSystem(s.fresh()) ? Loss.SYSTEM : Loss.NONE;
+        Fresh f = wanted(j, keepHome);
+        if (f == null) return new Plan(Loss.NONE, 0);
+        Loss loss = disks.losesHome(f) ? Loss.HOME : disks.losesSystem(f) ? Loss.SYSTEM : Loss.NONE;
         return new Plan(loss, phone.net() == Net.METERED ? baseDownload() : 0);
     }
 
     @Override public synchronized GuestRun begin(Job j, boolean keepHome, Plan agreed) {
         if (active) return null;
         if (j != Job.BASE && j != Job.REFRESH && j != Job.DESKTOP) return GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
-        Setup s = wanted(j, keepHome, agreed.metered() > 0);
-        if (s == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
+        Fresh f = wanted(j, keepHome);
+        if (f == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
         Plan now = plan(j, keepHome);
         if (!agreed.covers(now)) {
             Log.w(TAG, "허락한 것과 달라 시작하지 않음: " + agreed + " → " + now);
             return GuestRun.refused(() -> Texts.get(R.string.ubuntu_plan_changed));
         }
-        return launch(s);
+        Setup cut = disks.setup();
+        boolean metered = agreed.metered() > 0 || j != Job.BASE && cut != null && cut.metered();
+        return launch(f, new Setup(metered, 0, false, replaces(), now.loss() != Loss.NONE));
     }
 
-    /**
-     * @param metered 모바일 데이터로 받아도 된다고 사람이 답했다
-     * @return 그 일이 하려는 것. 할 것이 없으면 null
-     */
-    private Setup wanted(Job j, boolean keepHome, boolean metered) {
-        if (j == Job.BASE) return new Setup(keepHome ? Fresh.SYSTEM : Fresh.ALL, metered, 0, false, replaces());
+    /** @return 그 일이 새로 만들 디스크. 할 것이 없으면 null */
+    private Fresh wanted(Job j, boolean keepHome) {
+        if (j == Job.BASE) return keepHome ? Fresh.SYSTEM : Fresh.ALL;
         Setup cut = disks.setup();
-        if (cut != null) return new Setup(cut.keepingHome().fresh(), cut.metered() || metered, 0, false, cut.old());
-        return disks.installed() ? null : new Setup(Fresh.SYSTEM, metered, 0, false, false);
+        if (cut == null) return disks.installed() ? null : Fresh.SYSTEM;
+        // 다시 깔다 끊긴 것을 마저 한다. 홈을 지우는 것은 사람이 그렇게 고른 바로 그 한 번에서만 한다
+        return cut.replacing() ? Fresh.SYSTEM : Fresh.MISSING;
     }
 
     @Override public GuestRun lastRun(Job j) { return last; }
@@ -266,17 +266,17 @@ public final class AvfSetup extends NoSetup {
             String gaveUp = giveUp();
             if (gaveUp != null) return gaveUp;
             cut = disks.setup();
-            if (cut == null) return null;
+            if (cut == null || cut.paused()) return null;
         }
         Log.i(TAG, "끊긴 설치를 이어서: " + cut);
-        launch(new Setup(cut.fresh(), cut.metered(), cut.tries() + 1, false, false));
+        launch(Fresh.MISSING, new Setup(cut.metered(), cut.tries() + 1, false, false, false));
         return null;
     }
 
     /** @return 끊긴 설치를 스스로 잇지 않을 까닭의 글. 이어도 되면 0 */
     private int whyNot(Setup cut) {
-        if (cut.untouched()) return R.string.install_cut_before_swap;
-        if (disks.losesHome(cut.fresh())) return R.string.setup_wipe_again;
+        if (cut.old()) return R.string.install_cut_before_swap;
+        if (cut.replacing()) return R.string.setup_wipe_again;
         if (cut.tries() >= MAX_TRIES) return R.string.install_gave_up;
         return phone.net() == Net.METERED && !cut.metered() ? R.string.setup_metered : 0;
     }
@@ -289,7 +289,8 @@ public final class AvfSetup extends NoSetup {
             vm.powerOff();
             Setup cut = disks.setup();
             int why = cut == null ? 0 : whyNot(cut);
-            if (why != 0) {
+            if (cut != null && cancelled) end(cut);   // 끄는 사이 사람이 멈췄다: 이어도 되게 됐어도 잇지 않는다
+            else if (why != 0) {
                 end(cut);
                 text = () -> Texts.get(why);
                 Log.w(TAG, "끊긴 설치를 잇지 않음: " + cut);
@@ -308,8 +309,8 @@ public final class AvfSetup extends NoSetup {
     /** 안 된 채로 끝낸다. 쓰던 우분투를 아직 바꾸지 않았으면 그것을 그대로 쓴다 */
     private void end(Setup s) {
         try {
-            if (s.untouched()) disks.done();
-            else disks.write(s.keepingHome().stopped());
+            if (s.old()) disks.done();
+            else disks.write(s.stopped());
         } catch (IOException e) {
             Log.e(TAG, "끝난 설치를 적지 못함", e);
         }
@@ -345,13 +346,17 @@ public final class AvfSetup extends NoSetup {
         work.free();
     }
 
-    /** @return 시작한 일. 다른 일이 돌고 있으면 null */
-    private synchronized GuestRun launch(Setup s) {
+    /**
+     * @param f 새로 만들 디스크. 이 한 번의 허락이라 적어 두지 않고 손에서 손으로만 건넨다
+     * @param s 적어 둘 것
+     * @return 시작한 일. 다른 일이 돌고 있으면 null
+     */
+    private synchronized GuestRun launch(Fresh f, Setup s) {
         if (!claim()) return null;
         said(() -> Texts.get(R.string.setup_preparing), 0, 0);
         GuestRun mine = last = new GuestRun();
         changes.incrementAndGet();
-        worker.execute(() -> run(s, mine));
+        worker.execute(() -> run(f, s, mine));
         return mine;
     }
 
@@ -362,7 +367,7 @@ public final class AvfSetup extends NoSetup {
         changed();
     }
 
-    private void run(Setup s, GuestRun mine) {
+    private void run(Fresh f, Setup s, GuestRun mine) {
         boolean stopped = false, stillOn = false;
         try {
             long need = baseFree(), free = freeBytes();
@@ -372,13 +377,13 @@ public final class AvfSetup extends NoSetup {
                 said(() -> Texts.get(R.string.setup_granting), 0, 0);
                 grants.get();
             }
-            if (s.fresh() != Fresh.MISSING) {
+            if (f != Fresh.MISSING) {
                 stopped = true;
                 users(GuestUsers::stop);
                 vm.powerOff();   // 켜져 있으면 켜라는 말이 아무 일도 하지 않아 새 디스크를 만들 틈이 없다
             }
             checkStop();
-            vm.install(new VmInstall.Watch() {
+            vm.install(f, new VmInstall.Watch() {
                 @Override public void said(InstallStep i) { AvfSetup.this.said(i::text, i.done(), i.all()); }
 
                 @Override public IOException stop(InstallStep i) { return enough(s, i); }
@@ -409,7 +414,7 @@ public final class AvfSetup extends NoSetup {
         Setup now = disks.setup();
         if (now == null || s.tries() == 0) return;
         try {
-            disks.write(new Setup(now.fresh(), now.metered(), s.tries() - 1, now.paused(), now.old()));
+            disks.write(new Setup(now.metered(), s.tries() - 1, now.paused(), now.old(), now.replacing()));
         } catch (IOException e) {
             Log.w(TAG, "잇는 횟수를 되돌리지 못함", e);
         }
