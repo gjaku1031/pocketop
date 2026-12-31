@@ -49,6 +49,12 @@ hang_report() {
     tr '\n' ' ' < $stats; echo
 }
 
+# 앱의 렌더러가 새로 떠서 다시 이어질 때까지. 인자는 앞의 이음의 번호
+wait_new_link() {
+    local i
+    for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$1" ] && break; sleep 0.1; done
+}
+
 stage_link() {
     # pt.module=flip_on_release=0,wait_spin_us=5000: 모듈 인자
     # shellcheck disable=SC2046
@@ -183,10 +189,22 @@ stage_restart() {
     else
         say restart-victim FAIL "끝난 값 $ret: $said"
     fi
-    local i
-    for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$gen" ] && break; sleep 0.1; done
+    wait_new_link "$gen"
     run restart 120 /pt/vktest triangle 3
     check_empty restart-clean
+}
+
+# 앱이 죽지는 않고 멎는다. 놓으라는 말을 앱에 못 전한 메모리를 다른 프로그램에 다시 나눠 주면 안 되므로 이음을 끊어야 한다
+stage_stall() {
+    local gen; gen=$(stat gen)
+    say stall ASK "stop-host"; sleep 1.2
+    run stall 90 /pt/kmstest clog
+    sleep 1
+    say stall-link "$([ "$(stat link)" = 0 ] && echo PASS || echo FAIL)" "멎은 앱과의 이음: $(tr '\n' ' ' < $stats)"
+    say stall ASK "restart-host"
+    wait_new_link "$gen"
+    run stall-again 120 /pt/vktest triangle 3
+    check_empty stall-clean
 }
 
 # 화면 장치: CPU 로 그린 무늬를 내고, 앱 쪽에서 장마다 견준다
@@ -205,6 +223,13 @@ stage_kms() {
     run kms-again 60 /pt/kmstest flip 20
     stat_line kms
     check_empty kms-clean
+}
+
+# 화면을 끄고 켠다. 끝에서 보는 커널 경고도 이 단계의 판정이다: 남은 알림은 커널의 참조 수를 깨뜨린다
+stage_kms-off() {
+    run kms-off 200 /pt/kmstest off
+    run kms-off-again 60 /pt/kmstest flip 20
+    check_empty kms-off-clean
 }
 
 # KWin 과 같은 길: Zink 이 그린 GBM 버퍼(dmabuf)를 울타리와 함께 낸다
@@ -354,6 +379,6 @@ for s in link "${stages[@]}"; do
     "stage_$s"
 done
 stat_line end
-if dmesg | grep -E 'WARNING:|BUG:|Oops|refcount|Unable to handle' ; then say kernel FAIL "커널 경고"; else say kernel PASS "커널 경고 없음"; fi
+if dmesg | grep -E 'WARNING:|BUG:|Oops|refcount|Unable to handle|flip_done timed out' ; then say kernel FAIL "커널 경고"; else say kernel PASS "커널 경고 없음"; fi
 say "done" INFO "끝"
 /pt/vktest poweroff

@@ -37,7 +37,7 @@
 #endif
 
 #define PV_LINK_TIMEOUT (5 * HZ)
-#define PV_RING_TIMEOUT (10 * HZ)
+#define PV_RING_TIMEOUT (10 * HZ) /* 앱이 요청을 하나도 읽지 않는 동안 */
 #define PV_FREE_TIMEOUT (2 * HZ)
 
 /* ---- 앱에 보내기 ---- */
@@ -67,10 +67,23 @@ static void pv_ring_copy(struct pv_dev *pv, u32 pos, const void *src, u32 len)
 	memcpy(ring, src + first, len - first);
 }
 
+/*
+ * 멎은 앱과의 이음을 끊는다. ring_lock 을 쥔 채로 부른다. 요청 하나만 버리고 이어 갈 수는 없다: 놓으라는 말을 못 들은 앱은 그
+ * 메모리에 계속 쓰는데 게스트는 다른 프로그램에 다시 나눠 주게 된다. 끊으면 앱이 새로 이을 때까지 아무것도 나눠 주지 않는다.
+ * 나머지 정리는 이음 스레드가 한다(pv_link_down).
+ */
+static void pv_link_cut(struct pv_dev *pv)
+{
+	pr_err("앱이 %u초 동안 요청을 읽지 않아 이음을 끊는다\n", PV_RING_TIMEOUT / HZ);
+	WRITE_ONCE(pv->up, false);
+	kernel_sock_shutdown(pv->sock, SHUT_RDWR);
+}
+
 int pv_send(struct pv_dev *pv, u32 gen, struct pv_req *req, const void *body)
 {
 	const u32 total = ALIGN(sizeof(*req) + req->body_len, 8);
-	unsigned long deadline = jiffies + PV_RING_TIMEOUT;
+	unsigned long now, last = jiffies, waited = 0;
+	u32 head, last_head = 0;
 	int ret = 0;
 
 	if (req->body_len > PV_REQ_MAX - sizeof(*req))
@@ -78,12 +91,19 @@ int pv_send(struct pv_dev *pv, u32 gen, struct pv_req *req, const void *body)
 	req->size = total;
 
 	mutex_lock(&pv->ring_lock);
-	while (pv->up && pv->gen == gen &&
-	       PV_REQ_SIZE - (pv->tail - virt_load_acquire(&pv->ctrl->req_head)) < total) {
+	while (pv->up && pv->gen == gen) {
+		head = virt_load_acquire(&pv->ctrl->req_head);
+		if (PV_REQ_SIZE - (pv->tail - head) >= total)
+			break;
 		pv_kick(pv);
-		if (time_after(jiffies, deadline)) {
-			ret = -ETIMEDOUT;
-			goto out;
+		/* 한 번에 0.1초까지만 센다: 폰이 잠들었다 깨면 앱도 함께 멎어 있었는데 시계만 건너뛴다 */
+		now = jiffies;
+		waited = head == last_head ? waited + min(now - last, HZ / 10UL) : 0;
+		last = now;
+		last_head = head;
+		if (waited > PV_RING_TIMEOUT) {
+			pv_link_cut(pv);
+			break;
 		}
 		mutex_unlock(&pv->ring_lock);
 		usleep_range(50, 100);
@@ -503,6 +523,7 @@ static void pv_mem_free(struct pv_dev *pv, struct pv_mem *mem)
 {
 	const u32 id = mem->res_id;
 	const u32 gen = mem->gen;
+	struct pv_mem *left;
 
 	mutex_lock(&pv->mm_lock);
 	mem->dying = true;
@@ -513,7 +534,9 @@ static void pv_mem_free(struct pv_dev *pv, struct pv_mem *mem)
 	if (!pv_send_simple(pv, gen, PV_REQ_RES_DESTROY, 0, id))
 		return;
 	mutex_lock(&pv->mm_lock);
-	if (xa_load(&pv->res, id) == mem)
+	/* 이음 스레드가 먼저 되돌렸으면 mem 은 없는 것이고, 같은 번호와 주소가 새 이음의 것일 수 있다 */
+	left = xa_load(&pv->res, id);
+	if (left == mem && left->gen == gen)
 		pv_mem_release(pv, mem);
 	mutex_unlock(&pv->mm_lock);
 }
