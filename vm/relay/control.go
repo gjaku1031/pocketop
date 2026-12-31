@@ -19,6 +19,7 @@ type request struct {
 	ID   int64  `json:"id"`
 	Do   string `json:"do"`
 	line []byte
+	from *conn
 }
 
 // after 는 답이 나간 뒤에 할 일이다 (끄기).
@@ -75,11 +76,13 @@ func (r *relay) serveControl(c *conn) {
 		r.control.Close()
 	}
 	r.control = c
+	r.stopPorts() // 앞의 앱이 켜 둔 것
 	r.mu.Unlock()
 	defer func() {
 		r.mu.Lock()
 		if r.control == c {
 			r.control = nil
+			r.stopPorts()
 		}
 		r.mu.Unlock()
 	}()
@@ -103,7 +106,7 @@ func (r *relay) serveControl(c *conn) {
 		if err != nil {
 			return
 		}
-		q := &request{line: line}
+		q := &request{line: line, from: c}
 		if err := json.Unmarshal(line, q); err != nil {
 			b, _ := json.Marshal(failure(0, failf("bad-request", "%v", err)))
 			send(b)

@@ -22,10 +22,18 @@ type runHead struct {
 	Cwd  string            `json:"cwd"`
 	Env  map[string]string `json:"env"`
 	Size []uint16          `json:"size"` // 칸, 줄, 가로 px, 세로 px
+	// 표준 오류를 표준 출력과 같은 파이프로 받는다. 앱에서 섞으면 쓴 차례를 잃는다
+	Merge bool `json:"merge"`
 }
 
-// 띄운 프로그램이 끝난 뒤, 뒤에 남은 자식이 출력을 쥐고 있을 때 더 기다리는 틈. 이 동안 새 글이 없으면 다 받은 것으로 본다
-const afterExit = 200 * time.Millisecond
+// 띄운 프로그램이 끝난 뒤에도 뒤에 남은 자식이 출력을 쥐고 있을 수 있다. 그 자식이 마저 쓰는 것(bash 의 >(tee …) 같은 것)을
+// 받으려고 afterExit 동안 조용할 때까지 읽되, 자식이 계속 써도 afterExitMax 를 넘기지 않는다
+const (
+	afterExit    = 200 * time.Millisecond
+	afterExitMax = time.Second
+	// 커널이 쥐고 있을 수 있는 출력의 끝: 파이프 하나는 보통 사용자가 1MB 까지 키울 수 있다 (pipe-max-size). pty 는 훨씬 작다
+	maxPending = 1 << 20
+)
 
 const guestPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -41,6 +49,7 @@ type job struct {
 	outs   []*os.File // 프로그램의 출력. pty 면 그 하나
 	input  *inputQueue
 	exited atomic.Bool
+	ended  time.Time // exited 가 참이 된 때
 }
 
 func (r *relay) run(c *conn, line []byte, pty bool) error {
@@ -96,7 +105,11 @@ func (r *relay) run(c *conn, line []byte, pty bool) error {
 		j.cmd.SysProcAttr.Setctty = true // Ctty 0 = 표준 입력
 	} else {
 		var near []*os.File
-		for range 3 {
+		pipes := 3
+		if h.Merge {
+			pipes = 2
+		}
+		for range pipes {
 			rd, wr, err := os.Pipe()
 			if err != nil {
 				closeAll(near)
@@ -110,7 +123,7 @@ func (r *relay) run(c *conn, line []byte, pty bool) error {
 			}
 		}
 		j.stdin, j.outs = near[0], near[1:]
-		j.cmd.Stdin, j.cmd.Stdout, j.cmd.Stderr = far[0], far[1], far[2]
+		j.cmd.Stdin, j.cmd.Stdout, j.cmd.Stderr = far[0], far[1], far[len(far)-1]
 	}
 	err = j.cmd.Start()
 	closeAll(far)
@@ -140,6 +153,7 @@ func (r *relay) run(c *conn, line []byte, pty bool) error {
 		pumps.Go(func() { j.drain(byte(frameStdout+i), f) })
 	}
 	j.cmd.Wait()
+	j.ended = time.Now()
 	j.exited.Store(true)
 	for _, f := range j.outs {
 		f.SetReadDeadline(time.Now().Add(afterExit))
@@ -168,15 +182,27 @@ func closeAll(files []*os.File) {
 
 // drain 은 프로그램의 출력 하나를 앱으로 보낸다. 앱이 느리면 여기서 막히고, 그러면 프로그램도 쓰다가 막힌다 (파이프와 같다).
 func (j *job) drain(kind byte, f *os.File) {
+	raw, err := f.SyscallConn()
+	if err != nil {
+		return
+	}
 	buf := make([]byte, frameHeader+maxFrame)
 	gone := false
+	late := 0         // 끝난 뒤에 읽은 양
+	caughtUp := false // 띄운 프로그램이 쓴 것은 모두 읽었다. 앱이 느려 오래 막혔더라도 이 전에는 그만두지 않는다
 	for {
-		// 끝난 뒤의 기한은 읽을 때마다 새로 건다: 앱이 느려 쓰기에서 오래 막혔던 동안 기한이 지나 남은 출력을 버리지 않게
 		last := j.exited.Load()
 		if last {
+			if gone || caughtUp && time.Since(j.ended) > afterExitMax {
+				return // 파이프가 닫히므로 계속 쓰는 자식은 SIGPIPE 를 받는다
+			}
 			f.SetReadDeadline(time.Now().Add(afterExit))
 		}
-		n, err := f.Read(buf[frameHeader:])
+		n, empty, err := readOnce(raw, buf[frameHeader:])
+		if last {
+			late += max(n, 0)
+			caughtUp = caughtUp || empty || late >= maxPending
+		}
 		if n > 0 {
 			// 앱이 끊었어도 읽어서 버린다. 파이프를 닫으면 SIGHUP 을 받아 정리하던 프로그램이 글 한 줄 쓰다가 SIGPIPE 로 죽는다
 			gone = gone || j.out.send(kind, buf, n) != nil
@@ -187,6 +213,23 @@ func (j *job) drain(kind byte, f *os.File) {
 		}
 		return // 끝(EOF, pty 는 EIO), 닫힘, 끝난 뒤 조용함
 	}
+}
+
+// readOnce 는 한 번 읽는다. empty 는 처음에 읽을 것이 없어 기다렸다는 뜻이다.
+func readOnce(raw syscall.RawConn, b []byte) (n int, empty bool, err error) {
+	wait := raw.Read(func(fd uintptr) bool {
+		for {
+			if n, err = syscall.Read(int(fd), b); err != syscall.EINTR {
+				break
+			}
+		}
+		empty = empty || err == syscall.EAGAIN
+		return err != syscall.EAGAIN
+	})
+	if wait != nil {
+		return 0, empty, wait
+	}
+	return n, empty, err
 }
 
 // obey 는 앱이 보내는 틀을 따른다. 앱이 끊거나 약속을 어기면 돌아온다.

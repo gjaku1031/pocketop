@@ -191,42 +191,53 @@ type port struct {
 // 새로 열린 포트를 알아채는 박자. 커널은 "듣기 시작함" 을 알려 주지 않아 훑어야 한다
 const portsEvery = 2 * time.Second
 
-// listPorts 는 듣는 포트를 답한다. watch 면 그 뒤로 바뀔 때마다 사건 ports 도 낸다. 훑는 일은 폰을 깨우므로 앱이 바랄 때만 한다.
+// listPorts 는 듣는 포트를 답한다. watch 면 그 뒤로 바뀔 때마다 사건 ports 도 낸다. 훑는 일은 폰을 깨우므로 앱이 바랄 때만,
+// 켠 앱의 제어 연결이 이어진 동안만 한다.
 func (r *relay) listPorts(q *request) (map[string]any, after, error) {
 	var h struct{ Watch *bool }
 	if err := parse(q.line, &h); err != nil {
 		return nil, nil, err
 	}
 	if h.Watch != nil {
-		r.watchPorts(*h.Watch)
+		r.mu.Lock()
+		if r.control == q.from { // 그새 끊긴 앱의 것이면 켜지 않는다
+			r.stopPorts()
+			if *h.Watch {
+				ctx, stop := context.WithCancel(context.Background())
+				r.portsStop = stop
+				go r.watchPorts(ctx)
+			}
+		}
+		r.mu.Unlock()
 	}
 	return map[string]any{"ports": listening()}, nil, nil
 }
 
-func (r *relay) watchPorts(on bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+// stopPorts 는 지켜보기를 멈추고, 더는 "지금의 상태" 가 아닌 사건을 거둔다. r.mu 를 쥐고 부른다.
+func (r *relay) stopPorts() {
 	if r.portsStop != nil {
 		r.portsStop()
 		r.portsStop = nil
+		r.events.withdraw("ports")
 	}
-	if !on {
-		return
-	}
-	ctx, stop := context.WithCancel(context.Background())
-	r.portsStop = stop
-	go func() {
-		for t := time.NewTicker(portsEvery); ; {
-			// 같은 목록이면 publish 가 알리지 않는다
-			r.events.publishValue(map[string]any{"event": "ports", "ports": listening()})
-			select {
-			case <-ctx.Done():
-				t.Stop()
-				return
-			case <-t.C:
-			}
+}
+
+func (r *relay) watchPorts(ctx context.Context) {
+	t := time.NewTicker(portsEvery)
+	defer t.Stop()
+	for {
+		now := map[string]any{"event": "ports", "ports": listening()}
+		r.mu.Lock()
+		if ctx.Err() == nil { // 멈춘 뒤에 내면 거둔 것이 되살아난다
+			r.events.publishValue(now) // 같은 목록이면 알리지 않는다
 		}
-	}()
+		r.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 func listening() []port {

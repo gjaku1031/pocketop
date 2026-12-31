@@ -26,6 +26,11 @@ public final class FdLink implements RelayLink {
     private int users;
     private boolean closed;
     private volatile int readTimeoutMs = -1;
+    /**
+     * 자리가 나기를 기다리다 그래도 써 보는 틈 (ms). 커널의 vsock 은 우리가 읽지 않은 것이 남아 있는 동안 상대가 닫은 것을
+     * {@code POLLOUT} 으로 알리지 않는다(vsock_poll). 기다리기만 하면 게스트가 "자리가 없음" 을 남기고 닫았을 때 쓰기가 영영 선다
+     */
+    private static final int WRITE_AGAIN_MS = 1000;
 
     /**
      * 소켓을 넘겨받는다.
@@ -132,6 +137,22 @@ public final class FdLink implements RelayLink {
             }
         }
 
+        /** @return 읽을 것이나 끊김이 와 있으면 1. 몇 바이트인지는 모른다 */
+        @Override public int available() throws IOException {
+            enter();
+            try {
+                await(OsConstants.POLLIN, 0);
+                return 1;
+            } catch (SocketTimeoutException e) {
+                return 0;
+            } catch (ErrnoException e) {
+                if (again(e)) return 0;
+                throw new IOException(e);
+            } finally {
+                release(true);
+            }
+        }
+
         @Override public void close() { FdLink.this.close(); }
     }
 
@@ -143,7 +164,11 @@ public final class FdLink implements RelayLink {
             try {
                 while (len > 0) {
                     try {
-                        await(OsConstants.POLLOUT, -1);
+                        try {
+                            await(OsConstants.POLLOUT, WRITE_AGAIN_MS);
+                        } catch (SocketTimeoutException e) {
+                            // 아래에서 써 본다. 상대가 살아 있으면 EAGAIN, 닫았으면 EPIPE 다
+                        }
                         int n = Os.write(socket.getFileDescriptor(), b, off, len);
                         off += n;
                         len -= n;

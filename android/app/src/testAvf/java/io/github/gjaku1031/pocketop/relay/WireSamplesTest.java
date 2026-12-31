@@ -62,6 +62,7 @@ class WireSamplesTest {
         interface Act { void run(Relay relay) throws Exception; }
         Map<String, Act> acts = Map.of(
                 "run", r -> r.start(new RelayCommand("ls", "-l").user("root").cwd("/").env("A", "가")),
+                "run merged", r -> r.start(new RelayCommand("ls").mergeErrors()),
                 "pty", r -> r.start(new RelayCommand("bash", "-l").terminal(120, 40, 1920, 1080)),
                 "socket", r -> r.socket("/run/user/1000/pipewire-0", null),
                 "tcp", r -> r.tcp(3000),

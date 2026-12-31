@@ -92,6 +92,21 @@ func TestRootFilesBelongToTheUser(t *testing.T) {
 	}
 }
 
+// 올리는 중에 자리가 차면 다 보내기 전에 까닭이 온다. /small 은 test.sh 가 만든 1MB 짜리 tmpfs.
+func TestRootUploadToAFullDisk(t *testing.T) {
+	b := rootBench(t)
+	a := b.opened(object{"open": "file", "do": "put", "path": "/small/x", "user": "root"})
+	for range 40 {
+		a.send(frameStdin, make([]byte, maxFrame))
+	}
+	if r := a.reply(); r["error"] != "no-space" {
+		t.Fatal(r)
+	}
+	if left, _ := os.ReadDir("/small"); len(left) != 0 {
+		t.Fatal(left)
+	}
+}
+
 func TestRootSocketShowsTheUser(t *testing.T) {
 	b := rootBench(t)
 	path := filepath.Join(b.runDir, "who")

@@ -24,7 +24,7 @@ case ${1:-} in
   root)
     CGO_ENABLED=0 "$GO" test -c -o "$work/relay.test" .
     # shellcheck disable=SC2016  # 안쪽 셸이 푼다
-    docker run --rm -v "$work:/t:ro" -v "$PWD/testdata:/src/testdata:ro" -w /src --cap-add SYS_RESOURCE ubuntu:26.04 bash -c '
+    docker run --rm -v "$work:/t:ro" -v "$PWD/testdata:/src/testdata:ro" -w /src --tmpfs /small:size=1m --cap-add SYS_RESOURCE ubuntu:26.04 bash -c '
       id ubuntu > /dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash ubuntu
       groupadd -f -g 4321 relaytest; usermod -aG relaytest ubuntu
       RELAY_ROOT=1 /t/relay.test -test.v -test.run "^TestRoot"'
@@ -37,7 +37,7 @@ case ${1:-} in
     # FdLink 만 안드로이드 API 를 쓴다
     find "$src" -name '*.java' ! -name FdLink.java > "$work/files"
     javac --release 17 -d "$work/classes" -cp "$ORG_JSON" "@$work/files" interop/Interop.java
-    base=$((20000 + RANDOM % 20000))
+    base=$((20000 + RANDOM % 12000)) # 32768 부터는 커널이 나가는 연결에 나눠 주는 번호다
     "out/$host-bench/pocketop-relay" -tcp 127.0.0.1 -tcp-base "$base" -run-dir "$work/run" -user "$(id -un)" 2> "$work/log" &
     relay=$!
     for _ in $(seq 100); do grep -qs 'protocol' "$work/log" && break; sleep 0.1; done

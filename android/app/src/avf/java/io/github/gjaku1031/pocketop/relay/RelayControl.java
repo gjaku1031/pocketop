@@ -59,15 +59,17 @@ public final class RelayControl implements Closeable {
      * @param app      앱의 판 (게스트의 로그용)
      * @param listener 사건을 들을 쪽
      * @return 붙은 연결. 판이 다르면({@link #sameProtocol}) {@link #powerOff} 만 된다
-     * @throws IOException 게스트가 아직 답하지 않음
+     * @throws IOException 게스트가 아직 없거나, 받고도 답하지 않음
      */
     public static RelayControl connect(RelayDialer dialer, String app, Listener listener) throws IOException {
         RelayLink link = dialer.dial(Relay.CONTROL);
         try {
+            link.readTimeout(Relay.ANSWER_MS);
             Lines.write(link.output(), Lines.object("hello", Lines.object("proto", PROTOCOL, "app", app)));
             InputStream in = new BufferedInputStream(link.input(), 16 << 10);
             JSONObject hello = Lines.read(in).optJSONObject("hello");
             if (hello == null) throw new IOException("the first line is not a hello");
+            link.readTimeout(0);
             RelayControl c = new RelayControl(link, in, hello, listener);
             Thread t = new Thread(c::receive, "relay-control");
             t.setDaemon(true);

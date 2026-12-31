@@ -25,6 +25,7 @@
   ],
   "heads": [
     {"name": "run", "line": {"open": "run", "argv": ["ls", "-l"], "user": "root", "cwd": "/", "env": {"A": "가"}}},
+    {"name": "run merged", "line": {"open": "run", "argv": ["ls"], "merge": true}},
     {"name": "pty", "line": {"open": "pty", "argv": ["bash", "-l"], "size": [120, 40, 1920, 1080]}},
     {"name": "socket", "line": {"open": "socket", "path": "/run/user/1000/pipewire-0"}},
     {"name": "socket framed", "line": {"open": "socket", "path": "/run/x.sock", "user": "root", "framed": true}},

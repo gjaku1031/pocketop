@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 )
@@ -15,7 +18,11 @@ const (
 
 // events 는 이름마다 마지막 사건 하나를 쥔다. 사건은 "일어난 일" 이 아니라 "지금의 상태" 다: 나중에 붙은 앱도 지금의 것을 모두
 // 받고, 앱이 느려 못 받은 사이의 것은 마지막 것으로 합쳐진다. 그래서 줄이 끝없이 쌓이지 않는다.
+//
+// 게스트의 스크립트는 상태를 한 번만 말한다. relay 가 죽었다 다시 떠도 잊지 않게 이름마다 파일 하나로도 적어 둔다.
+// 폴더가 /run 아래라 게스트를 다시 켜면 비어 있다.
 type events struct {
+	dir   string
 	mu    sync.Mutex
 	last  map[string][]byte // JSON 한 줄 (줄바꿈 없음)
 	order []string          // 처음 나온 차례
@@ -28,18 +35,70 @@ type subscriber struct {
 	wake    chan struct{} // 버퍼 1
 }
 
-func newEvents() *events {
-	return &events{last: map[string][]byte{}, subs: map[*subscriber]struct{}{}}
+func newEvents(dir string) *events {
+	e := &events{dir: dir, last: map[string][]byte{}, subs: map[*subscriber]struct{}{}}
+	files, _ := os.ReadDir(dir)
+	for _, f := range files {
+		if !callName.MatchString(f.Name()) {
+			continue // 쓰다 만 것
+		}
+		line, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		if err == nil {
+			_, err = e.keep(line)
+		}
+		if err != nil {
+			log.Printf("saved event %s: %v", f.Name(), err)
+		}
+	}
+	return e
 }
 
-// publish 는 {"event":"이름", …} 한 줄을 받아 마지막 것으로 삼는다. 같은 글이면 다시 알리지 않는다.
+// publish 는 스크립트가 알린 {"event":"이름", …} 한 줄을 받아 마지막 것으로 삼고, 다시 떴을 때 읽게 적어 둔다.
 func (e *events) publish(line []byte) error {
-	var h struct{ Event string }
-	if err := parse(line, &h); err != nil {
+	name, err := e.keep(line)
+	if err != nil {
 		return err
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err := e.save(name); err != nil {
+		log.Printf("save event %s: %v", name, err) // 앱에는 이미 갔다. 다시 떴을 때 모를 뿐이다
+	}
+	return nil
+}
+
+// save 는 이름을 바꿔 넣는다: 쓰다가 죽어도 반쪽을 읽지 않는다.
+func (e *events) save(name string) error {
+	if err := os.MkdirAll(e.dir, 0o700); err != nil {
+		return err
+	}
+	half := filepath.Join(e.dir, name+".new")
+	if err := os.WriteFile(half, e.last[name], 0o600); err != nil {
+		return err
+	}
+	return os.Rename(half, filepath.Join(e.dir, name))
+}
+
+// withdraw 는 더는 맞지 않는 사건을 거둔다. 아직 보내지 않았으면 보내지 않는다.
+func (e *events) withdraw(name string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	is := func(s string) bool { return s == name }
+	delete(e.last, name)
+	e.order = slices.DeleteFunc(e.order, is)
+	for s := range e.subs {
+		s.pending = slices.DeleteFunc(s.pending, is)
+	}
+}
+
+// keep 은 한 줄을 마지막 것으로 삼는다. 같은 글이면 다시 알리지 않는다.
+func (e *events) keep(line []byte) (name string, err error) {
+	var h struct{ Event string }
+	if err := parse(line, &h); err != nil {
+		return "", err
+	}
 	if !callName.MatchString(h.Event) {
-		return failf("bad-request", "event name %q", h.Event)
+		return "", failf("bad-request", "event name %q", h.Event)
 	}
 	var one bytes.Buffer
 	json.Compact(&one, line)
@@ -47,11 +106,11 @@ func (e *events) publish(line []byte) error {
 	defer e.mu.Unlock()
 	old, known := e.last[h.Event]
 	if bytes.Equal(old, one.Bytes()) {
-		return nil
+		return h.Event, nil
 	}
 	if !known {
 		if len(e.order) == maxEventNames {
-			return failf("failed", "too many event names")
+			return "", failf("failed", "too many event names")
 		}
 		e.order = append(e.order, h.Event)
 	}
@@ -62,12 +121,13 @@ func (e *events) publish(line []byte) error {
 		}
 		s.poke()
 	}
-	return nil
+	return h.Event, nil
 }
 
+// publishValue 는 relay 스스로 아는 상태다. 다시 뜨면 새로 재므로 적어 두지 않는다.
 func (e *events) publishValue(v any) {
 	if b, err := json.Marshal(v); err == nil {
-		e.publish(b)
+		e.keep(b)
 	}
 }
 

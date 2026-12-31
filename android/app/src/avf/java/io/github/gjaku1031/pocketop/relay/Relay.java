@@ -22,6 +22,9 @@ public final class Relay {
     /** 폰 파일. 걸어 두고 제어로 {@code mount} 를 부른다 */
     public static final int PHONE_FILES = 7005;
 
+    /** 첫 답을 기다리는 한도 (ms). relay 는 소켓을 기다리더라도 10초 안에 답한다. 넘으면 게스트가 멎은 것이다 */
+    static final int ANSWER_MS = 15_000;
+
     private final RelayDialer dialer;
 
     /**
@@ -94,11 +97,16 @@ public final class Relay {
      */
     public RelayFiles files() { return new RelayFiles(dialer); }
 
-    /** 머리를 보내고 답을 받는다. 안 되면 연결을 닫고 던진다 */
-    static JSONObject ask(RelayLink link, JSONObject head) throws IOException {
+    static JSONObject ask(RelayLink link, JSONObject head) throws IOException { return ask(link, head, ANSWER_MS); }
+
+    /** 머리를 보내고 답을 받는다. 안 되거나 답이 없으면 연결을 닫고 던진다: 부른 쪽은 아직 연결을 받지 못해 닫을 수 없다 */
+    static JSONObject ask(RelayLink link, JSONObject head, int answerMs) throws IOException {
         try {
+            link.readTimeout(answerMs);
             Lines.write(link.output(), head);
-            return Lines.reply(link.input());
+            JSONObject answer = Lines.reply(link.input());
+            link.readTimeout(0);
+            return answer;
         } catch (IOException | RuntimeException e) {
             link.close();
             throw e;

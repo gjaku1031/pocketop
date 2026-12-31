@@ -16,6 +16,9 @@ import java.util.List;
  * 폴더 만들기나 지우기는 {@link Relay#start} 로 {@code mkdir}·{@code rm} 을 돌린다.
  */
 public final class RelayFiles {
+    /** 목록을 기다리는 한도 (ms). 항목마다 모습을 읽은 뒤 한 번에 답하므로 폰 파일처럼 느린 폴더면 다른 답보다 오래 걸린다 */
+    private static final int LIST_MS = 60_000;
+
     private final RelayDialer dialer;
 
     RelayFiles(RelayDialer dialer) { this.dialer = dialer; }
@@ -74,6 +77,7 @@ public final class RelayFiles {
      */
     public Listing list(String path, String user) throws IOException {
         try (RelayLink link = dialer.dial(Relay.OPEN)) {
+            link.readTimeout(LIST_MS);
             Lines.write(link.output(), head("list", path, user));
             JSONObject o = Lines.reply(new BufferedInputStream(link.input(), 64 << 10));
             JSONArray a = o.optJSONArray("entries");
@@ -176,7 +180,30 @@ public final class RelayFiles {
 
         @Override public void write(int b) throws IOException { write(new byte[] {(byte) b}, 0, 1); }
 
-        @Override public void write(byte[] b, int off, int len) throws IOException { Frames.writeBody(link.output(), b, off, len); }
+        @Override public void write(byte[] b, int off, int len) throws IOException {
+            for (int end = off + len; off < end; off += Frames.MAX) {
+                // 다 보내기 전에 온 답은 "안 됨" 뿐이다 (자리가 없음 등). 끝까지 보내 봐야 버려진다
+                if (link.input().available() > 0) throw refusal(new IOException("the guest stopped taking the file"));
+                try {
+                    Frames.writeBody(link.output(), b, off, Math.min(Frames.MAX, end - off));
+                } catch (IOException e) {
+                    throw refusal(e);
+                }
+            }
+        }
+
+        /** 게스트가 끊기 전에 남긴 까닭. 없으면 {@code cut} 그대로 */
+        private IOException refusal(IOException cut) {
+            try {
+                link.readTimeout(Relay.ANSWER_MS);
+                Lines.reply(link.input());
+            } catch (RelayException e) {
+                return e;
+            } catch (IOException ignored) {
+                // 답 없이 끊겼다
+            }
+            return cut;
+        }
 
         /**
          * 다 썼다. 게스트가 디스크에 적고 이름을 바꿀 때까지 기다린다.
@@ -185,8 +212,12 @@ public final class RelayFiles {
          * @throws IOException    끊김. 바뀌었는지 모른다
          */
         public void commit() throws IOException {
-            link.output().write(Frames.frame(Frames.END));
-            Lines.reply(link.input());
+            try {
+                link.output().write(Frames.frame(Frames.END));
+            } catch (IOException e) {
+                throw refusal(e);
+            }
+            Lines.reply(link.input());   // 한도 없이: 큰 파일을 디스크에 적는 데 얼마나 걸릴지 모른다. 그만두려면 닫는다
         }
 
         /** 연결을 닫는다. {@link #commit} 하지 않았으면 쓰던 것을 버린다: 쓰다가 던진 예외가 반쪽 파일을 남기지 않게 */

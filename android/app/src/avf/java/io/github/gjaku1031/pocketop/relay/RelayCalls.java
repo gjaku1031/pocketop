@@ -34,6 +34,8 @@ public final class RelayCalls {
     private final boolean framed;
     private final Set<RelayLink> parked = new HashSet<>();
     private boolean running;
+    /** 몇 번째 {@link #start} 인지. 멈춘 사이에 걸거나 쉬던 옛 스레드가 다시 시작한 것에 끼지 않게 가른다 */
+    private int round;
 
     /**
      * 받을 이름을 정한다. 거는 것은 {@link #start} 에서.
@@ -55,6 +57,7 @@ public final class RelayCalls {
     public synchronized void start() {
         if (running) return;
         running = true;
+        round++;
         for (int i = 0; i < spare; i++) spawn();
     }
 
@@ -67,19 +70,20 @@ public final class RelayCalls {
     }
 
     private void spawn() {
-        Thread t = new Thread(this::park, "relay-call");
+        int mine = round;
+        Thread t = new Thread(() -> park(mine), "relay-call");
         t.setDaemon(true);
         t.start();
     }
 
     /** 스레드 하나가 빈 연결 하나를 쥔다. 부름이 오면 제 자리를 새 스레드에 넘기고 부름을 맡는다 */
-    private void park() {
+    private void park(int mine) {
         while (true) {
             RelayLink link = null;
             JSONObject call = null;
             try {
                 link = dialer.dial(Relay.CALL);
-                if (!keep(link)) return;
+                if (!keep(link, mine)) return;
                 Lines.write(link.output(), Lines.object("serve", new JSONArray(handlers.keySet()), "framed", framed ? true : null));
                 call = Lines.read(link.input());
             } catch (IOException ignored) {
@@ -88,7 +92,7 @@ public final class RelayCalls {
             Handler handler = call == null ? null : handlers.get(call.optString("name"));
             synchronized (this) {
                 parked.remove(link);
-                if (handler != null && running) spawn();
+                if (handler != null && current(mine)) spawn();
             }
             if (handler != null) {
                 try {
@@ -101,24 +105,26 @@ public final class RelayCalls {
                 return;
             }
             closeQuietly(link);
-            if (!rest()) return;
+            if (!rest(mine)) return;
         }
     }
 
-    private synchronized boolean keep(RelayLink link) {
-        if (running) parked.add(link);
+    private synchronized boolean current(int mine) { return running && round == mine; }
+
+    private synchronized boolean keep(RelayLink link, int mine) {
+        if (current(mine)) parked.add(link);
         else closeQuietly(link);
-        return running;
+        return current(mine);
     }
 
-    private synchronized boolean rest() {
+    private synchronized boolean rest(int mine) {
         long end = System.nanoTime() + RETRY_MS * 1_000_000;
         try {
-            for (long left; running && (left = (end - System.nanoTime()) / 1_000_000) > 0; ) wait(left);
+            for (long left; current(mine) && (left = (end - System.nanoTime()) / 1_000_000) > 0; ) wait(left);
         } catch (InterruptedException e) {
             return false;
         }
-        return running;
+        return current(mine);
     }
 
     private static void closeQuietly(RelayLink link) {

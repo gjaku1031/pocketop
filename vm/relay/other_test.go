@@ -613,6 +613,60 @@ func TestPorts(t *testing.T) {
 	}
 }
 
+func (b *bench) heard(name string) bool {
+	return slices.ContainsFunc(b.events.all(), func(e json.RawMessage) bool { return strings.Contains(string(e), `"event":"`+name+`"`) })
+}
+
+// 지켜보기는 켠 제어 연결의 것이다. 멈추면 옛 목록이 "지금의 상태" 로 남지 않는다.
+func TestPortsWatchEndsWithItsControl(t *testing.T) {
+	b := newBench(t)
+	watching := func(id int) *app {
+		a := b.control(1)
+		a.ask(object{"id": id, "do": "ports", "watch": true})
+		eventually(t, "ports", func() bool { return b.heard("ports") })
+		return a
+	}
+	still := func(what string) {
+		t.Helper()
+		eventually(t, what, func() bool { return !b.heard("ports") })
+		time.Sleep(portsEvery + 500*time.Millisecond)
+		if b.heard("ports") {
+			t.Fatal(what + ": still watching")
+		}
+	}
+	a := watching(1)
+	a.ask(object{"id": 2, "do": "ports", "watch": false})
+	still("turned off")
+	a.Close()
+	watching(3).Close()
+	still("disconnected")
+	watching(4)
+	c := b.control(1) // 앞의 것을 밀어낸다
+	c.writeLine(object{"id": 5, "do": "status"})
+	if r := c.reply(); r["id"] != 5.0 || len(r["events"].([]any)) != 0 {
+		t.Fatalf("the first line is %v", r)
+	}
+	still("replaced")
+}
+
+// relay 가 죽었다 다시 떠도 스크립트가 한 번 말한 상태를 안다.
+func TestEventsOutliveTheRelay(t *testing.T) {
+	b := newBench(t)
+	for _, args := range [][]string{{"desktop", "state=starting"}, {"desktop", "state=up"}, {"boot", "ok=true"}} {
+		if err := sendEvent(b.runDir, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.control(1).ask(object{"id": 1, "do": "ports", "watch": true})
+	eventually(t, "ports", func() bool { return b.heard("ports") })
+	os.WriteFile(filepath.Join(b.runDir, "events", "broken"), []byte("{"), 0o600)
+	again := newRelay(b.runDir, b.defaultUser)
+	got := fmt.Sprintf("%s", again.events.all())
+	if got != `[{"event":"boot","ok":true} {"event":"desktop","state":"up"}]` {
+		t.Fatal(got)
+	}
+}
+
 // journal 은 장치로 간 것을 적는다.
 type journal struct{ lines []string }
 

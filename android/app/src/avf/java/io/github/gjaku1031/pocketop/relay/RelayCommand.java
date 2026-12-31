@@ -79,7 +79,7 @@ public final class RelayCommand {
     }
 
     /**
-     * 표준 오류를 표준 출력에 섞는다 ({@code ProcessBuilder.redirectErrorStream} 과 같다).
+     * 표준 오류를 표준 출력에 쓴 차례대로 섞는다. 게스트가 섞는다 ({@code ProcessBuilder.redirectErrorStream} 과 같다).
      *
      * @return 이것
      */
@@ -99,6 +99,6 @@ public final class RelayCommand {
             for (int v : size) s.put(v);
         }
         return Lines.object("open", size == null ? "run" : "pty", "argv", new JSONArray(argv), "user", user, "cwd", cwd,
-                "env", env.isEmpty() ? null : new JSONObject(env), "size", s);
+                "env", env.isEmpty() ? null : new JSONObject(env), "size", s, "merge", mergeErrors ? true : null);
     }
 }

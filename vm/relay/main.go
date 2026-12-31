@@ -44,7 +44,7 @@ type relay struct {
 }
 
 func newRelay(runDir, defaultUser string) *relay {
-	r := &relay{runDir: runDir, defaultUser: defaultUser, shutdown: shutdown, events: newEvents(), phone: make(phoneFiles, 1)}
+	r := &relay{runDir: runDir, defaultUser: defaultUser, shutdown: shutdown, events: newEvents(filepath.Join(runDir, "events")), phone: make(phoneFiles, 1)}
 	r.calls = &calls{dir: runDir, allowed: r.allowed, sockets: map[string]net.Listener{}}
 	return r
 }

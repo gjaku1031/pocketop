@@ -222,6 +222,92 @@ class RelayTest {
         assertEquals(-1, d.input().read());
     }
 
+    /** 가상 머신을 껐다 켜는 때처럼, 거는 데 오래 걸리는 사이에 멈췄다 다시 시작한다 */
+    @Test void restartedCallsKeepTheirNumber() throws Exception {
+        for (int slow : new int[] {300, 0}) {
+            BentDialer bent = new BentDialer(guest);
+            bent.slowMs = slow;
+            RelayCalls calls = new RelayCalls(bent, Map.of("command", (link, uid) -> { }), 4, false);
+            calls.start();
+            for (int i = 0; i < 5; i++) {
+                Thread.sleep(50);
+                calls.stop();
+                calls.start();
+            }
+            Thread.sleep(2500);   // 쉬던 스레드도 깨어나 다시 거는 시간
+            assertEquals(4, bent.open.get());
+            calls.stop();
+            Thread.sleep(500);
+            assertEquals(0, bent.open.get());
+        }
+    }
+
+    /** 받기만 하고 답하지 않는 게스트: 부른 쪽은 연결을 아직 받지 못해 스스로 닫을 수도 없다 */
+    @Test void aSilentGuestIsGivenUp() {
+        BentDialer bent = new BentDialer(guest);
+        bent.hurryMs = 300;
+        Relay r = new Relay(bent);
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            assertThrows(SocketTimeoutException.class, () -> RelayControl.connect(bent, "test", null));
+            assertThrows(SocketTimeoutException.class, () -> r.start(new RelayCommand("x")));
+            assertThrows(SocketTimeoutException.class, () -> r.files().write("/x", null, null, false));
+        });
+        assertEquals(0, bent.open.get());
+    }
+
+    /** 한도는 첫 답까지만이다: 조용한 프로그램과 사건 없는 제어 연결은 며칠이고 이어진다 */
+    @Test void aQuietLinkIsKept() throws Exception {
+        BentDialer bent = new BentDialer(guest);
+        bent.hurryMs = 300;
+        CompletableFuture<RelayLink> l = CompletableFuture.supplyAsync(() -> {
+            try { return new Relay(bent).tcp(80); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+        RelayLink g = guest.next();
+        FakeGuest.line(g);
+        FakeGuest.say(g, "ok", true);
+        l.get(5, TimeUnit.SECONDS);
+        assertEquals(0, bent.lastTimeout);
+        BlockingQueue<String> heard = new LinkedBlockingQueue<>();
+        CompletableFuture<RelayControl> c = CompletableFuture.supplyAsync(() -> {
+            try {
+                return RelayControl.connect(bent, "test", new RelayControl.Listener() {
+                    @Override public void event(String name, JSONObject event) { }
+                    @Override public void closed() { heard.add("closed"); }
+                });
+            } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+        g = guest.next();
+        FakeGuest.say(g, "hello", Lines.object("proto", 1));
+        c.get(5, TimeUnit.SECONDS);
+        assertEquals(null, heard.poll(1, TimeUnit.SECONDS));
+    }
+
+    /** 올리는 중에 게스트의 자리가 찼다: 쓰기가 끊김이 아니라 까닭으로 실패해야 한다 */
+    @Test void aFailedUploadSaysWhy() throws Exception {
+        for (boolean blind : new boolean[] {false, true}) {
+            BentDialer bent = new BentDialer(guest);
+            bent.blind = blind;
+            CompletableFuture<RelayFiles.Upload> up = CompletableFuture.supplyAsync(() -> {
+                try { return new Relay(bent).files().write("/x", null, null, false); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            });
+            RelayLink g = guest.next();
+            FakeGuest.line(g);
+            FakeGuest.say(g, "ok", true);
+            RelayFiles.Upload u = up.get(5, TimeUnit.SECONDS);
+            u.write(new byte[100_000]);
+            FakeGuest.say(g, "ok", false, "error", "no-space", "message", "disk full");
+            if (blind) g.close();   // 읽지 않은 것이 남은 채 닫혀 앱의 쓰기가 실패한다
+            RelayException e = assertThrows(RelayException.class, () -> {
+                for (int i = 0; i < 20; i++) {
+                    u.write(new byte[60_000]);
+                    Thread.sleep(10);
+                }
+            });
+            assertEquals("no-space", e.code);
+            u.close();
+        }
+    }
+
     @Test void aFramedLinkEndsOneSide() throws Exception {
         CompletableFuture<RelayLink> l = CompletableFuture.supplyAsync(() -> {
             try { return relay.tcpFramed(80); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }

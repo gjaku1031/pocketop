@@ -23,7 +23,6 @@ public final class RelayProcess extends Process {
     private final boolean terminal;
     private final ByteQueue out = new ByteQueue();
     private final ByteQueue err = new ByteQueue();
-    private final boolean mergeErrors;
     private final Input in = new Input();
     private final CountDownLatch done = new CountDownLatch(1);
     private volatile int code = LOST;
@@ -33,8 +32,7 @@ public final class RelayProcess extends Process {
         this.link = link;
         this.pid = pid;
         terminal = command.isTerminal();
-        mergeErrors = terminal || command.mergesErrors();
-        if (mergeErrors) err.end(null);
+        if (terminal || command.mergesErrors()) err.end(null);   // 올 것이 없다
         Thread t = new Thread(this::receive, "relay-job");
         t.setDaemon(true);
         t.start();
@@ -45,7 +43,7 @@ public final class RelayProcess extends Process {
         try {
             Frames.Reader r = new Frames.Reader(link.input());
             for (int kind; (kind = r.next()) >= 0; ) {
-                if (kind == Frames.STDOUT || kind == Frames.STDERR && mergeErrors) out.put(r.body, r.length);
+                if (kind == Frames.STDOUT) out.put(r.body, r.length);
                 else if (kind == Frames.STDERR) err.put(r.body, r.length);
                 else if (kind == Frames.WINDOW) in.giveBack(Frames.getInt(r.body, 0));
                 else if (kind == Frames.EXIT) {
@@ -61,7 +59,7 @@ public final class RelayProcess extends Process {
         // 끝 코드를 먼저 알린다: 출력이 끝난 것을 보고 exitValue 를 부르는 코드가 있다
         done.countDown();
         out.end(why);
-        if (!mergeErrors) err.end(why);
+        err.end(why);
         in.stop();
         closeLink();
     }

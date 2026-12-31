@@ -25,6 +25,18 @@ func TestRunSeparatesOutputs(t *testing.T) {
 	}
 }
 
+// 섞어 달라고 하면 쓴 차례 그대로 온다. 앱에서 섞으면 두 파이프를 읽는 차례에 달린다.
+func TestRunMergesErrorsInOrder(t *testing.T) {
+	b := newBench(t)
+	want := strings.Repeat("a\nb\n", 50)
+	for range 20 {
+		r := b.opened(object{"open": "run", "argv": sh("for i in $(seq 50); do echo a; echo b >&2; done"), "merge": true}).finish()
+		if r.out != want || r.err != "" {
+			t.Fatalf("%q %q", r.out, r.err)
+		}
+	}
+}
+
 func TestRunEnvironment(t *testing.T) {
 	b := newBench(t)
 	dir := t.TempDir()
@@ -258,6 +270,32 @@ func TestExitDoesNotWaitForBackground(t *testing.T) {
 			t.Fatalf("%s: %q in %v", kind, r.out, time.Since(start))
 		}
 	}
+}
+
+// 뒤에 남은 자식이 쉬지 않고 써도 띄운 프로그램이 끝나면 끝난다. 띄운 프로그램이 쓴 것은 다 온다.
+func TestExitDoesNotWaitForChattyBackground(t *testing.T) {
+	b := newBench(t)
+	for _, kind := range []string{"run", "pty"} {
+		for _, chat := range []string{"while :; do echo tick; sleep 0.05; done", "exec yes"} {
+			start := time.Now()
+			r := b.opened(object{"open": kind, "argv": sh("trap '' HUP; (" + chat + ") & echo $!; head -c 50000 /dev/zero | tr '\\0' z; exit 4")}).finish()
+			if took := time.Since(start); took > 4*time.Second || r.code != 4 || strings.Count(r.out, "z") != 50000 {
+				t.Fatalf("%s %q: code %d, %d z in %v", kind, chat, r.code, strings.Count(r.out, "z"), took)
+			}
+			eventually(t, "no jobs", func() bool { return b.jobs.Load() == 0 })
+		}
+	}
+}
+
+// 앱이 끊었으면 뒤에 남은 자식이 쓰더라도 relay 는 더 읽지 않는다: 자식은 닫힌 파이프에 쓰다가 끝난다.
+func TestDisconnectEndsChattyBackground(t *testing.T) {
+	b := newBench(t)
+	pid := filepath.Join(b.runDir, "pid")
+	a := b.opened(object{"open": "run", "argv": sh("(while :; do echo tick; sleep 0.05; done) & echo $! > " + pid)})
+	a.until("tick")
+	a.Close()
+	eventually(t, "the child is gone", func() bool { return !alive(pid) })
+	eventually(t, "no jobs", func() bool { return b.jobs.Load() == 0 })
 }
 
 // 큰 출력을 느리게 읽는다. 프로그램은 진작 끝났어도 마지막 바이트까지 와야 한다.

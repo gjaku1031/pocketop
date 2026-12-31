@@ -8,6 +8,7 @@ test.sh qemu 가 docker 안에서 돌린다. 앱처럼 vsock 에 읽기·쓰기�
 """
 import json
 import os
+import select
 import shutil
 import socket
 import struct
@@ -58,6 +59,24 @@ class Link:
 
     def say(self, **o):
         self.s.sendall(json.dumps(o).encode() + b"\n")
+
+    def push(self, data, limit):
+        """앱의 FdLink 처럼 쓴다: 자리가 나기를 기다리되 1초마다 그래도 써 본다. 커널은 읽지 않은 것이 남아 있으면
+        상대가 닫은 것을 POLLOUT 으로 알리지 않는다."""
+        self.s.setblocking(False)
+        ready = select.poll()
+        ready.register(self.s, select.POLLOUT)
+        end = time.time() + limit
+        try:
+            while data:
+                ready.poll(1000)
+                try:
+                    data = data[self.s.send(data):]
+                except BlockingIOError:
+                    if time.time() > end:
+                        raise TimeoutError("still blocked")
+        finally:
+            self.s.settimeout(60)
 
     def frame(self, kind, body=b""):
         self.s.sendall(struct.pack("<BI", kind, len(body)) + body)
@@ -243,6 +262,21 @@ def test():
     l.say(open="file", do="stat", path="~/f")
     r = l.line()
     check("the file is the user's", r["uid"] == 1000 and r["type"] == "file", r)
+
+    # 자리가 차면 relay 가 까닭을 남기고 닫는다. 끊겨서 쓰기가 실패한 뒤에도 vsock 에서 그 답이 읽히는지
+    sh("mkdir -p /small && mount -t tmpfs -o size=1m tmpfs /small", user="root")
+    l = opened(open="file", do="put", path="/small/x", user="root")
+    start = time.time()
+    try:
+        while time.time() - start < 60:
+            l.push(struct.pack("<BI", 0, 65536) + bytes(65536), 30)
+        broke = "never"
+    except OSError as e:
+        broke = repr(e)
+    r = l.line()
+    check("the reason survives the cut", r.get("error") == "no-space" and "BrokenPipe" in broke,
+          f"{broke} after {time.time() - start:.0f}s")
+    l.close()
 
     # 게스트가 앱을 부르기. 스크립트가 쓰는 길로
     def answer(l):
