@@ -80,7 +80,7 @@ public final class PortCommands {
 
     private static String numbers(List<Integer> l) { return l.stream().map(String::valueOf).collect(Collectors.joining(", ")); }
 
-    private static List<String> howTo(int phone) { return ports.addresses().stream().map(a -> "  ssh -p " + phone + " ubuntu@" + a).toList(); }
+    private static List<String> howTo(int phone) { return ports.addresses().stream().map(a -> "  ssh -p " + phone + " ubuntu@" + a).collect(Collectors.toList()); }
 
     private static String status() {
         List<String> l = new ArrayList<>();
