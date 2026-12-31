@@ -403,6 +403,8 @@ def test_mic_again():
     c, hello = attach("pocketop-mic.sock")
     Phone(c, 30)
     c.settimeout(3)
+    r.marks.clear()
+    until(lambda: r.marks, 5)   # 자식이 다 뜬 뒤에
     daemons["pocketop-sound"].kill()   # 마이크만 쥔 데몬이 죽었다. 앱이 보내는 것은 relay 가 계속 받는다
     try:
         got = c.recv(1)
