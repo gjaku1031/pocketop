@@ -7,7 +7,8 @@ import (
 	"syscall"
 )
 
-// 커널의 연결 추적에 묻고 지우는 것 (ctnetlink). TCP 는 SO_ORIGINAL_DST 로 묻지만 UDP 에는 그런 것이 없다.
+// 커널에 netlink 로 묻는 것. 앞은 연결 추적에 묻고 지우는 것 (ctnetlink), 끝은 nftables 의 표가 지워지는 것을 듣는 것이다.
+// TCP 는 SO_ORIGINAL_DST 로 묻지만 UDP 에는 그런 것이 없다.
 
 const (
 	netlinkNetfilter = 12
@@ -158,6 +159,44 @@ func forgetAll() {
 		})
 		for _, t := range all {
 			conntrack(ctDelete, v6, t.attr(ctOrig), nil)
+		}
+	}
+}
+
+// listenTables 는 nftables 가 바뀌는 것을 듣는 소켓을 연다.
+func listenTables() (int, error) {
+	const group = 7 // NFNLGRP_NFTABLES
+	s, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_RAW|syscall.SOCK_CLOEXEC, netlinkNetfilter)
+	if err != nil {
+		return -1, os.NewSyscallError("socket", err)
+	}
+	if err := syscall.Bind(s, &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK, Groups: 1 << (group - 1)}); err != nil {
+		syscall.Close(s)
+		return -1, os.NewSyscallError("bind", err)
+	}
+	return s, nil
+}
+
+// tableGone 은 다음 알림 묶음을 기다려 그 표를 지운 것이 들어 있는지 답한다.
+func tableGone(s int, table string) (bool, error) {
+	const delTable, tableName = 10<<8 | 2, 1 // NFNL_SUBSYS_NFTABLES 의 NFT_MSG_DELTABLE, NFTA_TABLE_NAME
+	in := make([]byte, 64<<10)
+	for {
+		n, _, err := syscall.Recvfrom(s, in, 0)
+		if err == syscall.EINTR {
+			continue
+		}
+		if err != nil {
+			return false, os.NewSyscallError("recvfrom", err)
+		}
+		all, err := syscall.ParseNetlinkMessage(in[:n])
+		if err != nil {
+			return false, err
+		}
+		for _, m := range all {
+			if m.Header.Type == delTable && len(m.Data) > 4 && string(attrs(m.Data[4:])[tableName]) == table+"\x00" {
+				return true, nil
+			}
 		}
 	}
 }

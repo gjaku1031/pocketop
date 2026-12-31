@@ -34,6 +34,8 @@ const (
 	maxQuery = 65535
 )
 
+const outTable = "pocketop_out"
+
 type netMode struct {
 	Via    string // direct: 바로, app: 앱이 대신, none: 아무 데도
 	V4, V6 bool   // app 에서, 앱이 그 주소로 나갈 수 있는지
@@ -41,7 +43,7 @@ type netMode struct {
 
 // rules 는 그 길의 nft 규칙이다. 우리 표 하나를 통째로 바꾸므로 바뀌는 사이에 새지 않는다.
 func (m netMode) rules() (string, error) {
-	const table = "table inet pocketop_out"
+	const table = "table inet " + outTable
 	clear := table + "\ndelete " + table + "\n"
 	switch m.Via {
 	case "direct":
@@ -112,8 +114,10 @@ type outward struct {
 	calls *calls
 	nft   func(rules string) error
 
-	mu     sync.Mutex
-	opened bool
+	mu       sync.Mutex
+	opened   bool
+	watching bool
+	now      string // 지금 서 있어야 하는 규칙. 바로 나가는 길이면 빈 것
 }
 
 const nftPath = "/usr/sbin/nft"
@@ -167,13 +171,54 @@ func (o *outward) set(m netMode) error {
 		}
 		o.opened = true
 	}
+	if !o.watching && m.Via != "direct" {
+		if s, err := listenTables(); err != nil {
+			log.Printf("net: cannot watch nftables: %v", err)
+		} else {
+			o.watching = true
+			go o.watch(s)
+		}
+	}
 	if err := o.nft(rules); err != nil {
 		return err
+	}
+	if o.now = rules; m.Via == "direct" {
+		o.now = ""
 	}
 	forgetAll()
 	go exec.Command("resolvectl", "flush-caches").Run() // 앞의 길에서 푼 이름은 이 길의 답과 다를 수 있다
 	log.Printf("outgoing connections: %s (IPv4 %v, IPv6 %v)", m.Via, m.V4, m.V6)
 	return nil
+}
+
+// watch 는 우리 표가 사라지면 바로 다시 세운다: `nft flush ruleset` 이나 우분투의 nftables.service 가 다시 뜨는 것은 남의 표까지 모두 지운다.
+func (o *outward) watch(s int) {
+	defer syscall.Close(s)
+	for {
+		gone, err := tableGone(s, outTable)
+		if err != nil {
+			log.Printf("net: %v", err)
+			time.Sleep(100 * time.Millisecond)
+		}
+		if gone || err != nil { // 알림이 넘쳐 놓쳤을 수도 있다
+			o.restore()
+		}
+	}
+}
+
+// restore 는 있어야 할 표가 없으면 세운다. 우리가 표를 통째로 바꿀 때도 지웠다는 알림이 오므로 있는지부터 본다.
+func (o *outward) restore() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.now == "" || exec.Command(nftPath, "list", "table", "inet", outTable).Run() == nil {
+		return
+	}
+	if err := o.nft(o.now); err != nil {
+		log.Printf("net: %v", err)
+		return
+	}
+	forgetAll()
+	log.Print("outgoing connections: something removed our rules, restored them")
 }
 
 func (o *outward) listen() error {

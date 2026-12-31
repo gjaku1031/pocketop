@@ -595,6 +595,15 @@ except OSError as e:
         assert get(FAR, 3200, ns=ns)[0] == 0 and whole(), f"{ns}: VPN 안의 컴퓨터"
         assert get("192.0.2.2", 3201, ns=ns)[0] == 0 and whole(), f"{ns}: 와이파이의 컴퓨터"
     assert get("vpn.example.com", 3200)[0] == 0 and whole(), "VPN 의 이름"
+
+    # 우분투의 무엇이 규칙을 모두 비워도 막은 것이 돌아온다
+    leaked()
+    for _ in range(3):
+        run("nft", "delete", "table", "inet", "pocketop_out", ns="guest")
+        until("다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
+        assert get(FAR, 3200)[0] == 0 and whole()
+        assert get("192.0.2.2", 3201)[0] == 0 and whole()
+    assert leaked() == 0
     truncated, _, size, _ = ask_name("big.example.com", 16)
     assert truncated and size <= 512, "UDP 에 들어가지 않는 답"
     truncated, _, size, _ = ask_name("big.example.com", 16, tcp=True)
