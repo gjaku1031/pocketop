@@ -654,6 +654,24 @@ def stage_desktop():
     session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; mkdir -p /run/systemd/system/pocketop-desktop-ready.service.d; printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; systemctl daemon-reload"
     up = of("desktop", state="up")
 
+    def session_parts(vm, label):
+        """vm/session 의 소리, 클립보드, 한글이 떠 있는가. active 라는 답만으로는 모른다: 죽고 다시 뜨기를 되풀이해도 그렇게 보인다"""
+        units = "pocketop-sound pocketop-clip pipewire pipewire-pulse wireplumber"
+        sample = f"for n in {units}; do echo $n $(systemctl --user show -P ActiveState -P MainPID $n); done"
+        code, out = vm.sh(f"""export XDG_RUNTIME_DIR=/run/user/1000
+            for i in $(seq 60); do ! systemctl --user is-active {units} | grep -qvx active && pactl list short sinks | grep -qw pocketop && [ -S $XDG_RUNTIME_DIR/pocketop-clip.sock ] && break; sleep 5; done
+            a=$({sample}); sleep 20; b=$({sample}); echo "$b"; [ "$a" = "$b" ] && echo steady""", user="ubuntu", timeout=900)
+        rows = [line.split() for line in out.splitlines()]
+        check(f"desktop/{label}-session-units", out.endswith("steady") and len(rows) == 6 and all("active" in r and "0" not in r for r in rows[:5]),
+              (out, "" if out.endswith("steady") else vm.sh("journalctl -b --no-pager | grep -E 'pocketop-(sound|clip)|pipewire|wireplumber' | tail -30")[1]))
+        code, out = vm.sh("export XDG_RUNTIME_DIR=/run/user/1000; cd $XDG_RUNTIME_DIR; for s in sound mic clip; do [ -S pocketop-$s.sock ] && echo $s; done; "
+                          "pactl list short sinks | grep -ow pocketop | head -1; pactl list short sources | grep -ow pocketop_mic | head -1", user="ubuntu")
+        check(f"desktop/{label}-sound-and-clipboard-are-open", out.split() == ["sound", "mic", "clip", "pocketop", "pocketop_mic"], out)
+        # 한글: 유닛이 아니라 KWin 이 띄우는 입력기다
+        code, out = vm.sh("for i in $(seq 24); do p=$(pgrep -u ubuntu -x pocketop-ime) && break; sleep 5; done; for q in $p; do ps -o comm= -p $(ps -o ppid= -p $q); done; "
+                          "grep -oaz 'SKIPS_INPUT_METHOD=.*' /proc/$(pgrep -x kwin_wayland | head -1)/environ | tr -d '\\0'")
+        check(f"desktop/{label}-kwin-runs-our-input-method", "kwin_wayland" in out and "Pocketop keyboard" in out, out)
+
     def start(vm, label):
         vm.events.clear()
         check(f"desktop/{label}-start", vm.sh("systemctl start --no-block pocketop-desktop.service")[0] == 0)
@@ -690,6 +708,7 @@ def stage_desktop():
         if late:
             info("desktop/too-slow-here", ", ".join(late))
         check("desktop/no-failed-units", not bad, (bad, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if bad else ""))
+        session_parts(vm, "first")
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
         code, out = vm.sh("pgrep -l 'geoclue|kaccess|ksplash|baloo'")
@@ -729,6 +748,7 @@ def stage_desktop():
         e = vm.wait(up, 3000)
         now = vm.sh("pgrep -x kwin_wayland")[1]
         check("desktop/dead-session-comes-back", e and len(now.split()) == 1 and now != old, (e, old, now))
+        session_parts(vm, "after-a-dead-session")
         vm.sh("systemd-run --user --machine=ubuntu@ konsole || true")
         began = time.time()
         code, out = vm.sh("time systemctl stop pocketop-desktop.service")

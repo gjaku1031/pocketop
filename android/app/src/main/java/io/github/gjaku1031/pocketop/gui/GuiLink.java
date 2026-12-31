@@ -151,7 +151,7 @@ final class GuiLink<S> {
         return wire != null && wire.text(DesktopCodes.T_CLIPBOARD, text);
     }
 
-    /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
+    /** 데스크탑에서 복사한 글 (넘기지 않는 것이면 null): 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
     void guestCopied(String text) { clipboard = text; }
 
     /** 데스크탑이 키를 풀 XKB 배열. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */

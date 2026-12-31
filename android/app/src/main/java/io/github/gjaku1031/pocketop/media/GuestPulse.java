@@ -5,9 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.guest.Guest;
-import io.github.gjaku1031.pocketop.guest.GuestCommand;
 
-import java.io.IOException;
 import java.util.function.IntConsumer;
 
 /**
@@ -45,9 +43,9 @@ public final class GuestPulse {
     public void start(IntConsumer gain) {
         Mic mic = Mic.of(app);
         GuestVolume volume = GuestVolume.of(app);
-        volume.start(GuestPulse::guest, gain);
+        volume.start(Guest.get()::soundCommand, gain);
         if (watch != null) return;
-        watch = new PulseWatch(GuestPulse::guest, u -> h.post(() -> mic.demand(u)), volume::guestChanged);
+        watch = new PulseWatch(Guest.get()::soundCommand, u -> h.post(() -> mic.demand(u)), volume::guestChanged);
         watch.start();
     }
 
@@ -60,15 +58,4 @@ public final class GuestPulse {
 
     /** @return 게스트 pactl 을 지켜보는 중인가. 메인 스레드 */
     boolean watching() { return watch != null; }
-
-    /**
-     * 게스트 bash 명령 하나 (pulseaudio 소켓을 가리킨 환경). stderr 는 stdout 에 섞는다.
-     *
-     * @param bash 게스트에서 돌릴 bash 한 줄
-     * @return 띄운 프로세스
-     */
-    static Process guest(String bash) throws IOException {
-        return Guest.get().start(new GuestCommand("/usr/bin/bash", "-c", bash).mergeError()
-                .env("XDG_RUNTIME_DIR", Guest.RUN).env("PULSE_SERVER", "unix:" + Guest.RUN + "/pulse-native"));
-    }
 }

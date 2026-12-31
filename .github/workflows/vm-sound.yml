@@ -1,0 +1,38 @@
+# avf 판의 소리와 마이크를 진짜 PipeWire 와 relay 로 시험한다 (vm/session/sound/README.md). 5분쯤 걸리고 이 폴더들이 바뀔 때만 돌면 된다.
+name: vm-sound
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths ['vm/session/sound/**', 'vm/relay/**', '.github/workflows/vm-sound.yml']
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: vm-sound-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # build.yml 의 relay 와 같은 판
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false # 바깥 모듈이 없다
+
+      - name: shellcheck
+        run: shellcheck vm/session/sound/test/*.sh
+
+      - name: 소리와 마이크의 시험
+        env:
+          SLOW: 2 # 늦음의 한도와 마이크의 여유만 늘린다. 소리의 빠진 표본은 그대로 하나도 봐주지 않는다
+        run: vm/session/sound/test/run.sh
