@@ -31,6 +31,8 @@ if REMOTE:
     HERE = os.path.dirname(os.path.realpath(__file__))   # 링크로 불러도 ~/.pocketop 의 remote 를 찾게
     # 통로는 열려 있거나 닫혀 있다: 앱이 다시 뜨기를 기다릴 까닭이 없어 짧게
     TOKEN, HELLO, WAIT_SECONDS = os.path.join(HERE, "remote"), "pocketop-remote 1", 2.0
+# 가상 머신의 우분투(avf 판)에서는 소켓을 앱이 아니라 pocketop-relay 가 연다: 앱이 죽어 있어도 연결은 되고, 앱이 다시 뜨면 토큰만 바뀐다
+RELAYED = not REMOTE and os.path.exists(os.environ.get("POCKETOP_RELAY", "/run/pocketop/bin/pocketop-relay"))
 
 
 def read_token():
@@ -55,8 +57,7 @@ def say(text):
     print("pocketop: " + text, file=sys.stderr, flush=True)
 
 
-def connect(path):
-    deadline = time.monotonic() + WAIT_SECONDS
+def connect(path, deadline):
     while True:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -108,40 +109,46 @@ def main(argv):
             path = read_token()[0]
         except OSError:
             return unreachable(t("통로가 닫혀 있음: 폰의 우분투에서 pocketop remote open 으로 엶", "the tunnel is closed: open it with pocketop remote open in the phone’s Ubuntu"))
-    try:
-        sock = connect(path)
-    except OSError as e:
-        return unreachable("%s: %s" % (path, e.strerror or e))
-    with sock:
+    deadline = time.monotonic() + WAIT_SECONDS
+    end = None
+    while True:
         try:
-            token = read_token()[1]   # 붙은 뒤에 읽는다: 앱이 다시 뜨는 동안 기다렸으면 새 토큰
-            # 첫 줄과 요청을 한 번에 보낸다. 앱이 첫 줄만 보고 거절하며 먼저 닫았으면 보내기가 실패해도 그 답을 읽는다 (끝 코드가 늘 같게)
-            try:
-                sock.sendall(("%s %s\n" % (HELLO, token)).encode() + (json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            end = None
-            got = lines(sock)
-            first = next(got, None)
-            if first is None:
-                return unreachable(t("앱이 연결을 닫음", "the app closed the connection"))
-            for line in itertools.chain([] if first.strip() == "ok" else [first], got):   # 토큰이 틀리면 ok 대신 끝 줄이 온다
-                try:
-                    msg = json.loads(line)
-                except ValueError:
-                    continue
-                if "progress" in msg:
-                    if not as_json:
-                        say(str(msg["progress"]))
-                    continue
-                end = msg
-                break
+            sock = connect(path, deadline)
         except OSError as e:
-            return unreachable("%s: %s" % (TOKEN if isinstance(e, FileNotFoundError) else path, e.strerror or e))
-        except KeyboardInterrupt:
-            # 앱에서 돌던 일은 이어진다 (명령줄만 끊긴다)
-            say(t("명령줄만 끊음. 앱에서는 일이 이어짐", "Stopped waiting: the job continues in the app"))
-            return 130
+            return unreachable("%s: %s" % (path, e.strerror or e))
+        with sock:
+            try:
+                token = read_token()[1]   # 붙은 뒤에 읽는다: 앱이 다시 뜨는 동안 기다렸으면 새 토큰
+                # 첫 줄과 요청을 한 번에 보낸다. 앱이 첫 줄만 보고 거절하며 먼저 닫았으면 보내기가 실패해도 그 답을 읽는다 (끝 코드가 늘 같게)
+                try:
+                    sock.sendall(("%s %s\n" % (HELLO, token)).encode() + (json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                got = lines(sock)
+                first = next(got, None)
+                # ok 를 받지 못했으면 명령은 돌지 않았다: 앱이 다시 뜨는 사이였으면 처음부터 다시 한다
+                if RELAYED and (first is None and time.monotonic() < deadline or first is not None and first.strip() != "ok" and read_token()[1] != token):
+                    continue
+                if first is None:
+                    return unreachable(t("앱이 연결을 닫음", "the app closed the connection"))
+                for line in itertools.chain([] if first.strip() == "ok" else [first], got):   # 토큰이 틀리면 ok 대신 끝 줄이 온다
+                    try:
+                        msg = json.loads(line)
+                    except ValueError:
+                        continue
+                    if "progress" in msg:
+                        if not as_json:
+                            say(str(msg["progress"]))
+                        continue
+                    end = msg
+                    break
+            except OSError as e:
+                return unreachable("%s: %s" % (TOKEN if isinstance(e, FileNotFoundError) else path, e.strerror or e))
+            except KeyboardInterrupt:
+                # 앱에서 돌던 일은 이어진다 (명령줄만 끊긴다)
+                say(t("명령줄만 끊음. 앱에서는 일이 이어짐", "Stopped waiting: the job continues in the app"))
+                return 130
+        break
     if end is None:
         return unreachable(t("답 없이 끊김", "disconnected without an answer"))
     code = end.get("exit")

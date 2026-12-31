@@ -120,8 +120,8 @@ relay 는 64KB 쯤 모아 돌려주므로 글자를 칠 때는 `창` 이 오지 
 앱이 빈 연결을 걸고 받을 이름을 말한 뒤 기다린다. 게스트의 프로그램이 `/run/pocketop/<이름>.sock` 에 붙으면 relay 가 그 이름을 받는 빈 연결 하나에 한 줄을 쓰고 둘을 잇는다.
 
 ```text
-→ {"serve":["command","open"]}            앱. 빈 연결마다
-← {"name":"command","uid":1000,"pid":4321} 부름이 왔을 때
+→ {"serve":["pocketop","open"]}           앱. 빈 연결마다
+← {"name":"pocketop","uid":1000,"pid":4321} 부름이 왔을 때
   그 뒤는 날바이트. serve 에 "framed":true 를 넣었으면 틀 (socket 의 framed 와 같다)
 ```
 

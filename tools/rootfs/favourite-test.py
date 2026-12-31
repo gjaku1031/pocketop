@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,6 +28,18 @@ echo "gio $* session=$FROM_SESSION" >> "$FAKE/log"
 [ -e "$FAKE/broken" ] && exit 1
 [ -e "$FAKE/windowless" ] || basename "$2" .desktop > "$FAKE/window"
 exit 0
+"""
+
+
+# 가상 머신의 우분투: 세션의 환경은 systemd 에 묻고, 앱은 세션의 묶음에서 띄운다
+BUSCTL = r"""#!/bin/bash
+[ -e "$FAKE/no-desktop" ] && { echo '{"type":"as","data":["HOME=/x"]}'; exit; }
+echo '{"type":"as","data":["WAYLAND_DISPLAY=wayland-0","FROM_SESSION=yes","POCKETOP_FAVOURITE=session","NAME=a = 한글"]}'
+"""
+SYSTEMD_RUN = r"""#!/bin/bash
+echo "systemd-run" >> "$FAKE/log"
+while [[ $1 == --* ]]; do shift; done
+exec "$@"
 """
 
 
@@ -137,6 +150,39 @@ class FavouriteTest(unittest.TestCase):
                               "sys.exit(subprocess.run([sys.executable, sys.argv[1], 'command', 'grep SigBlk /proc/self/status']).returncode)", SCRIPT],
                              env=self.env, stdout=subprocess.PIPE, text=True, check=True).stdout
         self.assertEqual(int(out.split()[1], 16), 0)
+
+    def vm(self):
+        for name, text in (("busctl", BUSCTL), ("systemd-run", SYSTEMD_RUN)):
+            self.put("bin/" + name, text)
+            os.chmod(os.path.join(self.top, "bin", name), 0o755)
+        os.remove(os.path.join(self.top, "run/pocketop-session-env"))
+        self.env["POCKETOP_RELAY"] = SCRIPT   # 있기만 하면 되는 파일
+
+    def test_가상_머신에서는_systemd_의_환경으로_묶음_안에_띄운다(self):
+        self.vm()
+        self.entry("app")
+        r = self.run_it("open", "app")
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(self.log(), "systemd-run\ngio launch %s/share/applications/app.desktop session=yes\n" % self.top)
+        show = 'echo "${FROM_SESSION:-no} $POCKETOP_FAVOURITE ${BROWSER:-none} $NAME"'
+        self.assertEqual(self.run_it("command", show, POCKETOP_DESKTOP_UP="1", BROWSER="ours").stdout, "yes mark none a = 한글\n")
+        self.put("fake/no-desktop", "")
+        self.assertEqual(self.run_it("open", "app").returncode, 6)
+
+    def test_가상_머신에서_남긴_프로그램은_명령이_끝난_뒤에도_글을_찍을_수_있다(self):
+        self.vm()
+        alive = os.path.join(self.top, "fake/alive")
+        p = subprocess.Popen([sys.executable, SCRIPT, "command", "(sleep 1; echo late; echo late; echo yes > '%s') & echo first; exit 7" % alive],
+                             env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        self.assertEqual(p.stdout.readline(), "first\n")
+        self.assertEqual(p.wait(10), 7)
+        p.stdout.close()   # relay 가 하는 것처럼
+        for _ in range(50):
+            if os.path.exists(alive):
+                break
+            time.sleep(0.1)
+        self.assertTrue(os.path.exists(alive))
+        self.assertEqual(self.run_it("command", "kill -9 $$").returncode, 137)
 
     def test_모르는_말은_2(self):
         for args in ([], ["open"], ["command"], ["nope"], ["command", "a", "b"]):

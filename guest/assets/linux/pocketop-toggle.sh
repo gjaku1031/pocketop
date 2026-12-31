@@ -16,6 +16,8 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
+# 옆에 있는 것: 지금 판은 /usr/local/bin, avf 판은 /run/pocketop/bin
+BROWSER_CMD=$(dirname -- "$0")/pocketop-browser
 # 터미널 창의 이름(app id)
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock
 case $1 in
@@ -23,8 +25,8 @@ case $1 in
     # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다
     APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}
     # 기본 브라우저가 없으면 창을 찾을 것도 없다: pocketop-browser 가 까닭을 말하고 끝난다
-    [ -n "$APP" ] || exec /usr/local/bin/pocketop-browser
-    Q=${APP##*.}; Q=${Q#google-}; CMD=(/usr/local/bin/pocketop-browser) ;;
+    [ -n "$APP" ] || exec "$BROWSER_CMD"
+    Q=${APP##*.}; Q=${Q#google-}; CMD=("$BROWSER_CMD") ;;
   terminal)
     if command -v ghostty >/dev/null; then
       # 시작 메뉴에서 연 ghostty 도 터미널이다. flock -o: 잠금은 flock 만 쥔다 (터미널 안에서 뒤로 간 tmux 서버가 물려받으면 풀리지 않는다)
