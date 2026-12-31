@@ -8,7 +8,7 @@ package io.github.gjaku1031.pocketop.gui;
  * 컴포지터 프로세스째 죽어도 같다 (그쪽의 기억은 함께 사라진다). 시각은 부르는 쪽이 준다 (단위 시험)
  */
 final class DesktopLife {
-    private boolean up, gaveUp, lost;
+    private boolean up, gaveUp, lost, otherApp;
     /** 띄우기 시작한 때 (ms). 띄우는 중이 아니면 -1 */
     private long since = -1;
 
@@ -16,6 +16,9 @@ final class DesktopLife {
 
     /** 잇달아 끝나 컴포지터가 그만 띄웠다 ({@link DesktopRestarts}) */
     boolean gaveUp() { return gaveUp; }
+
+    /** 그만 띄운 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이다 */
+    boolean otherApp() { return gaveUp && otherApp; }
 
     /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다: 열려 있던 프로그램이 닫혔다 */
     boolean lost() { return lost; }
@@ -48,9 +51,11 @@ final class DesktopLife {
         since = -1;
     }
 
-    void stopped() {
+    /** @param other 다른 Pocketop 이 켜져 있어 띄우지 않았다 */
+    void stopped(boolean other) {
         ended();
         gaveUp = true;
+        otherApp = other;
         since = -1;
     }
 

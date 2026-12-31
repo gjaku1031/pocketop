@@ -13,7 +13,7 @@ public final class KeepAwake {
         /**
          * 설정 '화면 꺼져도 세션 유지'.
          *
-         * @return 켜져 있으면 true
+         * @return 켜져 있고 앱이 지킬 것이면 true. 가상 머신을 쥔 프로세스가 지키는 판에서는 늘 false
          */
         boolean setting();
         /**

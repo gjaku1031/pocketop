@@ -113,7 +113,16 @@ final class VmDesk implements VmPort {
                     .append('\n').append(Texts.get(s.network() ? R.string.vm_network_on : R.string.vm_network_off))
                     .append('\n').append(Texts.get(s.answers() ? R.string.vm_answers : R.string.vm_silent));
         }
-        return b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb())).toString();
+        b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb()));
+        if (s.lessMb() != 0) b.append('\n').append(Texts.get(R.string.vm_less, s.lessMb()));
+        if (s.before() != null && !s.before().equals(s.why())) b.append('\n').append(Texts.get(R.string.vm_before, s.before().text()));
+        switch (s.disk()) {
+            case CHECKING -> b.append('\n').append(Texts.get(R.string.vm_disk_checking));
+            case REPAIRED -> b.append('\n').append(Texts.get(R.string.vm_disk_repaired));
+            case BROKEN -> b.append('\n').append(Texts.get(R.string.vm_disk_broken));
+            case FINE -> { }
+        }
+        return b.toString();
     }
 
     /** 끊었는데 멈추지 않는다: 더 기다려도 끝난다는 약속이 없다 */
