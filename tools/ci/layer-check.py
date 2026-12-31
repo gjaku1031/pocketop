@@ -34,7 +34,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from java_source import SRC, java_files, strip  # noqa: E402
+from java_source import SOURCES, SRC, java_files, strip  # noqa: E402
 
 RULES = "docs/layers.md"
 PKG = "io.github.gjaku1031.pocketop"
@@ -206,7 +206,13 @@ def rings(edges):
 
 
 def short(root, path):
-    return os.path.relpath(path, os.path.join(root, SRC, *PKG.split(".")))
+    """보고에 쓸 짧은 이름: 두 판이 쓰는 것은 우리 패키지부터, 한쪽 판의 것은 앞에 판 이름을 붙인다"""
+    rel = os.path.relpath(path, root)
+    for src in SOURCES:
+        base = src + "/" + PKG.replace(".", "/") + "/"
+        if rel.startswith(base):
+            return ("" if src == SRC else src.split("/")[-2] + ":") + rel[len(base):]
+    return rel
 
 
 def check(root, strict=False, quiet=False):

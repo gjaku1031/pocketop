@@ -4,7 +4,7 @@
 사용자에게 보이는 글은 android/app/src/main/res/values/strings.xml(영어)과 values-ko/strings.xml(한국어)에 두고
 Java 에서는 Texts.get(R.string.이름) 으로 꺼낸다. 화면을 Canvas·Java 로 그려서 lint 의 HardcodedText 는 이것을 못 잡는다.
 
-보는 파일: android/app/src/main/java 의 .java. 한글(자모 포함)이 든 문자열·글자 리터럴과 텍스트 블록(\"\"\")이 위반이다.
+보는 파일: 앱의 .java (두 판이 쓰는 것과 한쪽 판의 것, java_source.py). 한글(자모 포함)이 든 문자열·글자 리터럴과 텍스트 블록(\"\"\")이 위반이다.
 지나가는 것: 주석, 로그. 로그 = Log.x(...) 안과 같은 파일의 로그 도우미(첫 문장이 Log.x( 인 String 줄을 받는 void 메서드) 호출 안.
   error-text-check.py 와 같은 규칙이다 (그 파일의 함수를 쓴다).
   예외의 글 = new 이름Exception·Error·Failure(...) 안. 예외 원문은 로그에만 나간다 (error-text-check.py 가 지킨다).
@@ -136,15 +136,11 @@ def scan(src):
 def collect(root):
     """{(경로, 리터럴): [줄 번호…]} 과 파일 수"""
     found, files = {}, 0
-    base = os.path.join(root, SRC)
-    for dp, _, fn in os.walk(base):
-        for f in sorted(fn):
-            if f.endswith(".java"):
-                files += 1
-                path = os.path.join(dp, f)
-                with open(path, encoding="utf-8") as h:
-                    for n, t in scan(h.read()):
-                        found.setdefault((os.path.relpath(path, base), t), []).append(n)
+    for path in etc.java_files(root):
+        files += 1
+        with open(path, encoding="utf-8") as h:
+            for n, t in scan(h.read()):
+                found.setdefault((os.path.relpath(path, root), t), []).append(n)
     return found, files
 
 
@@ -156,7 +152,7 @@ def check(root):
     if found:
         print("한글 리터럴 검사 (#10): 코드에 박은 한글 글:")
         for f, n, t in sorted((f, n, t) for (f, t), ns in found.items() for n in ns):
-            print('  %s/%s:%d: "%s"' % (SRC, f, n, t))
+            print('  %s:%d: "%s"' % (f, n, t))
         print("사용자에게 보이는 글은 res/values/strings.xml(영어)과 res/values-ko/strings.xml(한국어)에 두고 Texts.get(R.string.이름) 으로 꺼낸다.")
         return 1
     print("한글 리터럴 검사 통과 (%d개 파일)" % files)

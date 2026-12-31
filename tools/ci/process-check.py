@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from java_source import SRC, java_files, strip  # noqa: E402
+from java_source import SOURCES, SRC, java_files, strip  # noqa: E402
 
 MANIFEST = "android/app/src/main/AndroidManifest.xml"
 PKG = "io.github.gjaku1031.pocketop"
@@ -30,7 +30,7 @@ PKG = "io.github.gjaku1031.pocketop"
 COMPONENT = re.compile(r"<(?:service|activity|receiver|provider)\b[^>]*>", re.S)
 NAME = re.compile(r'android:name="([^"]+)"')
 PROCESS = re.compile(r'android:process="([^"]+)"')
-ACCESSOR = re.compile(r"\bclass\s+(\w+)|\bstatic\s+(?:synchronized\s+)?[\w.<>]+\s+(get|of)\s*\(\s*(?:android\.content\.)?Context\b")
+ACCESSOR = re.compile(r"\b(?:class|interface)\s+(\w+)|\bstatic\s+(?:synchronized\s+)?[\w.<>]+\s+(get|of)\s*\(\s*(?:android\.content\.)?Context\b")
 
 
 def accessors(root):
@@ -41,7 +41,7 @@ def accessors(root):
         cls = None
         for m in ACCESSOR.finditer(text):
             if m.group(1):
-                cls = cls or m.group(1)   # 파일의 첫 class = 바깥 클래스
+                cls = cls or m.group(1)   # 파일의 첫 class·interface = 바깥 것
             elif cls:
                 found.add(cls + "." + m.group(2))
     return found
@@ -57,7 +57,8 @@ def other_process_files(root):
         cls = name.group(1)
         if cls.startswith("."):
             cls = PKG + cls
-        out.append((proc.group(1), os.path.join(SRC, cls.replace(".", "/") + ".java")))
+        out.append((proc.group(1), next((f for f in (os.path.join(s, cls.replace(".", "/") + ".java") for s in SOURCES) if os.path.exists(os.path.join(root, f))),
+                                        os.path.join(SRC, cls.replace(".", "/") + ".java"))))
     return out
 
 
@@ -101,6 +102,7 @@ def selftest():
         open(os.path.join(d, "Pace.java"), "w").write(
             "package io.github.gjaku1031.pocketop;\npublic class Pace {\n    public static synchronized Pace of(Context c) { return null; }\n"
             "    static class Inner { static Inner get(android.content.Context c) { return null; } }\n}\n")
+        open(os.path.join(d, "Setup.java"), "w").write("public interface Setup {\n    static Setup get(Context c) { return null; }\n}\n")
         open(os.path.join(d, "Main.java"), "w").write("class Main { void a() { Pace.of(this); } }\n")
         far = os.path.join(d, "gui/Far.java")
         ok = ("class Far {\n    // Pace.of(this) 는 주석이라 보지 않는다\n    String s = \"Pace.of(x)\";\n"
@@ -112,6 +114,9 @@ def selftest():
         open(far, "w").write(ok.replace("void a() {", "void a() { io.github.gjaku1031.pocketop.Pace.of(this);\n        PocketopApp app = null;"))
         if quiet(check, t) != 1:
             sys.exit("selftest: 다른 프로세스의 Pace.of·PocketopApp 가 통과함")
+        open(far, "w").write(ok.replace("void a() {", "void a() { Setup.get(this);"))
+        if quiet(check, t) != 1:
+            sys.exit("selftest: 다른 프로세스의 인터페이스 접근자가 통과함")
     print("process-check.py selftest 통과")
 
 
