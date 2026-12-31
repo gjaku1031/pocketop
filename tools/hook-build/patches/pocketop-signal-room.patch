@@ -2,7 +2,7 @@ Pocketop: 상류의 게스트 훅에 없는 고침. 시그널 처리기에서 �
 목록: docs/UPSTREAM.md U-29 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 코드와 까닭은 tools/hook-build/pocketop/signal-room.c 에 있고 build-hook.sh 가 hook/pocketop/signal-room.c 로 넣는다. 이 패치는 넣는 줄을 달고:
 - ddnatv-hook.c: 프로그램을 띄우는 다섯 파일에서만 malloc 을 자리로 바꾼다 (signal-room-on.c, signal-room-off.c).
-- exec.c: execve·posix_spawn·fork 의 예행연습이 부름마다의 자리를 연다. execl 류의 인자는 glibc 처럼 스택에 둔다.
+- exec.c: execve·posix_spawn·fork 의 예행연습이 부름마다의 자리를 연다. 예행연습 동안은 시그널을 미룬다. execl 류의 인자는 glibc 처럼 스택에 둔다.
 - paths.c, hardlinks.c: 묶은 폴더를 처음 지날 때 읽는 마운트 표와, 하드 링크의 표를 정리할 때의 사본을 커널에서 바로 받는다.
 - net.c: DNS 로 돌린 소켓의 표를 쥐는 동안 시그널을 막는다.
 pocketop/signal-locks.c 의 함수를 쓰므로 pocketop-signal-locks.patch 다음에 얹는다 (이름의 차례가 그렇다). 시험은 test/exec-signal-test.sh.
@@ -52,17 +52,23 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
  }
  
  // ---- fork() ---------------------------------------------------------------------------------
-@@ -620,7 +623,9 @@ static void rehearse_exec(void) {
+@@ -618,10 +621,15 @@ static void rehearse_exec(void) {
+     if (!probe.is_elf || !probe.is_dynamic) return;
+     extern char **environ;
      char *rehearsal_argv[] = { (char *)"true", NULL };
++    // Pocketop: 도중에 온 시그널의 처리기가 execve 를 부르면 그것까지 연습으로 여겨 띄우지 않고 0 을 돌려주었다. 끝날 때까지 미룬다 (U-29)
++    psl_block();
      g_exec_rehearsal_thread = pthread_self();
      __atomic_store_n(&g_exec_rehearsal, 1, __ATOMIC_RELEASE);
 +    struct psl_room room, *outer = psl_room_open(&room); // Pocketop
      ddnatv_execve(rehearsal_target, rehearsal_argv, environ, 0);
 +    psl_room_close(outer);
      __atomic_store_n(&g_exec_rehearsal, 0, __ATOMIC_RELEASE);
++    psl_unblock(); // Pocketop
  }
  
-@@ -719,11 +724,7 @@ int execl(const char *path, const char *arg0, ...) {
+ static void prepare_exec_in_parent(int level) {
+@@ -719,11 +727,7 @@ int execl(const char *path, const char *arg0, ...) {
      }
      va_end(args);
  
@@ -75,7 +81,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
      if (count > 0) {
          argv[0] = (char *)arg0;
          va_start(args, arg0);
-@@ -733,9 +734,7 @@ int execl(const char *path, const char *arg0, ...) {
+@@ -733,9 +737,7 @@ int execl(const char *path, const char *arg0, ...) {
          va_end(args);
      }
      argv[count] = NULL;
@@ -86,7 +92,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
  }
  
  int execlp(const char *file, const char *arg0, ...) {
-@@ -749,11 +748,7 @@ int execlp(const char *file, const char *arg0, ...) {
+@@ -749,11 +751,7 @@ int execlp(const char *file, const char *arg0, ...) {
      }
      va_end(args);
  
@@ -99,7 +105,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
      if (count > 0) {
          argv[0] = (char *)arg0;
          va_start(args, arg0);
-@@ -763,9 +758,7 @@ int execlp(const char *file, const char *arg0, ...) {
+@@ -763,9 +761,7 @@ int execlp(const char *file, const char *arg0, ...) {
          va_end(args);
      }
      argv[count] = NULL;
@@ -110,7 +116,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
  }
  
  int execle(const char *path, const char *arg0, ...) {
-@@ -780,11 +773,7 @@ int execle(const char *path, const char *arg0, ...) {
+@@ -780,11 +776,7 @@ int execle(const char *path, const char *arg0, ...) {
      char *const *envp = va_arg(args, char *const *);
      va_end(args);
  
@@ -123,7 +129,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
      if (count > 0) {
          argv[0] = (char *)arg0;
          va_start(args, arg0);
-@@ -794,9 +783,7 @@ int execle(const char *path, const char *arg0, ...) {
+@@ -794,9 +786,7 @@ int execle(const char *path, const char *arg0, ...) {
          va_end(args);
      }
      argv[count] = NULL;
@@ -134,7 +140,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
  }
  
  static int exec_or_script(const char *path, char *const argv[], char *const envp[]) {
-@@ -804,20 +791,13 @@ static int exec_or_script(const char *path, char *const argv[], char *const envp
+@@ -804,20 +794,13 @@ static int exec_or_script(const char *path, char *const argv[], char *const envp
      if (errno != ENOEXEC) return -1;
      int argc = 0;
      while (argv && argv[argc]) argc++;
@@ -156,7 +162,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
      return -1;
  }
  
-@@ -1510,7 +1490,9 @@ int posix_spawn(pid_t *pid, const char *path,
+@@ -1510,7 +1493,9 @@ int posix_spawn(pid_t *pid, const char *path,
          if (ret != -1) return ret;
      }
      pid_t child = 0;
@@ -166,7 +172,7 @@ diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
      if (ret == 0) {
          ddh_child_created(child, 0);
          if (pid) *pid = child;
-@@ -1564,6 +1546,8 @@ int posix_spawnp(pid_t *pid, const char *file,
+@@ -1564,6 +1549,8 @@ int posix_spawnp(pid_t *pid, const char *file,
      return ENOENT;
  }
  

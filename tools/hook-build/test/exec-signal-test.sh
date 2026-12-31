@@ -33,6 +33,7 @@ safe "posix_spawn" spawn
 safe "하드 링크의 표를 정리하는 link" compact
 safe "DNS 로 돌린 소켓의 getpeername" dns-peer
 safe "DNS 의 자물쇠를 쥔 순간의 fork" dns-fork
+safe "exec 를 미리 해 보는 fork 도중에 프로그램 띄우기" rehearse
 vars=(DDNATV_BINDS="$binds"); safe "묶은 폴더를 처음 지나는 stat" bound
 vars=(); wrap=(); outer=()
 
