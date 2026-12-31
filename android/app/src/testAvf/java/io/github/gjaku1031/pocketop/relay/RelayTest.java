@@ -222,6 +222,30 @@ class RelayTest {
         assertEquals(-1, d.input().read());
     }
 
+    /** 부름이 한도까지 차면 빈 연결을 걸지 않고, 하나가 끝나면 다시 건다 */
+    @Test void callsHaveALimit() throws Exception {
+        java.util.concurrent.Semaphore finish = new java.util.concurrent.Semaphore(0);
+        BentDialer bent = new BentDialer(guest);
+        RelayCalls calls = new RelayCalls(bent, Map.of("command", (link, uid) -> finish.acquireUninterruptibly()), 2, 3, false);
+        calls.start();
+        for (int i = 0; i < 3; i++) {
+            RelayLink call = guest.next();
+            FakeGuest.line(call);
+            FakeGuest.say(call, "name", "command", "uid", 1000, "pid", i);
+        }
+        Thread.sleep(300);
+        assertEquals(3, bent.open.get());
+        finish.release();
+        FakeGuest.line(guest.next());   // 하나가 끝난 만큼만
+        Thread.sleep(300);
+        assertEquals(3, bent.open.get());
+        finish.release(2);
+        FakeGuest.line(guest.next());   // 빈 것은 둘까지
+        Thread.sleep(300);
+        assertEquals(2, bent.open.get());
+        calls.stop();
+    }
+
     /** 가상 머신을 껐다 켜는 때처럼, 거는 데 오래 걸리는 사이에 멈췄다 다시 시작한다 */
     @Test void restartedCallsKeepTheirNumber() throws Exception {
         for (int slow : new int[] {300, 0}) {

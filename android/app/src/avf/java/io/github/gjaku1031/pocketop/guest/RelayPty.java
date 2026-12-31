@@ -296,9 +296,10 @@ final class RelayPty extends PtyProcess {
             int n = -1;
             try {
                 if (p != null) n = p.getInputStream().read(b, off, len);
-            } finally {
-                if (n < 0) end();
+            } catch (IOException e) {
+                Log.i(TAG, "터미널의 연결이 끊김: " + e.getMessage());   // 가상 머신이 꺼졌거나 창을 닫았다. 터미널로는 끝난 것이다
             }
+            if (n < 0) end();
             return n;
         }
     }

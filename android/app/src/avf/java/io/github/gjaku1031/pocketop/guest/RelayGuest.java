@@ -97,7 +97,7 @@ class RelayGuest extends NoGuest {
     }
 
     /** 지금 판이 주는 환경과 같다. HOME, PATH, 세션의 폴더와 버스는 게스트의 relay 가 채운다 */
-    static RelayCommand command(GuestCommand c) {
+    private static RelayCommand command(GuestCommand c) {
         Map<String, String> env = new LinkedHashMap<>();
         env.put("LANG", GuestLanguage.FIXED);
         env.put(GuestLanguage.VARIABLE, GuestLanguage.code());
@@ -105,14 +105,18 @@ class RelayGuest extends NoGuest {
         env.put("COLORTERM", "truecolor");
         env.put("BROWSER", BIN + "pocketop-open");
         env.putAll(c.env);
+        RelayCommand r = new RelayCommand(argv(c));
+        env.forEach((k, v) -> { if (v != null) r.env(k, v); });
+        return r;
+    }
+
+    static List<String> argv(GuestCommand c) {
         List<String> argv = new ArrayList<>();
         // relay 는 첫 낱말로 프로그램을 찾는다. 다른 이름으로 보여야 하면 셸이 바꿔 준다
         if (!c.program.endsWith("/" + c.name)) argv.addAll(List.of("/usr/bin/bash", "-c", "exec -a \"$0\" \"$@\"", c.name));
         argv.add(c.program);
         argv.addAll(List.of(c.args));
-        RelayCommand r = new RelayCommand(argv);
-        env.forEach((k, v) -> { if (v != null) r.env(k, v); });
-        return r;
+        return argv;
     }
 
     @Override public String script(String name) { return BIN + name; }
