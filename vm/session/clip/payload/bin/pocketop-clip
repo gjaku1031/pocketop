@@ -1,0 +1,357 @@
+#!/usr/bin/python3
+"""폰과 데스크탑의 클립보드를 잇는다. KWin 에는 data-control 로 붙고, 앱은 $XDG_RUNTIME_DIR/pocketop-clip.sock 에 붙는다.
+
+앱과 주고받는 꼴은 docs/avf/PROTOCOL.md "세션의 데몬". 글과 그림만 나른다. 무엇을 복사했는지는 로그에 남기지 않는다 (종류와 길이만).
+
+- 앱이 넣은 것에는 표지 MIME(MARK)을 붙여, 그 선택이 돌아와도 다시 보내지 않는다.
+- 비밀번호로 표시된 것은 읽지도 않는다. 앱에는 "넘기지 않는 것이 들어섰다" 고만 알린다.
+- Klipper 가 스스로 내놓는 것은 사람이 복사한 것이 아니다: 데스크탑이 뜰 때 되살리는 옛 글(F-172)과, 복사한 프로그램이 끝나 빈 자리를 메우는 글.
+  앱에 보내지 않고, 두 쪽이 함께 들던 것이 있으면 그것을 도로 넣는다.
+- 데몬이 다시 뜨면 앱이 인사의 run 을 보고 폰의 것을 다시 넣는다: 넣어 둔 선택은 데몬과 함께 사라진다.
+"""
+import hashlib
+import os
+import select
+import socket
+import sqlite3
+import struct
+import sys
+import threading
+import time
+import urllib.parse
+
+MARK = "application/x-pocketop-clip"
+SECRET = "x-kde-passwordManagerHint"       # KeePassXC 와 Chrome 의 비밀번호 복사
+REFILL = "application/x-kde-onlyReplaceEmpty"
+TEXT = "text/plain"
+# 데스크탑에서 고르는 차례. 글과 그림을 함께 내는 것(표의 칸)은 글로 본다. 앱이 넣은 글도 앞의 다섯 이름으로 낸다
+TEXTS = ("text/plain;charset=utf-8", "UTF8_STRING", TEXT, "TEXT", "STRING")
+IMAGES = ("image/png", "image/jpeg")
+LIMITS = {TEXT: 1 << 20, **dict.fromkeys(IMAGES, 32 << 20)}
+STALL = 5.0          # 복사한 프로그램이 이만큼 한 바이트도 주지 않으면 그만둔다 (초). 큰 그림은 이때 비로소 PNG 로 만든다
+APP_STALL = 10.0     # 앱이 이만큼 받지 않으면 끊는다 (초). 다시 붙으면 그때 보낸다
+KLIPPER_WAIT = 120   # 데스크탑이 뜬 뒤 Klipper 가 옛 글을 되살리기를 기다리는 시간 (초)
+KLIPPER_AGAIN = 2    # 되살릴 때는 몇 ms 사이에 같은 글을 여러 번 내놓기도 한다 (초)
+
+
+def log(msg):
+    print("pocketop-clip: " + msg, file=sys.stderr, flush=True)
+
+
+def wl_string(value):
+    data = value.encode() + b"\0"
+    return struct.pack("<I", len(data)) + data + b"\0" * (-len(data) % 4)
+
+
+class Desktop:
+    """KWin 의 클립보드. 바뀌면 changed(고를 수 있는 MIME 목록, 비었으면 None) 를 부른다"""
+
+    def __init__(self, path, changed):
+        self.changed = changed
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.connect(path)
+        self.buffer, self.fds = b"", []
+        self.last_id = 1
+        self.globals = {}
+        self.offers = {}      # KWin 이 만든 offer → MIME 목록
+        self.selection = 0
+        self.sources = {}     # 우리가 낸 source → 낸 바이트. 물러난 것은 None 으로 남긴다: 뒤늦은 send 의 fd 도 받아 닫아야 한다
+        registry = self.new()
+        self.send(1, 1, struct.pack("<I", registry))
+        self.on = {1: self.display, registry: self.registry}
+        self.roundtrip()
+        self.seat, self.manager, self.device = (self.new() for _ in range(3))
+        for name, obj in (("wl_seat", self.seat), ("ext_data_control_manager_v1", self.manager)):
+            if name not in self.globals:
+                raise OSError("KWin has no " + name)
+            self.send(registry, 0, struct.pack("<I", self.globals[name]) + wl_string(name) + struct.pack("<II", 1, obj))
+        self.on[self.device] = self.device_event
+        self.send(self.manager, 1, struct.pack("<II", self.device, self.seat))
+        self.roundtrip()
+
+    def new(self):
+        self.last_id += 1
+        return self.last_id
+
+    def send(self, obj, opcode, payload=b"", fd=None):
+        msg = struct.pack("<II", obj, (8 + len(payload)) << 16 | opcode) + payload
+        if fd is None:
+            self.sock.sendall(msg)
+        else:
+            socket.send_fds(self.sock, [msg], [fd])
+
+    def roundtrip(self):
+        """지금까지 보낸 것에 KWin 이 답할 때까지. 그동안 온 선택은 "처음부터 있던 것" 이라 알리지 않는다"""
+        done, changed, self.changed = [], self.changed, lambda mimes: None
+        callback = self.new()
+        self.on[callback] = lambda opcode, payload: done.append(1)
+        self.send(1, 0, struct.pack("<I", callback))
+        while not done:
+            self.pump()
+        self.changed = changed
+
+    def pump(self):
+        data, fds, _, _ = socket.recv_fds(self.sock, 65536, 28)
+        if not data:
+            raise EOFError("KWin closed the connection")
+        self.buffer += data
+        self.fds += fds
+        while len(self.buffer) >= 8:
+            obj, word = struct.unpack_from("<II", self.buffer)
+            size = word >> 16
+            if len(self.buffer) < size:
+                break
+            payload, self.buffer = self.buffer[8:size], self.buffer[size:]
+            if obj in self.offers:
+                self.offers[obj].append(payload[4:3 + struct.unpack_from("<I", payload)[0]].decode(errors="replace"))
+            elif obj in self.sources:
+                self.source_event(obj, word & 0xffff, payload)
+            elif obj in self.on:
+                self.on[obj](word & 0xffff, payload)
+
+    def display(self, opcode, payload):
+        (number,) = struct.unpack_from("<I", payload)
+        if opcode == 0:
+            raise OSError("protocol error on %d: %s" % (number, payload[12:].rstrip(b"\0").decode(errors="replace")))
+        self.on.pop(number, None)          # delete_id
+        self.sources.pop(number, None)
+
+    def registry(self, opcode, payload):
+        if opcode == 0:
+            name, length = struct.unpack_from("<II", payload)
+            self.globals.setdefault(payload[8:7 + length].decode(), name)
+
+    def device_event(self, opcode, payload):
+        if opcode == 2:
+            raise EOFError("the seat is gone")
+        (offer,) = struct.unpack_from("<I", payload)
+        if opcode == 0:                    # data_offer: 뒤따르는 이벤트가 MIME 을 하나씩 알린다
+            self.offers[offer] = []
+        elif opcode == 1:                  # selection
+            if self.selection and self.selection != offer:
+                self.drop(self.selection)
+            self.selection = offer
+            self.changed(self.offers[offer] if offer else None)
+        elif opcode == 3 and offer:        # 가운데 단추의 선택은 잇지 않는다
+            self.drop(offer)
+
+    def drop(self, offer):
+        if self.offers.pop(offer, None) is not None:
+            self.send(offer, 1)
+
+    def read(self, mime, limit):
+        """지금 선택의 바이트. 한도를 넘거나 주지 않으면 None"""
+        r, w = os.pipe()
+        try:
+            self.send(self.selection, 0, wl_string(mime), w)
+        finally:
+            os.close(w)
+        out = bytearray()
+        with open(r, "rb", buffering=0) as f:
+            while select.select([f], [], [], STALL)[0]:
+                part = f.read(1 << 16)
+                if not part:
+                    return bytes(out) if len(out) <= limit else None
+                if len(out) <= limit:      # 넘은 뒤에도 끝까지 읽어 버린다: 복사한 프로그램이 끊긴 파이프를 만나지 않게
+                    out += part
+        return None
+
+    def put(self, kind, data):
+        source = self.new()
+        self.send(self.manager, 0, struct.pack("<I", source))
+        for mime in (TEXTS if kind == TEXT else (kind,)) + (MARK,):
+            self.send(source, 0, wl_string(mime))
+        self.sources[source] = data
+        self.send(self.device, 0, struct.pack("<I", source))
+
+    def source_event(self, source, opcode, payload):
+        data = self.sources[source]
+        if opcode == 1:
+            # cancelled. KWin 은 같은 source 에 두 번 보내는데, destroy 를 두 번 보내면 연결을 끊는다 (F-170)
+            if data is not None:
+                self.sources[source] = None
+                self.send(source, 1)
+            return
+        fd = self.fds.pop(0)
+        if payload[4:].startswith(MARK.encode()):
+            data = b""
+
+        def write():
+            try:
+                with open(fd, "wb") as f:
+                    f.write(data or b"")
+            except OSError:
+                pass    # 받는 쪽이 먼저 닫았다
+
+        threading.Thread(target=write, daemon=True).start()
+
+
+class App:
+    """붙은 앱 하나. 새로 붙으면 앞의 것은 놓는다: 앱의 프로세스가 새로 떴다"""
+
+    def __init__(self, path):
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(path)
+        os.chmod(path, 0o600)
+        self.server.listen(2)
+        self.run = os.urandom(8).hex()
+        self.conn, self.buffer = None, bytearray()
+
+    def accept(self):
+        conn, _ = self.server.accept()
+        self.drop()
+        conn.settimeout(APP_STALL)
+        self.conn = conn
+        self.write("run " + self.run)
+
+    def drop(self):
+        if self.conn:
+            self.conn.close()
+        self.conn, self.buffer = None, bytearray()
+
+    def write(self, head, data=b""):
+        """앱에 다 넘겼으면 참"""
+        if not self.conn:
+            return False
+        try:
+            self.conn.sendall(head.encode() + b"\n")
+            self.conn.sendall(data)
+            return True
+        except OSError as e:
+            log("app: %s" % e)
+            self.drop()
+            return False
+
+    def read(self):
+        """다 온 것들: (종류, 바이트)"""
+        try:
+            part = self.conn.recv(1 << 16)
+        except OSError:
+            part = b""
+        if not part:
+            self.drop()
+            return
+        self.buffer += part
+        while (end := self.buffer.find(b"\n")) >= 0:
+            kind, _, size = self.buffer[:end].decode(errors="replace").partition(" ")
+            size = int(size) if size.isascii() and size.isdigit() and len(size) < 10 else -1
+            if not 0 <= size <= max(LIMITS.values()):
+                log("app sent something unreadable")
+                self.drop()
+                return
+            if len(self.buffer) < end + 1 + size:
+                return
+            data = bytes(self.buffer[end + 1:end + 1 + size])
+            del self.buffer[:end + 1 + size]
+            yield kind, data
+
+
+def klipper_top():
+    """Klipper 의 기록에서 맨 위 글의 해시. Klipper 는 뜰 때 이 글을 사람이 복사한 것과 똑같은 꼴로 다시 내놓는다 (F-172)"""
+    path = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "klipper/history3.sqlite")
+    try:
+        db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, timeout=1)
+        try:
+            row = db.execute("SELECT text FROM main ORDER BY coalesce(last_used_time, added_time) DESC LIMIT 1").fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return None    # 아직 기록이 없거나 꼴이 바뀌었다
+    return hashlib.sha256(row[0].encode()).digest() if row and row[0] else None
+
+
+class Clip:
+    """무엇을 옮길지 정한다"""
+
+    def __init__(self, app, old):
+        self.app, self.old, self.until = app, old, time.monotonic() + KLIPPER_WAIT
+        self.desktop = None
+        self.shared = None    # 두 쪽이 지금 함께 든 (종류, 바이트)
+        self.back = None      # Klipper 가 끼어들면 도로 넣을 것. 데스크탑이 비어도 잊지 않는다
+        self.unsent = None    # 앱이 없는 동안 복사한 것
+
+    def from_app(self, kind, data):
+        if kind not in LIMITS or not data or len(data) > LIMITS[kind]:
+            log("app → desktop: skipped %s, %d bytes" % (kind if kind in LIMITS else "unknown type", len(data)))
+            return
+        if (kind, data) == self.shared:
+            return
+        log("app → desktop: %s, %d bytes" % (kind, len(data)))
+        self.keep((kind, data))
+        self.desktop.put(kind, data)
+
+    def from_desktop(self, mimes):
+        if mimes is None:
+            self.shared = None
+            return
+        if MARK in mimes:
+            return
+        item = None
+        if SECRET not in mimes:
+            mime = next((m for m in TEXTS + IMAGES if m in mimes), None)
+            kind = TEXT if mime in TEXTS else mime
+            data = self.desktop.read(mime, LIMITS[kind]) if mime else None
+            if data:
+                item = kind, data
+        if item and item == self.shared:
+            return
+        if REFILL in mimes or item and self.klipper(item):
+            if self.back and self.back != item:
+                log("Klipper put back an old text: the shared one again")
+                self.desktop.put(*self.back)
+            self.shared = self.back
+            return
+        self.keep(item)
+        self.tell(item)
+
+    def klipper(self, item):
+        now = time.monotonic()
+        if not self.old or now > self.until or item[0] != TEXT or hashlib.sha256(item[1]).digest() != self.old:
+            return False
+        self.until = min(self.until, now + KLIPPER_AGAIN)
+        return True
+
+    def keep(self, item):
+        self.shared = self.back = item
+        self.unsent = None
+
+    def tell(self, item):
+        """앱에 보낸다. 넘기지 않는 것(비밀, 너무 큰 것, 파일)이면 그런 것이 들어섰다고만 알린다"""
+        kind, data = item or ("none", b"")
+        done = self.app.write("%s %d" % (kind, len(data)), data)
+        log("desktop → app: %s, %d bytes%s" % (kind, len(data), "" if done else " (no app yet)"))
+        self.unsent = None if done else item
+
+    def app_came(self):
+        if self.unsent:
+            self.tell(self.unsent)
+
+
+def main():
+    runtime = os.environ["XDG_RUNTIME_DIR"]
+    app = App(os.path.join(runtime, "pocketop-clip.sock"))
+    clip = Clip(app, klipper_top())
+    try:
+        clip.desktop = desktop = Desktop(os.path.join(runtime, os.environ.get("WAYLAND_DISPLAY") or "wayland-0"), clip.from_desktop)
+        log("ready")
+        while True:
+            ready = select.select([desktop.sock, app.server] + ([app.conn] if app.conn else []), [], [])[0]
+            if app.conn in ready:
+                for kind, data in app.read():
+                    clip.from_app(kind, data)
+            if app.server in ready:
+                app.accept()
+                clip.app_came()
+            if desktop.sock in ready:
+                desktop.pump()
+    except (OSError, EOFError) as e:
+        log("KWin: %s" % e)
+        return 1    # systemd 가 다시 띄운다. KWin 이 끝난 것이면 세션과 함께 내려간다
+
+
+if __name__ == "__main__":
+    sys.exit(main())

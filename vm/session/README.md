@@ -1,0 +1,27 @@
+# vm/session: 데스크탑의 세션에서 도는 것
+
+기능마다 폴더 하나다. `vm/system/build.sh` 가 여기 있는 폴더를 모두 initrd 에 담는다. 새 폴더를 만들면 그 스크립트를 고치지 않아도 들어간다.
+
+| 폴더 | 무엇 | 앱 쪽 |
+|---|---|---|
+| `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip`, `clip/ClipImages` |
+| `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다 | `gui/DesktopText` |
+
+앱과 주고받는 바이트는 [PROTOCOL.md](../../docs/avf/PROTOCOL.md) 의 "세션의 데몬".
+
+## 폴더 안의 자리
+
+| 자리 | 게스트에서 | |
+|---|---|---|
+| `payload/` | `/run/pocketop/` | 앱을 갱신하면 늘 새것이다. 프로그램은 `payload/bin/` |
+| `user-units/` | `/run/systemd/user/` | `ubuntu` 의 유닛. 데스크탑과 함께 뜨는 것은 `plasma-workspace.target.d/` 의 `Wants=` 로 |
+| `disk/` | `/` | 우분투의 디스크에 적는다. 사람이 고친 것은 그대로 둔다. 여기서 지워도 디스크에는 남으므로 사람이 바꿀 수 있어야 하는 설정만 둔다 |
+
+## 시험
+
+```sh
+python3 vm/session/clip/test.py          # 가짜 KWin 과 가짜 앱. 20초, CI 도 돈다
+python3 tools/ci/pocketop-ime-test.py    # 입력기
+```
+
+진짜 KWin 과 Plasma 에서 보는 것은 `test/run.py` 의 `session(vm)` 이다. 데스크탑이 떠 있는 QEMU 의 가상 머신에서 앱 노릇을 한다: Kate 와 Konsole 에 한글과 키를 번갈아 치고, 앱 메뉴의 검색칸, 자판 배열, 글·그림·비밀번호의 클립보드, 데스크탑을 껐다 켤 때를 본다.

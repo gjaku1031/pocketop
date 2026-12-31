@@ -8,6 +8,7 @@
 | `module/` | GPU 와 화면의 모듈 `pocketop_gpu.ko`, 카메라의 `v4l2loopback.ko` | GPL-2.0-only (v4l2loopback 은 GPL-2.0-or-later) |
 | [`venus/`](venus/README.md) | 게스트의 Vulkan 을 앱에서 실행하기: 앱 쪽 렌더러, 게스트의 Mesa, QEMU 시험 | MIT |
 | [`relay/`](relay/README.md) | 우분투와 앱을 잇는 데몬 | GPL-3.0 |
+| [`session/`](session/README.md) | 데스크탑의 세션에서 도는 것: 클립보드, 한글 | GPL-3.0 |
 
 `kernel/` 과 `module/` 에는 GPL-3.0 코드를 넣지 않는다. 커널은 GPL-2.0-only 라 둘을 한 파일로 묶을 수 없다. 모듈과 앱이 같이 쓰는 머리 파일 `venus/include/pocketop_venus_proto.h` 는 그래서 `GPL-2.0-only OR MIT` 다.
 

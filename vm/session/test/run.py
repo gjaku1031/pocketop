@@ -1,0 +1,397 @@
+"""세션의 데몬을 진짜 KWin 과 Plasma 에서 시험한다. 앱 노릇을 하며 키는 7002 로, 글자와 클립보드는 7003 의 소켓으로 넣고 프로그램이 받은 것을 본다.
+vm/session/test.sh 가 부른다. 데스크탑이 떠 있는 가상 머신(Machine)만 있으면 되므로 session(vm) 은 다른 시험에서도 부를 수 있다."""
+import html
+import json
+import os
+import queue
+import struct
+import sys
+import threading
+import time
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.environ.get("SYSTEM_TEST") or os.path.join(HERE, "../../system/test"))
+from machine import OPEN, Link  # noqa: E402
+
+RUNTIME = "/run/user/1000"
+KEYS = dict(zip("1234567890", range(2, 12))) | {c: 16 + i for i, c in enumerate("qwertyuiop")} | {c: 30 + i for i, c in enumerate("asdfghjkl")} \
+    | {c: 44 + i for i, c in enumerate("zxcvbnm")} | {"ctrl": 29, "alt": 56, "shift": 42, "enter": 28, "space": 57, "esc": 1, "f1": 59, "end": 107, "tab": 15}
+SLOW = float(os.environ.get("SLOW", "1"))
+# 키 뒤에 다음 글자가 오기까지. 빠른 손이 이쯤이다. 틈이 없으면 Qt 가 입력기의 글자를 아직 처리하지 않은 키보다 먼저 넣는다
+PAUSE = float(os.environ.get("PAUSE_MS", "50")) / 1000 * SLOW
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'ok  ' if ok else 'FAIL'} {name}{'' if ok and not detail else ': ' + str(detail)}", flush=True)
+    return ok
+
+
+def info(name, detail):
+    print(f"     {name}: {detail}", flush=True)
+
+
+def until(what, seconds):
+    """what 이 참인 값을 낼 때까지. 한도를 넘으면 마지막 값"""
+    end = time.time() + seconds * SLOW
+    while not (got := what()) and time.time() < end:
+        time.sleep(0.5)
+    return got
+
+
+class Keyboard:
+    """gui/GuestInput 노릇"""
+
+    def __init__(self, vm):
+        self.link = Link(vm.cid, 7002)
+        self.link.exactly(12)
+
+    def send(self, name, down):
+        self.link.s.sendall(struct.pack("<BBHii", 1, 0, KEYS[name], down, 0) + bytes(12))
+
+    def press(self, *names):
+        for n in names:
+            self.send(n, 1)
+        for n in reversed(names):
+            self.send(n, 0)
+        time.sleep(PAUSE)
+
+    def click(self, x, y):
+        """화면의 비율 0..1 로"""
+        for op, code, a, b in ((2, 0, int(x * 65535), int(y * 65535)), (3, 0x110, 1, 0), (3, 0x110, 0, 0)):
+            self.link.s.sendall(struct.pack("<BBHii", op, 0, code, a, b) + bytes(12))
+            time.sleep(0.2)
+
+
+def socket_of(vm, name):
+    link = Link(vm.cid, OPEN, 600)
+    link.say(open="socket", path=f"{RUNTIME}/{name}")
+    answer = link.line()
+    if not answer["ok"]:
+        link.close()
+        raise OSError(answer)
+    return link
+
+
+def attach(vm, name, seconds=120):
+    """데몬이 소켓을 열 때까지 다시 건다"""
+    end = time.time() + seconds * SLOW
+    while True:
+        try:
+            return socket_of(vm, name)
+        except OSError:
+            if time.time() > end:
+                raise
+            time.sleep(1)
+
+
+class Ime:
+    """gui/DesktopText 노릇. marks 는 메인이 읽는 표시"""
+
+    def __init__(self, vm):
+        self.link, self.marks, self.answers = attach(vm, "pocketop-ime.sock"), {"a": "", "m": ""}, queue.Queue()
+        self.link.s.sendall(b"W\n")
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def listen(self):
+        try:
+            while True:
+                while b"\n" not in self.link.buf:
+                    self.link.more()
+                line, self.link.buf = self.link.buf.split(b"\n", 1)
+                if line == b"k":
+                    self.answers.put(time.time())
+                else:
+                    self.marks[chr(line[0])] = line[1:].decode()
+        except (OSError, EOFError):
+            self.marks = {"a": "", "m": ""}
+
+    def say(self, line):
+        self.link.s.sendall(line.encode() + b"\n")
+
+    def commit(self, text):
+        """KWin 이 처리했다는 답까지 걸린 초"""
+        began = time.time()
+        self.say("C" + text)
+        return self.answers.get(timeout=30 * SLOW) - began
+
+    def word(self, *syllables, jamo=0.03):
+        """한글 한 낱말. input/HangulInput 과 같은 차례다: 다음 글자의 첫 자모에서 앞 글자를 완성하고, 낱말이 끝나면 조합을 비운다.
+        syllables 는 글자마다 조합의 걸음 ("ㅎ 하 한"). 답이 오기까지 걸린 초들을 돌려준다"""
+        took, last = [], ""
+        for steps in syllables:
+            for i, step in enumerate(steps.split()):
+                if i == 0 and last:
+                    took.append(self.commit(last))
+                self.say("P" + step)
+                last = step
+                time.sleep(jamo * SLOW)
+        took.append(self.commit(last))
+        self.say("P")
+        return took
+
+
+class Clip:
+    """gui/DesktopClip 노릇"""
+
+    def __init__(self, vm):
+        self.link, self.got = attach(vm, "pocketop-clip.sock"), queue.Queue()
+        self.run = self.line()
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def line(self):
+        while b"\n" not in self.link.buf:
+            self.link.more()
+        line, self.link.buf = self.link.buf.split(b"\n", 1)
+        return line.decode()
+
+    def listen(self):
+        try:
+            while True:
+                kind, size = self.line().split(" ")
+                self.got.put((kind, self.link.exactly(int(size))))
+        except (OSError, EOFError):
+            pass
+
+    def put(self, kind, data):
+        self.link.s.sendall(f"{kind} {len(data)}\n".encode() + data)
+
+    def next(self, seconds=20):
+        try:
+            return self.got.get(timeout=seconds * SLOW)
+        except queue.Empty:
+            return None
+
+
+def program(vm, name, *argv):
+    """데스크탑의 프로그램을 띄운다"""
+    vm.sh(f"systemctl --user stop t-{name}; systemctl --user reset-failed t-{name}; systemd-run --user --quiet --unit=t-{name} {' '.join(argv)}", user="ubuntu")
+
+
+def file(vm, path):
+    return vm.sh(f"cat {path} 2> /dev/null", user="ubuntu")[1]
+
+
+def field(ime, before=""):
+    """앞의 것과 다른 입력란이 생길 때까지"""
+    return until(lambda: ime.marks["a"] not in ("", before) and ime.marks["a"], 180)
+
+
+# 데스크탑의 다른 프로그램 노릇: 데몬의 KWin 쪽 코드를 빌려 선택을 읽고 낸다
+DESK = '''
+import importlib.machinery, importlib.util, sys, time
+load = importlib.machinery.SourceFileLoader("clip", "/run/pocketop/bin/pocketop-clip")
+clip = importlib.util.module_from_spec(importlib.util.spec_from_loader("clip", load)); load.exec_module(clip)
+what, extra = sys.argv[1], sys.argv[2:]
+d = clip.Desktop("%s/wayland-0", lambda mimes: None)
+if what == "read":
+    data = d.read(extra[0], 1 << 26) if d.selection and extra[0] in d.offers[d.selection] else None
+    sys.stdout.buffer.write(b"none" if data is None else data[:4000].hex().encode() if extra[0].startswith("image") else data)
+else:
+    clip.MARK, clip.TEXTS = extra[0], (extra[1],) if len(extra) > 1 else ("text/plain;charset=utf-8", "text/plain")
+    d.put(what, open("/tmp/desk", "rb").read())
+    d.roundtrip()
+    while True: d.pump()
+''' % RUNTIME
+
+
+def desk_copy(vm, kind, data, *mimes):
+    vm.sh(f"python3 -c \"open('/tmp/desk','wb').write(bytes.fromhex('{data.hex()}'))\"", user="ubuntu")
+    program(vm, "copy", "python3", "/tmp/desk.py", kind, *(mimes or ("x-test/none",)))
+
+
+def desk_read(vm, mime="text/plain;charset=utf-8"):
+    return vm.sh(f"python3 /tmp/desk.py read '{mime}'", user="ubuntu")[1]
+
+
+def png(width, height):
+    rows = b"".join(b"\0" + bytes((x * y + x) & 255 for x in range(width * 3)) for y in range(height))
+    part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+def save(vm, keys, path):
+    """Kate 가 적을 때까지"""
+    vm.sh(f"stat -c %Y.%i {path} > /tmp/before", user="ubuntu")
+    keys.press("ctrl", "s")
+    until(lambda: vm.sh(f"[ \"$(stat -c %Y.%i {path})\" != \"$(cat /tmp/before)\" ]", user="ubuntu")[0] == 0, 30)
+    return file(vm, path)
+
+
+def kate(vm, ime):
+    """빈 파일을 Kate 로 연다. 글자를 받을 때까지"""
+    program(vm, "kate", "true")
+    until(lambda: not ime.marks["a"], 10)
+    vm.sh(": > ~/t.txt", user="ubuntu")
+    program(vm, "kate", "kate", "-b", "/home/ubuntu/t.txt")
+    ok = check("kate/has-a-field", field(ime), ime.marks)
+    time.sleep(3 * SLOW)
+    return ok
+
+
+def hangul(vm, keys, ime):
+    if not kate(vm, ime):
+        return
+    took = ime.word("ㅎ 하 한", "ㄱ 그 글")
+    keys.press("space")
+    took += ime.word("ㅇ 아")
+    keys.press("enter")
+    keys.press("a")
+    # 글자와 키를 사람보다 빨리 번갈아: 뒤따르는 키가 글자를 앞지르지 않아야 한다
+    for c in "가나다라마바사아자차":
+        took += ime.word(c, jamo=0)
+        keys.press("b")
+    got = save(vm, keys, "/home/ubuntu/t.txt")
+    check("hangul/kate", got == "한글 아\na" + "b".join("가나다라마바사아자차") + "b", repr(got))
+    info("답이 오기까지", f"가장 길게 {max(took) * 1000:.0f}ms (에뮬레이션)")
+    # 조합하다 다른 창을 누르면 그 자리에 남는다
+    ime.say("Pㄷ")
+    ime.say("P다")
+    before = ime.marks["a"]
+    program(vm, "konsole", "konsole", "--hold", "-e", "bash", "-c", "'cat > /tmp/konsole.txt'")
+    if not check("hangul/konsole-has-a-field", field(ime, before), ime.marks):
+        return
+    time.sleep(3 * SLOW)
+    ime.word("ㅌ 터", "ㄴ 너 널")
+    keys.press("space")
+    keys.press("x")
+    keys.press("enter")
+    keys.press("ctrl", "d")
+    got = until(lambda: file(vm, "/tmp/konsole.txt"), 20)
+    check("hangul/konsole", got == "터널 x", repr(got))
+    before = ime.marks["a"]
+    program(vm, "konsole", "true")
+    check("hangul/back-to-kate", field(ime, before), ime.marks)
+    time.sleep(2 * SLOW)
+    got = save(vm, keys, "/home/ubuntu/t.txt")
+    check("hangul/composition-stays-where-it-was", got.endswith("차b다"), repr(got))
+
+
+# 친 글이 창 이름이 되는 쪽. 창 이름은 Chrome 의 디버그 포트로 읽는다
+PAGE = "<meta charset=utf-8><textarea autofocus oninput='document.title=JSON.stringify(value)'></textarea>"
+
+
+def chrome(vm, keys, ime):
+    """우분투에 처음부터 깔려 있지는 않다"""
+    if vm.sh("command -v google-chrome-stable")[0]:
+        info("chrome", "깔려 있지 않아 건너뜀")
+        return
+    before = ime.marks["a"]
+    vm.sh(f"cat > /tmp/t.html <<'EOF'\n{PAGE}\nEOF", user="ubuntu")
+    program(vm, "chrome", "google-chrome-stable", "--user-data-dir=/tmp/chrome", "--no-first-run", "--no-default-browser-check", "--password-store=basic",
+            "--disable-background-networking", "--remote-debugging-port=9222", os.environ.get("CHROME_ARGS", ""), "file:///tmp/t.html")
+    if not check("chrome/has-a-field", field(ime, before), ime.marks):
+        return
+    time.sleep(5 * SLOW)
+    ime.word("ㅎ 하 한", "ㄱ 그 글")
+    keys.press("space")
+    ime.word("ㅇ 아")
+    keys.press("enter")
+    for text, key in zip("가나다라마", "abcde"):
+        ime.word(text, jamo=0)
+        keys.press(key)
+    title = """python3 -c "import json,urllib.request as u; print(next(p['title'] for p in json.load(u.urlopen('http://127.0.0.1:9222/json')) if p['type'] == 'page'))" """
+    want = json.dumps("한글 아\n가a나b다c라d마e", ensure_ascii=False)
+    got = lambda: html.unescape(vm.sh(title, user="ubuntu")[1])
+    check("chrome/text", until(lambda: got() == want, 10), got())
+    program(vm, "chrome", "true")
+
+
+def menu(vm, keys, ime):
+    before = ime.marks["a"]
+    keys.press("alt", "f1")
+    if not check("menu/opens", until(lambda: ime.marks["m"], 60), ime.marks):
+        return
+    ime.say("F")
+    keys.press("ctrl", "f")
+    ime.word("ㅋ 코 콘")
+    check("menu/search-has-the-focus", ime.marks["a"] not in ("", before), ime.marks)
+    time.sleep(5 * SLOW)
+    if vm.host:
+        vm.shoot("session-menu")
+    keys.press("esc")
+    time.sleep(1)
+    keys.press("esc")
+    check("menu/closes", until(lambda: not ime.marks["m"], 30), ime.marks)
+
+
+def layout(vm, keys, ime):
+    if not kate(vm, ime):
+        return
+    set_layout = lambda x: vm.sh(f"/run/pocketop/bin/pocketop-keyboard-layout --live {x}", user="ubuntu")
+    code, out = set_layout("de")
+    check("layout/set", code == 0, out)
+    time.sleep(2 * SLOW)
+    keys.press("z")
+    check("layout/back", set_layout("us")[0] == 0)
+    time.sleep(2 * SLOW)
+    keys.press("z")
+    got = save(vm, keys, "/home/ubuntu/t.txt")
+    check("layout/german-then-us", got == "yz", repr(got))
+
+
+def clipboard(vm, keys, ime):
+    clip = Clip(vm)
+    clip.put("text/plain", "폰의 글\n둘째".encode())
+    if not kate(vm, ime):
+        return
+    check("clip/phone-text-on-the-desktop", until(lambda: desk_read(vm) == "폰의 글\n둘째", 20), desk_read(vm))
+    keys.press("ctrl", "a")
+    keys.press("ctrl", "v")
+    time.sleep(2 * SLOW)
+    got = save(vm, keys, "/home/ubuntu/t.txt")
+    check("clip/pasted-into-kate", got == "폰의 글\n둘째", repr(got))
+    keys.press("ctrl", "a")
+    keys.press("x")
+    keys.press("ctrl", "a")
+    keys.press("ctrl", "c")
+    got = clip.next()
+    check("clip/copied-in-kate", got == ("text/plain", b"x"), got)
+    check("clip/nothing-comes-back", clip.next(3) is None)
+    big = png(900, 700)
+    clip.put("image/png", big)
+    check("clip/phone-picture-on-the-desktop", until(lambda: desk_read(vm, "image/png") == big[:4000].hex(), 20), f"{len(big)}바이트")
+    small = png(60, 40)
+    desk_copy(vm, "image/png", small)
+    got = clip.next()
+    check("clip/desktop-picture-on-the-phone", got == ("image/png", small), got and (got[0], len(got[1])))
+    desk_copy(vm, "text/plain", b"correct horse", "x-kde-passwordManagerHint")
+    got = clip.next()
+    check("clip/password-stays", got == ("none", b""), got and got[0])
+    log = vm.sh("journalctl --user -b --no-pager -u pocketop-clip", user="ubuntu")[1]
+    check("clip/log-has-no-content", "bytes" in log and "horse" not in log and "폰의" not in log, log[-1500:])
+    clip.put("text/plain", b"last thing before the restart")
+    check("clip/after-the-password", until(lambda: desk_read(vm) == "last thing before the restart", 20))
+
+
+def restart(vm):
+    """데스크탑을 껐다 켜면 Klipper 가 옛 글을 되살린다 (F-172). 폰에서 그사이 복사한 글이 이긴다"""
+    time.sleep(3)
+    vm.sh("systemctl restart --no-block pocketop-desktop.service")
+    time.sleep(5)
+    clip = Clip(vm)
+    clip.put("text/plain", b"copied on the phone meanwhile")
+    up = until(lambda: vm.sh("busctl --user --no-pager status org.kde.plasmashell > /dev/null 2>&1", user="ubuntu")[0] == 0, 400)
+    check("restart/plasma-is-back", up)
+    time.sleep(40 * SLOW)
+    check("restart/phone-text-wins", desk_read(vm) == "copied on the phone meanwhile", desk_read(vm))
+    got = clip.next(2)
+    check("restart/old-text-is-not-sent", got is None, got)
+    info("데몬의 로그", vm.sh("journalctl --user -b --no-pager -o cat -u pocketop-clip | tail -12", user="ubuntu")[1])
+
+
+def session(vm):
+    vm.sh(f"cat > /tmp/desk.py <<'EOF'\n{DESK}\nEOF", user="ubuntu")
+    keys, ime = Keyboard(vm), Ime(vm)
+    stages = os.environ.get("STAGES", "hangul chrome menu layout clipboard restart").split()
+    for name, stage in (("hangul", lambda: hangul(vm, keys, ime)), ("chrome", lambda: chrome(vm, keys, ime)), ("menu", lambda: menu(vm, keys, ime)), ("layout", lambda: layout(vm, keys, ime)),
+                        ("clipboard", lambda: clipboard(vm, keys, ime)), ("restart", lambda: restart(vm))):
+        if name in stages:
+            stage()
+            if vm.host:
+                vm.shoot(f"session-{name}")
+    if not all(results):
+        print(vm.sh("journalctl -b --no-pager -o short-monotonic | grep -iE 'pocketop-(ime|clip)|input ?method|kwin' | tail -60")[1])
+    return all(results)

@@ -126,6 +126,13 @@ class PocketopImeTest(unittest.TestCase):
         except socket.timeout:
             return None
 
+    def told(self, n):
+        """알림 n 줄"""
+        got = b""
+        while got.count(b"\n") < n:
+            got += self.reply(2) or self.fail("알림이 오지 않음: %r" % got)
+        return got
+
     def cleared(self):
         """KWin 에 맡긴 commit 값이 비었다. 남으면 다음 키 앞에서 KWin 이 같은 글자를 한 번 더 넣는다 (F-192)"""
         obj, opcode, payload = self.kwin.request()
@@ -187,6 +194,26 @@ class PocketopImeTest(unittest.TestCase):
         self.assertEqual(payload[4:], wl_string("ㄱ") + wl_string("ㄱ"))
         self.assertIsNone(self.reply(0.2))
 
+    def test_표시를_청한_연결에는_지금_것과_바뀔_때마다_알린다(self):
+        self.control()
+        self.ctrl.sendall(b"W\n")
+        self.assertEqual(self.told(2), b"a\nm\n", "아직 아무것도 없다")
+        self.activate()
+        self.assertEqual(self.reply(2), b"a1\n")
+        late, self.ctrl = self.ctrl, None
+        self.control()
+        self.ctrl.sendall(b"W\n")
+        self.assertEqual(self.told(2), b"a1\nm\n", "나중에 붙어도 지금 것을 안다")
+        late.close()    # 끊긴 연결이 남은 연결에 알리는 것을 막지 않는다
+        time.sleep(0.1)
+        self.kwin.event(3, 1, struct.pack("<I", CONTEXT))
+        self.assertEqual(self.reply(2), b"a\n")
+
+    def test_청하지_않은_연결에는_표시가_가지_않는다(self):
+        self.control()
+        self.activate()
+        self.assertIsNone(self.reply(0.2), "지금 판의 앱은 답을 'k' 로만 안다")
+
 
 class FakeBus:
     """pocketop-ime 가 붙는 세션 버스. 이름을 받은 것만 보고, 부름은 시험이 보낸다"""
@@ -247,8 +274,12 @@ class MenuTest(PocketopImeTest):
         self.menu(False)
         self.bus.popup("1")
         self.menu(True)
+        self.control()
+        self.ctrl.sendall(b"W\n")
+        self.assertEqual(self.told(2), b"a\nm1\n")
         self.bus.popup("0")
         self.menu(False)
+        self.assertEqual(self.told(1), b"m\n")
 
     def test_검색칸이_생길_때까지_글자를_쥐었다가_차례대로_넣는다(self):
         self.control()
