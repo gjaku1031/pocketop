@@ -1,0 +1,52 @@
+# avf 판의 카메라를 우리 커널과 v4l2loopback 이 든 QEMU 에서 시험한다 (vm/session/camera/README.md). 이 폴더와 모듈이 바뀔 때만 돌면 된다.
+name: vm-camera
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths ['vm/session/camera/**', 'vm/module/**', 'vm/kernel/**', 'vm/common.sh', 'vm/Dockerfile', '.github/workflows/vm-camera.yml']
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: vm-camera-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JOBS: 4
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck -x -S warning vm/session/camera/test/*.sh vm/session/camera/test/init
+
+      # vm-kit.yml 의 것과 같은 열쇠다: 커널이 그대로면 거기서 지은 것을 쓴다
+      - name: 커널 캐시
+        id: kernel
+        uses: actions/cache@v4
+        with:
+          path: vm/kernel/out
+          key: vm-kernel-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/pocketop.fragment', 'vm/kernel/patches/**', 'vm/kernel/build.sh') }}
+
+      - name: 커널
+        if: steps.kernel.outputs.cache-hit != 'true'
+        run: vm/kernel/build.sh
+
+      - name: 모듈
+        run: vm/module/build.sh
+
+      - name: 카메라의 시험
+        run: vm/session/camera/test/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: vm-camera-console, path: vm/build/test-camera/console, if-no-files-found: ignore, retention-days: 3 }
