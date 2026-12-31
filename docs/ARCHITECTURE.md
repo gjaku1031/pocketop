@@ -108,7 +108,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 카메라   camera/CameraFeed ─▶ /run/pocketop/camera.sock ─▶ 훅의 가짜 /dev/video0
 ```
 
-- 마이크와 카메라는 게스트 프로그램이 쓰는 동안만 연다. 막히면(통화, 다른 앱) 무음이나 검은 화면을 이어 보내고, 풀리면 다시 붙는다. 회의 프로그램이 끊기지 않는다.
+- 마이크와 카메라는 게스트 프로그램이 쓰는 동안만 연다. 막히면(통화, 다른 앱) 무음이나 검은 화면을 이어 보내고, 풀리면 다시 붙는다. 회의 프로그램이 끊기지 않는다. 우분투가 멎어 10초 동안 하나도 읽지 않으면 마이크를 닫고, 같은 통로에 자리가 나면 다시 연다 (`media/MicPipe`).
 - 쓰는 중이라는 표시와 막힌 까닭은 폰 머리줄에 보인다 (`media/MediaInUse`).
 - 화면이 꺼져도 마이크와 카메라가 살려면, 앱이 보일 때 `startForeground` 를 부른 서비스여야 한다. 그래서 `onResume` 과 장치를 열 때 다시 부른다.
 - 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다.
