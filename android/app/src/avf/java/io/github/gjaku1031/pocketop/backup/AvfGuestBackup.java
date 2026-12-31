@@ -4,6 +4,7 @@ import android.content.Context;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -26,7 +27,7 @@ public final class AvfGuestBackup implements GuestBackup {
     public AvfGuestBackup(Context c) { this.c = c; }
 
     @Override public void write(Backup.Writer w, long now, Backup.Progress p) { }
-    @Override public long freeBytes() { return c.getFilesDir().getUsableSpace(); }
+    @Override public long freeBytes() { return UbuntuSetup.get(c).freeBytes(); }
     @Override public boolean leftovers() { return false; }
 
     @Override public Backup.GuestSink sink(File stage) {

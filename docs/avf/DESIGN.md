@@ -54,7 +54,8 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 | **`UbuntuSetup`** (새 인터페이스) | `guest/GuestInstall.java`, `guest/GuestState.java` 를 설정·가이드·머리줄이 부른다 | 그대로 | VM 안의 설치를 지켜본다 |
 | **데스크탑 서비스** | `gui/DesktopCodes.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
 | **adb** | `pacesetter/PhoneLink.java` 의 `Adb`. 구현은 `pacesetter/GuestAdb.java` 하나인데 `PhoneLinkFeed`, `PhoneShell`, `MonitorPacesetter` 가 그 형을 바로 쓴다 | `GuestAdb` | `AppAdb` |
-| **판 전용 명령** | `command/CommandCatalog.java` 의 `fill` | 훅, Wine 부품 | `pocketop vm …` |
+| **백업의 우분투 쪽** | `backup/Backup.java` 가 rootfs 를 바로 담고 바꾸던 부분. 이제 `backup/GuestBackup` | `HookGuestBackup` | `AvfGuestBackup` (아직 설정과 앱 파일만) |
+| **판 전용 명령** | `command/GuestCommands.java` 가 부르는 `EngineCommands` | Wine, 영상 해독 | `VmCommands` 의 `pocketop vm …` |
 
 `Guest` 의 동사는 넷이다. 그 밖에 데스크탑이 떴는지, 시간대 맞추기, 마이크를 넣는 곳처럼 두 판이 다르게 하는 작은 것이 몇 개 더 있다.
 
