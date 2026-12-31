@@ -56,6 +56,30 @@ stuck() {
     while :; do sleep 3600; done
 }
 
+# ---- 남의 것을 지우지 않기 ----
+
+# 폰의 저장소처럼 initrd 가 붙이지 않은 것이 어디엔가 붙어 있으면, 폴더를 지우거나 뿌리를 옮기다가 그 안까지 지울 수 있다.
+# 앱은 우분투가 뜬 뒤에만 붙이고 relay 도 initrd 에서는 거절한다. 여기는 그것이 틀렸을 때의 마지막 문이다. 읽지 못하면 있는 것으로 친다.
+foreign() { stuck boot state=failed error=unexpected-mount "detail=$1"; }
+
+# 그 폴더와 그 아래에 붙은 것이 없어야 돌아온다
+nothing_mounted_in() {
+    local found
+    [ ! -L "$1" ] && found=$(awk -v p="$1" '$5 == p || index($5, p "/") == 1 { print $5 } END { if (!NR) print "no mountinfo" }' /proc/self/mountinfo) &&
+        [ -z "$found" ] || foreign "${found:-$1}"
+}
+# 폴더를 통째로 지우는 것은 모두 이것으로 한다. busybox 의 rm 은 붙은 것 안으로 들어간다
+wipe() { nothing_mounted_in "$1"; rm -rf "$1"; }
+
+# 붙은 것이 모두 여기서 붙인 것이고 하나씩인지
+only_ours() {
+    local found
+    found=$(awk '
+        BEGIN { n = split("/proc proc|/sys sysfs|/dev devtmpfs|/dev/pts devpts|/run tmpfs|/system ext4|/system/home ext4", list, "|"); while (n) ours[list[n--]] = 1 }
+        { for (i = 7; $i != "-"; i++); at = $5 " " $(i + 1); if ($5 == "/" && !root++) next; if (!ours[at]) print at; ours[at] = 0 }
+        END { if (!NR) print "no mountinfo"; for (at in ours) if (ours[at]) print "missing " at }' /proc/self/mountinfo) && [ -z "$found" ] || foreign "${found:-no mountinfo}"
+}
+
 # ---- 디스크 ----
 
 disk_bytes() { blockdev --getsize64 "$1"; }
@@ -249,7 +273,7 @@ fetch_base() {
 unpack_base() {
     step 3 unpack
     if [ ! -e $W/unpacked ]; then
-        rm -rf $W/new
+        wipe $W/new
         mkdir -p $W/new
         tar -xzf "$base" -C $W/new 2> /tmp/tar || give_up disk-write "$(tail -1 /tmp/tar)"
         sync
@@ -257,6 +281,7 @@ unpack_base() {
         sync
     fi
     local e
+    nothing_mounted_in $W
     for e in $W/new/* $W/new/.[!.]*; do
         [ -e "$e" ] || [ -L "$e" ] || continue
         mv "$e" $S/ || give_up disk-write "mv ${e##*/}"
@@ -264,7 +289,8 @@ unpack_base() {
     sync
     : > $W/base
     sync
-    rm -rf "$base" $W/new $W/picked
+    wipe $W/new
+    rm -f "$base" $W/picked
 }
 
 # 이 initrd 의 파일(disk/)을 우분투에 놓는다. 사람이 고친 것은 우리 것이 바뀔 때까지 그대로 둔다
@@ -288,7 +314,7 @@ install_system() {
     for d in proc sys dev run; do mount --rbind /$d $S/$d; done
     chroot $S /run/pocketop/bin/pocketop-install system || stuck_install=1
     for d in run dev sys proc; do umount -l $S/$d; done
-    rm -rf /run/systemd
+    wipe /run/systemd
     [ -z "$stuck_install" ] || stuck_as_told
     sync
 }
@@ -316,7 +342,7 @@ mkdir -p $S/home $STATE
 mount_disk /dev/vdb $S/home "" home
 place_files
 [ -e $STATE/system ] || install_system
-rm -rf $W
+wipe $W
 
 # 폰의 저장소는 앱이 켜진 뒤 /mnt/phone 에 붙인다. 지금 판에서 쓰던 이름으로도 닿게 한다. 사람이 둔 것이 있으면 그대로 둔다
 mkdir -p $S/mnt/phone
@@ -324,7 +350,7 @@ mkdir -p $S/mnt/phone
 
 # 사람의 홈. 우분투만 다시 깔았으면 이미 있고, home.img 만 새것이면 여기서 만든다
 if [ ! -d $S/home/ubuntu ]; then
-    rm -rf $S/home/.ubuntu-new
+    wipe $S/home/.ubuntu-new
     cp -R $S/etc/skel $S/home/.ubuntu-new
     chown -R 1000:1000 $S/home/.ubuntu-new
     chmod 750 $S/home/.ubuntu-new
@@ -347,6 +373,7 @@ cp -R /conf/. /run/systemd/
 cp /udev/* /run/udev/rules.d/
 # relay 는 뜰 때 이 폴더를 읽는다
 echo "{\"event\":\"boot\",\"state\":\"ok\",\"system\":\"$system\",\"home\":\"$home\"}" > /run/pocketop/events/boot
+only_ours
 for d in proc sys dev run; do mount --move /$d $S/$d; done
 [ -x $S/sbin/init ] || { mount -t devtmpfs dev /dev; mount -t proc proc /proc; stuck boot state=failed error=no-init; }
 exec switch_root $S /sbin/init

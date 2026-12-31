@@ -108,8 +108,8 @@ def write_at(path, at, data):
         f.write(data)
 
 
-def with_source(**change):
-    """SOURCE 의 값만 바꾼 initrd: 뒤에 이어 붙인 것이 앞의 파일을 덮는다"""
+def with_source(more="", **change):
+    """SOURCE 의 값만 바꾸고 more 를 덧붙인 initrd: 뒤에 이어 붙인 것이 앞의 파일을 덮는다. init 은 이 파일을 셸로 읽는다"""
     root, out = f"{WORK}/overlay", f"{WORK}/initrd-changed"
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(f"{root}/etc/pocketop")
@@ -117,7 +117,7 @@ def with_source(**change):
     for k, v in change.items():
         text = re.sub(f"(?m)^{k}=.*$", f"{k}={v}", text)
     with open(f"{root}/etc/pocketop/source", "w") as f:
-        f.write(text)
+        f.write(text + "\n" + more + "\n")
     cpio = subprocess.run("find . | cpio -o -H newc --quiet --owner=0:0", shell=True, cwd=root, check=True, capture_output=True).stdout
     with open(out, "wb") as f:
         f.write(open(f"{VM}/system/out/initrd", "rb").read() + gzip.compress(cpio))
@@ -391,6 +391,7 @@ def stage_system():
     took = vm.power_off()
     check("system/power-off", took is not None, f"{took}초")
     names(d)
+    phone(d)
     stage_system_cuts(cuts)
 
 
@@ -402,6 +403,36 @@ def names(d):
         code, out = vm.sh("date +%Z; readlink /etc/localtime; . /etc/default/locale; echo $LANG")
         check(f"names/tz-{tz or 'missing'}", out.split()[0] == want and "passwd" not in out and "ko_KR.UTF-8" in out, out)
         vm.cut()
+
+
+PHOTOS = {f"DCIM/{n}.jpg": f"photo {n}" for n in range(20)} | {"Documents/a/b/c.txt": "letter"}
+
+
+def phone(d):
+    """폰의 저장소가 initrd 에 잘못 붙어 있으면 지우거나 넘어가지 않고 멈춘다. 셋째 디스크가 폰 노릇을 한다.
+    d: 뼈대까지 깔린 디스크. init 이 부르는 mount 를 가로채, 어느 것을 붙인 바로 뒤에 폰을 끼운다"""
+    def sneak(name, drives, after, place):
+        image = blank("phone.img", 1, new=False)
+        make_fs(image, "phone", PHOTOS)
+        hook = (f'mount() {{ busybox mount "$@" || return; case " $* " in *" {after} "*) '
+                f'busybox mkdir -p {place}; busybox mount -t ext4 /dev/vdc {place};; esac; }}')
+        vm = boot(name, drives + [image], initrd=with_source(hook))
+        e = vm.wait(lambda e: e["event"] == "boot" and e["state"] in ("ok", "failed"), 900) or {}
+        time.sleep(3)
+        vm.cut()
+        subprocess.run(["e2fsck", "-p", image], capture_output=True)
+        lost = [f for f, text in PHOTOS.items() if read_file(image, "/" + f) != text]
+        check(f"phone/{name}", e.get("error") == "unexpected-mount" and place in e.get("detail", "") and not lost, (e, lost))
+
+    sneak("left-in-the-initrd", d, "/system/home", "/mnt/phone")
+    sneak("left-in-ubuntu", d, "/system/home", "/system/mnt/phone")
+    sneak("left-in-run", d, "/system/home", "/run/phone")
+    # 홈만 새것: 사람의 홈을 만드는 자리
+    sneak("where-the-home-is-made", [d[0], blank("new-home.img", 4)], "/system/home", "/system/home/.ubuntu-new")
+    # 우분투만 다시 깔기: 푸는 자리
+    make_fs(used := blank("used-home.img", 4, new=False), "pocketop-home", {"ubuntu/mine": "kept"})
+    sneak("where-ubuntu-is-unpacked", [blank("again-system.img", SYSTEM_GB), used], "/system", "/system/.pocketop/new/usr/phone")
+    check("phone/home-is-kept", read_file(used, "/ubuntu/mine") == "kept")
 
 
 def stage_system_cuts(cuts=None):

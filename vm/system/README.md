@@ -29,6 +29,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 - **포맷하는 것은 앱이 새것이라고 적은 디스크뿐이다.** 비어 보인다고 포맷하지 않는다. 모르는 것이 들었거나, 읽지 못했거나, 둘이 바뀐 디스크에는 한 글자도 쓰지 않고 `boot state=failed` 로 말한다.
 - **어디서 끊겨도 이어진다.** 끝난 걸음은 디스크에 다 적은 뒤 표시한다. 끊긴 적이 있으면 깔린 파일을 꾸러미의 해시와 견주고, 다른 것은 다시 깐다.
+- **폰의 파일을 지우지 않는다.** 앱은 우분투가 뜬 뒤에만 폰의 저장소를 붙인다. 그래도 initrd 가 붙이지 않은 것이 하나라도 붙어 있으면, 폴더를 지우기 전(`wipe`)과 systemd 로 넘어가기 전(`only_ours`)에 멈추고 `unexpected-mount` 로 말한다. `init` 에서 폴더를 지울 때는 `wipe` 만 쓴다.
 - **해시나 서명 없이 까는 길은 없다.** 처음 받는 우분투는 `SOURCE` 의 해시로 본다. 그 파일이 저장소에서 사라졌거나 다르면 우분투가 서명한 `SHA256SUMS` 에서 같은 26.04 의 가장 새 것을 고른다. 나머지는 apt 가 서명을 본다. 시계가 맞지 않으면 서명의 날짜를 볼 수 없으므로 앱의 `time` 을 기다린다.
 - **사람이 지운 꾸러미는 다시 깔지 않는다.** 한 번 깐 이름을 `/var/lib/pocketop/given-*` 에 적어 둔다. 앱이 갱신되며 목록에 더한 것만 새로 깐다.
 - **30초 안에 꺼진다.** 앱이 그 뒤에는 전원을 끊으므로, 버티는 프로그램은 systemd 가 먼저 강제로 내린다(`conf/`, `units/`).
@@ -54,7 +55,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 |---|---|
 | `ok` | `system`, `home` 이 `clean`, `repaired`, `new` 가운데 하나 |
 | `checking` `repairing` | 오래 걸리는 중. `disk` 가 `system` 이나 `home`. 끄지 않는다 |
-| `failed` | 켤 수 없다. `disk`, `detail`, `error`: `disk-missing`, `disk-unreadable`(읽지 못하거나 고치지 못함), `disk-unknown`(새것이라는 표시도, 우리 이름표도 없음), `disk-write`, `no-init` |
+| `failed` | 켤 수 없다. `disk`, `detail`, `error`: `disk-missing`, `disk-unreadable`(읽지 못하거나 고치지 못함), `disk-unknown`(새것이라는 표시도, 우리 이름표도 없음), `disk-write`, `no-init`, `unexpected-mount`(붙이지 않은 것이 붙어 있음. 앱의 버그다) |
 
 `install`: 까는 중. 다 깔린 뒤에도 켤 때마다 `done` 을 한 번 낸다
 
