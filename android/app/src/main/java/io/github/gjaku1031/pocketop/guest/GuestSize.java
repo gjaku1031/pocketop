@@ -27,7 +27,7 @@ public record GuestSize(long ubuntu, long home, long free) {
      * @return 잰 값. 재지 못한 폴더는 0
      */
     public static GuestSize measure(File root, long free) {
-        return new GuestSize(bytes(root), bytes(new File(root, "home/" + LinuxRuntime.USER)), free);
+        return new GuestSize(bytes(root), bytes(new File(root, "home/" + Guest.USER)), free);
     }
 
     /**

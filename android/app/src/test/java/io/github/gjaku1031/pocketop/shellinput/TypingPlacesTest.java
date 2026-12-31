@@ -44,7 +44,7 @@ class TypingPlacesTest {
     private static long count(Pattern p, String text) { return p.matcher(text).results().count(); }
 
     @Test void 글을_받는_자리는_모두_키보드를_놓는다() throws IOException {
-        Map<String, String> found = having(FIELD, ".java", "src/main/java", "../moonlight/src/main/java");
+        Map<String, String> found = having(FIELD, ".java", "src/main/java", "src/hook/java", "src/avf/java", "../moonlight/src/main/java");
         assertEquals(List.of("AndroidUnlock.java", "ColorPicker.java", "MoonlightPage.java", "PhoneModal.java"), List.copyOf(found.keySet()));
         found.forEach((name, text) -> {
             assertEquals(count(FIELD, text), count(LETS_GO, text), name + ": 글을 받는 자리마다 한 번씩 놓아야 한다");
@@ -60,6 +60,6 @@ class TypingPlacesTest {
 
     @Test void 스스로_글을_받는_뷰는_폰_터미널뿐이다() throws IOException {
         // 폰 터미널은 열려 있는 동안 입력 잡기가 놓는다 (InputCapture.phoneTerminal)
-        assertEquals(List.of("PhoneTerminal.java"), List.copyOf(having(EDITOR, ".java", "src/main/java", "../moonlight/src/main/java").keySet()));
+        assertEquals(List.of("PhoneTerminal.java"), List.copyOf(having(EDITOR, ".java", "src/main/java", "src/hook/java", "src/avf/java", "../moonlight/src/main/java").keySet()));
     }
 }

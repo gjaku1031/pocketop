@@ -19,7 +19,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * 로그가 가리기를 거치지 않고 폰 밖으로 갈 파일이 되는 길이 없다 (ADR-0047). 코드를 훑어, 파일을 내거나 로그를 읽는 자리가 늘면 실패한다.
@@ -31,10 +30,7 @@ class LogOutletTest {
     private static Set<String> having(String regex) throws IOException {
         Pattern p = Pattern.compile(regex);
         Set<String> out = new TreeSet<>();
-        try (Stream<Path> all = Files.walk(SRC)) {
-            for (Path f : (Iterable<Path>) all.filter(x -> x.toString().endsWith(".java"))::iterator)
-                if (p.matcher(Files.readString(f)).find()) out.add(f.getFileName().toString());
-        }
+        for (Path f : io.github.gjaku1031.pocketop.Sources.java()) if (p.matcher(Files.readString(f)).find()) out.add(f.getFileName().toString());
         return out;
     }
 
@@ -96,11 +92,9 @@ class LogOutletTest {
     /** 크래시 보고는 사람이 보지 않고 나간다. 이름을 로그에 그대로 적으면 실패한다: {@link Masked#of} 나 ShownText.Name 으로 두른다 */
     @Test void 기기의_이름은_로그에서_두른다() throws IOException {
         Map<String, List<String>> found = new TreeMap<>();
-        try (Stream<Path> all = Files.walk(SRC)) {
-            for (Path f : (Iterable<Path>) all.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                List<String> bare = bare(Files.readString(f));
-                if (!bare.isEmpty()) found.put(f.getFileName().toString(), bare);
-            }
+        for (Path f : io.github.gjaku1031.pocketop.Sources.java()) {
+            List<String> bare = bare(Files.readString(f));
+            if (!bare.isEmpty()) found.put(f.getFileName().toString(), bare);
         }
         assertEquals(Map.of(), found);
     }

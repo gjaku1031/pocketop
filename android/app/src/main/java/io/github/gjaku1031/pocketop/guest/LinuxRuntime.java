@@ -242,7 +242,7 @@ public final class LinuxRuntime {
         File f = new File(r, g.at());
         try (java.io.InputStream in = app.getAssets().open("linux/" + name)) {
             f.getParentFile().mkdirs();
-            GuestFiles.put(f, GuestFiles.readAll(in), true);
+            GuestFiles.put(f, Guest.readAll(in), true);
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
         }

@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.stream.Stream;
 
 /** 폰 폴더를 늘 가리고, 켜져 있을 때 사용자가 쓰는 프로그램에만 보인다 (ADR-0078). 훅의 동작은 tools/hook-build/test/phone-files-test.sh */
 class PhoneBindTest {
@@ -51,19 +50,16 @@ class PhoneBindTest {
      */
     @Test void 폰_폴더를_보이는_자리는_데스크탑과_터미널과_즐겨찾기뿐이다() throws IOException {
         Map<String, Integer> found = new TreeMap<>();
-        Path main = Path.of("src/main/java");
-        try (Stream<Path> all = Files.walk(main)) {
-            for (Path p : (Iterable<Path>) all.filter(f -> f.toString().endsWith(".java"))::iterator) {
-                String name = p.getFileName().toString();
-                int n = 0;
-                for (String line : Files.readAllLines(p)) {
-                    // LinuxRuntime 의 bindPhoneFiles 는 showPhoneFiles 를 받은 것에만 부른다
-                    if (line.contains(".showPhoneFiles()") || !name.equals("LinuxRuntime.java") && line.contains("bindPhoneFiles(")) n++;
-                    if (line.contains("PhoneBind.add(")) assertEquals("LinuxRuntime.java", name, "묶기는 bindPhoneFiles 로만");
-                    assertFalse(line.contains(":/sdcard\"") , name + ": 폰 폴더를 직접 묶지 않는다");
-                }
-                if (n > 0) found.put(name, n);
+        for (Path p : io.github.gjaku1031.pocketop.Sources.java()) {
+            String name = p.getFileName().toString();
+            int n = 0;
+            for (String line : Files.readAllLines(p)) {
+                // LinuxRuntime 의 bindPhoneFiles 는 showPhoneFiles 를 받은 것에만 부른다
+                if (line.contains(".showPhoneFiles()") || !name.equals("LinuxRuntime.java") && line.contains("bindPhoneFiles(")) n++;
+                if (line.contains("PhoneBind.add(")) assertEquals("LinuxRuntime.java", name, "묶기는 bindPhoneFiles 로만");
+                assertFalse(line.contains(":/sdcard\"") , name + ": 폰 폴더를 직접 묶지 않는다");
             }
+            if (n > 0) found.put(name, n);
         }
         assertEquals(Map.of("GhosttyBackend.java", 1, "GuiService.java", 1, "AndroidFavouritePort.java", 1), found);
     }

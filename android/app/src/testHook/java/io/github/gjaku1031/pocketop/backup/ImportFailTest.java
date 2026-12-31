@@ -51,7 +51,7 @@ class ImportFailTest {
     /** 가져오기가 하는 대로 import/ 에 풀다 실패한다 */
     private String fail(byte[] tar, Backup.GuestSink sink) {
         File stage = new File(files, ImportSwap.STAGE);
-        return assertThrows(ShownFailure.class, () -> Backup.orClear(files, () -> {
+        return assertThrows(ShownFailure.class, () -> Backup.orClear(new File(files, ImportSwap.STAGE), () -> ImportSwap.trash(files), () -> {
             assertTrue(stage.mkdirs());
             try {
                 Backup.unpack(new ByteArrayInputStream(tar), stage, sink, t -> { });
@@ -118,13 +118,13 @@ class ImportFailTest {
     @Test void 되돌리며_치워_둔_것도_지운다() throws IOException {
         put("linuxfs/etc/a");
         put("linuxfs.trash-failed-1/etc/a");
-        assertThrows(ShownFailure.class, () -> Backup.orClear(files, () -> { throw new ShownFailure("남음"); }));
+        assertThrows(ShownFailure.class, () -> Backup.orClear(new File(files, ImportSwap.STAGE), () -> ImportSwap.trash(files), () -> { throw new ShownFailure("남음"); }));
         assertEquals(List.of("linuxfs"), List.of(files.list()));
     }
 
     @Test void 됐으면_아무것도_치우지_않는다() throws IOException {
         put("import/linuxfs/a");
-        assertEquals("남은 일", Backup.orClear(files, () -> () -> "남은 일").get());
+        assertEquals("남은 일", Backup.orClear(new File(files, ImportSwap.STAGE), () -> ImportSwap.trash(files), () -> () -> "남은 일").get());
         assertTrue(new File(files, "import/linuxfs/a").isFile(), "시험 풀기의 결과");
     }
 

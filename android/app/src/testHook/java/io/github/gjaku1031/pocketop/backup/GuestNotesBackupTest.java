@@ -40,7 +40,7 @@ class GuestNotesBackupTest {
         w.bytes(BackupEntries.MANIFEST, "{\"format\":3}".getBytes(StandardCharsets.UTF_8), 0);
         w.bytes(BackupEntries.PREFS, "{}".getBytes(StandardCharsets.UTF_8), 0);
         Backup.addAppFiles(w, files);
-        Backup.addGuestNotes(w, new File(files, BackupEntries.GUEST_DIR), 0);
+        HookGuestBackup.addNotes(w, new File(files, BackupEntries.GUEST_DIR), 0);
         GuestTar.create(w, files, GuestTarTest.LOCAL, dir.resolve("c.log").toFile());
         w.close();
         return out.toByteArray();

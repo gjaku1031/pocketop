@@ -3,15 +3,8 @@ package io.github.gjaku1031.pocketop.connectrace;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.shellinput.InputDoor;
-import io.github.gjaku1031.pocketop.guest.HookGuest;
 
 import org.junit.jupiter.api.Test;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /**
  * 폰 전체에 하나뿐인 이름에 앱 이름이 붙어 있는지. 셸 폴더의 파일과 abstract 소켓은 앱마다 나뉘지 않는다: 이전 앱의 이름으로 시작하는 이름을
@@ -30,16 +23,5 @@ class PhoneWideNamesTest {
         assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.RACE.startsWith(SHELL));
         assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.WORKER.startsWith(SHELL));
         assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.INPUT.startsWith(SHELL));
-    }
-
-    @Test void 게스트가_붙는_소켓은_이름이_앱과_같다() throws IOException {
-        assertGuestUses("pocketop-open", HookGuest.OPEN);
-    }
-
-    private static void assertGuestUses(String script, String socket) throws IOException {
-        assertTrue(socket.startsWith("pocketop-"), socket);
-        Path p = Paths.get("../../guest/assets/linux", script);
-        String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-        assertTrue(text.contains("\"\\0" + socket + "\""), script + " 이 @" + socket + " 에 붙지 않는다");
     }
 }

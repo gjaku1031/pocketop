@@ -8,7 +8,6 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.guest.GuestCommand;
-import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
@@ -149,7 +148,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private static List<String[]> rows(String what, int columns) throws IOException, InterruptedException {
         Process p = ubuntu().start(builder(List.of(what), "").dropError());
         String text;
-        try (InputStream in = p.getInputStream()) { text = new String(GuestFiles.readAll(in), StandardCharsets.UTF_8); }
+        try (InputStream in = p.getInputStream()) { text = new String(io.github.gjaku1031.pocketop.guest.Guest.readAll(in), StandardCharsets.UTF_8); }
         int code = p.waitFor();
         if (code != 0) throw new IOException(what + ": 끝 코드 " + code);
         List<String[]> out = new ArrayList<>();

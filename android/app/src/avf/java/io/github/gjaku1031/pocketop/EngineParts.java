@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop;
 
 import android.content.Context;
 
+import io.github.gjaku1031.pocketop.backup.GuestBackup;
+import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
@@ -12,7 +14,7 @@ final class EngineParts {
     private EngineParts() { }
 
     /**
-     * 우분투를 돌리는 것과 까는 것을 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
+     * 우분투를 돌리는 것, 까는 것, 백업하는 것을 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
      *
      * @param app 앱
      */
@@ -20,6 +22,7 @@ final class EngineParts {
         Guest.use(new AvfGuest(app));
         UbuntuSetup setup = new AvfSetup(app);
         UbuntuSetup.use(c -> setup);
+        GuestBackup.use(AvfGuestBackup::new);
     }
 
     /**
@@ -28,4 +31,18 @@ final class EngineParts {
      * @param gate 데스크탑의 문
      */
     static void desktopGate(UbuntuSetup.DesktopGate gate) { }
+
+    /**
+     * 앱의 서비스가 떴다. 메인 스레드.
+     *
+     * @param app 앱
+     */
+    static void serviceStarted(Context app) { }
+
+    /**
+     * 앞 프로세스가 하다 죽은 일을 다 이은 뒤. 뒷 스레드.
+     *
+     * @param app 앱
+     */
+    static void resumed(Context app) { }
 }

@@ -16,7 +16,8 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
  * 수 GB 짜리가 생겨, 빼는 목록이면 그것까지 담아 내보내기가 끝나지 않았다 (실기 11-30). 옮겨야 할 앱 데이터를 filesDir 에 새로 두면 여기 더한다.
  */
 public final class BackupEntries {
-    public static final String GUEST_DIR = io.github.gjaku1031.pocketop.guest.LinuxRuntime.DIR, APP_FILES = "files/";
+    /** GUEST_DIR: 우분투의 항목이 시작되는 이름. 지금 판의 rootfs 폴더 이름과 같다 (HookGuestBackupTest) */
+    public static final String GUEST_DIR = "linuxfs", APP_FILES = "files/";
     public static final String PREFS = "pocketop/prefs.json", MANIFEST = "pocketop/manifest.json";
     public static final String GUEST_ABOUT = "pocketop/guest.json", GUEST_PACKAGES = "pocketop/packages.txt";
 

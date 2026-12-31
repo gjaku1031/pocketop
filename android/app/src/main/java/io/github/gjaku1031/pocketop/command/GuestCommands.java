@@ -127,17 +127,7 @@ public final class GuestCommands {
                     try { return finish(port, job, port.startDesktopRemove()); }
                     finally { port.reopenDesktop(); }
                 })));
-        cs.add(Command.of("ubuntu_wine_finish", Texts.get(R.string.cmd_wine_finish_title)).grade(Grade.DEVELOPER).cli("wine finish")
-                .desc(Texts.get(R.string.cmd_wine_finish_desc))
-                .task()
-                .check(call -> cannot(port, true))
-                .body(call -> wait(port, call, port.startWineFinish(), Texts.get(R.string.cmd_wine_finish_title))));
-        cs.add(Command.of("ubuntu_wine_later", Texts.get(R.string.cmd_wine_later_title)).grade(Grade.DEVELOPER).cli("wine later")
-                .desc(Texts.get(R.string.cmd_wine_later_desc))
-                .body(call -> port.wineLater() ? Reply.ok(Texts.get(R.string.cmd_wine_later_done)) : Reply.fail(Texts.get(R.string.cmd_wine_later_none))));
-        cs.add(Command.of("video_decode_status", Texts.get(R.string.cmd_video_decode_title)).grade(Grade.ALWAYS).cli("video-decode status")
-                .desc(Texts.get(R.string.cmd_video_decode_desc))
-                .body(call -> Reply.ok(port.videoDecode())));
+        EngineCommands.add(cs, port);
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))
@@ -157,7 +147,7 @@ public final class GuestCommands {
     }
 
     /** 지금 할 수 없는 까닭. 할 수 있으면 null */
-    private static String cannot(Port port, boolean needsUbuntu) {
+    static String cannot(Port port, boolean needsUbuntu) {
         if (needsUbuntu && !port.installed()) return Texts.get(R.string.install_need_ubuntu);
         String busy = port.busy();
         return busy == null ? null : Texts.get(R.string.ubuntu_work_busy, busy);
@@ -183,7 +173,7 @@ public final class GuestCommands {
 
 
     /** 시작한 일이 끝날 때까지 진행을 알리며 기다린다 */
-    private static Reply wait(Port port, Call call, GuestRun run, String what) throws InterruptedException, IOException {
+    static Reply wait(Port port, Call call, GuestRun run, String what) throws InterruptedException, IOException {
         if (run.refused() != null) return Reply.fail(what + ": " + run.refused().get());
         String last = "";
         while (run.running()) {

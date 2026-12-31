@@ -12,15 +12,15 @@ import org.junit.jupiter.api.Test;
  */
 class GuestInstallLinesTest {
     @Test void 화면은_폰의_언어_터미널은_영어() {
-        String line = "1/4 필요한 패키지 설치" + GuestInstall.SEP + "1/4 Installing the packages Wine needs";
-        assertEquals("1/4 필요한 패키지 설치", GuestInstall.shown(line));
-        assertEquals("1/4 Installing the packages Wine needs", Texts.inTerminal(() -> GuestInstall.shown(line)));
-        assertEquals("1/4 필요한 패키지 설치", Texts.inTerminal(() -> Texts.onPhone(() -> GuestInstall.shown(line))), "터미널 안에서 폰 화면 글을 만들 때");
+        String line = "1/4 필요한 패키지 설치" + GuestRun.SEP + "1/4 Installing the packages Wine needs";
+        assertEquals("1/4 필요한 패키지 설치", GuestRun.shown(line));
+        assertEquals("1/4 Installing the packages Wine needs", Texts.inTerminal(() -> GuestRun.shown(line)));
+        assertEquals("1/4 필요한 패키지 설치", Texts.inTerminal(() -> Texts.onPhone(() -> GuestRun.shown(line))), "터미널 안에서 폰 화면 글을 만들 때");
     }
 
     @Test void 한_언어_줄은_어디서나_그대로() {
         String apt = "Reading package lists...";
-        assertEquals(apt, GuestInstall.shown(apt));
-        assertEquals(apt, Texts.inTerminal(() -> GuestInstall.shown(apt)));
+        assertEquals(apt, GuestRun.shown(apt));
+        assertEquals(apt, Texts.inTerminal(() -> GuestRun.shown(apt)));
     }
 }
