@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,13 +24,12 @@ class DesktopTextTest {
     private final GuestInput input = new GuestInput(guest.dialer);
     @TempDir Path marks;
     private DesktopText text;
-    private Socket keys;
 
     @BeforeEach void start() throws IOException {
         Files.writeString(marks.resolve("pocketop-ime.active"), "9");   // 앞 프로세스가 남겼다
         text = new DesktopText(guest.dialer, input, marks.toFile());
         input.machine(true);
-        keys = guest.input();
+        guest.take(guest.input());
     }
 
     @AfterEach void close() throws IOException {
@@ -52,18 +52,9 @@ class DesktopTextTest {
     }
 
     /** 키가 닿을 때까지 친다: 입력이 붙은 것은 보내는 스레드만 안다 */
-    private void linked() throws IOException {
-        keys.setSoTimeout(20);
-        while (true) {
-            input.key(1, 1);
-            try {
-                SessionGuest.key(keys);
-                break;
-            } catch (SocketTimeoutException e) {
-                // 아직 붙지 않았다
-            }
-        }
-        keys.setSoTimeout(5000);
+    private void linked() throws InterruptedException {
+        do input.key(1, 0); while (guest.key(20) == null);
+        while (guest.key(50) != null) { }
     }
 
     private String mark(String name) throws IOException {
@@ -82,29 +73,67 @@ class DesktopTextTest {
         text.preedit("ㄱ");
         text.commit("가\n나");
         input.key(57, 1);
-        assertEquals("28 1", SessionGuest.key(keys));
+        assertEquals("28 1", guest.key(5000));
         assertEquals("Pㄱ", SessionGuest.line(ime));
         assertEquals("C가 나", SessionGuest.line(ime), "한 줄이 한 번이라 줄바꿈은 빈칸이 된다");
-        keys.setSoTimeout(DesktopText.WAIT_MS / 3);
-        assertThrows(SocketTimeoutException.class, () -> SessionGuest.key(keys), "KWin 이 글자를 받기 전에 키가 앞질렀다");
+        assertNull(guest.key(1000), "KWin 이 글자를 받기 전에 키가 앞질렀다");
         SessionGuest.say(ime, "k\n");
-        assertEquals("57 1", SessionGuest.key(keys));
+        assertEquals("57 1", guest.key(5000));
     }
 
-    @Test void 답이_없어도_키는_가고_밀린_답을_다음_글자의_답으로_알지_않는다() throws Exception {
+    @Test void 누른_키가_KWin_을_지났다는_답과_틈이_있어야_글자가_간다() throws Exception {
         Socket ime = up();
-        text.commit("가");
-        input.key(30, 1);
-        assertEquals("30 1", SessionGuest.key(keys));
-        text.commit("나");
-        input.key(31, 1);
-        assertEquals("C가", SessionGuest.line(ime));
-        assertEquals("C나", SessionGuest.line(ime));
-        SessionGuest.say(ime, "k\n");   // 앞의 '가' 의 답
-        keys.setSoTimeout(DesktopText.WAIT_MS / 3);
-        assertThrows(SocketTimeoutException.class, () -> SessionGuest.key(keys));
+        SessionGuest.say(ime, "a1\n");
+        marked("pocketop-ime.active", "1");
+        input.key(57, 1);
+        text.pressed();
+        assertEquals("C", SessionGuest.line(ime), "글자가 오기 전에 미리 묻는다");
+        text.preedit("ㄱ");
+        input.key(57, 0);
+        assertEquals("57 1", guest.key(5000));
+        ime.setSoTimeout(300);
+        assertThrows(SocketTimeoutException.class, () -> ime.getInputStream().read(), "KWin 이 키를 처리하기 전에 글자가 앞질렀다");
+        ime.setSoTimeout(5000);
+        long answered = System.nanoTime();
         SessionGuest.say(ime, "k\n");
-        assertEquals("31 1", SessionGuest.key(keys));
+        assertEquals("Pㄱ", SessionGuest.line(ime));
+        assertTrue(System.nanoTime() - answered >= DesktopText.GAP_MS * 900_000L, "키와 글자가 한꺼번에 간다");
+        assertEquals("57 0", guest.key(5000));
+    }
+
+    @Test void 입력란이_없을_때_누른_키는_글자를_보낼_때_묻는다() throws Exception {
+        Socket ime = up();
+        input.key(33, 1);
+        text.pressed();
+        input.key(34, 1);
+        text.pressed();
+        assertEquals("33 1", guest.key(5000));
+        assertEquals("34 1", guest.key(5000));
+        text.awaitField();
+        text.preedit("ㄱ");
+        assertEquals("C", SessionGuest.line(ime));
+        SessionGuest.say(ime, "k\n");
+        assertEquals("F", SessionGuest.line(ime));
+        assertEquals("Pㄱ", SessionGuest.line(ime));
+    }
+
+    @Test void 조합을_지운_것은_답을_청하고_글자_뒤의_빈_조합은_청하지_않는다() throws Exception {
+        Socket ime = up();
+        text.preedit("ㄱ");
+        text.preedit("");
+        input.key(14, 1);
+        assertEquals("Pㄱ", SessionGuest.line(ime));
+        assertEquals("P", SessionGuest.line(ime));
+        assertEquals("C", SessionGuest.line(ime));
+        assertNull(guest.key(200), "KWin 이 지운 글자를 아직 쥐고 있는데 키가 갔다");
+        SessionGuest.say(ime, "k\n");
+        assertEquals("14 1", guest.key(5000));
+        text.commit("가");
+        text.preedit("");
+        input.key(57, 1);
+        assertEquals("C가", SessionGuest.line(ime));
+        SessionGuest.say(ime, "k\n");
+        assertEquals("57 1", guest.key(5000));
     }
 
     @Test void 입력기가_알리는_표시를_메인이_읽는_자리에_적고_끊기면_지운다() throws Exception {
@@ -134,7 +163,7 @@ class DesktopTextTest {
         assertTrue(guest.quiet(700), "내려간 데스크탑에 건다");
         text.commit("가");
         input.key(30, 1);
-        assertEquals("30 1", SessionGuest.key(keys), "입력기가 없으면 기다리지 않는다");
+        assertEquals("30 1", guest.key(5000), "입력기가 없으면 기다리지 않는다");
         up();
     }
 

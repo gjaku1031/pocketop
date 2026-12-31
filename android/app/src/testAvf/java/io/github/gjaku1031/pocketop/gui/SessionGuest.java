@@ -17,10 +17,14 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /** 시험에서 relay 와 그 뒤의 세션 데몬 노릇을 한다: 입력(7002)과 열기(7003)를 따로 받는다 */
 final class SessionGuest implements AutoCloseable {
     private final ServerSocket input = listen(), open = listen();
+    private final BlockingQueue<String> keys = new LinkedBlockingQueue<>();
     final RelayDialer dialer = port -> {
         ServerSocket s = port == Relay.INPUT ? input : open;
         return TcpLink.dialer(s.getInetAddress().getHostAddress(), s.getLocalPort() - (port - Relay.CONTROL)).dial(port);
@@ -83,13 +87,26 @@ final class SessionGuest implements AutoCloseable {
 
     static void say(Socket s, String text) throws IOException { s.getOutputStream().write(text.getBytes(StandardCharsets.UTF_8)); }
 
-    /** 다음 키 하나: "번호 눌림" */
-    static String key(Socket s) throws IOException {
-        while (true) {
-            ByteBuffer b = ByteBuffer.wrap(s.getInputStream().readNBytes(InputRecord.SIZE)).order(ByteOrder.LITTLE_ENDIAN);
-            if (b.get(0) == InputRecord.KEY) return b.getShort(2) + " " + b.getInt(4);
-        }
+    /** 이 이음의 입력을 받으며 물음에 바로 답한다. 키는 {@link #key} 로 꺼낸다 */
+    void take(Socket s) {
+        Thread t = new Thread(() -> {
+            try {
+                s.setSoTimeout(0);
+                for (byte[] raw; (raw = s.getInputStream().readNBytes(InputRecord.SIZE)).length == InputRecord.SIZE; ) {
+                    ByteBuffer b = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                    if (b.get(0) == InputRecord.KEY) keys.add(b.getShort(2) + " " + b.getInt(4));
+                    if (b.get(0) == InputRecord.PING) s.getOutputStream().write(raw);
+                }
+            } catch (IOException e) {
+                // 끊겼다
+            }
+        });
+        t.setDaemon(true);
+        t.start();
     }
+
+    /** 다음 키 하나: "번호 눌림". 이 동안 없으면 null */
+    String key(int ms) throws InterruptedException { return keys.poll(ms, TimeUnit.MILLISECONDS); }
 
     /** 띄운 프로그램이 끝났다 */
     static void exit(Socket s, int code) throws IOException {

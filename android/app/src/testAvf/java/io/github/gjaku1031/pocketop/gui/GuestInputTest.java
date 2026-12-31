@@ -65,6 +65,10 @@ class GuestInputTest {
             byte[] b = in.readNBytes(InputRecord.SIZE);
             assertEquals(InputRecord.SIZE, b.length);
             if (b[0] == InputRecord.SYN) return String.join(" | ", got);
+            if (b[0] == InputRecord.PING) {
+                s.getOutputStream().write(b);
+                continue;
+            }
             got.add(b[0] + " " + (b[2] & 255 | (b[3] & 255) << 8) + " " + le(b, 4) + " " + le(b, 8));
         }
     }
@@ -176,6 +180,10 @@ class GuestInputTest {
                 input.key(31, 1);
             }
             assertEquals("1 30 1 0", batch(s));
+            byte[] ping = s.getInputStream().readNBytes(InputRecord.SIZE);
+            assertEquals(InputRecord.PING, ping[0]);
+            assertFalse(began.await(200, TimeUnit.MILLISECONDS), "게스트가 키를 넣었다고 답하기 전에 했다");
+            s.getOutputStream().write(ping);
             assertTrue(began.await(5, TimeUnit.SECONDS));
             s.setSoTimeout(100);
             assertThrows(java.net.SocketTimeoutException.class, () -> batch(s));
@@ -187,6 +195,48 @@ class GuestInputTest {
             assertEquals("1 31 1 0", batch(s));
             assertEquals("2 0 8 8", batch(s));
             assertEquals(List.of("a", "b"), order);
+        }
+    }
+
+    @Test void 뗌은_누름_뒤의_막힌_일을_앞지르고_수식키의_뗌은_차례를_지킨다() throws Exception {
+        input().machine(true);
+        try (Socket s = linked()) {
+            input.key(57, 1);
+            input.key(42, 1);
+            assertEquals("1 57 1 0", batch(s));
+            assertEquals("1 42 1 0", batch(s));
+            CountDownLatch end = new CountDownLatch(1);
+            Runnable stuck = () -> {
+                try { end.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
+            };
+            input.after(stuck);
+            input.key(42, 0);
+            input.key(57, 0);
+            assertEquals("1 57 0 0", batch(s), "뗌이 밀려 프로그램이 빈칸을 되풀이한다");
+            // 누름도 아직 줄에 있으면 그 바로 뒤에
+            input.key(57, 1);
+            input.key(31, 1);
+            input.after(() -> { });
+            input.key(30, 1);
+            input.key(57, 0);
+            input.key(30, 0);
+            input.key(57, 1);
+            input.key(57, 0);
+            s.setSoTimeout(100);
+            assertThrows(java.net.SocketTimeoutException.class, () -> batch(s));
+            end.countDown();
+            s.setSoTimeout(5000);
+            for (String want : new String[] {"42 0", "57 1", "31 1", "57 0", "30 1", "30 0", "57 1", "57 0"}) assertEquals("1 " + want + " 0", batch(s));
+        }
+    }
+
+    @Test void 수식키만_눌렀으면_글자가_답을_기다리지_않는다() throws Exception {
+        input().machine(true);
+        try (Socket s = linked()) {
+            CountDownLatch ran = new CountDownLatch(1);
+            input.key(42, 1);
+            input.after(ran::countDown);
+            assertTrue(ran.await(5, TimeUnit.SECONDS));   // 게스트는 읽지도 답하지도 않았다
         }
     }
 

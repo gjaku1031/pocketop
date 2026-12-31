@@ -77,9 +77,15 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     @Override void move(int x, int y) { input.move(x, y); }
-    @Override void button(int button, int down) { input.button(button, down); }
+    @Override void button(int button, int down) {
+        input.button(button, down);
+        if (down == 1) text.pressed();
+    }
     @Override void axis(int vertical, int horizontal) { input.axis(vertical, horizontal); }
-    @Override void key(int code, int down) { input.key(code, down); }
+    @Override void key(int code, int down) {
+        input.key(code, down);
+        if (down == 1 && !GuestInput.modifier(code)) text.pressed();
+    }
     @Override void commit(String s) { text.commit(s); }
     @Override void preedit(String s) { text.preedit(s); }
     @Override void awaitField() { text.awaitField(); }

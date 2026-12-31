@@ -1,5 +1,5 @@
 """세션의 데몬을 진짜 KWin 과 Plasma 에서 시험한다. 앱 노릇을 하며 키는 7002 로, 글자와 클립보드는 7003 의 소켓으로 넣고 프로그램이 받은 것을 본다.
-vm/session/test.sh 가 부른다. 데스크탑이 떠 있는 가상 머신(Machine)만 있으면 되므로 session(vm) 은 다른 시험에서도 부를 수 있다."""
+데스크탑이 떠 있는 가상 머신(vm/system/test 의 Machine)을 session(vm) 에 준다."""
 import html
 import json
 import os
@@ -16,10 +16,10 @@ from machine import OPEN, Link  # noqa: E402
 
 RUNTIME = "/run/user/1000"
 KEYS = dict(zip("1234567890", range(2, 12))) | {c: 16 + i for i, c in enumerate("qwertyuiop")} | {c: 30 + i for i, c in enumerate("asdfghjkl")} \
-    | {c: 44 + i for i, c in enumerate("zxcvbnm")} | {"ctrl": 29, "alt": 56, "shift": 42, "enter": 28, "space": 57, "esc": 1, "f1": 59, "end": 107, "tab": 15}
+    | {c: 44 + i for i, c in enumerate("zxcvbnm")} | {"ctrl": 29, "alt": 56, "shift": 42, "enter": 28, "space": 57, "esc": 1, "f1": 59, "end": 107, "tab": 15, ".": 52}
 SLOW = float(os.environ.get("SLOW", "1"))
-# 키 뒤에 다음 글자가 오기까지. 빠른 손이 이쯤이다. 틈이 없으면 Qt 가 입력기의 글자를 아직 처리하지 않은 키보다 먼저 넣는다
-PAUSE = float(os.environ.get("PAUSE_MS", "50")) / 1000 * SLOW
+# 누름이 KWin 을 지난 뒤 글자를 넣기까지: gui/DesktopText.GAP_MS
+GAP = 0.03 * SLOW
 results = []
 
 
@@ -44,19 +44,28 @@ def until(what, seconds):
 class Keyboard:
     """gui/GuestInput 노릇"""
 
+    pressed = False   # 누른 뒤 아직 글자를 보내지 않았다
+
     def __init__(self, vm):
         self.link = Link(vm.cid, 7002)
         self.link.exactly(12)
 
     def send(self, name, down):
         self.link.s.sendall(struct.pack("<BBHii", 1, 0, KEYS[name], down, 0) + bytes(12))
+        self.pressed |= bool(down)
 
     def press(self, *names):
         for n in names:
             self.send(n, 1)
         for n in reversed(names):
             self.send(n, 0)
-        time.sleep(PAUSE)
+
+    def settle(self):
+        """앞의 누름을 게스트의 커널이 받을 때까지"""
+        ping = struct.pack("<BBHii", 8, 0, 0, 1, 0)
+        self.link.s.sendall(ping)
+        while self.link.exactly(12) != ping:
+            pass
 
     def click(self, x, y):
         """화면의 비율 0..1 로"""
@@ -90,7 +99,8 @@ def attach(vm, name, seconds=120):
 class Ime:
     """gui/DesktopText 노릇. marks 는 메인이 읽는 표시"""
 
-    def __init__(self, vm):
+    def __init__(self, vm, keys):
+        self.keys = keys
         self.link, self.marks, self.answers = attach(vm, "pocketop-ime.sock"), {"a": "", "m": ""}, queue.Queue()
         self.link.s.sendall(b"W\n")
         threading.Thread(target=self.listen, daemon=True).start()
@@ -109,6 +119,11 @@ class Ime:
             self.marks = {"a": "", "m": ""}
 
     def say(self, line):
+        if self.keys.pressed:
+            self.keys.pressed = False
+            self.keys.settle()
+            self.commit("")
+            time.sleep(GAP)
         self.link.s.sendall(line.encode() + b"\n")
 
     def commit(self, text):
@@ -220,6 +235,56 @@ def save(vm, keys, path):
     return file(vm, path)
 
 
+def mixed(keys, ime):
+    """조합하는 사이에 다른 키의 누름과 뗌이 섞인다. 바라는 글은 MIXED"""
+    # 겹자음: 조합 중에 Shift 를 누르고 뗀다
+    ime.say("Pㅇ")
+    ime.say("P이")
+    keys.send("shift", 1)
+    ime.say("P있")
+    keys.send("shift", 0)
+    ime.commit("있")
+    ime.say("P")
+    keys.press(".")
+    # 앞의 키를 늦게 뗀다
+    keys.send("space", 1)
+    ime.say("Pㄱ")
+    keys.send("space", 0)
+    ime.say("P가")
+    ime.commit("가")
+    ime.say("P")
+    keys.press(".")
+    # 수식키가 조합을 끝낸다
+    ime.say("P이")
+    keys.send("ctrl", 1)
+    ime.commit("이")
+    ime.say("P")
+    keys.send("ctrl", 0)
+    keys.press(".")
+
+
+MIXED = "있. 가.이."
+
+
+def stalled(vm, keys, ime):
+    """입력기가 0.5초와 2초 멎는 사이에 틈 없이 친다. 바라는 글은 is_stalled"""
+    for seconds in (0.5, 2):
+        stop = threading.Thread(target=vm.sh, args=(f"pkill -STOP -x pocketop-ime; sleep {seconds}; pkill -CONT -x pocketop-ime",), kwargs={"user": "ubuntu"})
+        stop.start()
+        while stop.is_alive():
+            ime.word("ㅎ 하 한", "ㄱ 그 글", jamo=0)
+            keys.press("space")
+        stop.join()
+        ime.word("ㄲ 끄 끝", jamo=0)
+        keys.press("space")
+
+
+def is_stalled(text):
+    """멎은 사이에 몇 낱말을 쳤는지는 판마다 다르다. 줄 끝의 빈칸은 Kate 가 저장하며 지운다"""
+    parts = (text.rstrip() + " ").split("끝 ")
+    return len(parts) == 3 and not parts[2] and all(p and not p.replace("한글 ", "") for p in parts[:2])
+
+
 def kate(vm, ime):
     """빈 파일을 Kate 로 연다. 글자를 받을 때까지"""
     program(vm, "kate", "true")
@@ -234,6 +299,9 @@ def kate(vm, ime):
 def hangul(vm, keys, ime):
     if not kate(vm, ime):
         return
+    if vm.host:   # 가상 머신: 우리 유닛의 값이 정말 KWin 에 갔나 (F-193). 이미지에 Chrome 이 없어 겹치는 글자로는 보지 못한다
+        names = vm.sh("tr '\\0' '\\n' < /proc/$(pidof -s kwin_wayland)/environ | grep KWIN_DEVICE_SKIPS")[1]
+        check("hangul/kwin-skips-our-keyboard", names.endswith("=Pocketop keyboard"), names)
     took = ime.word("ㅎ 하 한", "ㄱ 그 글")
     keys.press("space")
     took += ime.word("ㅇ 아")
@@ -267,6 +335,13 @@ def hangul(vm, keys, ime):
     time.sleep(2 * SLOW)
     got = save(vm, keys, "/home/ubuntu/t.txt")
     check("hangul/composition-stays-where-it-was", got.endswith("차b다"), repr(got))
+    for name, typed, right in (("mixed-with-keys", lambda: mixed(keys, ime), lambda x: x == MIXED), ("ime-stalls", lambda: stalled(vm, keys, ime), is_stalled)):
+        keys.press("ctrl", "a")
+        keys.press("x")
+        keys.press("ctrl", "a")
+        typed()
+        got = save(vm, keys, "/home/ubuntu/t.txt")
+        check(f"hangul/{name}", right(got), repr(got))
 
 
 # 친 글이 창 이름이 되는 쪽. 창 이름은 Chrome 의 디버그 포트로 읽는다
@@ -283,6 +358,7 @@ def chrome(vm, keys, ime):
     program(vm, "chrome", "google-chrome-stable", "--user-data-dir=/tmp/chrome", "--no-first-run", "--no-default-browser-check", "--password-store=basic",
             "--disable-background-networking", "--remote-debugging-port=9222", os.environ.get("CHROME_ARGS", ""), "file:///tmp/t.html")
     if not check("chrome/has-a-field", field(ime, before), ime.marks):
+        program(vm, "chrome", "true")   # 뒤의 단계가 느려지지 않게
         return
     time.sleep(5 * SLOW)
     ime.word("ㅎ 하 한", "ㄱ 그 글")
@@ -293,7 +369,9 @@ def chrome(vm, keys, ime):
         ime.word(text, jamo=0)
         keys.press(key)
     title = """python3 -c "import json,urllib.request as u; print(next(p['title'] for p in json.load(u.urlopen('http://127.0.0.1:9222/json')) if p['type'] == 'page'))" """
-    want = json.dumps("한글 아\n가a나b다c라d마e", ensure_ascii=False)
+    keys.press("space")
+    mixed(keys, ime)
+    want = json.dumps("한글 아\n가a나b다c라d마e " + MIXED, ensure_ascii=False)
     got = lambda: html.unescape(vm.sh(title, user="ubuntu")[1])
     check("chrome/text", until(lambda: got() == want, 10), got())
     program(vm, "chrome", "true")
@@ -384,7 +462,8 @@ def restart(vm):
 
 def session(vm):
     vm.sh(f"cat > /tmp/desk.py <<'EOF'\n{DESK}\nEOF", user="ubuntu")
-    keys, ime = Keyboard(vm), Ime(vm)
+    keys = Keyboard(vm)
+    ime = Ime(vm, keys)
     stages = os.environ.get("STAGES", "hangul chrome menu layout clipboard restart").split()
     for name, stage in (("hangul", lambda: hangul(vm, keys, ime)), ("chrome", lambda: chrome(vm, keys, ime)), ("menu", lambda: menu(vm, keys, ime)), ("layout", lambda: layout(vm, keys, ime)),
                         ("clipboard", lambda: clipboard(vm, keys, ime)), ("restart", lambda: restart(vm))):
