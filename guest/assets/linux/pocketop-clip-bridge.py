@@ -12,7 +12,7 @@ Pocketop 합성기(wayland-0)와 그 안에 중첩된 KWin(wayland-1)은 클립�
   - 마지막으로 옮긴 글의 해시를 기억해 같은 글은 건너뛴다 (Klipper 처럼 다른 클라이언트가 같은 글을 다시 내도).
 처음 붙을 때는 바깥(폰 쪽)이 이긴다: 바깥 글을 안으로 넣고, 안쪽의 처음 선택(세션의 옛 글)은 바깥으로 보내지 않는다.
 지킴이(pocketop-plasmashell-keeper)가 띄우고, 죽으면 다시 띄운다. 한쪽 합성기가 끊기면 끝난다. 다시 떴을 때는 죽어 있던 동안 한쪽에서만
-새로 복사한 글만 옮긴다 (Memory). 내용은 로그에 남기지 않는다 (길이만).
+새로 복사한 글만 옮긴다 (Memory). 내용은 로그에 남기지 않는다 (길이만, 비밀은 길이도).
 usage: pocketop-clip-bridge   (환경: XDG_RUNTIME_DIR, POCKETOP_CLIP_STATE_FD=기억을 적을 열린 파일, 바꾸려면 POCKETOP_CLIP_OUTER·POCKETOP_CLIP_INNER)
 """
 import fcntl
@@ -29,7 +29,7 @@ import urllib.parse
 
 MAX = 1 << 20
 MARK = "application/x-pocketop-clip-bridge"
-# 복사한 앱이 비밀로 표시했다는 MIME (KeePassXC, Chrome 의 비밀번호 복사). 받는 쪽이 기록에 담지 않게 함께 옮긴다 (#160)
+# 복사한 앱이 비밀로 표시했다는 MIME (KeePassXC, Chrome 의 비밀번호 복사, 폰의 것은 합성기가 붙인다). 받는 쪽이 기록에 담지 않게 함께 옮긴다 (#160)
 SECRET = "x-kde-passwordManagerHint"
 # Klipper 가 빈 클립보드를 메우느라 내놓은 것에 붙이는 MIME: 사람이 새로 복사한 것이 아니다
 REFILL = "application/x-kde-onlyReplaceEmpty"
@@ -122,7 +122,10 @@ class Bridge:
             return False
         self.last, self.held = h, (data, secret)
         self.put(dst, data, secret)
-        log(f"{src} → {dst}: {len(data)}바이트" + (" [secret]" if secret else ""))
+        if secret:
+            log(f"{src} → {dst}: [secret]")
+        else:
+            log(f"{src} → {dst}: {len(data)}바이트")
         return True
 
 

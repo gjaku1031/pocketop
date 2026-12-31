@@ -33,6 +33,8 @@ static struct source *g_src;
 
 static char *g_host_text;
 static size_t g_host_len;
+static int g_host_secret; /* Pocketop: 폰에서 비밀로 표시된 글인가 */
+#define SECRET_MIME "x-kde-passwordManagerHint"
 static const char *const k_text_mimes[] = {
     "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING", NULL
 };
@@ -70,7 +72,7 @@ static const char *source_text_mime(const struct source *s) {
 /* Pocketop: 복사한 앱이 비밀로 표시했나. KeePassXC·Chrome 이 비밀번호에 붙이고 클립보드 기록을 남기는 쪽은 담지 않는 약속이다.
  * 값(secret)은 읽지 않고 있는 것만 본다 */
 static int source_is_secret(const struct source *s) {
-    for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) return 1;
+    for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], SECRET_MIME)) return 1;
     return 0;
 }
 
@@ -197,7 +199,9 @@ static void reader_finish(struct reader *r) {
             free(g_last_guest_text);
             g_last_guest_text = copy;
             g_last_guest_len = r->len;
-            droiddeck_log("clipboard", "guest copied %zu bytes (%s)", r->len, r->mime);
+            /* Pocketop: 비밀은 크기도 적지 않는다 */
+            if (r->secret) droiddeck_log("clipboard", "guest copied a secret (%s)", r->mime);
+            else droiddeck_log("clipboard", "guest copied %zu bytes (%s)", r->len, r->mime);
             droiddeck_on_clipboard_text(copy, (int)r->len, r->secret); /* Pocketop: 비밀 표시 */
         }
     } else {
@@ -259,7 +263,9 @@ static int on_reader_readable(int fd, uint32_t mask, void *data) {
 
 static int on_reader_timeout(void *data) {
     struct reader *r = data;
-    if (!r->discard)
+    if (!r->discard && r->secret) /* Pocketop: 비밀은 크기도 적지 않는다 */
+        droiddeck_log("clipboard", "timed out reading a secret from the guest's clipboard");
+    else if (!r->discard)
         droiddeck_log("clipboard", "timed out reading the guest's clipboard text (%zu bytes so far)", r->len);
     reader_free(r);
     return 0;
@@ -301,8 +307,13 @@ static void offer_receive(struct wl_client *c, struct wl_resource *r, const char
     if (!o || o->gen != g_gen) { close(fd); return; }
     if (g_owner == OWNER_HOST) {
         if (is_text_mime(mime)) {
-            droiddeck_log("clipboard", "Android clipboard → guest (%zu bytes) for %s", g_host_len, droiddeck_client_name(c));
+            if (g_host_secret) /* Pocketop: 비밀은 크기도 적지 않는다 */
+                droiddeck_log("clipboard", "Android clipboard → guest (a secret) for %s", droiddeck_client_name(c));
+            else
+                droiddeck_log("clipboard", "Android clipboard → guest (%zu bytes) for %s", g_host_len, droiddeck_client_name(c));
             writer_start(fd, g_host_text, g_host_len);
+        } else if (g_host_secret && !strcmp(mime, SECRET_MIME)) { /* Pocketop: 기록을 남기는 쪽은 이 값을 보고 담지 않는다 */
+            writer_start(fd, "secret", 6);
         } else {
             close(fd);
         }
@@ -358,6 +369,10 @@ static void device_send_selection(struct device *d) {
         for (int i = 0; k_text_mimes[i]; i++) {
             if (d->is_control) zwlr_data_control_offer_v1_send_offer(o->res, k_text_mimes[i]);
             else wl_data_offer_send_offer(o->res, k_text_mimes[i]);
+        }
+        if (g_host_secret) { /* Pocketop: 비밀 표시 */
+            if (d->is_control) zwlr_data_control_offer_v1_send_offer(o->res, SECRET_MIME);
+            else wl_data_offer_send_offer(o->res, SECRET_MIME);
         }
     }
     if (d->is_control) zwlr_data_control_device_v1_send_selection(d->res, o->res);
@@ -432,6 +447,7 @@ static void set_selection(struct wl_client *c, struct wl_resource *source_res) {
     if (g_src && g_src != s) source_send_cancelled(g_src);
     if (g_reader) reader_discard(g_reader);
     free(g_host_text); g_host_text = NULL; g_host_len = 0;
+    g_host_secret = 0; /* Pocketop: 비밀 표시 */
     g_src = s;
     g_owner = s ? OWNER_CLIENT : OWNER_NONE;
     if (s) {
@@ -535,12 +551,13 @@ static void bind_data_control_manager(struct wl_client *c, void *data, uint32_t 
 }
 
 
-void clipboard_host_text(char *utf8, size_t len) {
-    if (len && g_last_guest_text && len == g_last_guest_len && !memcmp(utf8, g_last_guest_text, len)) {
+void clipboard_host_text(char *utf8, size_t len, int secret) {
+    /* Pocketop: 비밀은 거르지 않는다. 앱은 사람이 복사할 때만 보내고, 데스크탑은 앞의 같은 비밀을 이미 지웠을 수 있다 */
+    if (len && !secret && g_last_guest_text && len == g_last_guest_len && !memcmp(utf8, g_last_guest_text, len)) {
         free(utf8);
         return;
     }
-    if (len && g_owner == OWNER_HOST && g_host_len == len && !memcmp(utf8, g_host_text, len)) {
+    if (len && !secret && !g_host_secret && g_owner == OWNER_HOST && g_host_len == len && !memcmp(utf8, g_host_text, len)) {
         free(utf8);
         return;
     }
@@ -554,8 +571,10 @@ void clipboard_host_text(char *utf8, size_t len) {
     g_host_text = len ? utf8 : NULL;
     if (!len) free(utf8);
     g_host_len = len;
+    g_host_secret = len && secret;
     g_owner = len ? OWNER_HOST : OWNER_NONE;
-    droiddeck_log("clipboard", len ? "Android clipboard → guest (%zu bytes)" : "Android clipboard cleared (%zu bytes)", len);
+    if (g_host_secret) droiddeck_log("clipboard", "Android clipboard → guest (a secret)"); /* Pocketop: 크기도 적지 않는다 */
+    else droiddeck_log("clipboard", len ? "Android clipboard → guest (%zu bytes)" : "Android clipboard cleared (%zu bytes)", len);
     broadcast_selection();
 }
 

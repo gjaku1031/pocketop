@@ -65,7 +65,7 @@
 
 ## 컴포지터와 데스크탑 쪽 코드를 가져올 때
 
-DroidDeck 과 일부러 다르게 둔 것: 데스크탑의 한글은 앱에서 조합해 `pocketop-ime` 로 넣는다 ([ADR-0008](adr/0008-desktop-hangul-ime.md)). 박자는 폰이 아니라 모니터의 것이고 표시 예정 시각은 달지 않는다 ([ADR-0009](adr/0009-frames-to-monitor.md)). 프레임 제한은 끈다 (`nativeSetFpsLimit(-1)`): 켜면 중첩 KWin 의 버퍼 반납이 쌓인다.
+DroidDeck 과 일부러 다르게 둔 것: 데스크탑의 한글은 앱에서 조합해 `pocketop-ime` 로 넣는다 ([ADR-0008](adr/0008-desktop-hangul-ime.md)). 박자는 폰이 아니라 모니터의 것이고 표시 예정 시각은 달지 않는다 ([ADR-0009](adr/0009-frames-to-monitor.md)). 프레임 제한은 끈다 (`nativeSetFpsLimit(-1)`): 켜면 중첩 KWin 의 버퍼 반납이 쌓인다. 폰에서 비밀로 표시된 글은 `x-kde-passwordManagerHint`(값 `secret`)를 붙여 내놓는다 (`wl_clipboard.c`, `droiddeck_ext.c`): 상류는 여느 글과 똑같이 내놓아 Klipper 의 기록에 남는다 (12-21 의 main 까지 없음).
 
 - 게스트의 `XDG_RUNTIME_DIR` 를 치우는 코드는 `droiddeck-display-buffers` 소켓을 남겨야 한다. 지우면 zero-copy 가 조용히 꺼진다.
 - KWin 이 제한된 프로토콜을 허락하는지는 `/proc/<pid>/exe` 로 정해진다. 훅을 바꾸면 이 값이 진짜 프로그램을 가리키는지 본다.

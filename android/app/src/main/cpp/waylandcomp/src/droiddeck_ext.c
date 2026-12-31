@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
+// 원본: DroidDeck (https://gitlab.com/droiddeck/DroidDeck), GPL-3.0
 #define _GNU_SOURCE 1
 #include <stdlib.h>
 #include <string.h>
@@ -45,8 +47,8 @@ static void host_post(enum host_kind kind, const char *text, size_t len, int a, 
     }
 }
 
-void droiddeck_host_clipboard_text(const char *utf8, int len) {
-    host_post(HOST_CLIPBOARD, utf8, len > 0 ? (size_t)len : 0, 0, 0);
+void droiddeck_host_clipboard_text(const char *utf8, int len, int secret) { /* Pocketop: 비밀 표시 */
+    host_post(HOST_CLIPBOARD, utf8, len > 0 ? (size_t)len : 0, secret, 0);
 }
 void droiddeck_host_text_commit(const char *utf8, int len) {
     host_post(HOST_TEXT_COMMIT, utf8, len > 0 ? (size_t)len : 0, 0, 0);
@@ -75,7 +77,7 @@ static int on_wake(int fd, uint32_t mask, void *data) {
         if (!m) break;
         switch (m->kind) {
         case HOST_CLIPBOARD:
-            clipboard_host_text(m->text, m->len);
+            clipboard_host_text(m->text, m->len, m->a); /* Pocketop: 비밀 표시 */
             m->text = NULL;
             break;
         case HOST_TEXT_COMMIT:
