@@ -15,6 +15,8 @@ final class MemoryTree implements Tree {
     final Item top = new Item(Kind.DIR);
     /** 있으면 읽기가 이것을 기다린다 */
     volatile CountDownLatch slow;
+    /** 기다리는 읽기의 수 */
+    final AtomicInteger waiting = new AtomicInteger();
     private long ids;
 
     final class Item {
@@ -150,7 +152,10 @@ final class MemoryTree implements Tree {
         @Override public int read(byte[] b, int off, int len, long at) throws IOException {
             CountDownLatch wait = slow;
             try {
-                if (wait != null) wait.await();
+                if (wait != null) {
+                    waiting.incrementAndGet();
+                    wait.await();
+                }
             } catch (InterruptedException e) {
                 throw new IOException(e);
             }

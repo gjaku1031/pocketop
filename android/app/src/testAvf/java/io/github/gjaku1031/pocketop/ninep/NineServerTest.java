@@ -147,6 +147,7 @@ class NineServerTest {
         c.ask(12, 1, 0);
         tree.slow = new CountDownLatch(1);
         c.send(NineClient.message(116, 5, 1, 0L, 100));
+        while (tree.waiting.get() == 0) Thread.onSpinWait();   // 읽기가 파일을 쥔 뒤에 닫는다
         c.send(NineClient.message(120, 6, 1));
         assertEquals(6, c.reply().tag());
         c.send(NineClient.message(108, 7, (short) 5));
