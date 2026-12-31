@@ -144,7 +144,8 @@ final class AptSource {
             if (!p.equals(TRUSTED) && !p.startsWith(TRUSTED + ".d/") || p.contains("/ubuntu-keyring-")) continue;
             byte[] k = f.getValue();
             byte[] plain = dearmor(new String(k, StandardCharsets.ISO_8859_1));
-            all.writeBytes(plain == null ? k : plain);
+            byte[] one = plain == null ? k : plain;
+            all.write(one, 0, one.length);
         }
         return all.size() == 0 ? null : all.toByteArray();
     }
@@ -158,7 +159,10 @@ final class AptSource {
             String l = raw.trim();
             if (l.startsWith("-----BEGIN PGP PUBLIC KEY BLOCK")) { in = true; body = false; b64.setLength(0); }
             else if (l.startsWith("-----END PGP PUBLIC KEY BLOCK") && in) {
-                try { out.writeBytes(Base64.getDecoder().decode(b64.toString())); } catch (IllegalArgumentException e) { return null; }
+                try {
+                    byte[] key = Base64.getDecoder().decode(b64.toString());
+                    out.write(key, 0, key.length);
+                } catch (IllegalArgumentException e) { return null; }
                 in = false;
             } else if (in && !body) body = l.isEmpty();                 // 머리 칸들과 빈 줄
             else if (in && !l.startsWith("=")) b64.append(l);        // "=" 로 시작하는 줄은 검사합

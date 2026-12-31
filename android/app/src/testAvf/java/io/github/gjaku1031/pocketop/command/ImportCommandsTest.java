@@ -29,7 +29,7 @@ class ImportCommandsTest {
         Context c = new ContextWrapper(null) {
             @Override public File getFilesDir() { return files; }
         };
-        ImportCommands.use(new ImportResults(c));
+        ImportCommands.use(() -> new ImportResults(c));
     }
 
     @AfterEach void unplug() { ImportCommands.use(null); }

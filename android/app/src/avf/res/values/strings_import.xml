@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- 백업에서 옮겨 오기와 이 판의 백업. 앞의 일곱은 src/main 의 글을 이 판에 맞게 덮는다: 우분투를 통째로 담거나 바꾸지 않는다 -->
     <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on), the Ubuntu home, the list of packages you installed and your apt repositories as one password-encrypted file in Download/Pocketop on the phone. The rest of Ubuntu isn’t included: a new install has it. Closes every program running in Ubuntu, this terminal too. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too
@@ -64,7 +64,7 @@ Nothing is replaced until everything is copied. The backup file isn’t deleted<
     <string name="import_r_no_list">This backup has no list of installed packages (Pocketop 0.7.1 or earlier). Update the previous app to 0.7.2 and back up again to include it</string>
     <string name="import_r_bundled">For the programs that came with the previous desktop: %1$s</string>
     <string name="import_r_wine">Windows programs and AppImages: only the files were imported. They don’t open in this Ubuntu yet</string>
-    <string name="import_r_no_sandbox">Launchers that run with --no-sandbox. This Ubuntu doesn’t need it, and it’s safer without: %1$s</string>
+    <string name="import_r_no_sandbox" tools:ignore="TypographyDashes">Launchers that run with --no-sandbox. This Ubuntu doesn’t need it, and it’s safer without: %1$s</string>
     <string name="import_r_old_paths">%1$d files mention the previous app’s folder. Edit them if a program can’t find its folder: %2$s</string>
     <string name="import_r_phone">Set up wireless debugging pairing and Android permissions again in this app</string>
     <string name="import_r_more">%1$s and %2$d more</string>

@@ -179,10 +179,16 @@ final class HomeTool implements HomeSender.Target {
         try (Run r = new Run(what)) {
             r.p.getOutputStream().close();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            r.p.getInputStream().transferTo(out);
+            rest(r.p.getInputStream(), out);
             if (!r.ended()) throw failed(r);
             return out.toByteArray();
         }
+    }
+
+    /** 끝까지 읽는다. InputStream.transferTo 는 안드로이드 13 부터다. to 가 null 이면 버린다 */
+    private static void rest(InputStream in, OutputStream to) throws IOException {
+        byte[] buf = new byte[1 << 14];
+        for (int n; (n = in.read(buf)) >= 0; ) if (to != null) to.write(buf, 0, n);
     }
 
     interface Tar { void read(InputStream tar) throws IOException; }
@@ -197,7 +203,7 @@ final class HomeTool implements HomeSender.Target {
             try {
                 to.read(r.p.getInputStream());
                 // tar 는 끝 표시 뒤에도 덩어리를 채워 쓴다: 다 읽어야 우분투 쪽이 끝난다
-                r.p.getInputStream().transferTo(OutputStream.nullOutputStream());
+                rest(r.p.getInputStream(), null);
             } catch (IOException e) {
                 if (r.p.isAlive()) throw e;   // 받는 쪽(폰의 파일)이 안 됐다
                 cut = e;

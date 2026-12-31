@@ -49,7 +49,7 @@ final class EngineParts {
         UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app));
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
-        ImportCommands.use(new ImportResults(app));
+        ImportCommands.use(() -> new ImportResults(app));
         AppAdb.plugIn();
         Capabilities.use(VmFacts.ability(app));
         VmCommands.use(vm);
