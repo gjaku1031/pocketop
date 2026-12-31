@@ -16,6 +16,7 @@ import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.system.StructPollfd;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
@@ -78,11 +79,7 @@ final class MicIn {
     private final Pipe pipe;
     private final Listener listener;
     private final AudioManager am;
-    private final Object lock = new Object();
-    /** 게스트가 소스를 쓴다. lock */
-    private boolean want;
-    /** 다시 해 볼 일이 생긴 횟수 (권한 답 등). lock */
-    private int pokes;
+    private final MicLoop loop = new MicLoop(new Work(), SystemClock::uptimeMillis, REOPEN_MS, 5 * REOPEN_MS);
     private boolean started;
     private volatile State state = State.OFF;
     private volatile ShownText blocked;
@@ -165,26 +162,18 @@ final class MicIn {
     ShownText blocked() { return blocked; }
 
     void start() {
-        synchronized (lock) {
+        synchronized (loop) {
             if (started) return;
             started = true;
         }
-        new Thread(this::loop, "pocketop-mic").start();
+        new Thread(loop::run, "pocketop-mic").start();
     }
 
     /** 게스트가 Pocketop 마이크 소스를 쓰기 시작(true)·그만(false) */
-    void want(boolean w) {
-        synchronized (lock) {
-            if (want == w) return;
-            want = w;
-            lock.notifyAll();
-        }
-    }
+    void want(boolean w) { loop.want(w); }
 
     /** 권한이 바뀌었을 수 있다: 쓰는 중인데 못 열었으면 다시 */
-    void retry() {
-        synchronized (lock) { pokes++; lock.notifyAll(); }
-    }
+    void retry() { loop.retry(); }
 
     private void report(State s) {
         if (state == s) return;
@@ -200,26 +189,14 @@ final class MicIn {
         listener.onBlocked(why);
     }
 
-    private void loop() {
-        try {
-            while (true) {
-                int seen;
-                synchronized (lock) {
-                    while (!want) lock.wait();
-                    seen = pokes;
-                }
-                // 권한 없음은 같은 값이면 다시 알리지 않는다: 거절한 뒤 권한 창이 되풀이해 뜨지 않게 (게스트가 다시 열 때 한 번 더 묻는다)
-                if (record()) report(State.NO_PERMISSION);
-                else report(State.OFF);
-                // 그만 쓰거나, 못 열었으면(권한 없음·파이프 없음) 게스트가 다시 열거나 권한 답이 올 때까지 기다린다: 시간으로 다시 해 보지 않는다
-                synchronized (lock) {
-                    while (want && pokes == seen) lock.wait();
-                }
-                if (!wanted()) report(State.OFF);
-            }
-        } catch (InterruptedException e) {
-            report(State.OFF);
-        }
+    /** 녹음을 언제 하는지는 {@link MicLoop} 이 정한다 */
+    private final class Work implements MicLoop.Work {
+        @Override public MicLoop.Ended record() { return MicIn.this.record(); }
+
+        /** 권한 없음은 같은 값이면 다시 알리지 않는다: 거절한 뒤 권한 창이 되풀이해 뜨지 않게 (게스트가 다시 열 때 한 번 더 묻는다) */
+        @Override public void ended(MicLoop.Ended how) { report(how == MicLoop.Ended.NO_PERMISSION ? State.NO_PERMISSION : State.OFF); }
+
+        @Override public void noPipe(boolean yes) { block(yes ? ShownText.of(R.string.block_mic_source) : null); }
     }
 
     private boolean permitted() {
@@ -239,20 +216,17 @@ final class MicIn {
         listener.onFallback(f);
     }
 
-    /**
-     * 게스트가 쓰는 동안 받아서(또는 '무음' 이면 0 을) 파이프에 쓴다. 그만 쓰거나 파이프를 못 열면 돌아온다.
-     * 마이크를 열어야 하는데 권한이 없으면 true (부르는 쪽이 권한 없음으로 알리고 기다린다)
-     */
-    private boolean record() {
+    /** 게스트가 쓰는 동안 받아서(또는 '무음' 이면 0 을) 파이프에 쓴다. 그만 쓰거나 더 쓸 수 없으면 돌아온다 */
+    private MicLoop.Ended record() {
         int gen = routeGen;
         MicChoice.Pick pick = pick();
-        if (!pick.mute && !permitted()) return true;
+        if (!pick.mute && !permitted()) return MicLoop.Ended.NO_PERMISSION;
         FileDescriptor fd;
         try {
             fd = pipe.open();
         } catch (IOException e) {
             Log.w(TAG, "마이크 통로 열기: " + e + (e.getCause() == null ? "" : " (" + e.getCause() + ")"));
-            return false;
+            return MicLoop.Ended.PIPE;
         }
         AudioDeviceInfo want = preferred(pick);
         boolean sco = pick.bluetooth() && Sco.acquire(am, want);
@@ -260,12 +234,13 @@ final class MicIn {
         long chunks = 0, dropped = 0, filled = 0, nextOpen = 0;
         byte[] buf = new byte[CHUNK];
         byte[] silence = new byte[CHUNK];
-        boolean needPermission = false;
+        MicLoop.Ended how = MicLoop.Ended.UNWANTED;
         fallback(pick.fallback);
         report(pick.mute ? State.MUTED : State.ON);
+        block(null);   // 통로가 없다고 말해 두었을 수 있다
         if (pick.mute) device = MUTED;
         try {
-            while (wanted()) {
+            while (loop.wanted()) {
                 if (gen != routeGen) {
                     // 장치가 붙고 빠졌거나 고르기가 바뀜: 쓸 것이 달라졌으면 지금 것을 닫고 새로 (쓰는 중에도 바로)
                     gen = routeGen;
@@ -277,7 +252,7 @@ final class MicIn {
                         if (rec != null) { rec.close(); rec = null; }
                         if (sco) { Sco.release(am); sco = false; }
                         pick = np;
-                        if (!pick.mute && !permitted()) { needPermission = true; break; }
+                        if (!pick.mute && !permitted()) { how = MicLoop.Ended.NO_PERMISSION; break; }
                         want = preferred(pick);
                         sco = pick.bluetooth() && Sco.acquire(am, want);
                         nextOpen = 0;
@@ -330,10 +305,20 @@ final class MicIn {
                 }
                 chunks++;
                 try {
-                    Os.write(fd, out, 0, n - n % FRAME);
+                    if (gone(fd)) {
+                        Log.w(TAG, "마이크 통로의 받는 쪽이 끝남");
+                        how = MicLoop.Ended.PIPE;
+                        break;
+                    }
+                    int w = Os.write(fd, out, 0, n - n % FRAME);
+                    if (w % FRAME != 0) {   // 반 프레임만 갔다: 이어 쓰면 뒤가 모두 어긋난다. 새로 연다
+                        how = MicLoop.Ended.PIPE;
+                        break;
+                    }
                 } catch (ErrnoException e) {
-                    if (e.errno == OsConstants.EAGAIN) { dropped++; continue; }   // pulse 가 아직 읽지 않음: 이 묶음은 버린다
+                    if (e.errno == OsConstants.EAGAIN || e.errno == OsConstants.EINTR) { dropped++; continue; }   // pulse 가 아직 읽지 않음: 이 묶음은 버린다
                     Log.w(TAG, "파이프 쓰기: " + e);
+                    how = MicLoop.Ended.PIPE;
                     break;
                 } catch (java.io.InterruptedIOException e) {
                     break;
@@ -347,7 +332,7 @@ final class MicIn {
             fallback(false);
             Log.i(TAG, "마이크 끔: 묶음 " + chunks + ", 버림 " + dropped + ", 채운 무음 " + filled);
         }
-        return needPermission;
+        return how;
     }
 
     /** 우리 녹음이 무음 처리됐나 (다른 앱이 마이크를 가져감, 통화 중). 메인 스레드 또는 녹음 스레드 */
@@ -366,7 +351,16 @@ final class MicIn {
         }
     }
 
-    private boolean wanted() { synchronized (lock) { return want; } }
+    /**
+     * 받는 쪽이 끝났나. avf 판에서는 게스트의 데몬이 죽어도 relay 가 앱이 보내는 것을 받아 버려 쓰기가 실패하지 않는다. 통로로 오는 것은 없으므로
+     * 읽을 것이 있으면 끝난 것이다. 지금 판의 파이프는 읽는 쪽이 없어지면 여기서도 알려진다 (POLLERR)
+     */
+    private static boolean gone(FileDescriptor fd) throws ErrnoException {
+        StructPollfd p = new StructPollfd();
+        p.fd = fd;
+        p.events = (short) OsConstants.POLLIN;
+        return Os.poll(new StructPollfd[] {p}, 0) > 0;
+    }
 
     /**
      * 지금 녹음을 놓는다 ({@link #sessionLock} 안에서, 그 녹음을 닫기 전에): 닫는 사이·닫은 뒤에 오는 늦은 알림(경로 변경·무음 처리)이

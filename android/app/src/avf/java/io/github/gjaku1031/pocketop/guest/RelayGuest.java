@@ -39,7 +39,7 @@ class RelayGuest extends NoGuest {
     private static final Set<String> NOT_HERE = Set.of("camera");
 
     private final GuestLine line;
-    private final Relay relay;
+    final Relay relay;
     private final GuestDoors doors;
     private boolean had;
     private int generation;

@@ -1,22 +1,31 @@
 package io.github.gjaku1031.pocketop.guest;
 
 import android.content.Context;
+import android.system.ErrnoException;
+import android.system.Os;
 
 import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
 import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
+import io.github.gjaku1031.pocketop.relay.FdLink;
+import io.github.gjaku1031.pocketop.relay.RelayCommand;
+import io.github.gjaku1031.pocketop.relay.RelayLink;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
 import java.io.File;
+import java.io.FileDescriptor;
 import java.io.IOException;
 
-/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고 끄기만 한다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
+/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고, 끄고, 소리를 잇는다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
 public final class AvfGuest extends RelayGuest {
     /** 다 깔린 우분투. 판을 묻는 것은 우분투를 켜야 알 수 있어 비워 둔다 */
     private static final GuestState INSTALLED = new GuestState(true, null, 0, 0, "KDE Plasma", true, false, false, null);
     /** 깔다 만 우분투 ({@link GuestState#stage1Interrupted}) */
     private static final GuestState CUT = new GuestState(true, "Ubuntu", 0, 0, null, false, false, false, null);
+
+    /** 게스트의 마이크가 인사하기를 기다리는 한도 (ms) */
+    private static final int MIC_HELLO_MS = 5_000;
 
     private final VmDisks disks;
     private final VmPort vm;
@@ -48,6 +57,21 @@ public final class AvfGuest extends RelayGuest {
             if (path.equals(top) || path.startsWith(top + "/")) return new File(PhoneStorage.SHARED, path.substring(top.length()));
         }
         return null;
+    }
+
+    @Override public Process soundCommand(String bash) throws IOException {
+        return relay.start(new RelayCommand("bash", "-c", bash).mergeErrors());
+    }
+
+    /** 게스트의 {@code pocketop-sound} 에 붙는다 (docs/avf/PROTOCOL.md "소리와 마이크") */
+    @Override public FileDescriptor microphone() throws IOException {
+        try (RelayLink l = relay.socket("/run/user/1000/pocketop-mic.sock", null)) {
+            l.readTimeout(MIC_HELLO_MS);
+            for (int b, n = 0; (b = l.input().read()) != '\n'; ) if (b < 0 || ++n > 256) throw new IOException("the microphone of the desktop did not answer");
+            return Os.dup(((FdLink) l).socket().getFileDescriptor());   // 이미 막히지 않는 꼴이다
+        } catch (ErrnoException e) {
+            throw new IOException(e);
+        }
     }
 
     @Override public String powerOff() throws IOException { return vm.powerOff(); }

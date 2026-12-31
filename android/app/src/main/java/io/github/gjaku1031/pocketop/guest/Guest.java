@@ -177,6 +177,17 @@ public interface Guest {
     String note(String name);
 
     /**
+     * 우분투의 소리 서버를 가리킨 환경에서 bash 한 줄을 돌린다 ({@code pactl …}). 표준 오류는 표준 출력에 섞는다.
+     *
+     * @param bash 돌릴 한 줄
+     * @return 띄운 프로세스
+     * @throws IOException 우분투가 없거나 띄우지 못했다
+     */
+    default Process soundCommand(String bash) throws IOException {
+        return start(new GuestCommand("/usr/bin/bash", "-c", bash).mergeError().env("XDG_RUNTIME_DIR", RUN).env("PULSE_SERVER", "unix:" + RUN + "/pulse-native"));
+    }
+
+    /**
      * 우분투의 소리 서버가 읽는 마이크 통로를 연다. 받는 쪽이 없으면 기다리지 않고 던진다.
      *
      * @return 쓰는 쪽. 막히지 않게 열려 있고, 부른 쪽이 닫는다

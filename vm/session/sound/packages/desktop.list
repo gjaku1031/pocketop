@@ -1,0 +1,4 @@
+# 소리: 앱이 음량을 읽고 쓰고(pactl), pocketop-sound 가 마이크를 넣는다(pw-cat, pw-link)
+pipewire-bin
+pulseaudio-utils
+python3

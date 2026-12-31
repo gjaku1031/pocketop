@@ -26,6 +26,8 @@ public final class MicDemand {
     /** 그 소스의 표본율 (48kHz s16le 모노, MicIn 이 쓰는 꼴) */
     public static final int RATE = 48000;
     static final String SEPARATOR = "--";
+    /** 아직 소스에 이어지지 않은 녹음의 소스 번호 (PA_INVALID_INDEX) */
+    private static final String UNLINKED = "4294967295";
     /**
      * 소스 목록(짧은 꼴, 탭으로 나뉜 칸), 나눔 줄, 녹음 스트림 목록(긴 꼴: 속성까지). 게스트 환경의 LANGUAGE=ko 를 지워 영어 머리말로 읽는다
      * (긴 꼴은 'Source Output #'·'Source:' 같은 머리말이 번역된다)
@@ -41,8 +43,10 @@ public final class MicDemand {
         final int count;
         final List<String> apps;
         final Boolean source;
-        Users(int count, List<String> apps) { this(count, apps, null); }
-        Users(int count, List<String> apps, Boolean source) { this.count = count; this.apps = apps; this.source = source; }
+        /** 다 센 것인가. 목록을 못 읽었거나, 아직 어느 소스에도 이어지지 않은 녹음이 있으면 거짓: 조금 뒤 다시 센다 */
+        final boolean settled;
+        Users(int count, List<String> apps) { this(count, apps, null, true); }
+        Users(int count, List<String> apps, Boolean source, boolean settled) { this.count = count; this.apps = apps; this.source = source; this.settled = settled; }
         /** 머리줄에 붙일 이름 ("chrome", 여럿이면 "chrome, obs"). 모르면 null */
         String app() { return apps.isEmpty() ? null : String.join(", ", apps); }
     }
@@ -50,7 +54,7 @@ public final class MicDemand {
     /** {@link #QUERY} 의 출력을 센다 (stderr 가 섞여도 된다: 꼴이 맞지 않는 줄은 건너뛴다) */
     static Users users(String out) {
         String mic = null;
-        boolean outputs = false, listed = false;
+        boolean outputs = false, listed = false, linked = true;
         int n = 0;
         Set<String> apps = new LinkedHashSet<>();
         Stream s = null;
@@ -68,6 +72,7 @@ public final class MicDemand {
             }
             if (l.startsWith("Source Output #")) {
                 if (s != null && s.counts(mic)) { n++; if (s.app() != null) apps.add(s.app()); }
+                linked &= s == null || !s.unlinked();
                 s = new Stream();
                 continue;
             }
@@ -78,7 +83,8 @@ public final class MicDemand {
             else if (l.startsWith("application.name = ")) s.appName = value(l);
         }
         if (s != null && s.counts(mic)) { n++; if (s.app() != null) apps.add(s.app()); }
-        return new Users(n, new ArrayList<>(apps), listed ? (Boolean) (mic != null) : null);
+        linked &= s == null || !s.unlinked();
+        return new Users(n, new ArrayList<>(apps), listed ? (Boolean) (mic != null) : null, listed && linked);
     }
 
     /** 속성 줄 'key = "값"' 의 값 */
@@ -98,6 +104,7 @@ public final class MicDemand {
     private static final class Stream {
         String source, mediaName, binary, appName;
         boolean counts(String mic) { return mic != null && mic.equals(source) && !peakDetect(mediaName); }
+        boolean unlinked() { return UNLINKED.equals(source) && !peakDetect(mediaName); }
         String app() { return binary != null && !binary.isEmpty() ? binary : appName != null && !appName.isEmpty() ? appName : null; }
     }
 }

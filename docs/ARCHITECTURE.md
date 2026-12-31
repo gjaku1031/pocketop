@@ -102,6 +102,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 ```
 소리     게스트 pulseaudio ─▶ /run/pocketop/audio.fifo (float) ─▶ gui/AudioOut ─▶ 모니터 HDMI · 폰
+  (avf)  게스트 PipeWire ─▶ pocketop-sound ─▶ relay 7003 ─▶ gui/DesktopSound (SoundPace) ─▶ gui/AudioOut
 음량     폰 STREAM_MUSIC ◀─▶ media/GuestVolume ◀─▶ 게스트 pactl (출력 pocketop)
 마이크   media/MicIn ─▶ /run/pocketop/mic.fifo ─▶ 게스트 소스 pocketop_mic
 카메라   camera/CameraFeed ─▶ /run/pocketop/camera.sock ─▶ 훅의 가짜 /dev/video0
