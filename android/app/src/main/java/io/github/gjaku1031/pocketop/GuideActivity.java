@@ -37,6 +37,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
@@ -51,6 +52,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -138,6 +140,15 @@ public class GuideActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == MediaPermission.REQUEST) MediaPermission.answered(this);
+        if (code == PhoneFiles.REQUEST && PhoneFiles.granted(this)) phoneFiles();
+    }
+
+    /** 안드로이드의 권한을 받았다: 설정의 스위치도 켠다 (같은 명령, ADR-0035) */
+    private void phoneFiles() {
+        PocketopCommands.get(this).screen.run("phone_files_on", Map::of, reply -> {
+            if (reply.error) Log.w(PocketopActivity.TAG, "설치 가이드: 폰 파일 쓰기를 켜지 못함");
+            main.post(this::draw);
+        });
     }
 
     // ================= 차례 =================
@@ -196,6 +207,8 @@ public class GuideActivity extends Activity {
             case PERMISSIONS:
                 para(Texts.get(R.string.guide_permissions_intro));
                 new PermissionRows(this).addTo(body, guide.holdsNotices() ? () -> { askNotices(); draw(); } : null);
+                // 켠 뒤에 거두면 가상 머신까지 꺼지므로 우분투를 켜기 전에 고르게 한다
+                if (installer.inVm()) new PermissionRows(this).addPhoneFiles(body);
                 nextButton(R.string.guide_next);
                 break;
             case UBUNTU: ubuntu(); break;

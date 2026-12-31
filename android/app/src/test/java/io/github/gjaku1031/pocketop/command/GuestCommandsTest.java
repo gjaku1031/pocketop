@@ -123,7 +123,7 @@ class GuestCommandsTest {
 
     @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {
         removable = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("홈을 유지하고 우분투를 다시 설치"));
+        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains(Texts.get(R.string.ubuntu_desktop_old)));
         desktop = false;
         assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("데스크톱 미설치"));
         assertEquals(List.of(), phone.asked);

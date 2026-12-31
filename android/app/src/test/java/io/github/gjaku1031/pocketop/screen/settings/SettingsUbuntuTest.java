@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu.Ubuntu;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.text.TestTexts;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +82,7 @@ class SettingsUbuntuTest {
     @Test void 다시_설치는_멈출_수_있는_동안만_멈추기를_보인다() {
         Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, "우분투 설치 · 받는 중", true, null, SIZE, "오늘", null));
         assertEquals(Press.command("ubuntu_replace_stop", Map.of()), SettingsPage.press(stop));
-        assertEquals("아직 바꾸기 전", stop.sub());
+        assertEquals(Texts.get(R.string.settings_ubuntu_stop_sub), stop.sub());
         assertNull(row("ubuntu_replace_stop", full(true, "우분투 설치 · 제자리에 넣는 중", null, null)));
         assertNull(row("ubuntu_replace_stop", full(true, null, null, null)));
     }
