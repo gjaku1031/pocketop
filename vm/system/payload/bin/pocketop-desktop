@@ -15,14 +15,16 @@ shell_up() {
     as_user busctl --user --no-pager --auto-start=no --timeout=20 call org.kde.plasmashell /PlasmaShell \
         org.kde.PlasmaShell evaluateScript s 'print(desktops().length)' 2> /dev/null | grep -q '^s "[1-9]'
 }
-# 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘길 때까지. <초> 가 지나면 1. 견줄 장(before)은 부르는 쪽이 불러오기 전에 적어 둔다
+# 바탕 화면을 불러오고, 그 뒤에 KWin 이 새 장을 넘길 때까지. <초> 가 지나면 1.
+# 견줄 장은 불러온 뒤에 센다: 불러오는 동안 넘어간 장은 아직 검다. 이미 그린 뒤에 세었어도 곧 패널이 그려지며 새 장이 온다
 drawn() {
-    local end=$((SECONDS + $1))
+    local end=$((SECONDS + $1)) loaded
     until shell_up; do
         [ $SECONDS -lt $end ] || return 1
-        before=$(flips); sleep 0.5
+        sleep 0.5
     done
-    until [ "$(flips)" -gt "${before:-0}" ]; do
+    loaded=$(flips)
+    until [ "$(flips)" -gt "${loaded:-0}" ]; do
         [ $SECONDS -lt $end ] || return 1
         sleep 0.2
     done
@@ -50,11 +52,10 @@ case ${1:-} in
         done
         until as_user busctl --user --no-pager --auto-start=no status org.kde.plasmashell > /dev/null 2>&1; do
             [ -n "$told" ] || [ $SECONDS -lt $end ] || { tell state=failed error=no-shell; told=1; }
-            before=$(flips); sleep 0.5
+            sleep 0.5
         done
         if ! drawn "$wait"; then
             echo "plasmashell is up but drew no desktop in ${wait}s: restarting it"
-            before=$(flips)
             as_user systemctl --user --no-block restart plasma-plasmashell.service
             # 알린 뒤에도 기다린다. 늦게라도 그리면 up 이 간다
             drawn "$wait" || { tell state=failed error=no-shell; until drawn 3600; do :; done; }

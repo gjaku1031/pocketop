@@ -592,14 +592,14 @@ def stage_desktop():
             return False
         # 화면을 찍은 것만으로는 모른다: 검은 바탕에 커서뿐일 수 있다. up 이라고 했으면 곧 그려져 있어야 한다
         colours, panel, began, drawn = 0, 0, time.time(), 0
-        while (colours < 50 or panel < 0.5) and time.time() < began + 900:
+        while (colours < 50 or panel < 0.25) and time.time() < began + 900:
             time.sleep(10)
             if vm.shoot(f"desktop-{label}"):
                 colours, panel = vm.look(f"desktop-{label}")
                 drawn = drawn or (colours >= 50 and time.time() - began)
-        why = "" if colours >= 50 and panel >= 0.5 else vm.sh("journalctl -b --no-pager | grep -iE 'plasmashell|kwin' | tail -30")[1]
+        why = "" if colours >= 50 and panel >= 0.25 else vm.sh("journalctl -b --no-pager | grep -iE 'plasmashell|kwin' | tail -30")[1]
         check(f"desktop/{label}-picture", colours >= 50, f"색 {colours}가지, up 뒤 {drawn:.0f}초" + why)
-        check(f"desktop/{label}-panel", panel >= 0.5, f"패널 자리의 한 색 {panel:.0%}, up 뒤 {time.time() - began:.0f}초" + why)
+        check(f"desktop/{label}-panel", panel >= 0.25, f"패널 자리의 한 색 {panel:.0%}, up 뒤 {time.time() - began:.0f}초" + why)
         return True
 
     vm = boot("desktop", d, screen="1280x800@60")
@@ -614,6 +614,9 @@ def stage_desktop():
         info("desktop/processes", re.sub(r"\s+", " ", out))
         code, out = vm.sh("pgrep -l 'geoclue|kaccess|ksplash|baloo'")
         check("desktop/hidden-things-do-not-run", out == "", out)
+        # 고정 아이콘은 깔린 프로그램뿐이다
+        code, out = vm.sh("sleep 20; grep -h ^launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc | cut -d= -f2 | tr , '\\n'; ls /usr/share/applications | grep -cxE 'org.kde.(konsole|dolphin).desktop|systemsettings.desktop'", user="ubuntu")
+        check("desktop/pinned-icons", out.split() == ["preferred://filemanager", "applications:org.kde.konsole.desktop", "applications:systemsettings.desktop", "3"], out)
         # polkit: 데스크탑의 설정이 부르는 길 그대로 시간대를 바꾼다. 암호 창이 필요하면 여기서 거절된다. nobody 는 그대로 거절돼야 한다
         zone = "busctl --timeout=120 call org.freedesktop.timedate1 /org/freedesktop/timedate1 org.freedesktop.timedate1 SetTimezone sb {} false 2>&1; readlink /etc/localtime"
         code, out = vm.sh(zone.format("Asia/Tokyo"), user="ubuntu")

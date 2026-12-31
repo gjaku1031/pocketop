@@ -202,7 +202,7 @@ class Machine:
         return False
 
     def look(self, name):
-        """그 장의 (색의 수, 아래 패널 자리에서 가장 흔한 색의 비율). 검은 바탕에 커서뿐이면 색이 열도 안 되고, 바탕 그림만 있으면 비율이 낮다.
+        """그 장의 (색의 수, 아래 패널 자리에서 가장 흔한 색의 비율). 검은 바탕에 커서뿐이면 색이 열도 안 되고, 바탕 그림만 있으면 비율이 낮다(0.10. 패널은 비쳐 보여 0.39).
         fake-screen.c 가 쓰는 꼴(RGB, 거르개 0)만 안다"""
         with open(f"{self.work}/{name}.png", "rb") as f:
             png = f.read()
