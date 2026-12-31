@@ -29,7 +29,17 @@ interface VmPhone {
      * 새로 켜면 둘이 한 디스크에 쓴다.
      *
      * @param disk 디스크 이미지
-     * @return 열려 있으면 true. 알 수 없으면 false
+     * @return 열려 있는지. 물어볼 수 없으면 {@link Held#UNKNOWN}
      */
-    boolean inUse(File disk);
+    Held held(File disk);
+
+    /** {@link #held} 의 답 */
+    enum Held { NO, YES, UNKNOWN }
+
+    /**
+     * 폰이 지금까지 켜진 횟수. 가상 머신은 폰이 다시 켜지면 남지 못하므로, 켰을 때와 다르면 앞의 것은 없다.
+     *
+     * @return 횟수. 알 수 없으면 -1
+     */
+    int boots();
 }

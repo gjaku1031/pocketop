@@ -48,8 +48,8 @@ interface Hypervisor {
         ParcelFileDescriptor window();
 
         /**
-         * 전원을 뽑듯 바로 끈다. 꺼지면 {@link Events#stopped} 가 온다. 이미 꺼졌으면 아무 일 없다. 다 꺼질 때까지 돌아오지 않을 수 있고, 다른 부름이
-         * 게스트를 기다리는 동안에도 기다리지 않고 끊는다.
+         * 전원을 뽑듯 바로 끈다. 꺼지면 {@link Events#stopped} 가 온다. 이미 꺼졌으면 아무 일 없다. 다 꺼질 때까지 돌아오지 않을 수 있다. 답 없는
+         * 게스트에 거는 부름이 있으면 그것이 끝날 때까지, 길어야 2초쯤 늦을 수 있다.
          */
         void kill();
 

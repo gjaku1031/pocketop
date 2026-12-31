@@ -146,6 +146,9 @@ final class VmFiles {
     /** @return 켰다는 표시가 남아 있는지. 가상 머신이 없는데 true 면 멈춘 것을 보지 못한 채 앱이 끝난 것이다 */
     boolean markedOn() { return read().optBoolean("on"); }
 
+    /** @return 표시를 남길 때 폰이 켜진 횟수. 모르면 -1 */
+    int markedBoot() { return read().optInt("boot", -1); }
+
     /** @return 앞의 것이 제대로 꺼지지 못한 까닭. 제대로 꺼졌거나 모르면 null */
     VmWhy lastCut() {
         JSONObject o = read().optJSONObject("cut");
@@ -165,11 +168,12 @@ final class VmFiles {
      * 켜져 있다는 표시를 남긴다. 다른 칸은 그대로 둔다.
      *
      * @param memMb 켠 메모리 (MB)
+     * @param boots 폰이 켜진 횟수 ({@link VmPhone#boots})
      * @throws IOException 쓰지 못함
      */
-    void markOn(int memMb) throws IOException {
+    void markOn(int memMb, int boots) throws IOException {
         try {
-            JSONObject o = read().put("on", true).put("mem_mb", memMb);
+            JSONObject o = read().put("on", true).put("mem_mb", memMb).put("boot", boots);
             o.remove("cut");
             write(o);
         } catch (JSONException e) {

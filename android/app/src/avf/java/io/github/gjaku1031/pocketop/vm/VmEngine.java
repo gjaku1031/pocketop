@@ -19,7 +19,7 @@ import java.util.List;
  * 까닭은 앞의 것이 답 없는 게스트를 기다리는 동안에도 끊을 수 있어야 해서다. 밖에서 온 것(끄기, 멈춤, 패닉)은 표시만 남기고 둘을 깨운다.
  * <p>
  * 켜라고 한 것이 멈춘 것을 보기 전에는 어느 길로도 새것을 켜지 않는다: 둘이 한 디스크에 쓰면 디스크가 상하고, 메모리가 겹치면 폰이 멎을 수 있다.
- * 이것을 지키는 상태는 {@link VmFiles#markedOn} 하나다. 켜는 곳은 {@link #boot} 뿐이고 표시가 있으면 디스크를 놓은 것을 봐야 지나간다. 이
+ * 이것을 지키는 상태는 {@link VmFiles#markedOn} 하나다. 켜는 곳은 {@link #boot} 뿐이고 표시가 있으면 디스크를 놓은 것을 봐야 지나간다. 물어볼 수 없으면 켜지 않는다: 폰이 다시 켜지면 풀린다. 이
  * 프로세스가 켠 것은 끊은 뒤에도 멈춤이 올 때까지 {@link State#STOPPING} 에 머문다.
  * <p>
  * 우분투가 답하지 않는다고 켜진 뒤에 끄지는 않는다. 바쁘면 그럴 수 있고, 끄면 하던 일을 잃는다. 다시 붙기만 되풀이한다.
@@ -286,14 +286,21 @@ final class VmEngine {
         return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true);
     }
 
-    /** 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다. 끄라고 하면 놓지 않았어도 돌아온다 */
-    private void waitForDisks() throws IOException {
+    /**
+     * 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다. 끄라고 하면 놓지 않았어도 돌아온다.
+     *
+     * @param over 도는 것이 없다고 이미 들었다. 디스크를 물어볼 수 없는 폰이면 그 말을 믿는다
+     */
+    private void waitForDisks(boolean over) throws IOException {
+        int then = files.markedBoot(), boots = phone.boots();
+        if (then >= 0 && boots >= 0 && then != boots) return;   // 폰이 다시 켜졌다: 앞의 것은 남아 있을 수 없다
         long by = now() + times.disk;
         for (File disk : files.disks()) {
-            while (phone.inUse(disk)) {
+            for (VmPhone.Held held; (held = phone.held(disk)) != VmPhone.Held.NO; ) {
+                if (over && held == VmPhone.Held.UNKNOWN) break;
                 synchronized (this) {
                     if (stopAsked) return;
-                    if (now() > by) throw VmWhy.of(VmWhy.Kind.DISK_BUSY).refused();
+                    if (now() > by) throw VmWhy.of(held == VmPhone.Held.YES ? VmWhy.Kind.DISK_BUSY : VmWhy.Kind.DISK_UNSURE).refused();
                     pause(times.dial);
                 }
             }
@@ -305,7 +312,7 @@ final class VmEngine {
         log.begin();
         Run r;
         try {
-            r = boot(spec);
+            r = boot(spec, false);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -313,7 +320,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline());
+                r = boot(spec.offline(), true);
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -333,24 +340,25 @@ final class VmEngine {
         return r;
     }
 
-    /** 켜지지 않은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
+    /** 도는 것이 없다고 들은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
     private void forget() throws IOException {
-        if (files.disks().stream().noneMatch(phone::inUse)) files.markOff(null);
+        if (files.disks().stream().noneMatch(d -> phone.held(d) == VmPhone.Held.YES)) files.markOff(null);
     }
 
     /**
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
+     * @param over {@link #waitForDisks}
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec) throws IOException {
-        if (files.markedOn()) waitForDisks();
+    private Run boot(VmSpec spec, boolean over) throws IOException {
+        if (files.markedOn()) waitForDisks(over);
         long available = phone.availableMb();
         if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
         synchronized (this) {
             if (stopAsked) return null;
         }
-        files.markOn(spec.memMb());
+        files.markOn(spec.memMb(), phone.boots());
         Run r = new Run(spec);
         try {
             r.machine = hypervisor.start(spec, r);

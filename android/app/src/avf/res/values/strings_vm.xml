@@ -25,6 +25,7 @@
     <string name="vm_why_storage">Not enough storage: %1$s MB free, %2$s MB needed</string>
     <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB needed</string>
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
+    <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
     <string name="vm_why_start">Android couldn’t start it</string>
     <string name="vm_why_no_answer">Ubuntu didn’t respond within %1$s minutes</string>
     <string name="vm_why_panic">The Linux kernel crashed</string>

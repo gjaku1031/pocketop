@@ -45,7 +45,8 @@ class VmEngineTest {
     private static final class Phone implements VmPhone {
         volatile long available = 9000, free = 50_000;
         volatile VmWhy refusal;
-        volatile boolean inUse;
+        volatile Held held = Held.NO;
+        volatile int boots = 7;
         volatile int limit = 5120;
 
         @Override public VmWhy refusal() { return refusal; }
@@ -53,7 +54,8 @@ class VmEngineTest {
         @Override public int cores() { return 8; }
         @Override public long availableMb() { return available; }
         @Override public long freeMb(File dir) { return free; }
-        @Override public boolean inUse(File disk) { return inUse; }
+        @Override public Held held(File disk) { return held; }
+        @Override public int boots() { return boots; }
     }
 
     @BeforeEach void setUp() throws IOException {
@@ -288,7 +290,7 @@ class VmEngineTest {
     // ================= 앱이 죽었다 살아남 =================
 
     @Test void 켜진_채_앱이_죽었으면_다시_떠서_갑자기_꺼졌다고_말한다() throws Exception {
-        files("1").markOn(2048);
+        files("1").markOn(2048, 7);
         engine = make();
         assertEquals(State.DIED, engine.status().state());
         assertEquals(VmWhy.Kind.ABRUPT, why());
@@ -297,24 +299,50 @@ class VmEngineTest {
 
     @Test void 앞_가상_머신이_디스크를_놓을_때까지_기다렸다_켠다() throws Exception {
         times.disk = 5000;
-        files("1").markOn(2048);
-        phone.inUse = true;
+        files("1").markOn(2048, 7);
+        phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
         Thread.sleep(60);
         assertEquals(0, vm.started.size(), "놓기 전에는 켜지 않는다");
-        phone.inUse = false;
+        phone.held = VmPhone.Held.NO;
         until(State.UP);
     }
 
     @Test void 디스크를_놓지_않으면_켜지_않고_표시도_남긴다() throws Exception {
-        files("1").markOn(2048);
-        phone.inUse = true;
+        files("1").markOn(2048, 7);
+        phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
         assertEquals(0, vm.started.size());
         assertTrue(files("1").markedOn());
+    }
+
+    @Test void 디스크를_물어볼_수_없으면_켜지_않고_폰이_다시_켜지면_켠다() throws Exception {
+        files("1").markOn(2048, 7);
+        phone.held = VmPhone.Held.UNKNOWN;
+        engine = make();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_UNSURE);
+        assertEquals(0, vm.started.size());
+        assertTrue(files("1").markedOn(), "다시 눌러도 막는다");
+        phone.boots = -1;   // 횟수를 모르면 증거가 아니다
+        engine.start(0);
+        await("다시", () -> engine.status().state() == State.OFF && why() == VmWhy.Kind.DISK_UNSURE);
+        assertEquals(0, vm.started.size());
+        phone.boots = 8;
+        on();
+        engine.stop(false);
+        until(State.OFF);
+        on();   // 멈춘 것을 보았으면 물어볼 것도 없다
+    }
+
+    @Test void 디스크를_물어볼_수_없는_폰도_네트워크_없이_다시_켠다() throws Exception {
+        phone.held = VmPhone.Held.UNKNOWN;
+        vm.refuseNetwork = true;
+        on();
+        assertEquals(2, vm.started.size(), "첫 켜기가 아무것도 남기지 않았다고 들었다");
     }
 
     @Test void 끊었는데_멈춘_것을_보지_못하면_그렇게_말하고_새로_켜지_않는다() throws Exception {
@@ -335,7 +363,8 @@ class VmEngineTest {
 
     @Test void 네트워크를_달고_켜다_만_것이_디스크를_쥔_사이에_끄면_둘째를_켜지_않는다() throws Exception {
         times.disk = 5000;
-        vm.refuseNetwork = phone.inUse = true;
+        vm.refuseNetwork = true;
+        phone.held = VmPhone.Held.YES;
         engine.start(0);
         await("첫 켜기", () -> vm.started.size() == 1);
         Thread.sleep(50);
@@ -343,7 +372,7 @@ class VmEngineTest {
         until(State.OFF);
         assertEquals(1, vm.started.size());
         assertTrue(files("1").markedOn(), "디스크가 쥐여 있으므로 다음에도 살핀다");
-        phone.inUse = false;
+        phone.held = VmPhone.Held.NO;
         vm.refuseNetwork = false;
         on();
     }
@@ -380,7 +409,7 @@ class VmEngineTest {
 
     @Test void 네트워크_없이_다시_켜기_전에도_디스크를_살핀다() throws Exception {
         vm.refuseNetwork = true;
-        phone.inUse = true;
+        phone.held = VmPhone.Held.YES;
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
         assertEquals(1, vm.started.size());

@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -59,6 +60,8 @@ final class AndroidVmPhone implements VmPhone {
 
     @Override public int limitMb() { return limitMb; }
 
+    @Override public int boots() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
+
     @Override public int cores() { return Runtime.getRuntime().availableProcessors(); }
 
     @Override public long availableMb() {
@@ -72,17 +75,17 @@ final class AndroidVmPhone implements VmPhone {
     @Override public long freeMb(File dir) { return dir.getUsableSpace() >> 20; }
 
     /** 읽기 리스는 쓰려고 연 곳이 있으면 EAGAIN 으로 거절된다. 걸리면 바로 푼다 */
-    @Override public boolean inUse(File disk) {
+    @Override public Held held(File disk) {
         FileDescriptor fd = null;
         try {
             fd = Os.open(disk.getPath(), OsConstants.O_RDONLY | OsConstants.O_CLOEXEC, 0);
             Os.fcntlInt(fd, F_SETLEASE, OsConstants.F_RDLCK);
             Os.fcntlInt(fd, F_SETLEASE, OsConstants.F_UNLCK);
-            return false;
+            return Held.NO;
         } catch (ErrnoException e) {
-            if (e.errno == OsConstants.EAGAIN) return true;
+            if (e.errno == OsConstants.EAGAIN) return Held.YES;
             Log.w(TAG, "디스크를 누가 쥐었는지 알 수 없음: " + disk.getName(), e);
-            return false;
+            return Held.UNKNOWN;
         } finally {
             try {
                 if (fd != null) Os.close(fd);
