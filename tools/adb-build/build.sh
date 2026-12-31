@@ -86,6 +86,10 @@ cp tools/vendor/fmtlib/LICENSE /out/LICENSES/fmt.txt
 cp deps/protobuf/LICENSE /out/LICENSES/protobuf.txt
 cp deps/brotli/LICENSE /out/LICENSES/brotli.txt
 cp deps/lz4/lib/LICENSE /out/LICENSES/lz4.txt
+# 라이선스 파일이 따로 없는 것은 소스의 첫 주석에서 꺼낸다. AOSP 의 다른 파일은 Apache-2.0 인데 sockets.cpp 하나가 BSD 다
+notice() { sed -n '/^\/\*/,/\*\//p;/\*\//q' "$1" | sed '1d;/\*\//d;s/^ *\* \{0,1\}//;/You can contact the author/,$d'; }
+notice tools/vendor/core/libcutils/sockets.cpp > /out/LICENSES/libcutils.txt
+notice deps/lz4/lib/xxhash.c > /out/LICENSES/xxhash.txt
 cp deps/zstd/LICENSE /out/LICENSES/zstd.txt
 # 바깥 것은 안드로이드에 늘 있는 라이브러리뿐이어야 한다
 needed=$(llvm-readelf -d "/out/arm64-v8a/libpocketop_adb.so" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
