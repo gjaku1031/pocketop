@@ -1,10 +1,13 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
+#   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
+#   late-copy 는 화면의 복사가 두 박자 넘게 늦게 읽어도, 게스트가 버퍼 두 장으로 쉬지 않고 다시 그려도 섞이거나 뒤의 장으로 바뀐
+#   것이 없는지 본다. 한 번은 복사 걸기를 열 번에 한 번 실패시킨다.
 #   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SECONDS 로 GL 을 도는 초를 바꾼다(기본 120:
@@ -19,7 +22,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+all_stages=(kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -38,15 +41,15 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
         --env GL_SECONDS="${GL_SECONDS:-120}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
-        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
         -- venus/test-qemu.sh "$@"
     exit
 fi
 
 stages=("${@:-${all_stages[@]}}")
 [ $# -gt 0 ] || stages=("${all_stages[@]}")
-phone='' direct='' beat='' rest=()
-for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; *) rest+=("$s") ;; esac; done
+phone='' direct='' beat='' late='' late_copy='' rest=()
+for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; late) late=1 ;; late-copy) late_copy=1 ;; *) rest+=("$s") ;; esac; done
 rm -rf "$work"; mkdir -p "$work/disk"
 
 mem=/dev/shm/guest-ram bad=0 qemu_pid='' host_pid=''
@@ -128,14 +131,14 @@ churn_leak() {
         print "PT|host-leak-churn|" (ok ? "PASS" : "FAIL") "|비었을 때의 할당 KB/매핑/파일/스레드, 12번마다:" all; exit !ok }' || bad=1
 }
 
-# screen_check [direct]. 표시 둘 사이에 앱의 화면에 보인 장: 모두 게스트가 그린 무늬 그대로여야 한다
+# screen_check [direct] [건너뛰어도 되는 수]. 표시 둘 사이에 앱의 화면에 보인 장: 모두 게스트가 그린 무늬 그대로이고 제 차례여야 한다
 screen_check() {
     grep -aq "^MARK kms-end$" "$work/$log"host.log || return 0
-    sed -n '/^MARK kms$/,$p' "$work/$log"host.log | grep -a -A3 '^MARK kms' | sed -n 's/^SCREEN.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\) direct=\([0-9]*\).*/\1 \2 \3 \4 \5 \6/p' |
-        awk -v log_name="$log" -v direct="$1" 'NR % 2 { l = $1; o = $2; g = $3; b = $4; t = $5; d = $6; next } {
-        ok = $1 - l >= 60 && $2 == o && $3 - g == $1 - l && $4 == b && $5 == t && (direct ? $6 - d >= $1 - l : $6 == d)
+    sed -n '/^MARK kms$/,$p' "$work/$log"host.log | grep -a -A3 '^MARK kms' | sed -n 's/^SCREEN.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\) direct=\([0-9]*\) jumped=\([0-9]*\).*/\1 \2 \3 \4 \5 \6 \7/p' |
+        awk -v log_name="$log" -v direct="$1" -v jumps="${2:-0}" 'NR % 2 { l = $1; o = $2; g = $3; b = $4; t = $5; d = $6; j = $7; next } {
+        ok = $1 - l >= 60 && $2 == o && $3 - g == $1 - l && $4 == b && $5 == t && (direct ? $6 - d >= $1 - l : $6 == d) && $7 - j <= jumps
         fail = fail || !ok
-        print "PT|" log_name "host-screen|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " $1 - l ", 무늬가 맞는 장 " $3 - g ", 틀린 장 " $4 - b ", 순서가 틀린 장 " $2 - o ", 보이는 동안 바뀐 장 " $5 - t ", 복사 없이 낸 장 " $6 - d }
+        print "PT|" log_name "host-screen|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " $1 - l ", 무늬가 맞는 장 " $3 - g ", 틀린 장 " $4 - b ", 순서가 틀린 장 " $2 - o ", 보이는 동안 바뀐 장 " $5 - t ", 복사 없이 낸 장 " $6 - d ", 번호가 튄 장 " $7 - j }
         END { exit fail || !NR || NR % 2 }' || bad=1
 }
 
@@ -191,6 +194,27 @@ if [ -n "$beat" ]; then
         screen=${SCREEN_BEAT:-check:direct:320x240@15:6}:${b#*/}
         PT_ARGS="${PT_ARGS:-} pt.buffers=${b%/*}" disk_boot "beat${b/\//-}-" kms-beat
         screen_check direct
+        host_result
+    done
+fi
+
+if [ -n "$late" ]; then
+    # 한 박자 66.7ms. 게스트의 vblank 는 화면이 집기의 20ms 앞이고, 게스트는 그 10ms 앞에 낸다. 복사를 거는 데 15ms 가 걸리니
+    # 그 뒤에 가져갔다고 알리면 vblank 를 놓친다. 복사는 집기 앞에 끝난다.
+    screen=${SCREEN_LATE:-check:320x240@15:4}
+    PV_LEAD_US=${PV_LEAD_US:-20000} PV_SLOW_SUBMIT_US=15000 disk_boot late- kms-late
+    screen_check ''
+    host_result
+fi
+
+if [ -n "$late_copy" ]; then
+    # 한 박자 33.3ms, 버퍼 두 장. 복사는 80ms 뒤에 읽는다. 그 전에 flip 이 끝나면 게스트가 읽을 그림을 다시 그린다.
+    # 게스트가 스스로 flip 을 끝내는 시간(100ms)은 늘려 둔다: 여기서 보려는 것이 아니다.
+    for fail in 0 10; do
+        screen=check:320x240@30:4
+        PV_SLOW_COPY_US=80000 PV_FAIL_COPY=$fail PT_ARGS="${PT_ARGS:-} pt.module=flip_timeout_ms=2000" \
+            disk_boot "late-copy$fail-" kms-gl
+        screen_check '' $((fail ? 120 / fail : 0))
         host_result
     done
 fi

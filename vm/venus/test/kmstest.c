@@ -4,9 +4,10 @@
  *
  *   kmstest info              모니터·모드·형식과, KWin 이 보는 기능들
  *   kmstest flip <장> [버퍼]  무늬를 CPU 로 그려 원자 커밋으로 내고, flip 의 때를 본다
- *   kmstest gl <장> [버퍼] [박자]
+ *   kmstest gl <장> [버퍼] [박자] [앞 ms]
  *                             같은 무늬를 KWin 의 길로: GBM 버퍼에 GL 로 그리고 IN_FENCE 를 단다 (kmstest-gl 에만).
- *                             박자를 주면 간격의 중앙값이 그보다 길 때 실패한다
+ *                             박자를 주면 간격의 중앙값이 그보다 길 때 실패한다. 앞 ms 를 주면 다 그린 뒤 다음 vblank 의
+ *                             그만큼 앞까지 기다렸다 낸다
  *   kmstest reject            받으면 안 되는 것들을 거절하는지
  *   kmstest hold <초>         flip 하나를 내고 멈춰 있다 (앱이 답하지 않을 때의 시험은 밖에서 앱을 멈춘다)
  *
@@ -249,8 +250,12 @@ static int by_value(const void *a, const void *b)
 	return x < y ? -1 : x > y;
 }
 
-/* most_beats: 간격의 중앙값이 이보다 길면 실패. 0 이면 묻지 않는다 */
-static void flip(uint32_t frames, uint32_t count, bool gl, double most_beats)
+/*
+ * most_beats: 간격의 중앙값이 이보다 길면 실패. 0 이면 묻지 않는다.
+ * late: 0 이 아니면 다 그린 뒤 다음 vblank 의 이만큼(초) 앞까지 기다렸다 낸다. KWin 이 그렇게 한다. 이때는 열에 아홉이
+ * most_beats 안이어야 한다.
+ */
+static void flip(uint32_t frames, uint32_t count, bool gl, double most_beats, double late)
 {
 	const double period = (double)mode.htotal * mode.vtotal / (mode.clock * 1000.0);
 	struct buffer buffers[MAX_BUFFERS];
@@ -277,6 +282,12 @@ static void flip(uint32_t frames, uint32_t count, bool gl, double most_beats)
 		if (fence >= 0)
 			poll(&drawn, 1, 1000);
 		draws[n] = now() - start;
+		if (late && n) {
+			const double left = last + period - late - now();
+
+			if (left > 0)
+				usleep((useconds_t)(left * 1e6));
+		}
 		if (commit(b->fb, mode.hdisplay, mode.vdisplay, n == 0, DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK,
 			   fence))
 			die("커밋");
@@ -301,8 +312,8 @@ static void flip(uint32_t frames, uint32_t count, bool gl, double most_beats)
 	qsort(draws, frames, sizeof(*draws), by_value);
 	printf("PT|%s|INFO|그리라고 하기 %.2fms, 다 그려지기까지 %.2fms (중앙값)\n", step, paints[frames / 2] * 1000,
 	       draws[frames / 2] * 1000);
-	const bool ok = !backwards && wrong_seq * 20 <= frames &&
-			(!most_beats || gaps[(frames - 1) / 2] <= period * most_beats);
+	const double worst = gaps[late ? (frames - 1) * 9 / 10 : (frames - 1) / 2];
+	const bool ok = !backwards && wrong_seq * 20 <= frames && (!most_beats || worst <= period * most_beats);
 	printf("PT|%s|%s|%u장, 초당 %.1f장, 간격 중앙값 %.2fms (한 박자 %.2fms), 뒤로 간 것 %u, 번호가 안 맞는 것 %u\n", step,
 	       ok ? "PASS" : "FAIL", frames, frames / (now() - t0), gaps[(frames - 1) / 2] * 1000, period * 1000, backwards,
 	       wrong_seq);
@@ -349,12 +360,12 @@ int main(int argc, char **argv)
 	if (!strcmp(what, "info"))
 		info();
 	else if (!strcmp(what, "flip"))
-		flip(argc > 2 ? (uint32_t)atoi(argv[2]) : 60, argc > 3 ? (uint32_t)atoi(argv[3]) : 3, false, 0);
+		flip(argc > 2 ? (uint32_t)atoi(argv[2]) : 60, argc > 3 ? (uint32_t)atoi(argv[3]) : 3, false, 0, 0);
 #ifdef WITH_GL
 	else if (!strcmp(what, "gl")) {
 		gl_open(fd);
 		flip(argc > 2 ? (uint32_t)atoi(argv[2]) : 60, argc > 3 ? (uint32_t)atoi(argv[3]) : 3, true,
-		     argc > 4 ? atof(argv[4]) : 0);
+		     argc > 4 ? atof(argv[4]) : 0, argc > 5 ? atof(argv[5]) / 1000 : 0);
 	}
 #endif
 	else if (!strcmp(what, "reject"))

@@ -228,6 +228,39 @@ stage_kms-beat() {
     check_empty kms-beat-clean
 }
 
+# KWin 은 vblank 바로 앞에서 낸다. 앱이 그 장의 복사를 GPU 에 거는 데 오래 걸려도 그 vblank 에 가져간 것이어야 한다.
+stage_kms-late() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    say kms ASK "mark kms"; sleep 1.2
+    run kms-late 240 /pt/kmstest-gl gl 120 3 1.2 10
+    sleep 0.5; say kms ASK "mark kms-end"; sleep 1.2
+    stat_line kms-late
+    check_empty kms-late-clean
+}
+
+# KWin 이 GPU 를 기다리며 서지 않게 하는 설정(venus_implicit_fencing)은 그 프로그램에만 켜야 한다. 환경 변수는 KWin 이 띄우는
+# Xwayland 와 입력기에 물려지지만, Mesa 의 설정 파일은 실행 파일의 이름으로 가른다. 켜지면 다 그려지기
+# 전에 돌아온다: 돌아온 때와 다 그려진 때의 차이로 본다.
+stage_kms-drirc() {
+    local -x VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    local name out all='' ok=1
+    mount -t tmpfs tmpfs /usr/share/drirc.d
+    for name in kwin_wayland kmstest-gl; do
+        cat > /usr/share/drirc.d/10-pocketop.conf <<EOF
+<?xml version="1.0"?>
+<driconf><device driver="venus"><application name="시험" executable="$name">
+<option name="venus_implicit_fencing" value="true" /></application></device></driconf>
+EOF
+        out=$(run kms-drirc 120 /pt/kmstest-gl gl 60 3 | tee /dev/ttyAMA0 | sed -n 's/.*그리라고 하기 \([0-9.]*\)ms, 다 그려지기까지 \([0-9.]*\)ms.*/\1 \2/p')
+        all="$all $out"
+    done
+    umount /usr/share/drirc.d
+    # shellcheck disable=SC2086
+    set -- $all
+    [ $# = 4 ] && awk "BEGIN { exit !($2 - $1 < $2 * 0.1 && $4 - $3 > ($2 - $1) * 5) }" || ok=
+    say kms-drirc "$([ $ok ] && echo PASS || echo FAIL)" "돌아온 때/다 그려진 때 ms: 남의 이름으로 켠 파일 ${1:-없음}/${2:-없음}, 제 이름으로 켠 파일 ${3:-없음}/${4:-없음}"
+}
+
 # 우분투의 드라이버와 상류 안정판의 드라이버로 같은 것을 한다
 stage_gl-ubuntu() { gl_session gl-ubuntu /usr/share/vulkan/icd.d/virtio_icd.json; }
 stage_gl() { gl_session gl /pt/mesa/virtio_icd.json; }
