@@ -12,8 +12,9 @@
 #     게스트 assets). 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·훅 빌드와 시험·KWin 시험은 돌지 않는다
 #     (훅을 고친 PR 도). 이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
 #   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
-#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험·libc6 진짜 apt 시험) + kwin-death.
+#     debug·release, lint, APK 검사) + apk-avf(만드는 중인 avf 판의 debug APK 와 거기 담는 adb) + guest-bin(훅 빌드·arm64 흉내 시험·libc6 진짜 apt 시험) + kwin-death.
 #   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
+#   - avf 판에 담는 adb 는 tools/adb-build 가 같으면 캐시한 것을 쓴다
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -164,6 +165,10 @@ jobs:
       # debug 와 release 의 APK 를 견주는 검사(#28): 일부러 틀린 작은 APK 로, 1초
       - name: tools/ci/release-apk-check.py 자체 시험
         run: python3 tools/ci/release-apk-check.py --selftest
+
+      # avf 판의 APK 에 담긴 adb 가 지은 그대로인지 보는 검사 (apk-avf job): 지어낸 작은 APK 로, 1초
+      - name: tools/ci/avf-adb-check.py 자체 시험
+        run: python3 tools/ci/avf-adb-check.py --selftest
 
       # 릴리스 목록 jq 식(#261): jq 가 거절하는 escape("\.")로 publish 가 늘 실패한 적이 있다. 가짜 목록으로, 1초
       - name: tools/ci/release.sh 자체 시험
@@ -656,7 +661,7 @@ jobs:
           echo "릴리스 키로 서명 ($(wc -c < "$f") 바이트)"
 
       # 밖에 내는 것은 지금 판(hook)의 release 다. debug 는 폰에서 시험할 때 쓴다 (run-as, 자체 시험 화면). 시험을 건너뛰는 태그는 release 만.
-      # avf 판은 debug 만 지어 아티팩트로 둔다 (만드는 중이라 Release 로 내지 않는다)
+      # avf 판은 apk-avf job 이 짓는다
       - name: assemble (debug · release)
         working-directory: android
         env:
@@ -672,7 +677,7 @@ jobs:
         run: |
           # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
           if [ "$TESTS" = false ]; then ../tools/ci/gradle-retry.sh :app:assembleHookRelease --no-daemon
-          else ../tools/ci/gradle-retry.sh :app:assembleHookDebug :app:assembleHookRelease :app:assembleAvfDebug --no-daemon; fi
+          else ../tools/ci/gradle-retry.sh :app:assembleHookDebug :app:assembleHookRelease --no-daemon; fi
 
       - name: 릴리스 키 지우기
         if: always()
@@ -693,7 +698,7 @@ jobs:
         if: needs.preflight.outputs.tests != 'false'
         working-directory: android
         # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
-        run: ../tools/ci/gradle-retry.sh :moonlight:testDebugUnitTest :app:testHookDebugUnitTest :app:testHookReleaseUnitTest :app:testAvfDebugUnitTest --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh :moonlight:testDebugUnitTest :app:testHookDebugUnitTest :app:testHookReleaseUnitTest --continue --no-daemon
 
       - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
         if: failure() && steps.unit-test.outcome == 'failure'
@@ -709,7 +714,7 @@ jobs:
         # 단위 테스트가 실패해도 돌려, 한 번의 CI 로 두 관문의 실패를 함께 본다
         if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests != 'false'
         working-directory: android
-        run: ../tools/ci/gradle-retry.sh :moonlight:lint :app:lintHookDebug :app:lintAvfDebug --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh :moonlight:lint :app:lintHookDebug --continue --no-daemon
 
       - name: lint 보고서 (lint 단계가 실패할 때만)
         if: failure() && steps.lint.outcome == 'failure'
@@ -749,18 +754,104 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - uses: actions/upload-artifact@v4
-        if: needs.preflight.outputs.tests != 'false'
-        continue-on-error: true
-        with:
-          name: app-avf-debug
-          path: android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: app-release
           path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # avf 판(만드는 중, Release 로 내지 않는다)의 debug APK. 지금 판의 apk job 과 갈라 둔다: 여기서 늦거나 깨져도 지금 판의 APK 와 릴리스를 막지 않는다.
+  # 느린 층(손 실행)·main 에서. main 에서 이미 초록인 태그는 건너뛴다
+  apk-avf:
+    needs: preflight
+    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 60   # adb 를 새로 지으면 10분 남짓이 더 든다
+    env:
+      ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: versionCode·versionName
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          code=$(tools/ci/version-code.sh)
+          name=$(tools/ci/version-name.sh dev "$code" "$SHA")
+          echo "versionCode $code, versionName $name"
+          {
+            echo "ORG_GRADLE_PROJECT_pocketopVersionCode=$code"
+            echo "ORG_GRADLE_PROJECT_pocketopVersionName=$name"
+          } >> "$GITHUB_ENV"
+
+      # 앱에 담을 adb (ADR-0086). 받는 소스·NDK·이미지는 build.sh 가 해시로 고정하므로 이 폴더가 같으면 다시 짓지 않는다
+      - name: adb 캐시
+        id: adb
+        uses: actions/cache@v4
+        with:
+          path: build/adb
+          key: avf-adb-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/adb-build/**') }}
+
+      - name: adb 짓기 (tools/adb-build/build.sh)
+        if: steps.adb.outputs.cache-hit != 'true'
+        run: JOBS=$(nproc) tools/adb-build/build.sh build/adb
+
+      - name: adb 를 avf 판의 자리에
+        run: |
+          install -D -m 755 build/adb/arm64-v8a/libpocketop_adb.so android/app/src/avf/jniLibs/arm64-v8a/libpocketop_adb.so
+          sha256sum build/adb/arm64-v8a/libpocketop_adb.so
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK 패키지 (러너에 없는 것만 받는다)
+        run: |
+          need=()
+          for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
+            [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
+          done
+          echo "설치할 것: ${need[*]:-없음}"
+          if [ ${#need[@]} -gt 0 ]; then
+            sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            (yes || true) | "$sdk" --licenses > /dev/null
+            "$sdk" --install "${need[@]}"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: assemble · 단위 시험 · lint
+        id: check
+        working-directory: android
+        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:lintAvfDebug --continue --no-daemon
+
+      - name: APK 검사 (담긴 adb, 라이선스, .so 의 16KB 정렬)
+        run: |
+          apk=android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
+          python3 tools/ci/avf-adb-check.py "$apk" build/adb
+          python3 tools/ci/legal-check.py "$apk"
+          python3 tools/ci/apk-align-check.py "$apk"
+
+      - name: 단위 시험·lint 보고서 (실패할 때만)
+        if: failure() && steps.check.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: avf-check-report
+          path: |
+            android/app/build/reports/tests
+            android/app/build/reports/lint-results-*
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: app-avf-debug
+          path: android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
           if-no-files-found: error
           retention-days: 3
 
