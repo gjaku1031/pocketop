@@ -34,7 +34,7 @@ class VmInstallTest {
         int stops;
         boolean early, stuck;
 
-        static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run); }
+        static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run, VmClient.Ubuntu.ABSENT); }
 
         void say(State s, VmWhy why, long run) { to.status(now = status(s, why, run)); }
 
@@ -91,7 +91,7 @@ class VmInstallTest {
         hear("boot", "{'state':'checking','disk':'home'}");
         hear("install", "{'state':'running','step':2,'of':7,'what':'ubuntu','bytes':10485760,'total':31457280}");
         hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','percent':40,'error':'network','retry_s':30}");
-        remote.script.add(() -> remote.to.status(new VmStatus(State.UP, null, 0, 0, true, false, 2048, 6)));   // 우분투의 relay 로 바뀌는 사이
+        remote.script.add(() -> remote.to.status(new VmStatus(State.UP, null, 0, 0, true, false, 2048, 6, VmClient.Ubuntu.ABSENT)));   // 우분투의 relay 로 바뀌는 사이
         hear("install", "{'state':'running','step':8,'of':9,'what':'polishing'}");
         hear("install", "{'state':'done'}");
         install();
@@ -282,6 +282,54 @@ class VmInstallTest {
         }).start());
         install();
         assertEquals(0, remote.stops);
+    }
+
+    /** 다 받아 풀다가 상한 꾸러미가 나와 앞 걸음으로 돌아가고, 거기서 한도보다 오래 쉬지 않고 받는다 */
+    private void goesBack(int step, String what, boolean cut) throws IOException {
+        times.waiting = 300;
+        remote.script.add(() -> new Thread(() -> {
+            String back = "'step':" + step + ",'of':7,'what':'" + what + "'", ahead = "'step':" + (step + 1) + ",'of':7,'what':'" + what;
+            try {
+                remote.event("install", "{'state':'running'," + ahead + "-setup','percent':100}");
+                remote.event("install", "{'state':'running'," + ahead + "-check'}");
+                remote.event("install", "{'state':'running'," + back + "}");
+                if (cut) remote.event("install", "{'state':'retrying'," + back + ",'error':'network','retry_s':5}");
+                for (int i = 1; i <= 20 && remote.stops == 0; i++) {
+                    Thread.sleep(50);
+                    remote.event("install", "{'state':'running'," + back + ",'percent':" + i * 5 + ",'bytes':" + i * 1_000_000 + ",'total':20000000}");
+                }
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+            if (remote.stops == 0) remote.event("install", "{'state':'done'}");
+        }).start());
+        install();
+        assertEquals(0, remote.stops);
+    }
+
+    @Test void 상한_꾸러미를_다시_받으러_돌아가도_끊지_않는다() throws Exception { goesBack(6, "desktop", false); }
+
+    @Test void 데스크탑을_다시_받다_한_번_끊겼다_이어지면_끊지_않는다() throws Exception { goesBack(6, "desktop", true); }
+
+    @Test void 뼈대를_다시_받다_한_번_끊겼다_이어지면_끊지_않는다() throws Exception { goesBack(4, "system", true); }
+
+    @Test void 돌아가_받지_못하고_되풀이하면_그만둔다() {
+        times.waiting = 300;
+        remote.script.add(() -> new Thread(() -> {
+            String back = "'step':6,'of':7,'what':'desktop'", ahead = "'step':7,'of':7,'what':'desktop";
+            try {
+                for (int i = 0; i < 60 && remote.stops == 0; i++) {
+                    Thread.sleep(10);
+                    remote.event("install", "{'state':'running'," + back + "}");
+                    remote.event("install", "{'state':'running'," + ahead + "-setup'}");
+                    remote.event("install", "{'state':'running'," + ahead + "-check'}");
+                    remote.event("install", "{'state':'running'," + back + "}");
+                    remote.event("install", "{'state':'running'," + back + ",'percent':0,'bytes':0,'total':300792}");
+                    remote.event("install", "{'state':'running'," + back + ",'percent':50,'bytes':150000,'total':300792}");
+                    remote.event("install", "{'state':'retrying'," + back + ",'error':'network','retry_s':5}");
+                }
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+            if (remote.stops == 0) remote.event("install", "{'state':'done'}");
+        }).start());
+        assertTrue(fails().contains("네트워크에 연결할 수 없습니다"));
     }
 
     @Test void 전체가_되풀이해_바뀌기만_하면_나아간_것이_아니다() {

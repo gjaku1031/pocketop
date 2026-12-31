@@ -13,6 +13,9 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -82,11 +85,13 @@ public final class VmInstall {
     /** 켜라고 하기 전의 {@link VmStatus#run}. 이미 돌고 있었으면 -1. 지금 것이 이것과 같으면 켜라는 말이 아직 닿지 않았다 */
     private long before = -1;
     private InstallStep step = InstallStep.STARTING;
-    /** 가장 멀리 간 걸음과 그 걸음에서 한 양 */
+    /** 가장 멀리 간 걸음. 우분투가 상한 꾸러미를 다시 받으러 앞 걸음으로 돌아가도 그대로 둔다: 되돌리면 받지 못하고 도는 동안 한도가 매번 풀린다 */
     private int farStep;
-    private long farDone;
-    /** {@link #farDone} 을 잴 때의 전체. 다시 받을 때는 이미 받은 것이 빠져 줄고 양도 0 부터다 */
-    private long farTotal;
+    /**
+     * 걸음과 그때의 전체마다 가장 많이 한 양. 다시 받을 때는 이미 받은 것이 전체에서 빠지고 양도 0 부터라, 같은 걸음에 전체도 같은 것끼리만 견준다.
+     * 전체가 바뀐 것만으로는 나아간 것이 아니다
+     */
+    private final Map<List<Long>, Long> most = new HashMap<>();
     /** 거기서 더 나아가지 못하고 기다리기 시작한 때. 기다리지 않으면 0 */
     private long waitingFrom;
     /** 무엇을 기다리는지 ({@link InstallStep#error}) */
@@ -219,17 +224,10 @@ public final class VmInstall {
         if (n.name.equals("install")) {
             if (state.equals("done")) return true;
             step = InstallStep.of(e);
-            if (step.step() == farStep && step.total() > 0 && step.total() != farTotal) {
-                farTotal = step.total();
-                farDone = step.done();   // 견줄 자리만 옮긴다. 전체가 바뀐 것은 나아간 것이 아니라 시간은 그대로 간다
-            }
-            boolean further = step.step() > farStep || step.step() == farStep && step.done() > farDone;
-            if (further) {
-                farStep = step.step();
-                farDone = step.done();
-                if (step.total() > 0) farTotal = step.total();
-                waitingFrom = 0;
-            }
+            Long max = most.get(List.of((long) step.step(), step.total()));
+            if (step.step() > farStep || max != null && step.done() > max) waitingFrom = 0;
+            farStep = Math.max(farStep, step.step());
+            most.merge(List.of((long) step.step(), step.total()), step.done(), Math::max);
             if (!error.isEmpty()) {
                 waitingFor = error;
                 if (waitingFrom == 0) waitingFrom = clock();   // 다시 해 볼 때마다 새로 재지 않는다
