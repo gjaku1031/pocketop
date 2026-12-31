@@ -33,6 +33,16 @@ class WorkerRequestTest {
         assertNull(WorkerRequest.parse("usage\t"));
     }
 
+    @Test void 앱_끄기는_패키지_이름의_꼴만_받는다() {
+        WorkerRequest r = WorkerRequest.named(WorkerVerb.APPS_STOP, java.util.List.of("com.example.a", "com.example.b_2"));
+        assertEquals("apps-stop com.example.a,com.example.b_2", r.line());
+        assertEquals(r, WorkerRequest.parse(r.line()));
+        for (String bad : new String[] {"apps-stop a;reboot", "apps-stop com.example.a,", "apps-stop -3", "apps-stop com.example.a com.example.b", "apps-stop ../x", "apps-state com.example.a", "trim com.example.a"})
+            assertNull(WorkerRequest.parse(bad), bad);
+        assertThrows(IllegalArgumentException.class, () -> WorkerRequest.named(WorkerVerb.TRIM, java.util.List.of()));
+        assertThrows(IllegalArgumentException.class, () -> WorkerRequest.named(WorkerVerb.APPS_STOP, java.util.Collections.nCopies(WorkerRequest.MAX_NAMES + 1, "a.b")));
+    }
+
     @Test void SF_의_긴_화면_id_를_그대로_넘긴다() {
         assertEquals(4619827259835644672L, WorkerRequest.parse("force 4619827259835644672").id());
     }

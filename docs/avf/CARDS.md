@@ -91,7 +91,6 @@
 | `avf-meet` | 화상회의: 카메라와 화면 공유 | `camera/`, `vm/session/camera/` | screen, sound | QEMU 에서 v4l2loopback 에 그림 넣기 | Chrome 회의 30분, 화면 공유, 열 | 보통 · medium |
 | `avf-import` | 지금 판의 백업에서 옮겨 오고, 새 백업을 뜬다 | `backup/`, `src/avf` 의 `backup/` | setup, terminal, `backup-guest-json` | 지어낸 백업으로 시험대에서 | 진짜 백업 하나, 걸린 시간 | 보통 · high |
 | `avf-keep` | 화면을 꺼도, 8시간, 갑자기 꺼진 뒤에도 | `session/`, `src/avf` 의 `vm/`(`avf-vm` 뒤에 넘겨받음) | vm, screen | 표시 파일, 재부팅 세기, 시계 맞추기의 단위 시험 | 화면 끄고 1시간, 하루, 강제로 끄기, 배터리 | 보통 · high |
-| `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 앱을 끄면 5120MB 보다 큰 VM 이 켜지는지, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
 
 - `avf-meet`: 카메라는 데몬 `pocketop-camera`([vm/session/camera](../../vm/session/camera/README.md))가 앱을 부르고 `camera/` 가 답한다. 화면 공유는 우분투의 것 그대로다. 앱의 카메라부터 Chrome 까지 한 번에 이은 것은 폰에서 처음 본다.

@@ -49,6 +49,8 @@ public final class WorkerDoor {
     public static final String BUSY = "busy";
     /** 출력의 상한 (바이트): SurfaceFlinger 덤프도 수백 KB 안쪽이다 */
     static final int MAX_OUT = 4 << 20;
+    /** 확인한 뒤의 부탁 한 줄의 상한 (바이트): 남길 앱의 이름 {@link WorkerRequest#MAX_NAMES} 개가 든다 */
+    static final int MAX_REQUEST = 32 << 10;
     /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이, 폰 패널은 지킴이가 켜질 때까지 다시 하는 시간이 들어 길다) */
     static final int CONNECT_MS = 500, READ_MS = 8_000, TRIM_READ_MS = 20_000;
 
@@ -151,7 +153,7 @@ public final class WorkerDoor {
         DoorAuth.Refusal no = DoorAuth.serve(in, out, door, HELLO, BIND, port);
         if (no == DoorAuth.Refusal.PROOF) return "거절: 앱의 서명이 아님";
         if (no != null) return "거절: 형식이 틀림";
-        WorkerRequest r = WorkerRequest.parse(DoorAuth.readLine(in));
+        WorkerRequest r = WorkerRequest.parse(DoorAuth.readLine(in, MAX_REQUEST));
         if (r == null) { DoorAuth.writeLine(out, "err " + BAD); return "거절: 모르는 부탁"; }
         if (!limits.allow(r.verb(), nowMs)) { DoorAuth.writeLine(out, "err " + LIMIT); return "거절: " + r.verb().wire() + " 횟수를 넘음"; }
         authed.run();

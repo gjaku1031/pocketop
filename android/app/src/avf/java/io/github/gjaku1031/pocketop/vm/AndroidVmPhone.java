@@ -140,6 +140,8 @@ final class AndroidVmPhone implements VmPhone {
         return m.availMem >> 20;
     }
 
+    @Override public boolean cleared() { return VmFacts.clearedMark(app).exists(); }
+
     /** 디스크를 늘려 쓰는 것은 앱이 아니라 가상 머신이라, 다른 앱의 캐시를 비워 주는 {@code allocateBytes} 를 거치지 않는다: 지금 빈 것만 센다 */
     @SuppressLint("UsableSpace")
     @Override public long freeMb(File dir) { return dir.getUsableSpace() >> 20; }

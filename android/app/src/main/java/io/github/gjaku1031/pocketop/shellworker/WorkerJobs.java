@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
+import io.github.gjaku1031.pocketop.appstop.StopDesk;
 import io.github.gjaku1031.pocketop.panel.PanelDesk;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -69,6 +70,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private final int appUid, sdk;
     private final Runnable quit;
     private final PanelDesk panel;
+    private final StopDesk apps;
 
     /**
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
@@ -77,8 +79,9 @@ final class WorkerJobs implements WorkerDoor.Jobs {
      * @param sdk    안드로이드 API 수준 ({@link WorkerVerb#CHILD_LIMIT})
      * @param quit   {@link WorkerVerb#QUIT}: 답을 보낸 뒤 끝내는 일
      * @param panel  {@link WorkerVerb#PANEL_OFF}·{@link WorkerVerb#PANEL_ON}: 폰 패널을 끄고 켜는 자리
+     * @param apps   {@link WorkerVerb#APPS_STOP} 들: 다른 앱을 끄고 되돌리는 자리. 이 판에 없으면 null
      */
-    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel) {
+    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel, StopDesk apps) {
         this.phone = phone;
         this.apk = apk;
         this.pkg = pkg;
@@ -86,6 +89,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         this.sdk = sdk;
         this.quit = quit;
         this.panel = panel;
+        this.apps = apps;
     }
 
     @Override public WorkerDoor.Done run(WorkerRequest r) {
@@ -98,6 +102,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case RESET: return phone.exec(List.of(SFDO, "reset-forced-pacesetter"));
             case USAGE: return usage();
             case QUIT:
+                if (apps != null) apps.restore(List.of());   // 끄던 상주가 없어지면 되돌릴 쪽도 없다
                 quit.run();
                 return new WorkerDoor.Done(0, "");
             case GRANT_SECURE: return phone.exec(WorkerOutputs.grantSecure(pkg));
@@ -111,6 +116,10 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case DISPLAY_LOG: return new WorkerDoor.Done(0, DisplayLog.collect(phone));
             case PANEL_OFF: return panel(panel.off());
             case PANEL_ON: return panel(panel.on());
+            case APPS_LIST:
+            case APPS_STOP:
+            case APPS_STATE:
+            case APPS_RESTORE: return apps(r);
             default: return new WorkerDoor.Done(2, "unknown");
         }
     }
@@ -119,6 +128,16 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         List<String> values = new java.util.ArrayList<>();
         for (String s : WorkerOutputs.DEBUG_SETTINGS) values.add(phone.exec(WorkerOutputs.debugFlag(s)).out());
         return new WorkerDoor.Done(0, WorkerOutputs.debugFlagsBlock(values));
+    }
+    private WorkerDoor.Done apps(WorkerRequest r) {
+        if (apps == null) return new WorkerDoor.Done(2, "unknown");   // 이 판에 없는 일이다
+        StopDesk.Answer a = switch (r.verb()) {
+            case APPS_LIST -> apps.list(r.names());
+            case APPS_STOP -> apps.start(r.names());
+            case APPS_RESTORE -> apps.restore(r.names());
+            default -> apps.state();
+        };
+        return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text());
     }
     private static WorkerDoor.Done panel(PanelDesk.Answer a) { return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text()); }
 

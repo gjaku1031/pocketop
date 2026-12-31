@@ -28,6 +28,9 @@ interface VmPhone {
     /** @return 폰이 움직이지 못하게 붙잡은 메모리 (MB): 가상 머신이 만진 것이 든다. 이 폰이 읽게 해 주지 않으면 -1 */
     default long pinnedMb() { return -1; }
 
+    /** @return 데스크탑 전용 모드가 다른 앱을 껐다: 우분투에 정해진 크기보다 더 줄 수 있다 */
+    default boolean cleared() { return false; }
+
     /**
      * 저장 공간.
      *
