@@ -39,7 +39,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final ScreenOwner<Surface> screen;
     private final Thread screenThread;
     private final GuestInput input;
-    private final DesktopSound sound = new DesktopSound();
+    private final PhoneSpeaker speaker;
+    private final DesktopSound sound;
     private final DesktopClip clip;
     private final DesktopMarks marks;
     private final DesktopLayout layout;
@@ -59,6 +60,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         order = new InputOrder(input::input, () -> new ImeLine(machine, input));
         screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
         screenThread = new Thread(screen, "pocketop-screen");
+        speaker = new PhoneSpeaker(c);
+        sound = new DesktopSound(machine, speaker);
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
@@ -82,7 +85,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @NotShown("dumpsys 의 답")
     String describe() {
         RendererLink l = link;
-        return screen.describe() + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
+        return screen.describe() + "\n" + sound + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
     }
 
     // ================= 메인이 보내는 것 =================
@@ -106,7 +109,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void awaitField() { order.text('F', ""); }
     @Override void keyboardLayout(String xkb) { layout.set(xkb); }
     @Override void clipboard(String s) { clip.phoneCopied(s); }
-    @Override void audioTarget(String target) { sound.target(target); }
+    @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
 
     /** 게스트의 브라우저를 여는 길이 아직 없다: 메인이 안내를 걷게 못 했다고 답한다 */
@@ -156,6 +159,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void state(int state) {
         boolean up = state == DesktopCodes.DESKTOP_UP;
         if (!up) order.reset();   // 끝난 데스크탑에 밀린 것이 다음 데스크탑에 들어가지 않게
+        sound.up(up);
         clip.up(up);
         marks.up(up);
         layout.up(up);

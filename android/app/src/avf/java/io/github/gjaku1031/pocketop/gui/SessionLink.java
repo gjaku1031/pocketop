@@ -119,7 +119,8 @@ final class SessionLink implements AutoCloseable {
         drop();
     }
 
-    private void drop() {
+    /** 지금 이음을 버린다. 데스크탑이 떠 있으면 곧 다시 붙는다 */
+    void drop() {
         RelayLink l;
         synchronized (this) { l = link; }
         if (l != null) close(l);

@@ -124,6 +124,35 @@ class MicDemandTest {
         assertNull(MicDemand.users("Connection failure: Connection refused\n--\n").source, "pactl 이 붙지 못하면 모른다");
     }
 
+    @Test void 소스에_이어지지_않은_녹음이_있으면_다_센_것이_아니다() {
+        assertTrue(MicDemand.users(SOURCES + "--\n" + output(4, 1, "RecordStream", "chrome")).settled);
+        assertTrue(MicDemand.users(SOURCES + "--\n").settled);
+        String late = output(5, 1, "RecordStream", "chrome").replace("Source: 1", "Source: 4294967295");
+        assertFalse(MicDemand.users(SOURCES + "--\n" + late).settled);
+        assertFalse(MicDemand.users(SOURCES + "--\n" + late + output(4, 1, "RecordStream", "obs")).settled);
+        assertTrue(MicDemand.users(SOURCES + "--\n" + late.replace("RecordStream", "Peak detect")).settled);
+        assertFalse(MicDemand.users("Connection failure: Connection refused\n--\n").settled);
+    }
+
+    /** 소리 서버가 죽으면(pactl subscribe 가 끝나면) 다시 붙기 전에 그것을 말한다 */
+    @Test void 감시가_끊기면_말한다() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("micgone");
+        java.nio.file.Path pactl = dir.resolve("pactl");
+        java.nio.file.Files.write(pactl, "#!/bin/bash\nexit 0\n".getBytes());
+        pactl.toFile().setExecutable(true);
+        ProcessBuilder pb = new ProcessBuilder("/bin/bash", "-c", PulseWatch.SUBSCRIBE);
+        pb.environment().put("PATH", dir + ":/usr/bin:/bin");
+        Process p = pb.start();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+            for (int i = 0; i < 2; i++) {
+                assertEquals(PulseWatch.SYNC, r.readLine());
+                assertEquals(PulseWatch.GONE, r.readLine());
+            }
+        } finally {
+            p.destroy();
+        }
+    }
+
     @Test void 질의는_영어_머리말로_나눔_줄을_넣어() {
         assertTrue(MicDemand.QUERY.contains("LC_ALL=C"));
         assertTrue(MicDemand.QUERY.contains("echo " + MicDemand.SEPARATOR));
