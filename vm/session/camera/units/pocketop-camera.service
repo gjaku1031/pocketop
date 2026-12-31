@@ -4,7 +4,7 @@ Description=Pocketop: the phone camera as /dev/video0
 [Service]
 User=ubuntu
 SupplementaryGroups=video
-ExecStartPre=-+/usr/sbin/insmod /run/pocketop/modules/v4l2loopback.ko devices=1 video_nr=0 exclusive_caps=1 max_buffers=4 "card_label=\"Pocketop Camera\""
+ExecStartPre=-+/usr/sbin/insmod /run/pocketop/modules/v4l2loopback.ko devices=1 video_nr=0 exclusive_caps=1 max_buffers=6 "card_label=\"Pocketop Camera\""
 ExecStartPre=+/usr/bin/udevadm wait --timeout=20 /dev/video0
 ExecStart=/run/pocketop/bin/pocketop-camera
 Restart=on-failure

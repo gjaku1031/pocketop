@@ -17,6 +17,7 @@ import unittest
 DAEMON, SOCK, DEVICE = "/run/pocketop/bin/pocketop-camera", "/run/pocketop/camera.sock", "/dev/video0"
 WIDE, TALL = (1280, 720), (720, 1280)
 CAPTURE = 1
+SPARE = 3       # 안 읽은 장이 이만큼까지는 모두 준다: 버퍼 여섯에서 셋을 뺀 것 (vm/module/patches)
 
 
 def until(what, limit=30):
@@ -94,7 +95,9 @@ class App:
             pass
 
     def film(self, s, size, on):
-        while not on.wait(1 / self.fps):
+        at = time.monotonic()
+        while not on.wait(max(0, at - time.monotonic())):
+            at = max(at + 1 / self.fps, time.monotonic())
             if not self.frames:
                 continue
             self.sent += 1
@@ -132,7 +135,7 @@ def ioctl(fd, way, nr, data):
 
 
 class Program:
-    """카메라를 쓰는 프로그램. Chrome 처럼 버퍼 넷을 mmap 으로 받는다"""
+    """카메라를 쓰는 프로그램. Chrome 처럼 버퍼를 mmap 으로 받는다. 넷을 청해도 모듈은 데몬의 것을 모두 준다"""
 
     left = []       # 닫지 않은 것. 떨어진 시험이 남긴 것이 다음 시험의 카메라를 쥐지 않게 tearDown 이 닫는다
 
@@ -366,11 +369,31 @@ class CameraTest(unittest.TestCase):
         until(lambda: self.app.said[-1] == "off")
         until(lambda: self.size() == TALL)
 
+    def test_no_frame_is_lost(self):
+        """30fps 의 장을 하나도 빠뜨리지 않고 차례로 준다. 프로그램이 가끔 세 장까지 밀려도 같다. 흉내 CPU 로도 30fps 가 나오게 작은 장으로 본다"""
+        small, rnd = (320, 180), random.Random(2)
+        self.app.turn(small)
+        until(lambda: self.size() == small)
+        p = Program()
+        last = self.same(small, p.real())
+        start, lost = time.monotonic(), 0
+        for i in range(600):
+            if i >= 300 and i % 10 == 0:
+                time.sleep(rnd.uniform(0, 0.09))
+            n = self.same(small, p.frame())
+            self.assertGreater(n, last, "묵은 장이 뒤에 왔다")
+            if n > last + 1:
+                # 이 기계가 멎어 더 밀렸으면 버리는 것이 맞다. 밀린 수는 앱이 보낸 번호로 안다
+                self.assertGreater(self.app.sent - last, SPARE, f"{last} 다음에 {n} 이 왔다")
+                lost += n - last - 1
+            last = n
+        print(f"600장, 초당 {600 / (time.monotonic() - start):.1f}장, 시험 기계가 멎어 버린 것 {lost}")
+
     def test_slow_program(self):
-        """우분투가 바빠 프로그램이 몇 장씩 밀려도 반쯤 바뀐 장을 받지 않는다"""
+        """우분투가 바빠 프로그램이 몇 장씩 밀려도 반쯤 바뀐 장이나 묵은 장을 받지 않는다"""
         rnd, dark = random.Random(1), black(WIDE)
         p = Program()
-        p.real()
+        last = self.same(WIDE, p.real())
         total, torn, lates = 0, [], []
         end = time.monotonic() + 30
         while time.monotonic() < end:
@@ -383,8 +406,11 @@ class CameraTest(unittest.TestCase):
                     continue
                 total += 1
                 lates.append(late)
-                if data != picture(WIDE, struct.unpack_from("<I", data)[0]):
+                n = struct.unpack_from("<I", data)[0]
+                if data != picture(WIDE, n):
                     torn.append(round(late * 1000))
+                self.assertGreater(n, last, "묵은 장이 뒤에 왔다")
+                last = n
         print(f"장 {total}, 섞임 {len(torn)}, 가장 늦게 읽은 것 {max(lates) * 1000:.0f}ms")
         self.assertGreater(max(lates), 3 / self.app.fps, "밀린 적이 없어 보지 못했다")
         self.assertEqual(torn, [], "섞인 장을 읽기까지 걸린 ms")

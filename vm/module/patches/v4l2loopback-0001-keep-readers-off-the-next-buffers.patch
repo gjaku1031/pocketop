@@ -1,0 +1,25 @@
+Pocketop 이 고친 것: 쓰는 쪽이 곧 덮을 버퍼를 읽는 프로그램에게 주지 않는다.
+
+읽는 프로그램과 쓰는 프로그램은 같은 버퍼를 본다. 이 모듈은 밀린 프로그램에게 버퍼 수만큼 앞의 장까지 내주는데, 그 끝의 둘은 쓰는 쪽이 지금
+덮고 있거나 이미 새 장으로 덮은 버퍼다. 밀린 프로그램이 반쯤 바뀐 그림을 읽거나, 새 장 뒤에 묵은 장을 받는다. 진짜 카메라의 드라이버는
+프로그램이 쥔 버퍼에 쓰지 않지만, 이 모듈에는 쥔 것을 가리는 장치가 없다.
+버퍼 수에서 셋을 뺀 것보다 더 밀렸으면 가장 새 장으로 건너뛰게 한다. 내준 버퍼는 두 장이 더 온 다음에야 덮인다. 건너뛰는 것은 전에도
+있던 일이고 문턱만 다르다. 데몬은 마지막 버퍼를 검은 장으로 따로 두고 나머지를 돌려 쓴다.
+
+걷는 조건은 docs/UPSTREAM.md U-34. 고친 파일의 라이선스는 상류와 같다 (GPL-2.0-or-later).
+
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -1969,8 +1969,10 @@
+ 				  dev->used_buffer_count);
+ 	} else {
+ 		opener->reread_count = 0;
+-		if (dev->write_position >
+-		    opener->read_position + dev->used_buffer_count)
++		/* Pocketop: never hand out a frame the writer is about to
++		 * overwrite. Two more must arrive before it does. */
++		if (dev->write_position + 3 >
++		    opener->read_position + max(dev->used_buffer_count, 4u))
+ 			opener->read_position = dev->write_position - 1;
+ 		pos = v4l2l_mod64(opener->read_position,
+ 				  dev->used_buffer_count);

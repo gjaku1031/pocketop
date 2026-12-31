@@ -3,7 +3,7 @@
 #
 # 나오는 것 (vm/module/out/):
 #   pocketop_gpu.ko   GPU 와 화면. 소스는 이 폴더 (GPL-2.0-only)
-#   v4l2loopback.ko   카메라. 고치지 않은 상류 (GPL-2.0-or-later, 판은 SOURCE)
+#   v4l2loopback.ko   카메라. 상류에 patches/ 를 얹는다 (GPL-2.0-or-later, 판은 SOURCE)
 set -euo pipefail
 # shellcheck source=vm/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
@@ -20,6 +20,7 @@ tar -C "$work" -xf "$headers"
 cp "$here"/Kbuild "$here"/*.[ch] "$work/gpu/"
 cp -R "$vm/venus/include" "$work/venus/"
 tar -C "$work/v4l2loopback" --strip-components=1 -xf "$dl/${V4L2LOOPBACK_URL##*/}"
+for p in "$here"/patches/v4l2loopback-*.patch; do patch -d "$work/v4l2loopback" -p1 --no-backup-if-mismatch -s < "$p"; done
 
 mk() { make -C "$work/linux" -s ARCH=arm64 -j"$jobs" M="$1" modules; }
 mk "$work/gpu"

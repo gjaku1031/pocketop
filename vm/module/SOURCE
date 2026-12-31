@@ -1,4 +1,4 @@
-# 게스트의 카메라. 고치지 않은 상류를 우리 커널에 맞춰 짓는다. build.sh 가 읽는다.
+# 게스트의 카메라. 상류에 patches/ 를 얹어 우리 커널에 맞춰 짓는다. build.sh 가 읽는다.
 V4L2LOOPBACK_VERSION=0.15.4
 V4L2LOOPBACK_URL=https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v0.15.4.tar.gz
 V4L2LOOPBACK_SHA256=21a17702648aa6a937b88a93bd71ef9f547815ead28719cafcfcc247396643dc

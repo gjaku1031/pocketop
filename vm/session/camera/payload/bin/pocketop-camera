@@ -19,6 +19,7 @@ import time
 DEVICE = "/dev/video0"
 APP = "/run/pocketop/camera.sock"
 HEAD = struct.Struct("<4sIII")      # DCAM, 가로, 세로, 바이트 수 (0 이면 그림 없이 크기만)
+BUFFERS = 6                         # 유닛의 max_buffers 와 같다. 모듈은 셋을 뺀 만큼 밀린 프로그램까지 장을 빠짐없이 준다 (vm/module/patches)
 BLACK_S = 0.1                       # 앱이 없을 때 검은 장의 틈
 LINGER_S = 1                        # 그만 쓴 뒤 앱에 끄라고 하기까지. Chrome 은 장이 1초 없으면(우분투가 잠깐 멎었을 때) 스스로 껐다 켠다: 그때마다 폰의 카메라를 다시 열지 않는다
 QUIET_S = 2                         # 앱이 이만큼 말이 없으면 검은 장을 하나 끼운다. 어두운 곳에서 카메라가 느려진 것보다는 길다
@@ -67,7 +68,7 @@ class Camera:
             raise OSError(errno.EBUSY, "another writer holds the camera")
         self.size, self.bytes = got[2:4], got[7]
         fcntl.ioctl(self.fd, S_PARM, struct.pack("<5I", OUTPUT, 0, 0, 1, 30).ljust(204, b"\0"))
-        count = struct.unpack_from("<I", fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", 4, OUTPUT, MMAP, 0, 0)))[0]
+        count = struct.unpack_from("<I", fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", BUFFERS, OUTPUT, MMAP, 0, 0)))[0]
         for i in range(count):
             b = fcntl.ioctl(self.fd, QUERYBUF, struct.pack("<2I", i, OUTPUT).ljust(60, b"\0") + struct.pack("<I", MMAP).ljust(28, b"\0"))
             self.maps.append(mmap.mmap(self.fd, self.bytes, offset=struct.unpack_from("<I", b, 64)[0]))
