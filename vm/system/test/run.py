@@ -703,6 +703,11 @@ def stage_desktop():
         # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다
         code, out = vm.sh("grep -lz '^venus_implicit_fencing=' /proc/[0-9]*/environ 2>/dev/null; echo end")
         check("desktop/fencing-is-in-no-environment", out == "end", out)
+        # 앱은 답을 못 들으면 1초마다 켜라고 한다. 떠 있으면 아무 일도 없다
+        vm.events.clear()
+        old = vm.sh("systemctl show -P MainPID pocketop-desktop.service; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do systemctl start --no-block pocketop-desktop.service; sleep 1; done")[1]
+        now = vm.sh("systemctl show -P MainPID pocketop-desktop.service")[1]
+        check("desktop/start-again-does-nothing", old == now and not [e for e in vm.events if e["event"] == "desktop"], (old, now, vm.events[-3:]))
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
         vm.events.clear()
         old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]

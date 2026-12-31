@@ -8,7 +8,7 @@
 #   unit-failed   systemd 가 위의 어느 것도 부르지 못하고 실패했다
 set -u
 user=ubuntu uid=1000
-last=/run/pocketop/desktop-last why=/run/pocketop/desktop-why asked=/run/pocketop/desktop-stop-asked
+last=/run/pocketop/desktop-last why=/run/pocketop/desktop-why asked=/run/pocketop/desktop-stop-asked shown=/run/pocketop/desktop-shown
 tell() { echo "desktop $*"; echo "$1" > $last; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
 flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
 as_user() { setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; }
@@ -41,7 +41,7 @@ case ${1:-} in
     prepare)
         # 기다리는 동안 끄라고 하면 실패가 아니라 끈 것이다
         trap 'exit 0' TERM
-        rm -f $why $asked
+        rm -f $why $asked $shown
         tell state=starting
         if [ ! -e /var/lib/pocketop/desktop ]; then
             tell state=failed error=not-installed
@@ -60,7 +60,8 @@ case ${1:-} in
         POCKETOP_PHONE_PLACE=$name exec python3 "${0%/*}/pocketop-phone-place.py" ;;
     ready)
         main=$(systemctl show -P MainPID pocketop-desktop.service)
-        [ "${main:-0}" != 0 ] || exit 0
+        # 떠 있는데 또 켜라고 하면 systemd 가 이것만 다시 부른다. 이미 알린 본체면 할 일이 없다
+        [ "${main:-0}" != 0 ] && [ "$main" != "$(cat $shown 2> /dev/null)" ] || exit 0
         # 그 안에 되지 않으면 고쳐 보는 초. 시험만 늘린다(에뮬레이션)
         wait=${POCKETOP_DESKTOP_WAIT:-60} before=$(flips) end=$((SECONDS + ${POCKETOP_DESKTOP_WAIT:-60} * 2)) told=''
         until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ]; do
@@ -77,6 +78,7 @@ case ${1:-} in
             # 알린 뒤에도 기다린다. 늦게라도 그리면 up 이 간다
             drawn "$wait" || { tell state=failed error=no-shell; until drawn 3600; do :; done; }
         fi
+        echo "$main" > $shown
         tell state=up up_ms="$(awk '{ print int($1 * 1000) }' /proc/uptime)" ;;
     stop)
         : > $asked
@@ -88,6 +90,9 @@ case ${1:-} in
         if [ -e $asked ] || [ "${SERVICE_RESULT:-success}" = success ]; then tell state=off; exit 0; fi
         # systemd 가 곧 다시 띄운다
         tell state=failed error="$(cat $why 2> /dev/null || echo session)" detail="${SERVICE_RESULT:-} ${EXIT_STATUS:-}" ;;
-    unit-failed) [ "$(cat $last 2> /dev/null)" = state=failed ] || tell state=failed error=unit ;;
+    unit-failed)
+        # 그 사이 다시 뜨는 중이면 그쪽이 알린다
+        case $(systemctl show -P SubState pocketop-desktop.service) in failed | auto-restart*) ;; *) exit 0 ;; esac
+        [ "$(cat $last 2> /dev/null)" = state=failed ] || tell state=failed error=unit ;;
     *) sed -n '3,9p' "$0"; exit 2 ;;
 esac
