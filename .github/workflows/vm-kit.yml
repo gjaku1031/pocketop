@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스크립트 검사
-        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/system/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
       - name: 커널 캐시
@@ -122,7 +122,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  # 우분투가 빈 디스크에 깔리는 것. 데스크탑까지 가는 것(full, desktop_cuts, desktop)은 몇 시간이라 손으로 돌린다 (vm/system/test.sh 의 머리)
+  # 우분투가 빈 디스크에 깔리는 것. 데스크탑까지 가는 것은 몇 시간이라 손으로 돌리는 vm-system.yml 에 있다
   system:
     needs: build
     if: ${{ !inputs.build_only }}

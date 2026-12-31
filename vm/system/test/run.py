@@ -543,10 +543,17 @@ def phone(d):
     check("phone/home-is-kept", read_file(used, "/ubuntu/mine") == "kept")
 
 
-def stage_system_cuts(cuts=None):
-    wrong = iter(("pocketop.lang=xx_YY.UTF-8", "pocketop.lang=../../etc/passwd pocketop.tz=/etc/passwd", ""))
-    for cut in cuts or SYSTEM_CUTS:
-        args = next(wrong, None)
+# 끊긴 자리에서 이을 때 함께 넘겨 보는 틀린 언어와 시간대
+ODD_ARGS = {"unpacking": "pocketop.lang=xx_YY.UTF-8", "system-setup": "pocketop.lang=../../etc/passwd pocketop.tz=/etc/passwd", "unpacking-later": ""}
+
+
+def stage_cut(cut):
+    """그 자리에서 뜬 사본을 이어서 끝낸다. 뼈대의 것은 뼈대까지, 데스크탑의 것은 데스크탑까지"""
+    if cut in DESKTOP_CUTS:
+        vm = resume(cut, INSTALLED, 3 * 3600)
+        whole(vm, "desktop")
+    else:
+        args = ODD_ARGS.get(cut)
         # 우분투만 다시 까는 때: 새 system.img 에 쓰던 home.img
         used = cut == "unpacking"
         if used:
@@ -558,10 +565,15 @@ def stage_system_cuts(cuts=None):
             check("cut/used-home-is-kept", out.split() == ["kept", "mine"], (out, vm.last.get("boot")))
         if args is not None:
             code, out = vm.sh(". /etc/default/locale; echo $LANG; date +%Z; locale 2>&1 | grep -c Cannot; cat /etc/dpkg/dpkg.cfg.d/pocketop-lang")
-            check(f"names/lang '{args}'", out.split()[:3] == ["en_US.UTF-8", "UTC", "0"] and "passwd" not in out, out)
-        vm.cut()
-        for p in saved(cut):
-            os.unlink(p)
+            check(f"names/lang '{args}'", out.split()[:3] == ["en_US.UTF-8", "UTC", "0"] and "passwd" not in out, out.split())
+    vm.cut()
+    for p in saved(cut):
+        os.unlink(p)
+
+
+def stage_system_cuts(cuts=None):
+    for cut in cuts or SYSTEM_CUTS:
+        stage_cut(cut)
 
 
 def stage_full():
@@ -600,13 +612,12 @@ def stage_full():
 
 
 def stage_desktop_cuts():
-    """full 이 남긴 사본에서: 데스크탑을 까는 가운데와, 다 깔았다는 표시를 적기 바로 앞뒤에 끊긴다"""
     for cut in DESKTOP_CUTS:
-        vm = resume(cut, INSTALLED, 3 * 3600)
-        whole(vm, "desktop")
-        vm.cut()
-        for p in saved(cut):
-            os.unlink(p)
+        stage_cut(cut)
+
+
+def stage_marks():
+    """데스크탑을 다 깔고 표시를 적는 바로 앞뒤에 끊긴다. full 이 다 깐 디스크로 흉내 낸다"""
     # 표시는 sync 사이에 하나씩 적히므로 끊긴 디스크는 이 셋 가운데 하나다
     state = "cd /var/lib/pocketop; : > doing-desktop; "
     for name, script in (("nothing-marked", state + "rm given-desktop desktop"), ("half-marked", state + "rm desktop"), ("marked", state)):
@@ -762,7 +773,8 @@ def main():
         print(f"==== {s}", flush=True)
         began = time.time()
         try:
-            globals()[f"stage_{s}"]()
+            name, _, arg = s.partition(":")
+            globals()[f"stage_{name}"](*([arg] if arg else []))
         except Stop:
             pass
         info(f"{s}/took", f"{time.time() - began:.0f}초")
