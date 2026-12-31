@@ -14,6 +14,12 @@
 - 같이 알게 된 것: 모니터를 빼도 SF 는 강제로 건 기준 화면을 지우지 않는다. 앱이 `sfdo reset-forced-pacesetter` 로 푼다.
   - 다시 볼 것: 12-05 실기에서는 남았는데, 안드로이드 공개 소스의 `Scheduler::unregisterDisplay` 는 뽑힌 화면의 강제 지정을 푼다. 삼성 판의 차이인지, 잰 때의 차이인지 모른다. 앱이 뽑을 때마다 풀기 전·푼 뒤·3초 뒤의 값을 남긴다 (`UnplugRecord`): 모니터를 한 번 뽑고 `pocketop log read display` 의 끝을 본다.
 
+<a id="f-200"></a>
+### F-200. 모니터를 꽂아도 데스크탑이 뜨지 않는다: 안드로이드 17 은 포커스를 쥔 앱의 모니터 창만 받는다
+- 증상: One UI 9 의 S26 에서 모니터를 꽂은 뒤 `Presentation 실패: InvalidDisplayException … the specified display can not be found` 가 되풀이되고, 폰을 한 번 누르면 바로 뜬다. DeX 의 홈에서 앱을 열어도 같은 글이 나온다.
+- 원인: 디스플레이는 있다. 안드로이드가 거절할 때도 같은 글을 낸다. 안드로이드 17 의 규칙(`PresentationController.canPresent`, QPR2 소스)은 둘이다. 창을 띄우는 앱의 태스크가 그 모니터에 있으면 거절하고, 앱을 띄울 수 있는 모니터(DeX)이면 그 태스크가 모든 화면을 통틀어 포커스를 쥐고 있어야 한다. DeX 는 꽂히는 순간 포커스를 가져간다. 이미 떠 있는 창은 포커스를 잃어도 남는다.
+- 대처: 띄우기 전에 폰 화면을 `setLaunchDisplayId(0)` 으로 다시 불러 포커스를 되찾는다. 거절되면 횟수로 멈추지 않고 폰 화면이 맨 앞이 될 때(`onTopResumedActivityChanged`) 띄운다. 모니터 쪽에서 열린 앱은 닫고 폰에 새로 연다: 있는 화면을 옮기면 `Activity.getDisplay()` 가 옛 화면을 답하는 채로 남았다(37.2 에뮬레이터. 창에 묻는 `View.getDisplay()` 는 맞다). 폰과 DeX 가 서로 빼앗지 않게 횟수를 센다 (`PhoneSide`). 폰에서 다른 앱을 쓰는 중이면 되찾지 않고, Pocketop 으로 돌아올 때 띄운다.
+
 <a id="f-39"></a>
 ### F-39. 모니터는 120Hz 로 도는데 앱의 `Display` 는 60Hz 라고 한다
 - 증상: 경주에 이겼는데도 문라이트가 60fps 를 요청하고 게스트도 60 으로 그린다.

@@ -1,0 +1,62 @@
+package io.github.gjaku1031.pocketop.screen.monitor;
+
+/**
+ * 폰 화면(PocketopActivity)을 폰의 앞으로 부를지를 정한다. 부를 때는 둘이다: 모니터 쪽에서 열렸을 때({@link #look})와,
+ * 모니터를 꽂자 DeX 가 포커스를 가져갔을 때({@link #claim}).
+ * <p>
+ * 모니터 쪽에서 열리는 까닭: DeX 는 모니터에도 앱을 연다: DeX 의 홈에서 아이콘을 누르거나,
+ * 마지막에 만진 화면이 모니터였으면 거기서 열린다. 그 자리에서는 안드로이드 17 이 모니터 창을 거절한다 (F-200).
+ * <p>
+ * 옮기기는 모니터에 올 때마다 한 번이다. 부른 것을 DeX 가 되돌리는 폰에서 둘이 끝없이 주고받지 않게,
+ * {@value #WINDOW_MS}ms 안에 {@value #LIMIT}번 불렀으면 그만두고 사람의 손을 기다린다. 안드로이드 없이 돈다 (JVM 시험). 메인 스레드 전용.
+ */
+public final class PhoneSide {
+    /** 이 시간 안에 부른 것을 센다 (ms) */
+    public static final long WINDOW_MS = 15_000;
+    /** 그 안에 부를 수 있는 횟수 */
+    public static final int LIMIT = 3;
+
+    /** 할 일 */
+    public enum Do {
+        /** 폰에 있거나, 이미 옮겨 달라고 했거나 알렸다 */
+        NOTHING,
+        /** 폰 화면으로 옮긴다 */
+        MOVE,
+        /** 옮기지 못한다: 폰에서 열라고 알린다 */
+        TELL
+    }
+
+    /** 이번에 모니터에 온 뒤로 이미 옮기거나 알렸다 */
+    private boolean handled;
+    private final java.util.ArrayDeque<Long> calls = new java.util.ArrayDeque<>();
+
+    /**
+     * 앱이 지금 어느 화면에 있는지 봤다. 앞으로 올 때와 설정이 바뀔 때마다 부른다.
+     *
+     * @param onMonitor 모니터 쪽에 있으면 true
+     * @param now       지금 시각 (ms, 뒤로 가지 않는 시계)
+     * @return 할 일
+     */
+    public Do look(boolean onMonitor, long now) {
+        if (!onMonitor) { handled = false; return Do.NOTHING; }
+        if (handled) return Do.NOTHING;
+        handled = true;
+        return claim(now) ? Do.MOVE : Do.TELL;
+    }
+
+    /**
+     * 폰의 앞으로 한 번 부르려 한다. 부를 수 있으면 센다.
+     *
+     * @param now 지금 시각 (ms, 뒤로 가지 않는 시계)
+     * @return 불러도 되면 true. 요즘 너무 자주 불렀으면 false
+     */
+    public boolean claim(long now) {
+        while (!calls.isEmpty() && now - calls.peekFirst() > WINDOW_MS) calls.removeFirst();
+        if (calls.size() >= LIMIT) return false;
+        calls.addLast(now);
+        return true;
+    }
+
+    /** 앱의 화면이 닫혔다: 다시 모니터에서 열리면 새로 온 것이다. 부른 횟수는 남긴다 */
+    public void closed() { handled = false; }
+}

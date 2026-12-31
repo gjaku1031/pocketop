@@ -178,6 +178,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String openDesktop() {
         if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
         String r = withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
+        if (r == null) r = monitorProblem();
         // Windows 프로그램 준비 동안은 데스크톱을 앞에 두되 끝나야 열린다 (모니터에는 'Windows 프로그램 준비 중' 안내)
         return r == null && UbuntuSetup.get(app).wineFinishing() ? Texts.get(R.string.wine_finish_opens_after) : r;
     }
@@ -185,7 +186,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String closeDesktop() { return withScreen(a -> { a.quitDesktop(); return null; }); }
 
     @Override public String openStream(String pc) {
-        return withScreen(a -> {
+        String r = withScreen(a -> {
             MoonlightStream s = a.session.moonlight();
             if (s.pcs().isEmpty()) return () -> Texts.get(R.string.moon_cmd_no_pcs);
             if (!pc.isEmpty()) {
@@ -197,6 +198,20 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
             a.openApp(MonitorApp.MOONLIGHT);
             return null;
         });
+        return r == null ? monitorProblem() : r;
+    }
+
+    /** 모니터 화면이 뜨기를 기다리는 시한과 보는 사이. 포커스를 되찾거나 모니터가 깨어난 뒤에 뜨는 때가 있다 */
+    private static final long MONITOR_WAIT_MS = 4_000, MONITOR_LOOK_MS = 200;
+
+    /** 모니터 앱을 연 뒤: 모니터 화면이 떠 있으면 null, 뜨지 않으면 그 까닭. 화면 없이 '열림' 이라고 답하지 않게 한다 */
+    private String monitorProblem() {
+        for (long end = android.os.SystemClock.elapsedRealtime() + MONITOR_WAIT_MS; ; android.os.SystemClock.sleep(MONITOR_LOOK_MS)) {
+            int why = onMain(() -> activity == null ? R.string.cmd_no_screen : activity.monitorProblem());
+            if (why == 0) return null;
+            boolean soon = why == R.string.monitor_retrying || why == R.string.monitor_waking;
+            if (!soon || android.os.SystemClock.elapsedRealtime() >= end) return Texts.get(why);
+        }
     }
 
     @Override public String closeStream() {

@@ -36,6 +36,8 @@ public final class MonitorShow {
     /** 마지막으로 본 모니터 화면 id·켜짐 */
     private int seenId = -1;
     private boolean seenAwake;
+    /** 예약이 걸려 있다 */
+    private boolean pending;
 
     /**
      * 모니터 화면 띄우기의 예약을 만든다.
@@ -79,9 +81,22 @@ public final class MonitorShow {
      */
     public void later(long ms) {
         timer.remove(task);
+        pending = true;
         timer.post(task, ms);
     }
 
     /** 예약을 지운다 (지금 띄우는 중이거나 모니터가 빠졌다) */
-    public void cancel() { timer.remove(task); }
+    public void cancel() {
+        pending = false;
+        timer.remove(task);
+    }
+
+    /**
+     * 화면이 앞으로 돌아왔을 때 지금 띄워야 하는지: 모니터가 켜져 있는데 모니터 화면이 없고, 띄울 예약도 없다. 여러 번 실패해 그만둔 뒤가 그렇다.
+     *
+     * @param m     지금 모니터 상태
+     * @param shown 모니터 화면이 떠 있다
+     * @return 지금 띄워야 하면 true
+     */
+    public boolean missing(Monitor m, boolean shown) { return !shown && !pending && m.connected() && m.awake(); }
 }

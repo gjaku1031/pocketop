@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.screen.monitor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
@@ -74,5 +75,17 @@ class MonitorShowTest {
         plug(new Monitor.Seen(3, "DELL", true, 1, 60f));
         runAll();
         assertEquals(2, shows, "꽂을 때마다 한 번");
+    }
+
+    @Test
+    void 그만둔_뒤에는_없음을_알고_예약이_있거나_떠_있으면_아니다() {
+        assertFalse(show.missing(monitor, false));   // 모니터가 없다
+        plug(new Monitor.Seen(2, "DELL", true, 1, 60f));
+        assertFalse(show.missing(monitor, false));   // 곧 띄운다
+        show.cancel();   // 띄우려다 실패하고 그만둠
+        assertTrue(show.missing(monitor, false));
+        assertFalse(show.missing(monitor, true));
+        plug(new Monitor.Seen(2, "DELL", false, 1, 60f));
+        assertFalse(show.missing(monitor, false));   // 꺼진 모니터에는 켜질 때 띄운다
     }
 }
