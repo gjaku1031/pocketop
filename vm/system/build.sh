@@ -11,6 +11,11 @@ set -euo pipefail
 here=$vm/system
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     [ -f "$vm/module/out/pocketop_gpu.ko" ] && [ -d "$vm/venus/out/mesa" ] || die "모듈과 드라이버가 없다. vm/kit.sh build 를 먼저 돌린다"
+    # 커밋되지 않을 파일이 담기면 여기서만 되고 저장소의 것은 안 되는 initrd 가 된다 (.gitignore 에 가린 것)
+    if git -C "$vm" rev-parse 2> /dev/null; then
+        hidden=$(cd "$vm" && git ls-files -o -i --exclude-standard -- system session ':!system/out' ':!*/__pycache__/*')
+        [ -z "$hidden" ] || die "git 이 무시하는 파일이 initrd 에 들어간다: $hidden"
+    fi
     "$vm/relay/build.sh" arm64
     in_docker build -- system/build.sh
     exit
@@ -59,6 +64,10 @@ for u in getty@.service serial-getty@.service console-getty.service systemd-netw
 chmod -R u+rwX,go+rX,go-w "$root"
 chmod a+x "$root"/payload/bin/*
 chmod 440 "$root"/disk/etc/sudoers.d/*
+# 유닛이 읽거나 돌리는 우리 파일이 모두 담겼는지. 하나라도 없으면 systemd 는 그 유닛을 말없이 띄우지 않는다
+sed -nE 's/^(EnvironmentFile|Exec[A-Za-z]+)=[-+!:@]*([^ ]+).*/\2/p' $(find "$root/units" "$root/user-units" -type f) | sort -u | while read -r f; do
+    case $f in /run/pocketop/*) [ -s "$root/payload/${f#/run/pocketop/}" ] || die "유닛이 쓰는 파일이 없다: $f" ;; esac
+done
 mkdir -p "$here/out"
 pack "$root" > "$here/out/initrd.part" && mv "$here/out/initrd.part" "$here/out/initrd"
 (. "$here/SOURCE"; printf '{"ubuntu": "%s", "download_mb": %s, "disk_mb": %s}\n' "$BASE_FILE" "$DOWNLOAD_MB" "$DISK_MB") > "$here/out/system.json"

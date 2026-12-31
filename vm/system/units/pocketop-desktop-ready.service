@@ -2,6 +2,7 @@
 Description=Pocketop: tell the app when the desktop is up
 After=pocketop-desktop.service
 BindsTo=pocketop-desktop.service
+StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 RemainAfterExit=yes
