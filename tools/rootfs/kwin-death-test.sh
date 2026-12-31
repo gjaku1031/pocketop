@@ -23,7 +23,7 @@ in_docker() {
     docker build -q -t "$image" - < "$file" > /dev/null || { echo "FAIL docker 이미지 만들기"; exit 1; }
   fi
   # SYS_NICE: 컨테이너의 kwin_wayland 파일에 그 권한이 붙어 있어 없으면 실행되지 않는다
-  out=$(timeout 400 docker run --rm --cap-add SYS_NICE -v "$repo:/repo:ro" "$image" "${inside[@]}" 2>&1) || true
+  out=$(timeout -k 10 400 docker run --rm --cap-add SYS_NICE -v "$repo:/repo:ro" "$image" "${inside[@]}" 2>&1) || true
 }
 in_userns() {
   local arch sha base env f
@@ -63,8 +63,8 @@ in_userns() {
   flock -u 9
   work=$(mktemp -d "${TMPDIR:-/tmp}/pocketop-kwin-test.XXXXXX"); trap 'rm -rf "$work"' EXIT   # work 는 trap 이 쓰므로 local 이 아니다
   cp -a "$env/root" "$work/root"
-  # 시간이 넘으면 unshare 를 죽인다: 안의 것도 함께 끝난다 (--kill-child)
-  out=$(timeout 400 "$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${inside[@]}" 2>&1) || true
+  # 시간이 넘으면 unshare 를 죽인다: 안의 것도 함께 끝난다 (--kill-child). unshare --fork 는 TERM 을 무시하므로 KILL 까지 (-k)
+  out=$(timeout -k 10 400 "$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${inside[@]}" 2>&1) || true
 }
 if unshare --user --map-root-user true 2> /dev/null; then in_userns; else in_docker; fi
 [ -z "${SHOW:-}" ] || printf '%s\n' "$out"
