@@ -280,17 +280,25 @@ def put_away():
 
 
 def untouched(home):
-    """막 깐 우분투의 홈 그대로인가 (vm/system/init 이 /etc/skel 로 만든다)"""
+    """막 깐 우분투의 홈 그대로인가 (vm/system/init 이 /etc/skel 로 만든다). 사람이 쓰지 않아도 생기는 것은 세지 않는다"""
     skel = "/etc/skel"
-    # sudo 가 처음 쓰일 때 만드는 빈 표시
-    names = [n for n in os.listdir(home) if n != ".sudo_as_admin_successful"]
-    if sorted(names) != sorted(os.listdir(skel)): return False
-    for n in names:
-        a, b = os.path.join(home, n), os.path.join(skel, n)
-        if not (os.path.isfile(a) and not os.path.islink(a) and os.path.isfile(b)): return False
-        with open(a, "rb") as x, open(b, "rb") as y:
-            if x.read() != y.read(): return False
-    return True
+    left = set(os.listdir(skel))
+    def broken(e): raise e
+    for at, folders, files in os.walk(home, onerror=broken):   # 읽지 못하면 그대로가 아니라 실패다
+        rel = os.path.relpath(at, home)
+        # 사용자의 systemd 는 켤 때부터 떠 있어(linger) 데스크탑을 연 적이 없어도 소리가 제 상태를 적는다
+        if rel == ".local/state/wireplumber":
+            folders[:] = []
+            continue
+        if any((rel == "." and n != ".local") or os.path.islink(os.path.join(at, n)) for n in folders): return False
+        for n in files:
+            if rel == "." and n == ".sudo_as_admin_successful": continue   # sudo 가 처음 쓰일 때 만드는 빈 표시
+            a, b = os.path.join(at, n), os.path.join(skel, n)
+            if rel != "." or os.path.islink(a) or not os.path.isfile(a) or not os.path.isfile(b): return False
+            with open(a, "rb") as x, open(b, "rb") as y:
+                if x.read() != y.read(): return False
+            left.discard(n)
+    return not left
 
 
 def discard():

@@ -568,7 +568,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     public void openApp(MonitorApp app) {
         session.apps().open(app);
         // 여러 번 실패해 그만둔 뒤에도 사람이 다시 열면 다시 해 본다
-        if (presentation == null) { showRetries = 0; showOnExternal(); }
+        if (io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && presentation == null) { showRetries = 0; showOnExternal(); }
     }
 
     /**
@@ -586,9 +586,9 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     /**
      * 모니터 화면이 떠 있지 않은 까닭. 명령이 화면 없이 "열림" 이라고 답하지 않게 묻는다.
      *
-     * @return 까닭의 {@code R.string}. 떠 있으면 0
+     * @return 까닭의 {@code R.string}. 떠 있거나 이 판이 가리지 않으면 0
      */
-    @androidx.annotation.StringRes public int monitorProblem() { return presentation != null ? 0 : monitorProblem != 0 ? monitorProblem : R.string.monitor_not_found; }
+    @androidx.annotation.StringRes public int monitorProblem() { return presentation != null || !io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() ? 0 : monitorProblem != 0 ? monitorProblem : R.string.monitor_not_found; }
 
     // ================= 기능 =================
     /**
@@ -1270,7 +1270,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             return;
         }
         // 앞에 있는데 포커스는 모니터의 DeX 에 있다: 이대로 띄우면 거절된다. 먼저 되찾는다
-        if (io.github.gjaku1031.pocketop.capability.Api.android17() && FRONT.lost() && claimFocus("모니터 화면을 띄우려고")) {
+        if (needsFocus() && focusTaken() && claimFocus("모니터 화면을 띄우려고")) {
             waitsForFocus = true;
             tellMonitorProblem(R.string.monitor_retrying);
             show.later(MonitorShow.RETRY_MS);
@@ -1291,7 +1291,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         } catch (Exception ex) {
             presentation = null;
             Log.w(TAG, "Presentation 실패 (" + showRetries + "): " + ex);
-            if (io.github.gjaku1031.pocketop.capability.Api.android17() && !FRONT.top() && ex instanceof WindowManager.InvalidDisplayException) {
+            if (needsFocus() && !FRONT.top() && ex instanceof WindowManager.InvalidDisplayException) {
                 waitsForFocus = true;
                 problem = R.string.monitor_needs_phone;
             } else if (showRetries++ < 6) {
@@ -1323,10 +1323,21 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      * 창에 묻는다: {@code Activity.getDisplay} 는 다른 화면으로 옮겨진 뒤에도 옛 화면을 답할 때가 있다 (F-200)
      */
     private boolean onMonitor() {
+        if (!io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads()) return false;
         Display d = getWindow().getDecorView().getDisplay();
         if (d == null) d = getDisplay();   // 창이 붙기 전 (onCreate)
         return d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRESENTATION) != 0;
     }
+
+    /**
+     * 모니터 화면에 폰의 포커스가 있어야 하는가 (F-200). 모니터 화면도 이것으로 작업 표시줄을 숨길지 정한다.
+     *
+     * @return 이 판이 폰의 앞자리를 챙기고 안드로이드가 17 이상이면 true
+     */
+    public boolean needsFocus() { return io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && io.github.gjaku1031.pocketop.capability.Api.android17(); }
+
+    /** 앞에 있는 우리 화면이 포커스를 모니터에 빼앗겼다. 화면을 나눠 쓰는 중이면 옆 앱을 누른 것과 가려지지 않으므로 아니라고 본다 */
+    private boolean focusTaken() { return FRONT.lost() && !FRONT.resumed().isInMultiWindowMode(); }
 
     /** 이 화면이 있는 곳을 보고, 모니터 쪽이면 폰에서 새로 연다. 폰에 있는데 모니터 화면이 없으면 띄운다 */
     private void lookWhere() {
@@ -1349,7 +1360,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             default:
         }
         // 여러 번 실패해 그만둔 뒤, 모니터 쪽에 있다가 옮겨 온 뒤
-        if (!away && show.missing(monitor.monitor(), presentation != null)) showOnExternal();
+        if (io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && !away && show.missing(monitor.monitor(), presentation != null)) showOnExternal();
     }
 
     private void stuckOnMonitor() {
@@ -1406,9 +1417,9 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private void frontChanged(boolean top) {
         if (top) {
             if (waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
-        } else if (io.github.gjaku1031.pocketop.capability.Api.android17()) {
+        } else if (needsFocus()) {
             main.postDelayed(() -> {
-                if (FRONT.lost() && presentation != null && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS)
+                if (focusTaken() && presentation != null && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS)
                     claimFocus("모니터를 꽂은 직후 잃음");
             }, TOUCH_LOOK_MS);
         }
@@ -1418,7 +1429,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     public void monitorTouched() {
         main.postDelayed(() -> {
             io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
-            if (ours != null && !ours.hasWindowFocus() && !onMonitor()) ourFront();
+            if (ours != null && !ours.hasWindowFocus() && !ours.isInMultiWindowMode() && !onMonitor()) ourFront();
         }, TOUCH_LOOK_MS);
     }
 

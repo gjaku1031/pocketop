@@ -137,7 +137,6 @@ public class MonitorPresentation extends Presentation {
         // 오버레이의 크기·자리가 바뀌면 커서 module 에 (해상도가 바뀜: 커서를 새 크기 안으로)
         overlay.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> sendLayout());
         setContentView(root);
-        setCancelable(false);   // 포커스를 받는 창이 되면 뒤로 가기가 이 화면을 닫는다
         watchBars();
         cursor.bind(overlay);
         applyApp();
@@ -153,7 +152,8 @@ public class MonitorPresentation extends Presentation {
      * 바가 없는 모니터(DeX 를 쓰지 않는 폰)에서는 아무것도 바꾸지 않는다. 숨기지 못하면 지금처럼 바를 뺀 자리만 쓴다
      */
     private void watchBars() {
-        if (!io.github.gjaku1031.pocketop.capability.Api.android17()) return;
+        if (!act.needsFocus()) return;
+        setCancelable(false);   // 포커스를 받는 창이 되면 뒤로 가기가 이 화면을 닫는다
         // 창을 붙이기 전에 알면 바가 있는 크기로 한 번 떴다가 커지지 않는다
         hideBars(getWindow().getWindowManager().getMaximumWindowMetrics().getWindowInsets());
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, in) -> {

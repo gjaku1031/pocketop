@@ -604,6 +604,9 @@ def stage_full():
     check("full/said-disk", stored_mb(d[0]) <= int(source["DISK_MB"]), (stored_mb(d[0]), source["DISK_MB"]))
     whole(vm, "desktop")
     system_ok(vm)
+    # 까는 동안 떠 있던 사용자의 systemd 가, 다시 켜지 않아도 새로 깔린 소리를 띄운다. 다른 단계는 모두 다시 켠 뒤라 이것을 보지 못한다
+    code, out = vm.sh(LOGIN + "; pactl list short sinks | grep -ow pocketop | head -1", user="ubuntu", how="pty", timeout=900)
+    check("full/sound-without-a-reboot", out.split() == LOGGED_IN + ["pocketop"], out)
     info("full/state", vm.sh("ls /var/lib/pocketop; ls /var/cache/apt/archives | wc -l; df -m / /home")[1])
     took = vm.power_off()
     check("full/power-off", took is not None, f"{took}초")
@@ -656,7 +659,7 @@ def used_mb(vm):
 # 앱의 터미널에서 되는가: 사용자의 systemd 와 버스, 소리. 데스크탑이 없어도 ssh 로 로그인한 것과 같아야 한다
 LOGIN = """echo "$XDG_RUNTIME_DIR $DBUS_SESSION_BUS_ADDRESS ${WAYLAND_DISPLAY:-none}"
 for i in $(seq 60); do systemctl --user show -P Version > /dev/null 2>&1 && pactl info > /dev/null 2>&1 && break; sleep 5; done
-systemctl --user show -P Version > /dev/null && echo systemd; pactl info | grep -c '^Server Name'"""
+systemctl --user show -P Version > /dev/null && echo systemd; LC_ALL=C pactl info | grep -c '^Server Name'"""
 LOGGED_IN = ["/run/user/1000", "unix:path=/run/user/1000/bus", "none", "systemd", "1"]
 
 

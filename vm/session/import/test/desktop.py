@@ -78,7 +78,7 @@ def main():
     print(vm.sh("grep -v '^#' /etc/hosts /etc/fstab /etc/environment /etc/modules /etc/apparmor.d/local/*")[1], flush=True)
 
     # ---- 막 깐 홈 ----
-    print(vm.sh("findmnt /home; ls -lA /home /home/ubuntu /etc/skel")[1], flush=True)
+    print(vm.sh("findmnt /home; ls -lA /home /etc/skel; find /home/ubuntu -ls")[1], flush=True)
     code, out = vm.sh(PIECE.format("one", TOOL))
     check("새 홈을 만든다", code == 0, out)
     code, out = vm.sh(f"{TOOL} swap one")

@@ -135,6 +135,14 @@ download() {
     return 1
 }
 
+# 사용자의 systemd 도 까는 동안 떠 있다 (linger). 새로 깔린 소리 같은 것은 저절로 뜨지 않는다.
+# 다시 띄우면 그사이 열어 둔 터미널의 버스가 끊기므로, 다시 읽히고 아직 뜨지 않은 것만 띄운다
+user_session() {
+    [ -S /run/user/1000/bus ] || return 0
+    local u=(setpriv --reuid=1000 --regid=1000 --init-groups env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user)
+    "${u[@]}" daemon-reload; "${u[@]}" reload dbus.service; "${u[@]}" reset-failed; "${u[@]}" start --no-block default.target
+}
+
 case $stage in
     system) at=(4 system) ;;
     desktop) at=(6 desktop) ;;
@@ -211,7 +219,7 @@ done
 apt-get clean
 # 까는 가운데 뜬 서비스가 아직 덜 깔린 것(polkit 의 계정 등)을 불러 실패해 있을 수 있다. 다시 켜지 않고 바로 데스크탑으로 가므로 여기서 맞춘다.
 # 다 깔렸다는 표시보다 먼저 한다: 기다리던 데스크탑은 표시를 보고 바로 뜬다
-[ "$stage" != desktop ] || { systemctl daemon-reload; systemctl reload dbus.service; systemctl reset-failed; systemctl start --no-block multi-user.target; } >&4 2>&1
+[ "$stage" != desktop ] || { systemctl daemon-reload; systemctl reload dbus.service; systemctl reset-failed; systemctl start --no-block multi-user.target; user_session; } >&4 2>&1
 sync
 cat "$work/list" >> $state/given-$stage
 date -u +%FT%TZ > $state/$stage
