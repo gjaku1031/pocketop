@@ -44,6 +44,8 @@ record VmSpec(File kernel, File initrd, List<File> disks, int memMb, int cpus, b
     List<String> params() {
         List<String> all = new ArrayList<>(List.of(String.format(Locale.ROOT, "pocketop_window=0x%x,0x%x", windowStart(), windowBytes()),
                 "arm64.nompam", "earlycon", "keep_bootcon", "console=ttyS0", "console=hvc0", "panic=0"));
+        // 앱이 폰의 VPN 을 보고 길을 정해 줄 때까지 밖으로 나가지 않는다 (vm/session/net, net/Way)
+        if (network) all.add("pocketop.net=held");
         if (SAFE.matcher(lang).matches()) all.add("pocketop.lang=" + lang);
         // 게스트는 /usr/share/zoneinfo 아래의 파일로 찾는다
         if (SAFE.matcher(zone).matches() && !zone.startsWith("/") && !zone.contains("..")) all.add("pocketop.tz=" + zone);

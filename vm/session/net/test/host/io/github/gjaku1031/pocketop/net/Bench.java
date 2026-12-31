@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.net;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.relay.RelayCalls;
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
 import io.github.gjaku1031.pocketop.relay.TcpLink;
@@ -8,17 +10,20 @@ import io.github.gjaku1031.pocketop.relay.TcpLink;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.net.Socket;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
 /**
  * 시험대의 앱: 진짜 {@link PhonePorts} 를 진짜 relay 에 붙인다. 표준 입력의 한 줄이 명령 하나고 답도 한 줄이다.
- * <pre>open 22 8022 [password] · close · status · quit</pre>
+ * <pre>open 22 8022 [password] · close · status · way app|direct|none 4|6|46|- · gone (앱이 답하지 않음) · quit</pre>
  */
 public final class Bench {
     private Bench() { }
@@ -41,6 +46,23 @@ public final class Bench {
         Thread t = new Thread(() -> follow(guest, ports));
         t.setDaemon(true);
         t.start();
+        Relay relay = new Relay(guest);
+        RelayCalls calls = new RelayCalls(guest, Map.of(Outgoing.NAME, new Outgoing(new Outgoing.Phone() {
+            /** 안드로이드의 해석기 대신: VPN 의 이름 서버에 TCP 로 묻는다 */
+            @Override public byte[] resolve(byte[] query) throws IOException {
+                try (Socket s = new Socket(args[2], 53)) {
+                    DataOutputStream out = new DataOutputStream(s.getOutputStream());
+                    out.writeShort(query.length);
+                    out.write(query);
+                    DataInputStream in = new DataInputStream(s.getInputStream());
+                    byte[] b = new byte[in.readUnsignedShort()];
+                    in.readFully(b);
+                    return b;
+                }
+            }
+
+            @Override public boolean mine(InetAddress a) throws IOException { return NetworkInterface.getByInetAddress(a) != null; }
+        })), 16, true);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String line; (line = in.readLine()) != null && !line.equals("quit"); ) {
             String[] w = line.split(" ");
@@ -48,6 +70,16 @@ public final class Bench {
                 switch (w[0]) {
                     case "open" -> {
                         ports.open(Integer.parseInt(w[1]), Integer.parseInt(w[2]), w.length > 3);
+                        System.out.println("ok");
+                    }
+                    case "way" -> {
+                        Way way = new Way(w[1], w[2].contains("4"), w[2].contains("6"));
+                        if (way.byApp()) calls.start();
+                        relay.outgoing(way.via(), way.v4(), way.v6());
+                        System.out.println("ok");
+                    }
+                    case "gone" -> {
+                        calls.stop();
                         System.out.println("ok");
                     }
                     case "close" -> System.out.println(ports.shut(0));

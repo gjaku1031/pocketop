@@ -109,6 +109,11 @@ func TestSampleLines(t *testing.T) {
 				Open string
 				fileHead
 			}{})
+		case "net":
+			strict(&struct {
+				Open string
+				netMode
+			}{})
 		}
 	}
 	replies := map[string]any{

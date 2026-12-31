@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.net.PhonePorts;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -101,6 +102,8 @@ public final class PortCommands {
             if (o.state() == PhonePorts.State.OPEN) l.addAll(howTo(o.phone()));
             if (o.password()) l.add(Texts.get(R.string.port_password));
         }
+        String way = AndroidPorts.way();
+        if (way != null) l.add(way);
         return String.join("\n", l);
     }
 }

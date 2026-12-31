@@ -211,6 +211,13 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         });
     }
 
+    /**
+     * 디스크의 우분투가 앱에 답하는지 듣는다. 이것을 닫을 때까지 듣는다. 게스트의 relay 만 다시 떠도 false 와 true 가 온다.
+     *
+     * @param l 들을 쪽. 같은 것이 되풀이해 오기도 한다. 아무 스레드에서나 불리므로 오래 붙잡지 않는다
+     */
+    public void listenAnswers(Consumer<Boolean> l) { watch(s -> l.accept(s.live() && s.answers() && s.ubuntu() != Ubuntu.ABSENT)); }
+
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {
         listeners.add(l);

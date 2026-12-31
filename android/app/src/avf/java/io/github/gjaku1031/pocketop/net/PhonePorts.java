@@ -15,8 +15,6 @@ import org.json.JSONObject;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -55,7 +53,6 @@ public final class PhonePorts implements Closeable {
     private static final int MAX_LINKS = 512;
     /** 그 가운데 바깥에서 온 것의 한도 */
     private static final int MAX_OUTSIDE = 64;
-    private static final int BUFFER = 64 << 10;
 
     /** 이 폰에서 하는 일. 잠금을 쥔 채 부르므로 바로 돌아와야 한다 */
     interface Phone {
@@ -380,7 +377,7 @@ public final class PhonePorts implements Closeable {
         phone.keep(m);
     }
 
-    private static void cut(Choice c) { for (Socket s : c.links) shutQuietly(s); }
+    private static void cut(Choice c) { for (Socket s : c.links) Pipe.shut(s); }
 
     /** 알림이 지워졌거나 켜졌을 때 다시 맞춘다. 바로 돌아온다 */
     void showAgain() {
@@ -408,7 +405,7 @@ public final class PhonePorts implements Closeable {
     // ================= 연결 =================
 
     /** 폰 안에서 온 연결 */
-    private void pass(Socket s, int guest) { pass(s, linked, MAX_LINKS, () -> join(s, relay.tcpFramed(guest), new byte[0])); }
+    private void pass(Socket s, int guest) { pass(s, linked, MAX_LINKS, () -> Pipe.join(s, relay.tcpFramed(guest), new byte[0])); }
 
     /** 바깥에도 연 문으로 온 연결 */
     private void passOutside(Socket s, Choice c) {
@@ -427,7 +424,7 @@ public final class PhonePorts implements Closeable {
                     Log.w(TAG, "바깥에서 온 연결을 끊음: 우분투의 " + c.guest + " 가 SSH 로 인사하지 않음");
                     return;
                 }
-                join(s, guest, greeting);
+                Pipe.join(s, guest, greeting);
             } finally {
                 c.links.remove(s);
             }
@@ -442,7 +439,7 @@ public final class PhonePorts implements Closeable {
     private void pass(Socket s, AtomicInteger count, int max, Job job) {
         if (count.incrementAndGet() > max) {
             count.decrementAndGet();
-            shutQuietly(s);
+            Pipe.shut(s);
             return;
         }
         try {
@@ -454,12 +451,12 @@ public final class PhonePorts implements Closeable {
                     Log.i(TAG, "연결을 넘기지 못함: " + e);
                 } finally {
                     count.decrementAndGet();
-                    shutQuietly(s);
+                    Pipe.shut(s);
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {   // 닫는 중
             count.decrementAndGet();
-            shutQuietly(s);
+            Pipe.shut(s);
         }
     }
 
@@ -474,42 +471,6 @@ public final class PhonePorts implements Closeable {
         // IPv6 는 한 기계가 뒤의 64비트를 마음대로 바꾼다
         int h = java.util.Arrays.hashCode(a.length == 16 ? java.util.Arrays.copyOf(a, 8) : a) * 0x9E3779B1;
         return "127." + (1 + (h >>> 24) % 254) + "." + (h >>> 16 & 255) + "." + (1 + (h >>> 8 & 255) % 254);
-    }
-
-    /** 두 연결을 끝까지 잇고 둘 다 닫는다. 한쪽이 "다 보냈다" 고 해도 다른 쪽은 이어진다 */
-    private void join(Socket s, RelayLink guest, byte[] first) throws IOException {
-        try (s; guest) {
-            Thread up = new Thread(() -> {
-                try {
-                    copy(s.getInputStream(), guest.output());
-                    guest.output().close();
-                } catch (IOException e) {
-                    shutQuietly(guest);
-                    shutQuietly(s);
-                }
-            }, "pocketop-port-up");
-            up.setDaemon(true);
-            up.start();
-            s.getOutputStream().write(first);
-            copy(guest.input(), s.getOutputStream());
-            s.shutdownOutput();
-            up.join();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private static void copy(InputStream from, OutputStream to) throws IOException {
-        byte[] b = new byte[BUFFER];
-        for (int n; (n = from.read(b)) >= 0; ) to.write(b, 0, n);
-    }
-
-    private static void shutQuietly(Closeable c) {
-        try {
-            c.close();
-        } catch (IOException e) {
-            Log.i(TAG, "닫다가: " + e);
-        }
     }
 
     /**

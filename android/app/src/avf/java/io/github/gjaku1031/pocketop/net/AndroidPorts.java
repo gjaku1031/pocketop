@@ -51,6 +51,7 @@ public final class AndroidPorts implements PhonePorts.Phone {
     private static final int[] LOOK_MS = {3_000, 20_000};
 
     private static PhonePorts ports;
+    private static AndroidOutgoing outgoing;
 
     private final Context app;
     private final NotificationManager notices;
@@ -77,8 +78,20 @@ public final class AndroidPorts implements PhonePorts.Phone {
         VmClient machine = new VmClient(phone.app);   // 이 프로세스가 사는 동안 쥔다
         ports = new PhonePorts(machine::dial, phone, PhonePorts.read(phone.prefs.getString(KEPT, "")), RETRY_MS);
         machine.listenPorts(ports::heard);
+        outgoing = new AndroidOutgoing(phone.app, machine);
         phone.followNetworks(new Relay(machine::dial));
         return ports;
+    }
+
+    /**
+     * 우분투가 밖으로 거는 연결의 길을 말한다.
+     *
+     * @return 사람이 읽을 한 줄. 가상 머신이 꺼져 있거나 아직 정하지 못했으면 null
+     */
+    public static synchronized String way() {
+        Way w = outgoing == null ? null : outgoing.way();
+        if (w == null) return null;
+        return Texts.get(w.byApp() ? R.string.port_way_vpn : w.equals(Way.NONE) ? R.string.port_way_blocked : R.string.port_way_direct);
     }
 
     /** 밀어 지운 알림을 다시 띄운다. 알림을 꺼 두었으면 문을 닫고, 다시 켰으면 연다 */

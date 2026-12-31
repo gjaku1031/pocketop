@@ -19,6 +19,7 @@ PKG = "io/github/gjaku1031/pocketop"
 HERE = f"{REPO}/vm/session/net"
 BASE = 21000
 WIFI, WIFI2, VPN, MOBILE = "192.0.2.1", "192.0.2.9", "198.51.100.1", "203.0.113.1"
+FAR = "198.51.100.2"   # VPN 안의 컴퓨터. 이름은 그 VPN 의 이름 서버만 안다
 SSH = ["-F", "none", "-i", "/tmp/key", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
        "-o", "ConnectTimeout=5"]
 
@@ -54,7 +55,7 @@ def link(a, name_a, addr_a, b, name_b, addr_b):
 
 class App:
     def __init__(self):
-        self.p = start("java", "-Xmx128m", "-cp", "/tmp/classes:/usr/share/java/json-android.jar", "io.github.gjaku1031.pocketop.net.Bench", "203.0.113.34", str(BASE),
+        self.p = start("java", "-Xmx128m", "-cp", "/tmp/classes:/usr/share/java/json-android.jar", "io.github.gjaku1031.pocketop.net.Bench", "203.0.113.34", str(BASE), FAR,
                        ns="phone", log="/tmp/app.log", stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
 
     def say(self, line):
@@ -67,11 +68,11 @@ class App:
         return re.search(rf"\b{port}\b", self.say("status").split("]")[0])
 
 
-def sshd(port, *options):
+def sshd(port, *options, ns="guest"):
     args = [x for o in options for x in ("-o", o)]
     p = start("/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", str(port), "-h", "/tmp/host", "-o", "PidFile=none", "-o", "AuthorizedKeysFile=/tmp/authorized",
-              "-o", "StrictModes=no", "-o", "UsePAM=yes", "-o", "Subsystem=sftp internal-sftp", *args, ns="guest", log="/tmp/sshd.log")
-    until(f"sshd {port}", lambda: listens(port))
+              "-o", "StrictModes=no", "-o", "UsePAM=yes", "-o", "Subsystem=sftp internal-sftp", *args, ns=ns, log="/tmp/sshd.log")
+    until(f"sshd {port}", lambda: listens(port, ns))
     return p
 
 
@@ -283,6 +284,140 @@ def test_new_network(app):
     until("새 주소", lambda: reaches(128), 30)
     stop(dhcp)
     stop(networkd)
+    run("ip", "addr", "flush", "dev", "eth0", ns="guest")
+    run("ip", "addr", "flush", "dev", "tap", ns="phone")
+    run("ip", "addr", "add", "198.51.100.65/27", "dev", "tap", ns="phone")
+
+
+def ask_name(name, kind, tcp=False, to="198.51.100.65"):
+    """이름을 날로 묻는다. (잘렸는지, rcode, 답의 바이트, 걸린 초)"""
+    code = f"""
+import socket, struct, time
+q = struct.pack('>6H', 0x4242, 0x100, 1, 0, 0, 0) + b''.join(bytes([len(p)]) + p for p in {name.encode()!r}.split(b'.')) + struct.pack('>BHH', 0, {kind}, 1)
+t = time.monotonic()
+if {tcp}:
+    s = socket.create_connection(({to!r}, 53), 5)
+    s.sendall(struct.pack('>H', len(q)) + q)
+    f = s.makefile('rb')
+    a = f.read(struct.unpack('>H', f.read(2))[0])
+else:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(8)
+    s.connect(({to!r}, 53))   # 물은 곳에서 온 답만 받는다
+    s.send(q)
+    a = s.recv(65535)
+assert a[:2] == q[:2]
+print(bool(a[2] & 2), a[3] & 15, len(a), time.monotonic() - t)
+"""
+    tc, rcode, size, took = run("python3", "-c", code, ns="guest").stdout.split()
+    return tc == "True", int(rcode), int(size), float(took)
+
+
+def test_vpn(app):
+    """폰에 VPN 이 켜진 동안 우분투가 거는 TCP 와 이름 찾기가 앱을 거쳐 VPN 으로 가고, 나머지는 새지 않고 막힌다"""
+    global RELAY
+    run("ip", "addr", "replace", "198.51.100.66/27", "dev", "eth0", ns="guest")
+    run("ip", "route", "replace", "default", "via", "198.51.100.65", ns="guest")
+    run("nft", "add table inet seen; add chain inet seen f { type filter hook forward priority 0; }; add rule inet seen f iifname tap counter", ns="phone")
+
+    def leaked():
+        """우분투에서 테더링으로 바로 나간 패킷의 수. 읽으면 0 부터 다시 센다"""
+        return int(re.search(r"packets (\d+)", run("nft", "reset", "rules", "table", "inet", "seen", ns="phone").stdout)[1])
+
+    def get(host, port, *options, ns="guest"):
+        """(curl 의 끝, 걸린 초)"""
+        t = time.monotonic()
+        code = run("curl", "-sSf", "-m", "10", "-o", "/tmp/got", *options, f"http://{host}:{port}/big", ns=ns, check=False).returncode
+        return code, time.monotonic() - t
+
+    def whole():
+        with open("/tmp/got", "rb") as f:
+            return f.read() == big
+
+    big = os.urandom(5 << 20)
+    with open("/tmp/web/big", "wb") as f:
+        f.write(big)
+    far, near = web(app, 3200, "--bind", FAR, ns="laptop"), web(app, 3201, "--bind", "192.0.2.2", ns="laptop")
+    own = web(app, 3202, ns="phone")
+    os.makedirs("/etc/netns/guest", exist_ok=True)
+    with open("/etc/netns/guest/resolv.conf", "w") as f:
+        f.write("nameserver 198.51.100.65\n")   # 안드로이드가 DHCP 로 주는 것은 게이트웨이다. 여기서는 아무도 듣지 않는다
+    names = start("dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", f"--listen-address={FAR}", "--bind-interfaces", f"--host-record=vpn.example.com,{FAR}",
+                  "--txt-record=big.example.com," + ",".join(["x" * 200] * 6), "--local=/example.com/", ns="laptop", log="/tmp/dnsmasq.log")
+    until("이름 서버", lambda: listens(53, "laptop"))
+    # 도커의 컨테이너처럼 우분투 안쪽에 있는 것
+    run("ip", "netns", "add", "box")
+    run("ip", "link", "set", "lo", "up", ns="box")
+    link("guest", "docker0", "203.0.113.65/27", "box", "eth0", "203.0.113.66/27")
+    run("ip", "route", "add", "default", "via", "203.0.113.65", ns="box")
+    run("sh", "-c", "mount -o remount,rw /proc/sys && echo 1 > /proc/sys/net/ipv4/ip_forward", ns="guest")
+    run("nft", "add table ip nat; add chain ip nat post { type nat hook postrouting priority 100; }; add rule ip nat post ip saddr 203.0.113.64/27 oifname eth0 masquerade", ns="guest")
+
+    # 바로 나가는 길: 와이파이에는 닿고 VPN 안에는 닿지 않는다
+    assert get("192.0.2.2", 3201)[0] == 0 and whole()
+    assert get("192.0.2.2", 3201, ns="box")[0] == 0
+    assert get(FAR, 3200, "-m", "3")[0] != 0, "바로 닿으면 이 시험은 아무것도 보지 못한다"
+    leaked()
+
+    # 부팅 때: 앱이 말할 때까지 아무 데도
+    run(os.environ["RELAY"], "hold", ns="guest")
+    for ns in ("guest", "box"):
+        code, took = get("192.0.2.2", 3201, ns=ns)
+        assert code == 7 and took < 1, f"{ns}: 막힌 것을 바로 안다 ({code}, {took:.1f}초)"
+    assert leaked() == 0
+
+    assert app.say("way app 4") == "ok"
+    for ns in ("guest", "box"):
+        assert get(FAR, 3200, ns=ns)[0] == 0 and whole(), f"{ns}: VPN 안의 컴퓨터"
+        assert get("192.0.2.2", 3201, ns=ns)[0] == 0 and whole(), f"{ns}: 와이파이의 컴퓨터"
+    assert get("vpn.example.com", 3200)[0] == 0 and whole(), "VPN 의 이름"
+    truncated, _, size, _ = ask_name("big.example.com", 16)
+    assert truncated and size <= 512, "UDP 에 들어가지 않는 답"
+    truncated, _, size, _ = ask_name("big.example.com", 16, tcp=True)
+    assert not truncated and size > 1200
+    daemon = sshd(2200, "PasswordAuthentication=no", ns="laptop")
+    sent = subprocess.run(["ip", "netns", "exec", "guest", "ssh", *SSH, "-p", "2200", f"ubuntu@{FAR}", "cat"], input=big, capture_output=True, timeout=60)
+    assert sent.stdout == big, "5MB 가 갔다 온다"
+    stop(daemon)
+    for host, port in ((FAR, 3999), ("192.0.2.2", 3999)):
+        code, took = get(host, port)
+        assert code in (7, 56) and took < 1, f"없는 서버는 바로 안 된다고 한다 ({code}, {took:.1f}초)"
+    run("ip", "-6", "addr", "add", "2001:db8::2/64", "dev", "eth0", "nodad", ns="guest")
+    run("ip", "-6", "route", "add", "default", "via", "2001:db8::1", ns="guest")
+    code, took = get("[2001:db8:1::1]", 80)
+    assert code == 7 and took < 1, f"VPN 에 없는 IPv6 는 바로 안 된다고 한다 ({code}, {took:.1f}초)"
+    udp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('192.0.2.2', 9999)); s.send(b'x')"
+    run("python3", "-c", udp, ns="guest", check=False)
+    run("ping", "-c", "1", "-W", "1", "192.0.2.2", ns="guest", check=False)
+    assert run("ping", "-t", "1", "-c", "1", "-W", "2", "198.51.100.65", ns="guest"), "pocketop-net-check 의 ping"
+    # 폰 자신
+    for host in (WIFI, "198.51.100.65", VPN):
+        assert knock("phone", host, 3202) is not None and get(host, 3202)[0] in (7, 56), f"{host}: 폰의 다른 앱"
+    for to in ("127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0", "localhost"):
+        said = run("sh", "-c", f"""printf '{{"to":"{to}","port":3202}}\\n' | {os.environ["RELAY"]} call net""", ns="guest").stdout
+        assert said.startswith('{"ok":false'), f"{to}: {said[:60]}"
+    assert run("curl", "-s", "-m", "3", "http://127.0.0.1:970/", ns="guest", check=False).returncode, "돌리는 자리로 바로 붙은 것"
+    assert leaked() == 0, "바로 나간 것이 있다"
+
+    # 앱이 죽었다가 돌아온다. 그동안 새지 않는다
+    assert app.say("gone") == "ok"
+    assert get(FAR, 3200)[0] != 0
+    RELAY.kill()
+    RELAY.wait()
+    assert get("192.0.2.2", 3201)[0] != 0
+    RELAY = relay()
+    assert get("192.0.2.2", 3201)[0] != 0
+    assert leaked() == 0
+    assert app.say("way app 4") == "ok"
+    assert get("vpn.example.com", 3200)[0] == 0
+
+    # VPN 을 끈다
+    assert app.say("way direct -") == "ok"
+    assert get("192.0.2.2", 3201)[0] == 0 and whole() and leaked() > 5
+    for p in (far, near, own, names):
+        stop(p)
+    run("ip", "addr", "flush", "dev", "eth0", ns="guest")
+    run("ip", "route", "flush", "default", ns="guest", check=False)
 
 
 def setup():

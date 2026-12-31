@@ -1,0 +1,13 @@
+[Unit]
+Description=Pocketop: hold outgoing connections until the phone app says which way they go
+DefaultDependencies=no
+Before=network-pre.target pocketop-relay.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+ConditionPathExists=/usr/sbin/nft
+ConditionKernelCommandLine=pocketop.net=held
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/pocketop/bin/pocketop-relay hold

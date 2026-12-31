@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -60,7 +61,7 @@ class WireSamplesTest {
     /** 앱이 실제로 보낸 머리가 본보기와 같은 JSON 인지 */
     @Test void headsAreTheSame() throws Exception {
         interface Act { void run(Relay relay) throws Exception; }
-        Map<String, Act> acts = Map.of(
+        Map<String, Act> acts = new HashMap<>(Map.of(
                 "run", r -> r.start(new RelayCommand("ls", "-l").user("root").cwd("/").env("A", "가")),
                 "run merged", r -> r.start(new RelayCommand("ls").mergeErrors()),
                 "pty", r -> r.start(new RelayCommand("bash", "-l").terminal(120, 40, 1920, 1080)),
@@ -70,7 +71,8 @@ class WireSamplesTest {
                 "get", r -> r.files().read("~/a.txt", null, 10, 5),
                 "put framed", r -> r.files().write("~/b", null, null, false),
                 "stat", r -> r.files().stat("/", null),
-                "list", r -> r.files().list("/home", null));
+                "list", r -> r.files().list("/home", null)));
+        acts.put("net", r -> r.outgoing("app", true, false));
         int seen = 0;
         JSONArray all = wire.getJSONArray("heads");
         for (int i = 0; i < all.length(); i++) {
