@@ -336,9 +336,10 @@ gl_long() {
         -b shading:$frames:shading=phong > /tmp/glmark 2>&1 & local g=$!
     say "$name" ASK "mark $name"
     while [ -z "$said" ] && kill -0 $g 2>/dev/null; do
-        sleep 1
+        sleep 0.5
         n=$(grep -c FPS: /tmp/glmark)
-        [ "$n" = "$seen" ] || { seen=$n since=$SECONDS; }
+        # 장면이 끝날 때마다 밖의 렌더러의 메모리도 한 번 잰다 (test-qemu.sh 의 leak)
+        [ "$n" = "$seen" ] || { seen=$n since=$SECONDS; say "$name" ASK "mark $name@$n"; }
         [ $((SECONDS - since)) -lt 120 ] || break
         echo "$n $(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
         said=$(awk -v quiet="$PT_SCENES" 'BEGIN { room[4] = room[5] = 1024 }
