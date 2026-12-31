@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /** 앱에 담긴 adb 를 띄우고 내리기: adb 자리에 셸 스크립트를 놓고 본다 */
@@ -89,6 +93,39 @@ class AppAdbTest {
         assertEquals(List.of("-s 127.0.0.1:40001 shell id", home + "|" + home + "|0|0", "oops"), r.out().lines().toList());
     }
 
+    /**
+     * 붙는 사이에 안드로이드가 서버만 죽이면 진짜 adb 는 명령을 받은 클라이언트가 서버를 스스로 띄워 붙는다 (37.0.1 로 확인).
+     * 앱이 띄운 것이 아니라도 다 쓰면 내려야 한다: 남으면 셸 권한이 열린 채고 폰에 "무선 디버깅 연결됨" 이 남는다
+     */
+    @Test void stopsAServerThatACommandStartedByItself() throws IOException {
+        install("""
+                #!/bin/sh
+                sock=${2#localfilesystem:}
+                shift 2
+                case "$1" in
+                  server) echo $$ > "$sock.pid"; : > "$sock"; while [ -e "$sock" ]; do sleep 0.05; done; rm -f "$sock.pid" ;;
+                  kill-server) rm -f "$sock" ;;
+                  connect) kill -9 "$(cat "$sock.pid")"; rm -f "$sock" "$sock.pid"
+                    "$0" -L "localfilesystem:$sock" server > /dev/null 2>&1 &
+                    while [ ! -e "$sock" ]; do sleep 0.05; done; echo "connected to $2" ;;
+                esac
+                """);
+        PacesetterFlowTest.FakePorts ports = new PacesetterFlowTest.FakePorts();
+        ports.last = 40001;
+        List<Runnable> later = new ArrayList<>();
+        PhoneLink link = new PhoneLink(adb.cmd, adb, ports, new PhoneLink.Host() {
+            @Override public void later(long ms, Runnable r) { later.add(r); }
+            @Override public void log(String line) { }
+        });
+        try (PhoneLink.Use u = link.use()) {
+            assertTrue(u.connect(new ArrayList<>()).ready());
+            assertFalse(adb.serverUp(), "앱이 띄운 서버는 죽었다");
+            assertTrue(socket.exists(), "명령이 띄운 서버가 듣는다");
+        }
+        later.forEach(Runnable::run);
+        assertFalse(socket.exists(), "다 썼으면 듣는 서버가 없다");
+    }
+
     @Test void killsACommandThatTakesTooLong() throws IOException {
         install(FAKE);
         assertTrue(home.mkdirs());
@@ -101,6 +138,11 @@ class AppAdbTest {
         install("#!/bin/sh\nexit 1\n");
         assertThrows(IOException.class, adb::startServer);
         assertFalse(adb.serverUp());
+    }
+
+    /** APK 에 adb 가 빠졌으면 우분투가 아니라 앱을 다시 깔라고 한다 */
+    @Test void saysToReinstallTheAppWhenTheApkHasNoAdb() {
+        assertEquals(ShownText.of(R.string.pacer_app_adb_run), adb.notInstalled(adb.install()));
     }
 
     @Test void saysSoWhenThereIsNoProgram() {
