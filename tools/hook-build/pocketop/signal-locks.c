@@ -38,6 +38,15 @@ static void psl_unblock(void) {
     call_orig_syscall(SYS_rt_sigprocmask, SIG_SETMASK, (unsigned long)&mask, 0, sizeof(mask), 0, 0);
 }
 
+// 자물쇠를 쥔 채 만든 스레드는 막힌 마스크를 물려받는다. 그 스레드가 맨 먼저 부른다: glibc 가 안에서 쓰는 두 시그널만 푼다.
+// 33(SIGSETXID)이 막혀 있으면 다른 스레드의 setuid·setgid·setgroups 가 이 스레드의 답을 영영 기다린다. glibc 의 pthread_create 는
+// 32(SIGCANCEL)만 늘 풀어 주고, 33 은 그 프로세스의 첫 스레드를 만들 때 한 번만 푼다 (2.43 에서 잼). 나머지는 막아 둔다: 프로그램의 시그널은
+// 프로그램의 스레드가 받는다
+static void psl_thread_start(void) {
+    uint64_t glibc = PSL_BIT(32) | PSL_BIT(33);
+    call_orig_syscall(SYS_rt_sigprocmask, SIG_UNBLOCK, (unsigned long)&glibc, 0, sizeof(glibc), 0, 0);
+}
+
 static void psl_lock(pthread_mutex_t *m) {
     psl_block();
     pthread_mutex_lock(m);

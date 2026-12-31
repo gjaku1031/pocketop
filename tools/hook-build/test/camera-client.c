@@ -1,21 +1,24 @@
 // 가짜 V4L2 카메라(pocketop/camera.c + patches/pocketop-420-camera.patch, #420)의 시험 클라이언트. 게스트 프로그램처럼 훅 아래에서 돈다.
 // Linux Chrome 이 웹캠을 쓰는 순서를 그대로 밟는다: /dev 훑기 → QUERYCAP → ENUM_FMT·FRAMESIZES·FRAMEINTERVALS → S_FMT·S_PARM
 // → REQBUFS·QUERYBUF·mmap·QBUF → STREAMON → poll·DQBUF·QBUF → STREAMOFF → close.
-// usage: camera-client <stream|busy|denied|eio|noapp|hidden|fallback|slowon> <가로> <세로> [프레임 수]
+// usage: camera-client <stream|busy|denied|eio|noapp|hidden|fallback|slowon|setid> <가로> <세로> [프레임 수]
 //   stream: 프레임을 받는다 / busy: 두 번째 장치의 STREAMON 이 EBUSY / denied: STREAMON 이 EACCES
 //   eio: 앱이 끊으면 DQBUF 가 EIO / noapp: 앱이 없으면 open 이 ENODEV / hidden: 진짜 V4L2 자리가 가려진다 (opendir·open·fopen)
 //   fallback: 장치 폴더를 읽지 못하면 rootfs /dev 를 대신 읽고 video0 이 보인다
 //   slowon: 한 장치의 STREAMON 이 앱을 기다리는 동안 다른 장치의 ioctl 이 서지 않는다
+//   setid: 켠 채로 libc 의 setgid 가 돌아온다 (glibc 는 모든 스레드에 시그널 33 을 보내고 답을 기다린다)
 //   모든 모드: video0 은 stat·lstat·fstatat·statx·access·realpath 에 문자 장치(81, 0666)로 보이고, 연 fd 의 fstat 도 그렇다
 //   (Chromium 은 /dev 를 훑으며 항목마다 stat 하고 실패한 것을 버린다)
 // 장치 폴더·sys 폴더는 훅과 같은 환경 변수 DDNATV_CAMERA_DEV·DDNATV_CAMERA_SYS (없으면 /dev·/sys/class/video4linux)
 #define _GNU_SOURCE
 #include <dirent.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/videodev2.h>
 #include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -207,6 +210,35 @@ static int finish(int fd) {
     return close(fd) < 0 ? fail("close") : 0;
 }
 
+static void *idle(void *arg) {
+    (void)arg;
+    for (;;) pause();
+    return NULL;
+}
+
+static void too_long(int sig) {
+    (void)sig;
+    static const char text[] = "FAIL 켠 채로 부른 setgid 가 돌아오지 않음\n";
+    if (write(1, text, sizeof(text) - 1) < 0) { /* 끝 코드로 안다 */ }
+    _exit(1);
+}
+
+// 시그널 sig 를 막은 스레드의 수
+static int blocking(int sig) {
+    char path[300], line[200];
+    int n = 0;
+    DIR *d = opendir("/proc/self/task");
+    for (struct dirent *e; d && (e = readdir(d)) != NULL;) {
+        snprintf(path, sizeof(path), "/proc/self/task/%s/status", e->d_name);
+        FILE *f = e->d_name[0] == '.' ? NULL : fopen(path, "r");
+        while (f && fgets(line, sizeof(line), f))
+            if (strncmp(line, "SigBlk:", 7) == 0) n += (int)(strtoull(line + 7, NULL, 16) >> (sig - 1) & 1);
+        if (f) fclose(f);
+    }
+    if (d) closedir(d);
+    return n;
+}
+
 int main(int argc, char **argv) {
     if (argc < 4) return fail("usage");
     const char *mode = argv[1];
@@ -301,6 +333,28 @@ int main(int argc, char **argv) {
         if (one_frame(fd, 0, &seq) != 0) return 1;
         if (finish(fd)) return 1;
         printf("ok 두 번째 STREAMON 이 EBUSY, 첫 장치는 그대로 받음\n");
+        return 0;
+    }
+    if (strcmp(mode, "setid") == 0) {
+        // glibc 는 프로세스의 첫 스레드를 만들 때 33 을 풀어 준다: 카메라의 스레드가 첫째면 시험이 헛돈다
+        pthread_t t;
+        if (pthread_create(&t, NULL, idle, NULL) != 0) return fail("pthread_create");
+        if (ioctl(fd, VIDIOC_STREAMON, &type) < 0) return fail("STREAMON");
+        unsigned seq = 0;
+        if (one_frame(fd, 0, &seq) != 0) return 1;
+        // 훅의 setgid 는 스스로 답한다: libc 에서 바로 꺼낸 것이라야 다른 스레드를 기다린다
+        void *libc = dlopen("libc.so.6", RTLD_NOW | RTLD_NOLOAD);
+        int (*set)(gid_t) = libc ? (int (*)(gid_t))dlsym(libc, "setgid") : NULL;
+        Dl_info at;
+        if (!set || !dladdr((void *)set, &at) || !strstr(at.dli_fname, "libc.so")) return fail("libc 의 setgid 찾기");
+        signal(SIGALRM, too_long);
+        alarm(10);
+        set(getgid()); // 답은 보지 않는다: 훅의 getgid 는 진짜 번호가 아니다
+        alarm(0);
+        int usr1 = blocking(SIGUSR1);
+        if (usr1 != 1) { printf("FAIL SIGUSR1 을 막은 스레드가 %d (바라는 것 1: 프레임 스레드)\n", usr1); return 1; }
+        if (finish(fd)) return 1;
+        printf("ok 켠 채로 부른 setgid 가 돌아옴, 프레임 스레드는 프로그램의 시그널을 받지 않음\n");
         return 0;
     }
     double t0 = now_ms(), first = 0;

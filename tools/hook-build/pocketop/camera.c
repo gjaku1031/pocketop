@@ -314,6 +314,7 @@ static int dcam_take_queued(struct dcam *c) {
 
 // 프레임 스레드: STREAMON 의 "ok" 뒤로 앱이 보내는 프레임을 넣어 둔 버퍼에 받는다. 스트림 끝 머리(크기 0)나 연결 끊김에서 끝난다
 static void *dcam_run(void *arg) {
+    psl_thread_start();
     struct dcam *c = arg;
     uint8_t *scratch = NULL;
     uint32_t frames = 0;

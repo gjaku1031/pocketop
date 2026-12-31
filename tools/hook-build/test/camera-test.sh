@@ -13,6 +13,7 @@
 #   - 다른 스레드가 fstat 하는 중에 fork 해도 자식이 멈추지 않는다: 카메라를 열지 않은 프로그램의 fstat 은 카메라의 잠금을 잡지 않고
 #     (모든 우분투 프로그램이 여기를 지난다), 연 프로그램의 자식에서는 잠금이 새것이다
 #   - 연 프로그램이 파일을 닫는 중에 시그널이 와서 처리기도 파일을 닫아도 멎지 않는다 (signal-locks-test.c, U-27)
+#   - 켠 채로 libc 의 setgid 를 불러도 돌아온다: 프레임 스레드가 glibc 의 시그널 33 을 막지 않는다
 #   - 두 번째 STREAMON 은 EBUSY, 권한이 없으면 EACCES, 앱이 끊으면 DQBUF 가 EIO, 앱이 없으면 open 이 ENODEV
 # usage: tools/hook-build/test/camera-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
@@ -83,6 +84,8 @@ mkdir -p "$root/w"
 got=$(vars=(DDNATV_CAMERA_SOCKET="$sock"); in_guest /usr/bin/signal-locks-test close /dev/video0 2>&1) || true
 if [[ $got =~ ^ok\ [1-9] ]]; then echo "ok   카메라를 연 프로그램: 닫는 중에 온 시그널의 처리기도 닫는다 ($got)"
 else echo "FAIL 카메라를 연 프로그램: 닫는 중에 온 시그널의 처리기도 닫는다"; printf '%s\n' "$got" | sed 's/^/     | /'; fail=1; fi
+app_mode 1280 720 normal
+client "켠 채로 setgid" setid 1280 720
 app_mode 1280 720 normal
 client "가로 1280x720" stream 1280 720 30
 expect_log "열 때 프로그램 이름" '^open camera-client$'
