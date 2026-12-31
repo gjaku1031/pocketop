@@ -1,0 +1,67 @@
+# 우분투를 깔고 켜기
+
+앱의 `assets/vm/initrd` 하나에 든다. 가상 머신은 빈 디스크 둘과 이것만 있으면 우분투 26.04 와 KDE 를 스스로 받아 깔고, 다음부터는 바로 데스크탑으로 간다. 왜 이렇게 하는지는 [DESIGN.md](../../docs/avf/DESIGN.md) 의 "디스크" 와 "처음 깔 때".
+
+```sh
+vm/system/build.sh      # out/initrd, out/system.json. 몇 초
+vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
+```
+
+| 자리 | 무엇 |
+|---|---|
+| `init` | initrd 의 첫 프로그램: 디스크를 살피고, 없으면 우분투를 받아 풀고, systemd 로 넘어간다 |
+| `SOURCE` | 처음 받는 우분투의 판과 해시, 받을 양 |
+| `packages/` | 까는 꾸러미. `system.list` 는 뼈대, `desktop.list` 는 데스크탑 |
+| `payload/` | 켤 때마다 `/run/pocketop` 이 된다. 모듈, Venus 드라이버, relay 도 여기로 간다 |
+| `units/` `user-units/` `network/` `udev/` `conf/` | 켤 때마다 `/run/systemd` 와 `/run/udev` 에 놓는다 |
+| `disk/` | 디스크에 놓는 설정. 사람이 고친 것은 우리 것이 바뀔 때까지 그대로 둔다 |
+
+세션에 더할 것이 있는 카드는 `vm/session/<기능>/` 에 같은 이름의 폴더를 만든다. `build.sh` 가 모두 담는다.
+
+## 켤 때마다
+
+1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈을 고칠 때는 되돌릴 수 있게 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남긴다.
+2. 우분투가 없으면 깐다.
+3. 우리 것을 `/run` 에 놓고 systemd 로 넘어간다. `pocketop-install.service` 가 데스크탑의 덜 깔린 것을 마저 깐다. 다 깔려 있으면 바로 끝난다.
+4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다.
+
+## 지키는 것
+
+- **포맷하는 것은 빈 디스크뿐이다.** 빈 디스크와, 빈 것을 확인하고 포맷하다 끊긴 디스크(마지막 4KB 에 표시가 있고 파일이 없다)만. 모르는 것이 들었거나, 읽지 못했거나, 둘이 바뀐 디스크는 그대로 두고 `boot state=failed` 로 말한다.
+- **어디서 끊겨도 이어진다.** 끝난 걸음은 디스크에 다 적은 뒤 표시한다. 끊긴 적이 있으면 깔린 파일을 꾸러미의 해시와 견주고, 다른 것은 다시 깐다.
+- **해시나 서명 없이 까는 길은 없다.** 처음 받는 우분투는 `SOURCE` 의 해시로 본다. 그 파일이 저장소에서 사라졌거나 다르면 우분투가 서명한 `SHA256SUMS` 에서 같은 26.04 의 가장 새 것을 고른다. 나머지는 apt 가 서명을 본다. 시계가 맞지 않으면 서명의 날짜를 볼 수 없으므로 앱의 `time` 을 기다린다.
+- **사람이 지운 꾸러미는 다시 깔지 않는다.** 한 번 깐 이름을 `/var/lib/pocketop/given-*` 에 적어 둔다. 앱이 갱신되며 목록에 더한 것만 새로 깐다.
+- **30초 안에 꺼진다.** 앱이 그 뒤에는 전원을 끊으므로, 버티는 프로그램은 systemd 가 먼저 강제로 내린다(`conf/`, `units/`).
+
+## 앱이 주는 것
+
+| 무엇 | 없거나 틀리면 |
+|---|---|
+| `time` 요청 | 처음 깔 때 기다린다. 1분 뒤 `error=clock` 을 알리고, 오면 이어 간다 |
+| 커널 인자 `pocketop.lang=ko_KR.UTF-8` | `en_US.UTF-8`. 처음 깔 때만 본다 |
+| 커널 인자 `pocketop.tz=Asia/Seoul` | UTC. 켤 때마다 본다 |
+
+## 앱에 알리는 것
+
+[사건](../../docs/avf/PROTOCOL.md#사건) 셋. 모르는 `what` 과 `error` 가 올 수 있다: 이름 그대로 보여 주거나 넘긴다.
+
+`boot`: 디스크를 살핀 결과
+
+| `state` | 뜻과 칸 |
+|---|---|
+| `ok` | `system`, `home` 이 `clean`, `repaired`, `new` 가운데 하나 |
+| `checking` `repairing` | 오래 걸리는 중. `disk` 가 `system` 이나 `home`. 끄지 않는다 |
+| `failed` | 켤 수 없다. `disk`, `detail`, `error`: `disk-missing`, `disk-unreadable`(읽지 못하거나 고치지 못함), `disk-unknown`(모르는 디스크), `disk-write`, `no-init` |
+
+`install`: 까는 중. 다 깔린 뒤에도 켤 때마다 `done` 을 한 번 낸다
+
+| 칸 | 뜻 |
+|---|---|
+| `state` | `running`, `retrying`(`retry_s` 초 뒤 스스로 다시 함), `failed`(껐다 켜면 이어서 다시 함), `done` |
+| `step`, `of`, `what` | 1 `clock` 시계를 기다림, 2 `ubuntu` 받기, 3 `unpack` 풀기, 4 `system` 뼈대 받기, 5 `system-setup` 뼈대 깔기, 6 `desktop` 데스크탑 받기, 7 `desktop-setup` 깔기. 끊긴 적이 있으면 `system-check` 와 `desktop-check` 가 뒤따른다. 5 다음부터 터미널을 쓸 수 있다 |
+| `percent` | 4~7 의 그 걸음에서 |
+| `bytes`, `total` | 2, 4, 6 의 받은 양과 전체 |
+| `download_mb`, `disk_mb` | 처음부터 끝까지 받을 양과 디스크에 차지할 자리. 켜기 전에는 `assets/vm/system.json` 에서 읽는다 |
+| `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림), `space`, `disk-write`, `packages`. `detail` 은 로그에만 |
+
+`desktop`: `state` 가 `starting`, `up`(KWin 이 그렸고 plasmashell 이 떴다), `stopping`, `off`. 까닭은 `journalctl -u pocketop-desktop`.

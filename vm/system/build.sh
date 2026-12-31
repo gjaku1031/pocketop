@@ -1,14 +1,15 @@
 #!/bin/bash
 # 가상 머신의 initrd 를 짓는다: 디스크를 살피고 우분투를 까는 것, 커널 모듈, Venus 드라이버, relay, 우리 유닛과 설정.
 #   vm/system/build.sh                 → vm/system/out/initrd (몇 초)
-# 먼저: vm/kit.sh build (모듈과 드라이버). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>, vm/relay/build.sh 가 쓴다)
+# vm/system/out/system.json 은 앱이 켜기 전에 읽는 것: 처음에 받을 양과 디스크에 차지할 자리 (MB)
+# 먼저: vm/kernel, vm/module, vm/venus 의 build.sh (vm/kit.sh build 가 차례로 한다). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>)
 # 뒤 카드가 세션에 더하는 것은 vm/session/<기능>/ 에 이 폴더와 같은 이름으로 둔다: payload, units, user-units, disk, udev, packages/desktop.list
 set -euo pipefail
 # shellcheck source=vm/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
 here=$vm/system
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
-    [ -f "$vm/out/guest/pocketop_gpu.ko" ] || die "vm/out/guest 가 없다. vm/kit.sh build 를 먼저 돌린다"
+    [ -f "$vm/module/out/pocketop_gpu.ko" ] && [ -d "$vm/venus/out/mesa" ] || die "모듈과 드라이버가 없다. vm/kit.sh build 를 먼저 돌린다"
     "$vm/relay/build.sh" arm64
     in_docker build -- system/build.sh
     exit
@@ -32,8 +33,8 @@ printf 'root:x:0:\n' > "$root/etc/group"
 
 # /run/pocketop 이 될 것
 cp "$here/SOURCE" "$root/payload/source"
-cp "$vm/out/guest/mesa/libvulkan_virtio.so" "$root/payload/mesa/"
-cp "$vm"/out/guest/*.ko "$root/payload/modules/"
+cp "$vm/venus/out/mesa/libvulkan_virtio.so" "$root/payload/mesa/"
+cp "$vm"/module/out/*.ko "$root/payload/modules/"
 cp "$here"/packages/*.list "$root/payload/packages/"
 install -D -m 755 "$vm/relay/out/arm64/pocketop-relay" "$root/payload/bin/pocketop-relay"
 for from in "$here" "$vm"/session/*/; do
@@ -55,4 +56,5 @@ chmod -R u+rwX,go+rX,go-w "$root"
 chmod 440 "$root"/disk/etc/sudoers.d/*
 mkdir -p "$here/out"
 pack "$root" > "$here/out/initrd.part" && mv "$here/out/initrd.part" "$here/out/initrd"
+(. "$here/SOURCE"; printf '{"ubuntu": "%s", "download_mb": %s, "disk_mb": %s}\n' "$BASE_FILE" "$DOWNLOAD_MB" "$DISK_MB") > "$here/out/system.json"
 ls -l "$here/out/initrd"

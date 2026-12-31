@@ -1,4 +1,5 @@
 """시험의 가상 머신 하나와, 앱 노릇을 하는 연결. crosvm 이 주는 것(메모리의 자리만 빼고)과 같은 꼴로 QEMU 를 띄운다."""
+import glob
 import json
 import os
 import re
@@ -58,8 +59,8 @@ class Machine:
         self.name, self.cid = name, 10000 + int.from_bytes(os.urandom(2), "little")
         self.clock, self.last, self.events, self.control = clock, {}, [], None
         self.lock, self.answers, self.closing, self.up = threading.Condition(), {}, False, 0
-        self.console = f"{work}/{name}.console"
-        self.start = time.time()
+        self.console, self.qmp, self.work = f"{work}/{name}.console", f"{work}/{name}.qmp", work
+        self.start, self.disks = time.time(), disks
         window = 512 * MB
         ram = mem * MB
         off = ram - 2 * MB - window
@@ -70,7 +71,7 @@ class Machine:
         cmd = ["qemu-system-aarch64", "-M", "virt,gic-version=3,memory-backend=ram", "-cpu", "max,pauth-impdef=on",
                "-accel", "tcg,thread=multi", "-smp", "4", "-m", f"{mem}M",
                "-object", f"memory-backend-file,id=ram,mem-path={self.mem_file},size={ram},share=on",
-               "-display", "none", "-monitor", "none", "-nodefaults", "-no-reboot", "-serial", f"file:{self.console}",
+               "-display", "none", "-monitor", "none", "-qmp", f"unix:{work}/{name}.qmp,server=on,wait=off", "-nodefaults", "-no-reboot", "-serial", f"file:{self.console}",
                "-device", f"vhost-vsock-pci,disable-legacy=on,guest-cid={self.cid}",
                "-netdev", "user,id=n,net=192.0.2.0/24,host=192.0.2.2,dns=192.0.2.3,ipv6=off",
                "-device", "virtio-net-pci,netdev=n,romfile="]
@@ -166,6 +167,38 @@ class Machine:
             if kind == 5:
                 link.close()
                 return struct.unpack("<iB", body)[0], out.decode(errors="replace").strip()
+
+    # ---- 바깥에서 하는 것 ----
+
+    def monitor(self, *commands):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(self.qmp)
+            f = s.makefile("rw")
+            f.readline()
+            for c in ("qmp_capabilities",) + commands:
+                f.write(json.dumps({"execute": c}) + "\n")
+                f.flush()
+                while "return" not in (r := json.loads(f.readline())):
+                    assert "error" not in r, r
+
+    def copy_disks(self, to):
+        """돌고 있는 디스크의 사본. 게스트가 디스크로 보낸 것만 들므로 이 순간에 전원이 끊긴 디스크와 같다"""
+        self.monitor("stop")
+        for a, b in zip(self.disks, to):
+            subprocess.run(["cp", "--sparse=always", a, b], check=True)
+        self.monitor("cont")
+
+    def shoot(self, name):
+        """화면 한 장을 <name>.png 로"""
+        before = set(glob.glob(f"{self.work}/screen-*.png"))
+        self.host.send_signal(signal.SIGUSR2)
+        for _ in range(100):
+            time.sleep(0.3)
+            if new := set(glob.glob(f"{self.work}/screen-*.png")) - before:
+                time.sleep(2)
+                os.replace(new.pop(), f"{self.work}/{name}.png")
+                return True
+        return False
 
     # ---- 콘솔 ----
 

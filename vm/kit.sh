@@ -1,13 +1,14 @@
 #!/bin/bash
 # 가상 머신에 드는 것을 처음부터 짓고, 앱에 넣을 자리대로 vm/out/ 에 모은다. docker 가 있는 arm64 리눅스에서 돈다.
 #
-#   vm/kit.sh build     커널 → 모듈 → Venus → 모으기 (4코어에서 10~20분, 바뀐 것만 다시 짓는다)
+#   vm/kit.sh build     커널 → 모듈 → Venus → initrd → 모으기 (4코어에서 10~20분, 바뀐 것만 다시 짓는다). Go 도 있어야 한다
 #   vm/kit.sh collect   지어 둔 것을 모으기만
 #   vm/kit.sh test      지은 것으로 QEMU 시험 모두 (/dev/vhost-vsock, /dev/udmabuf 가 있어야 한다)
 #   vm/kit.sh fetch     상류 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낼 소스가 이 폴더다
 #
 # 나오는 것 (vm/out/). assets 와 jniLibs 는 android/app/src/avf/ 아래의 자리 그대로다:
 #   assets/vm/Image                              커널
+#   assets/vm/{initrd,system.json}               우분투를 깔고 켜는 것, 처음에 받을 양 (vm/system)
 #   jniLibs/arm64-v8a/libpocketop_venus.so       앱 쪽 렌더러
 #   guest/{pocketop_gpu.ko,v4l2loopback.ko}      initrd 에 담을 모듈
 #   guest/mesa/                                  게스트의 Venus 드라이버
@@ -19,7 +20,7 @@ set -euo pipefail
 collect() {
     local out=$vm/out lib mod
     rm -rf "$out"; mkdir -p "$out/assets/vm" "$out/jniLibs/arm64-v8a" "$out/guest/mesa"
-    cp "$vm/kernel/out/Image" "$out/assets/vm/"
+    cp "$vm/kernel/out/Image" "$vm/system/out/initrd" "$vm/system/out/system.json" "$out/assets/vm/"
     cp "$vm/venus/out/android/libpocketop_venus.so" "$out/jniLibs/arm64-v8a/"
     cp "$vm"/module/out/*.ko "$out/guest/"
     cp "$vm"/venus/out/mesa/* "$out/guest/mesa/"
@@ -39,8 +40,8 @@ collect() {
 }
 
 case ${1:-} in
-    build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; collect ;;
-    test) "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh" ;;
+    build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; "$vm/system/build.sh"; collect ;;
+    test) "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh"; "$vm/system/test.sh" ;;
     collect) collect ;;
     fetch) "$vm/kernel/build.sh" fetch; "$vm/module/build.sh" fetch; "$vm/venus/build.sh" fetch ;;
     *) sed -n '2,16p' "$0"; exit 2 ;;

@@ -3,8 +3,9 @@
 #   vm/system/test.sh                    disks source system (CI 가 도는 것)
 #   vm/system/test.sh disks              빈 디스크만 포맷하는지. 모르는 것이 든 디스크, 못 읽는 디스크, 포맷하다 끊긴 디스크
 #   vm/system/test.sh source             처음 받는 우분투의 해시와 서명, 시계가 오지 않을 때, 저장소의 파일이 없어졌을 때
-#   vm/system/test.sh system             우분투의 뼈대까지 끊어 가며. FEW_CUTS=1 이면 셋만 끊는다
-#   vm/system/test.sh full               데스크탑까지 열 몇 번 끊어 가며 (4코어 arm64 에서 몇 시간). CUTS=0 이면 끊지 않고 시간과 양을 잰다
+#   vm/system/test.sh system             우분투의 뼈대까지 통으로, 그리고 위험한 자리마다 전원이 끊긴 디스크에서. FEW_CUTS=1 이면 두 자리만
+#   vm/system/test.sh full               빈 디스크에서 데스크탑까지 통으로. 시간과 양을 재고, 끊는 자리마다 디스크의 사본을 남긴다
+#   vm/system/test.sh system_cuts desktop_cuts   그 사본에서 다시 켜서 끝까지 가는지
 #   vm/system/test.sh desktop            full 이 다 깐 디스크로 KDE 를 켜고 끄고, 켜진 채 전원을 끊는다
 # 먼저: vm/kit.sh build, vm/system/build.sh. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf(desktop).
 # 기록은 vm/build/test-system/. 우분투에서 받은 것은 APT_CACHE(기본 ~/.cache/pocketop/apt-cache)에 두고 다시 쓴다.
@@ -25,7 +26,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 5g \
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" "${udmabuf[@]}" \
         --volume "$cache:/cache" --volume "$work/resolv.conf:/etc/resolv.conf:ro" \
-        --env UPSTREAM="$upstream" --env CUTS --env FEW_CUTS --env SLOW -- system/test.sh "$@"
+        --env UPSTREAM="$upstream" --env FEW_CUTS --env SLOW -- system/test.sh "$@"
     exit
 fi
 exec python3 -Bu "$vm/system/test/run.py" "$@"

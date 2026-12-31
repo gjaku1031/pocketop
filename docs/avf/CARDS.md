@@ -84,6 +84,8 @@
 - `avf-keep`: 모니터의 "멈췄어요" 에 까닭을 붙인다. 메모리가 모자라 끔, 명령으로 끔, 렌더러가 맞지 않음이 지금은 모두 같은 말이다. 까닭은 `VmClient.Listener` 의 `why` 와 `gui/ScreenOwner` 가 안다.
 - `avf-keep`: 종료의 유예(3초)가 데스크탑 세션 내리기(15초까지)보다 짧아 그 사이 `:gpu` 가 끊긴다. 종료가 우분투를 제대로 끄면 잃는 것은 없다. 종료의 차례를 고칠 때 함께 본다.
 - `avf-setup`: 기준 폰이 Halla 면 리눅스 터미널 같은 다른 가상 머신을 같이 켜지 말라고 가이드에서 말한다. 자리를 함께 써서 앱이 한도를 지켜도 폰이 멎을 수 있다.
+- `avf-setup`: 우분투를 까는 화면은 사건 `install` 로 그린다(칸은 `vm/system/README.md`). `state=done` 을 보면 `files/vm/installing` 을 지운다. 켜기 전에 `assets/vm/system.json` 의 `download_mb` 를 말하고, 모바일 데이터면 먼저 묻는다. 사건 `boot` 의 `checking`·`repairing` 동안은 답이 늦어도 끄지 않는다.
+- `avf-release`: initrd 에 담는 우분투 프로그램(`docs/third-party.md` 의 줄)의 소스 꾸러미를 소스 묶음에 넣는다. 판은 `vm/Dockerfile` 의 이미지와 snapshot 날짜가 정하므로, 그 이미지에서 `apt-get source` 로 받는다.
 - `avf-keep`: 끊긴 것은 `files/vm/data.json` 에 남는다(`on` 이면 멈춘 것을 보지 못했고, `cut` 이면 그 까닭). 스스로 다시 켤 때와 재부팅을 셀 때 이것을 본다. 파일 시스템을 확인하는 동안 답이 없다고 끄지 않는다.
 - `avf-keep`: 지금 판의 세션이 켜져 있으면 avf 판이 말하고 켜지 않는다. 상주는 서로 내리지 않지만 둘 다 모니터의 주사율을 정하고 같은 키보드와 마우스를 독점하려 한다. 0.7.1 까지의 지금 판은 avf 판의 상주를 내린다.
 

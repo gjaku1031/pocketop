@@ -247,30 +247,49 @@ def at(what, percent=None, share=None, after=0):
     return when
 
 
-SYSTEM_CUTS = [at("ubuntu", share=0.3), at("unpack", after=2), at("unpack", after=8), at("system", percent=40),
-               at("system-setup", percent=15), at("system-setup", percent=60), at("system-setup", percent=90, after=3)]
-DESKTOP_CUTS = [at("desktop", percent=30), at("desktop", percent=95), at("desktop-setup", percent=5), at("desktop-setup", percent=25),
-                at("desktop-setup", percent=45), at("desktop-setup", percent=60), at("desktop-setup", percent=75),
-                at("desktop-setup", percent=88), at("desktop-setup", percent=97), at("desktop-check")]
+# 전원이 끊기면 위험한 곳. 통으로 까는 동안 여기마다 디스크의 사본을 뜨고, 끊는 시험은 그 사본에서 잇는다
+SYSTEM_CUTS = {
+    "formatted": at("ubuntu"),
+    "unpacking": at("unpack", after=3), "unpacking-later": at("unpack", after=12),
+    "system-unpack": at("system-setup", percent=20), "system-setup": at("system-setup", percent=60),
+    "system-late": at("system-setup", percent=93),
+}
+DESKTOP_CUTS = {
+    "desktop-download": at("desktop", percent=60), "desktop-early": at("desktop-setup", percent=12),
+    "desktop-unpack": at("desktop-setup", percent=40), "desktop-setup": at("desktop-setup", percent=70),
+    "desktop-late": at("desktop-setup", percent=96),
+}
+BEGUN = lambda e: e["event"] == "install" and e.get("what", "").startswith("desktop")
+INSTALLED = of("install", state="done")
 
 
-def install(name, drives, cuts, until, limit):
-    """cuts 마다 전원을 끊으며 until 까지 간다. 끊긴 뒤마다 다시 켜서 잇는다. 마지막 가상 머신은 켜진 채로 준다"""
-    for i, cut in enumerate(cuts):
-        vm = boot(f"{name}-{i}", drives)
-        e = vm.wait(lambda e: cut(e) or until(e) or e["state"] == "failed", limit)
-        if not e or not cut(e):
-            check(f"{name}/reach {cut.label}", False, (e, vm.last))
-            if e and until(e):
-                return vm
-            vm.cut()
+def saved(name):
+    return [f"{WORK}/saved-{name}-{d}.img" for d in ("system", "home")]
+
+
+def through(name, drives, cuts, until, limit):
+    """끊지 않고 until 까지 깔며 cuts 마다 사본을 뜬다. (켜진 가상 머신, 사본을 뜨느라 멈춘 초)"""
+    vm, paused = boot(name, drives), 0
+    for cut, when in cuts.items():
+        e = vm.wait(lambda e: when(e) or until(e) or of("install", state="failed")(e), limit)
+        if not check(f"{name}/reach-{cut}", e and when(e), e or vm.last or vm.text()[-1500:]):
             continue
-        time.sleep(cut.after)
-        vm.cut()
-        info(f"{name}/cut", f"{cut.label}: {vm.last['install']}")
-    vm = boot(f"{name}-end", drives)
-    e = vm.wait(lambda e: until(e) or e["state"] == "failed", limit)
-    check(f"{name}/finished", e and until(e), e or vm.last or vm.text()[-2000:])
+        time.sleep(when.after)
+        began = time.time()
+        vm.copy_disks(saved(cut))
+        paused += time.time() - began
+    e = vm.wait(lambda e: until(e) or of("install", state="failed")(e), limit)
+    check(f"{name}/finished", e and until(e), e or vm.last or vm.text()[-1500:])
+    return vm, paused
+
+
+def resume(cut, until, limit, **kw):
+    """그 자리에서 전원이 끊긴 디스크로 다시 켜서 끝까지. 도는 디스크는 사본의 사본이 아니라 사본 그것이다"""
+    vm = boot(f"after-{cut}", saved(cut), **kw)
+    e = vm.wait(lambda e: until(e) or of("install", state="failed")(e), limit)
+    check(f"cut/{cut}/finished", e and until(e), e or vm.last or vm.text()[-1500:])
+    formatted = re.findall(r"formatting (/dev/vd.)", vm.text())
+    check(f"cut/{cut}/nothing-formatted-again", not formatted, formatted)
     return vm
 
 
@@ -302,54 +321,100 @@ def system_ok(vm):
 
 
 def stage_system():
-    """우분투의 뼈대까지: 끊기며 깔고, 켜지고, 터미널로 쓸 수 있고, 30초 안에 꺼진다"""
+    """우분투의 뼈대까지: 통으로 깔고, 위험한 자리마다 끊긴 디스크에서 다시 끝낸다"""
     d, start = disks("system"), time.time()
-    begun = lambda e: e["event"] == "install" and e.get("what", "").startswith("desktop")
-    cuts = SYSTEM_CUTS if not os.environ.get("FEW_CUTS") else SYSTEM_CUTS[1::2]
-    vm = install("system", d, cuts, begun, 1800)
-    info("system/time", f"{time.time() - start:.0f}초(에뮬레이션), 디스크 {[stored_mb(p) for p in d]}MB")
+    cuts = SYSTEM_CUTS if not os.environ.get("FEW_CUTS") else {k: SYSTEM_CUTS[k] for k in ("unpacking", "system-setup")}
+    vm, paused = through("system", d, cuts, BEGUN, 1800)
+    info("system/time", f"{time.time() - start - paused:.0f}초(에뮬레이션), 디스크 {[stored_mb(p) for p in d]}MB")
     system_ok(vm)
     took = vm.power_off()
     check("system/power-off", took is not None, f"{took}초")
+    names(d)
+    stage_system_cuts(cuts)
+
+
+def names(d):
+    """앱이 넘긴 언어와 시간대를 그대로 믿지 않는다. 시간대는 켤 때마다 맞춘다"""
+    for tz, want in (("Asia/Calcutta", "IST"), ("../../etc/passwd", "UTC"), ("Asia/Nowhere", "UTC"), ("", "UTC")):
+        vm = boot("tz", d, kernel_args=f"pocketop.tz={tz}" if tz else "")
+        vm.wait(BEGUN, 900)
+        code, out = vm.sh("date +%Z; readlink /etc/localtime; . /etc/default/locale; echo $LANG")
+        check(f"names/tz-{tz or 'missing'}", out.split()[0] == want and "passwd" not in out and "ko_KR.UTF-8" in out, out)
+        vm.cut()
+
+
+def stage_system_cuts(cuts=None):
+    wrong = iter(("pocketop.lang=xx_YY.UTF-8", "pocketop.lang=../../etc/passwd pocketop.tz=/etc/passwd", ""))
+    for cut in cuts or SYSTEM_CUTS:
+        args = next(wrong, None)
+        vm = resume(cut, BEGUN, 1800, **({} if args is None else {"kernel_args": args}))
+        whole(vm, "system")
+        if args is not None:
+            code, out = vm.sh(". /etc/default/locale; echo $LANG; date +%Z; locale 2>&1 | grep -c Cannot; cat /etc/dpkg/dpkg.cfg.d/pocketop-lang")
+            check(f"names/lang '{args}'", out.split()[:3] == ["en_US.UTF-8", "UTC", "0"] and "passwd" not in out, out)
+        vm.cut()
+        for p in saved(cut):
+            os.unlink(p)
 
 
 def stage_full():
-    """데스크탑까지. CUTS=0 이면 끊지 않는다: 걸린 시간과 받은 양을 재는 것은 그쪽이다"""
-    plain = os.environ.get("CUTS") == "0"
+    """빈 디스크에서 데스크탑까지 통으로. 걸린 시간, 받은 양, 디스크의 크기를 재고 끊는 자리마다 사본을 남긴다"""
     d, start = disks("full"), time.time()
-    done = of("install", state="done")
     net.sent = 0
-    vm = install("full", d, [] if plain else SYSTEM_CUTS[1::3] + DESKTOP_CUTS, done, 4 * 3600)
-    info("full/time", f"{time.time() - start:.0f}초(에뮬레이션)")
-    info("full/received", f"{net.sent / 1e6:.0f}MB")
-    if plain:
-        seen = {}
-        for e in vm.events:
-            if e["event"] == "install":
-                seen.setdefault(e["what"], e["at"])
-        info("full/steps", {k: round(v) for k, v in seen.items()})
-        source = dict(re.findall(r"(?m)^(\w+)=(\d+)$", open(f"{VM}/system/SOURCE").read()))
-        check("full/said-download", net.sent / 1e6 <= int(source["DOWNLOAD_MB"]) <= net.sent / 1e6 * 1.3, (net.sent / 1e6, source["DOWNLOAD_MB"]))
-        check("full/said-disk", stored_mb(d[0]) <= int(source["DISK_MB"]), (stored_mb(d[0]), source["DISK_MB"]))
+    vm, paused = through("full", d, SYSTEM_CUTS | DESKTOP_CUTS, INSTALLED, 4 * 3600)
+    info("full/time", f"{time.time() - start - paused:.0f}초(에뮬레이션, 사본을 뜬 {paused:.0f}초는 뺌)")
+    seen = {}
+    for e in vm.events:
+        if e["event"] == "install":
+            seen.setdefault(e["what"], e["at"])
+    info("full/steps", {k: round(v) for k, v in seen.items()})
+    got = net.sent / 1e6
+    source = dict(re.findall(r"(?m)^(\w+)=(\d+)$", open(f"{VM}/system/SOURCE").read()))
+    info("full/received", f"{got:.0f}MB")
+    check("full/said-download", got <= int(source["DOWNLOAD_MB"]) <= got * 1.3, (got, source["DOWNLOAD_MB"]))
+    check("full/said-disk", stored_mb(d[0]) <= int(source["DISK_MB"]), (stored_mb(d[0]), source["DISK_MB"]))
     whole(vm, "desktop")
     system_ok(vm)
-    code, out = vm.sh("cat /var/lib/pocketop/desktop; ls /var/lib/pocketop; ls /var/cache/apt/archives | wc -l; df -m / /home; systemctl status fstrim.timer | head -5; fstrim -v --listed-in /etc/fstab:/proc/self/mountinfo")
-    info("full/state", out)
-    # 다 깐 뒤에는 다시 받지 않는다
-    vm.power_off()
-    net.asked.clear()
-    vm = boot("full-second", d)
-    start = time.time()
-    e = vm.wait(done, 900)
-    check("full/second-boot-has-nothing-to-do", e and not net.asked, (e, net.asked[:5]))
-    e = vm.last.get("boot")
-    check("full/second-boot-disks", e == dict(e, state="ok", system="clean", home="clean"), e)
+    info("full/state", vm.sh("ls /var/lib/pocketop; ls /var/cache/apt/archives | wc -l; df -m / /home")[1])
     took = vm.power_off()
     check("full/power-off", took is not None, f"{took}초")
+    # 다 깐 뒤에는 다시 받지 않는다
+    net.asked.clear()
+    vm = boot("full-second", d)
+    e = vm.wait(INSTALLED, 900)
+    check("full/second-boot-has-nothing-to-do", e and not net.asked, (e, net.asked[:5]))
+    e = vm.last.get("boot")
+    check("full/second-boot-disks", e and e == dict(e, state="ok", system="clean", home="clean"), e)
+    vm.power_off()
     info("full/disks", f"{[stored_mb(p) for p in d]}MB")
     os.makedirs(DONE, exist_ok=True)
     for path, name in zip(d, ("system.img", "home.img")):
         os.replace(path, f"{DONE}/{name}")
+
+
+def stage_desktop_cuts():
+    """full 이 남긴 사본에서: 데스크탑을 까는 가운데와, 다 깔았다는 표시를 적기 바로 앞뒤에 끊긴다"""
+    for cut in DESKTOP_CUTS:
+        vm = resume(cut, INSTALLED, 3 * 3600)
+        whole(vm, "desktop")
+        vm.cut()
+        for p in saved(cut):
+            os.unlink(p)
+    # 표시는 sync 사이에 하나씩 적히므로 끊긴 디스크는 이 셋 가운데 하나다
+    state = "cd /var/lib/pocketop; : > doing-desktop; "
+    for name, script in (("nothing-marked", state + "rm given-desktop desktop"), ("half-marked", state + "rm desktop"), ("marked", state)):
+        copy = saved(name)
+        for a, b in zip((f"{DONE}/system.img", f"{DONE}/home.img"), copy):
+            subprocess.run(["cp", "--sparse=always", a, b], check=True)
+        vm = boot(name, copy)
+        vm.wait(INSTALLED, 900)
+        vm.sh(script + "; sync")
+        vm.cut()
+        vm = resume(name, INSTALLED, 3600)
+        whole(vm, "desktop")
+        vm.cut()
+        for p in copy:
+            os.unlink(p)
 
 
 KDE = "ps -eo user:12,comm --no-headers | awk '$1 == \"ubuntu\"' | sort | uniq -c"
@@ -376,6 +441,7 @@ def stage_desktop():
         if not check(f"desktop/{label}-up", e, e or vm.sh("journalctl -b --no-pager | tail -60")[1]):
             return False
         time.sleep(60)
+        check(f"desktop/{label}-picture", vm.shoot(f"desktop-{label}"))
         return True
 
     vm = boot("desktop", d, screen="1280x800@60")
@@ -391,8 +457,6 @@ def stage_desktop():
         # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다
         code, out = vm.sh("grep -lz '^venus_implicit_fencing=' /proc/[0-9]*/environ 2>/dev/null; echo end")
         check("desktop/fencing-is-in-no-environment", out == "end", out)
-        ask = ("cp /run/pocketop/bin/probe /tmp/kwin_wayland; cp /run/pocketop/bin/probe /tmp/other; chmod 755 /tmp/kwin_wayland /tmp/other;")
-        info("desktop/dconf", vm.sh("cat /usr/share/drirc.d/10-pocketop.conf | grep -c kwin_wayland")[1])
         vm.sh("systemd-run --user --machine=ubuntu@ konsole || true")
         began = time.time()
         code, out = vm.sh("time systemctl stop pocketop-desktop.service")

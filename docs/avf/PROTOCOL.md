@@ -167,7 +167,7 @@ relay 가 멎었으면 `event` 는 5초 뒤에 실패로 끝난다. 부팅과 �
 | 이름 | 누가 | 칸 |
 |---|---|---|
 | `ports` | relay | `ports` 요청의 답과 같은 `ports` |
-| `boot`, `install`, `desktop` | 게스트의 스크립트와 유닛 | 내는 카드가 정한다 |
+| `boot`, `install`, `desktop` | 게스트의 스크립트와 유닛 | [vm/system](../../vm/system/README.md#앱에-알리는-것) |
 
 ## 입력 (7002)
 
