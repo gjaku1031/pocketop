@@ -531,7 +531,7 @@ def test_vpn(app):
     os.makedirs("/etc/netns/guest", exist_ok=True)
     with open("/etc/netns/guest/resolv.conf", "w") as f:
         f.write("nameserver 198.51.100.65\n")   # 안드로이드가 DHCP 로 주는 것은 게이트웨이다. 여기서는 아무도 듣지 않는다
-    names = start("dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", f"--listen-address={FAR}", "--bind-interfaces", f"--host-record=vpn.example.com,{FAR}",
+    names = start("dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", f"--listen-address={FAR}", "--bind-interfaces", f"--host-record=vpn.example.com,{FAR}", f"--host-record=two.example.com,{FAR},2001:db8:77::1",
                   "--txt-record=big.example.com," + ",".join(["x" * 200] * 6), "--local=/example.com/", ns="laptop", log="/tmp/dnsmasq.log")
     until("이름 서버", lambda: listens(53, "laptop"))
     # 도커의 컨테이너처럼 우분투 안쪽에 있는 것
@@ -550,9 +550,9 @@ for s, a in zip(all, ('%s', '192.0.2.2')): s.bind((a, 5000))
 while True:
     for s in select.select(all, [], [])[0]:
         b, a = s.recvfrom(65535)
-        s.sendto(b, a)
+        s.sendto(s.getsockname()[0].encode() + b' ' + b, a)
 """ % FAR, ns="laptop", log="/tmp/echo.log")
-    # 말 하나를 한 곳에 보내고 돌아온 것과 온 곳을 말한다. 소켓은 끝까지 하나다
+    # 말 하나를 한 곳에 보내고 돌아온 것과 온 곳을 말한다. 답은 정말 받은 쪽의 이름으로 시작한다. 소켓은 끝까지 하나다
     talker = start("python3", "-uc", """
 import socket, sys
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -564,8 +564,8 @@ for line in sys.stdin:
         s.sendto(b, (to, 5000))
         while True:
             got, at = s.recvfrom(65535)
-            if got == b: break
-        print(at[0] + ':' + str(at[1]))
+            if got.endswith(b): break
+        print(at[0] + ':' + str(at[1]) if got == to.encode() + b' ' + b else 'wrong ' + got.split()[0].decode())
     except OSError as e:
         print('no')
 """, ns="guest", log="/tmp/talk.log", stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
@@ -590,7 +590,8 @@ except OSError as e:
         return p
 
     daemon = sshd(2200, "PasswordAuthentication=no", ns="laptop")
-    assert talk("192.0.2.2") and not talk(FAR)
+    until("되울리는 서버", lambda: talk("192.0.2.2"))
+    assert not talk(FAR)
     before = hold("192.0.2.2")
 
     # 바로 나가는 길: 와이파이에는 닿고 VPN 안에는 닿지 않는다
@@ -606,6 +607,13 @@ except OSError as e:
     for ns in ("guest", "box"):
         code, took = get("192.0.2.2", 3201, ns=ns)
         assert code == 7 and took < 1, f"{ns}: 막힌 것을 바로 안다 ({code}, {took:.1f}초)"
+    RELAY.kill()
+    RELAY.wait()
+    RELAY = relay()
+    run("nft", "delete", "table", "inet", "pocketop_out", ns="guest")
+    until("앱이 말하기 전에도 다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
+    leaked()
+    assert get("192.0.2.2", 3201)[0] == 7
     assert leaked() == 0
 
     assert app.say("way app 4") == "ok"
@@ -635,11 +643,62 @@ except OSError as e:
     run("ip", "-6", "route", "add", "default", "via", "2001:db8::1", ns="guest")
     code, took = get("[2001:db8:1::1]", 80)
     assert code == 7 and took < 1, f"VPN 에 없는 IPv6 는 바로 안 된다고 한다 ({code}, {took:.1f}초)"
+    # 두 주소를 가진 이름. 나갈 수 없는 IPv6 를 받아들였다가 끊으면 프로그램이 IPv4 로 넘어가지 않는다
+    assert get("two.example.com", 3200)[0] == 0 and whole(), "IPv6 도 가진 이름"
+    # 앱이 나갈 수 있는 쪽을 커널에 묻는다: IPv4 만, 둘 다, VPN 이 IPv6 를 막음, IPv6 뿐인 모바일, 그 위의 464xlat
+    def reaches(want, *change):
+        run("ip", *change, ns="phone")
+        assert app.say("reaches") == want + "-", f"{' '.join(change)} 뒤에 나갈 수 있는 쪽"
+
+    reaches("4", "route", "add", "default", "via", "192.0.2.2")
+    run("ip", "-6", "addr", "add", "2001:db8:5::2/64", "dev", "wlan0", "nodad", ns="phone")
+    reaches("46", "-6", "route", "add", "default", "via", "fe80::a", "dev", "wlan0", "metric", "1024")
+    reaches("4", "-6", "route", "add", "unreachable", "default", "metric", "10")
+    run("ip", "-6", "route", "del", "unreachable", "default", "metric", "10", ns="phone")
+    reaches("6", "route", "del", "default")
+    run("ip", "link", "add", "v4-wlan0", "type", "dummy", ns="phone")
+    run("ip", "addr", "add", "203.0.113.250/32", "dev", "v4-wlan0", ns="phone")
+    run("ip", "link", "set", "v4-wlan0", "up", ns="phone")
+    reaches("46", "route", "add", "default", "dev", "v4-wlan0")
+    run("ip", "link", "del", "v4-wlan0", ns="phone")
+    run("ip", "-6", "route", "del", "default", ns="phone")
+    run("ip", "-6", "addr", "del", "2001:db8:5::2/64", "dev", "wlan0", ns="phone")
     # UDP: 길이 바뀌기 전부터 쓰던 소켓 하나로 두 곳에
     for size in (10, 0, 1400, 9000):
         assert talk(FAR, size) and talk("192.0.2.2", size), f"UDP {size}바이트"
     assert not talk(WIFI), "폰 자신"
-    ntp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(5); s.connect(('%s', 5000)); s.send(b'box'); assert s.recv(9) == b'box'" % FAR
+    # 길을 다시 전하거나 규칙이 다시 서도 소켓 하나로 두 곳에 보내던 것이 뒤바뀌지 않는다
+    for how in ("push app 46", "push app 4", "규칙을 비움"):
+        if how.startswith("push"):
+            assert app.say(how) == "ok"
+        else:
+            run("nft", "delete", "table", "inet", "pocketop_out", ns="guest")
+            until("다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
+            time.sleep(0.5)
+        for to in ("192.0.2.2", FAR) * 2:
+            assert talk(to), f"{how}: {to}"
+    # 한 프로그램이 짝을 다 써도 남의 것은 된다
+    ntp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(5); s.connect(('%s', 5000)); s.send(b'box'); assert s.recv(99).endswith(b'box')" % FAR
+    greedy = start("python3", "-uc", f"""
+import socket, time
+all = []
+for i in range(300):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('{FAR}', 5000)); s.send(b'x'); all.append(s); time.sleep(0.01)
+print('open')
+time.sleep(500)
+""", ns="guest", log="/tmp/greedy.log", stdout=subprocess.PIPE, text=True)
+    assert greedy.stdout.readline() == "open\n"
+    run("python3", "-c", ntp, ns="guest")
+    assert talk("192.0.2.2") and talk(FAR)
+    greedy.kill()
+    # 일부만 맡는 VPN 이 켜진 채 밑의 와이파이가 바뀐다. 쓰던 소켓이 새 주소로 이어진다
+    run("ip", "addr", "del", f"{WIFI}/24", "dev", "wlan0", ns="phone")
+    run("ip", "addr", "add", "192.0.2.50/24", "dev", "wlan0", ns="phone")
+    until("와이파이가 바뀐 뒤의 UDP", lambda: talk("192.0.2.2"), 8)
+    assert talk(FAR)
+    run("ip", "addr", "del", "192.0.2.50/24", "dev", "wlan0", ns="phone")
+    run("ip", "addr", "add", f"{WIFI}/24", "dev", "wlan0", ns="phone")
+    until("와이파이가 돌아온 뒤의 UDP", lambda: talk("192.0.2.2"), 8)
     run("python3", "-c", ntp, ns="box")
     six = "import socket; s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.settimeout(3); s.connect(('2001:db8:1::1', 5000)); s.send(b'x'); s.recv(9)"
     assert "timed out" not in (said := run("python3", "-c", six, ns="guest", check=False).stderr) and "Error" in said, f"바로 안 된다고 한다: {said}"
@@ -682,7 +741,7 @@ except OSError as e:
     # 켜졌다는 것만 듣고 앱이 아직 받을 채비를 하지 못했다: 그사이에 건 것은 새지도 실패하지도 않고 기다린다
     assert app.say("way direct -") == "ok" and app.say("gone") == "ok"
     leaked()
-    assert app.say("soon") == "ok"
+    assert app.say("push app 46") == "ok"
     early = [start("curl", "-sSf", "-m", "10", "-o", "/dev/null", f"http://{to}/big", ns="guest", log="/tmp/early.log") for to in (f"{FAR}:3200", "192.0.2.2:3201", "vpn.example.com:3200")]
     time.sleep(1)
     assert [p.poll() for p in early] == [None] * 3

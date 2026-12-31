@@ -6,6 +6,7 @@
 #   adb shell appops set com.example.vpntest ACTIVATE_VPN allow          허용 창 없이. 안 되면 폰에서 누른다
 #   adb shell am start -n com.example.vpntest/.Main                     켠다: 198.51.100.0/24 와 vpn.example.com 만 이 VPN 으로 간다
 #     --ez all true        모든 주소를 맡는다 (어디로 걸어도 이 VPN 이 답한다)
+#     --ez free6 true      IPv6 를 막지 않고 이 VPN 밖으로 보낸다 (없으면 안드로이드가 막는다)
 #     --es skip <앱 이름>   그 앱을 이 VPN 에서 뺀다
 #     --ez on false        끈다
 #   curl http://198.51.100.7/ · curl http://vpn.example.com/            걸렸으면 "through the test VPN: …", 아니면 시간 초과나 이름을 찾지 못함

@@ -6,24 +6,20 @@ import android.net.DnsResolver;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.RouteInfo;
+import android.net.NetworkRequest;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCalls;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
 import java.io.IOException;
-import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -49,9 +45,8 @@ final class AndroidOutgoing implements Outgoing.Phone {
     private final Handler h;
     private final Runnable push = this::push;
 
-    // 우리 앱의 기본 네트워크에 대해 들은 것. 셋이 다 와야 길을 정한다. h 의 스레드에서만 만진다
+    // 우리 앱의 기본 네트워크에 대해 들은 것. 둘이 다 와야 길을 정한다. h 의 스레드에서만 만진다
     private NetworkCapabilities can;
-    private LinkProperties link;
     private Boolean blocked;
 
     private boolean answers;
@@ -79,7 +74,6 @@ final class AndroidOutgoing implements Outgoing.Phone {
             @Override public void onAvailable(Network n) {
                 outgoing.cut();   // TCP 는 안드로이드도 끊지만 UDP 는 남는다
                 can = null;
-                link = null;
                 blocked = null;
             }
 
@@ -94,7 +88,6 @@ final class AndroidOutgoing implements Outgoing.Phone {
             }
 
             @Override public void onLinkPropertiesChanged(Network n, LinkProperties l) {
-                link = l;
                 look();
             }
 
@@ -102,6 +95,14 @@ final class AndroidOutgoing implements Outgoing.Phone {
                 blocked = b;
                 look();
             }
+        }, h);
+        // 일부 주소만 맡는 VPN 이면 나머지는 그 밑의 네트워크로 간다. 그것이 바뀌어도 위에는 아무것도 오지 않는다
+        networks.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), new ConnectivityManager.NetworkCallback() {
+            @Override public void onLinkPropertiesChanged(Network n, LinkProperties l) { look(); }
+
+            @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { look(); }   // 와이파이는 인터넷이 되는지 본 뒤에야 모바일을 밀어낸다
+
+            @Override public void onLost(Network n) { look(); }
         }, h);
     }
 
@@ -119,36 +120,10 @@ final class AndroidOutgoing implements Outgoing.Phone {
     private boolean vpn() { return can.hasTransport(NetworkCapabilities.TRANSPORT_VPN); }
 
     private void look() {
-        if (can == null || link == null || blocked == null) return;
+        if (can == null || blocked == null) return;
         boolean vpn = vpn();
-        List<Way.Route> routes = new ArrayList<>();
-        if (vpn) {
-            add(routes, link, true);
-            under(routes);
-        }
-        way = Way.of(vpn, blocked, routes);
+        way = Way.of(vpn, blocked, vpn && Outgoing.reaches(Outgoing.ANY_V4), vpn && Outgoing.reaches(Outgoing.ANY_V6));
         again();
-    }
-
-    /** VPN 밑의 네트워크들 */
-    @SuppressWarnings("deprecation")   // 지금 붙은 네트워크를 한 번에 묻는 길은 이것뿐이다
-    private void under(List<Way.Route> to) {
-        for (Network n : networks.getAllNetworks()) {
-            NetworkCapabilities c = networks.getNetworkCapabilities(n);
-            LinkProperties l = networks.getLinkProperties(n);
-            if (c != null && l != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) add(to, l, false);
-        }
-    }
-
-    private static void add(List<Way.Route> to, LinkProperties l, boolean vpn) {
-        for (RouteInfo r : l.getRoutes())
-            if (r.isDefaultRoute() || r.getDestination().getPrefixLength() == 0)
-                to.add(new Way.Route(vpn, r.getDestination().getAddress() instanceof Inet6Address, open(r)));
-    }
-
-    /** 13 전에는 경로의 종류를 묻는 길이 없다. 막힌 쪽이면 거는 것이 바로 실패하므로 늦어질 뿐이다 */
-    private static boolean open(RouteInfo r) {
-        return !Api.android13() || r.getType() == RouteInfo.RTN_UNICAST;
     }
 
     private void again() {

@@ -24,7 +24,7 @@ import java.util.concurrent.CountDownLatch;
 
 /**
  * 시험대의 앱: 진짜 {@link PhonePorts} 를 진짜 relay 에 붙인다. 표준 입력의 한 줄이 명령 하나고 답도 한 줄이다.
- * <pre>open 22 8022 [password] · close · status · notices on|off · adbd (폰의 adbd 로 꼽은 포트들) · way app|direct|none 4|6|46|- · soon (VPN 이 켜진 줄만 안다) · gone (앱이 답하지 않음) · quit</pre>
+ * <pre>open 22 8022 [password] · close · status · notices on|off · adbd (폰의 adbd 로 꼽은 포트들) · way app|direct|none 4|6|46|- · push app 4|6|46 (길만 다시 전한다) · reaches (앱이 나갈 수 있는 쪽) · gone (앱이 답하지 않음) · quit</pre>
  */
 public final class Bench {
     private Bench() { }
@@ -82,10 +82,11 @@ public final class Bench {
                         if (way.byApp()) calls.start();
                         System.out.println("ok");
                     }
-                    case "soon" -> {
-                        relay.outgoing(Way.SOON.via(), Way.SOON.v4(), Way.SOON.v6());
+                    case "push" -> {
+                        relay.outgoing(w[1], w[2].contains("4"), w[2].contains("6"));
                         System.out.println("ok");
                     }
+                    case "reaches" -> System.out.println((Outgoing.reaches(Outgoing.ANY_V4) ? "4" : "") + (Outgoing.reaches(Outgoing.ANY_V6) ? "6" : "") + "-");
                     case "gone" -> {
                         calls.stop();
                         System.out.println("ok");

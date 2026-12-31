@@ -29,6 +29,7 @@ public final class Vpn extends VpnService {
                     .addAddress("198.51.100.1", 32).addDnsServer("198.51.100.53")
                     .addRoute(i.getBooleanExtra("all", false) ? "0.0.0.0" : "198.51.100.0", i.getBooleanExtra("all", false) ? 0 : 24)
                     .addDisallowedApplication(getPackageName());   // 다른 이름을 묻는 것은 이 VPN 밖으로
+            if (i.getBooleanExtra("free6", false)) b.allowFamily(android.system.OsConstants.AF_INET6);
             if (i.getStringExtra("skip") != null) b.addDisallowedApplication(i.getStringExtra("skip"));
             tun = b.establish();
             if (tun == null) throw new IOException("not allowed");

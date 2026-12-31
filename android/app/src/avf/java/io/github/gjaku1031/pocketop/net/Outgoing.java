@@ -37,6 +37,9 @@ final class Outgoing implements RelayCalls.Handler {
     /** 이름이 아니라 주소다. 이름이면 여기서 풀게 되어 물은 적 없는 것을 묻는다 */
     private static final Pattern ADDRESS = Pattern.compile("[0-9.]+|[0-9a-fA-F:.]*:[0-9a-fA-F:.]*");
 
+    /** 바깥의 주소. 기본 경로로 가기만 하면 되어 문서용 주소를 쓴다 ({@link #reaches}) */
+    static final String ANY_V4 = "203.0.113.254", ANY_V6 = "2001:db8::1";
+
     /** 이 폰에서 하는 일 */
     interface Phone {
         /**
@@ -91,6 +94,7 @@ final class Outgoing implements RelayCalls.Handler {
         try {
             try {
                 s.setTcpNoDelay(true);
+                s.setKeepAlive(true);   // 우분투의 것은 relay 에서 끝난다. 말없이 사라진 상대를 여기서 알아야 한다
                 s.connect(target(want), CONNECT_MS);
             } catch (IOException | IllegalArgumentException e) {
                 refuse(link, e);
@@ -126,12 +130,21 @@ final class Outgoing implements RelayCalls.Handler {
                 try {
                     s.send(new DatagramPacket(b, n));
                 } catch (IOException e) {
-                    if (s.isClosed()) return;   // 그 밖의 것은 이 묶음을 잃은 것뿐이다: 받는 이가 없음, 너무 큼
+                    if (s.isClosed() || !passing(e)) return;
                 }
             }
         } finally {
             open.removeIf(c -> c instanceof DatagramSocket && ((DatagramSocket) c).isClosed());
         }
+    }
+
+    /**
+     * 이 묶음을 잃었을 뿐 소켓은 쓸 수 있는지: 받는 이가 없음, 너무 큼, 보낼 것이 밀림. 그 밖의 것은 VPN 밑의 네트워크가 바뀌어 소켓이 옛 주소에
+     * 묶인 것이다. 닫으면 다음 묶음이 새 소켓으로 간다. 자바는 까닭을 글로만 준다.
+     */
+    private static boolean passing(IOException e) {
+        String why = String.valueOf(e.getMessage());
+        return e instanceof PortUnreachableException || why.contains("Message too long") || why.contains("No buffer space");
     }
 
     private static void receive(DatagramSocket s, RelayLink link) {
@@ -155,6 +168,22 @@ final class Outgoing implements RelayCalls.Handler {
         }
         s.close();
         Pipe.shut(link);
+    }
+
+    /**
+     * 우리 앱의 소켓이 그쪽으로 나갈 길이 있는지 커널에 묻는다. 붙이기만 하므로 나가는 것은 없다. 네트워크의 경로 목록(LinkProperties)으로는 알 수 없다:
+     * VPN 이 막아 둔 IPv6 는 targetSdk 32 까지의 앱에 보이지 않고, IPv6 뿐인 망에서 IPv4 가 나가는 길(464xlat)은 어느 앱에도 보이지 않는다.
+     *
+     * @param outside {@link #ANY_V4} 나 {@link #ANY_V6}
+     * @return 길이 있으면 true
+     */
+    static boolean reaches(String outside) {
+        try (DatagramSocket s = new DatagramSocket()) {
+            s.connect(new InetSocketAddress(outside, 9));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** 열려 있는 것을 모두 끊는다. 우리 앱의 네트워크가 바뀌었다: 옛 네트워크의 소켓은 옛 주소로 남아, 보내는 것이 엉뚱한 데로 가거나 사라진다 */

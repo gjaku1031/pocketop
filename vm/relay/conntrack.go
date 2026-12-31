@@ -148,7 +148,7 @@ func forget(here, from netip.AddrPort) {
 	conntrack(ctDelete, from.Addr().Is6(), tuple{here, from}.attr(ctReply), nil)
 }
 
-// forgetAll 은 UDP 의 짝을 모두 잊게 한다. 규칙은 짝이 처음 생길 때만 보므로, 길을 바꾼 뒤에도 이어 보내는 프로그램은 옛 길에 남는다.
+// forgetAll 은 커널이 UDP 의 짝을 모두 잊게 한다.
 func forgetAll() {
 	for _, v6 := range []bool{false, true} {
 		var all []tuple

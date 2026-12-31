@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"strconv"
@@ -114,10 +115,10 @@ type outward struct {
 	calls *calls
 	nft   func(rules string) error
 
-	mu       sync.Mutex
-	opened   bool
-	watching bool
-	now      string // 지금 서 있어야 하는 규칙. 바로 나가는 길이면 빈 것
+	mu     sync.Mutex
+	opened bool
+	flows  []*udpFlows
+	now    string // 지금 서 있어야 하는 규칙. 바로 나가는 길이면 빈 것
 }
 
 const nftPath = "/usr/sbin/nft"
@@ -171,24 +172,31 @@ func (o *outward) set(m netMode) error {
 		}
 		o.opened = true
 	}
-	if !o.watching && m.Via != "direct" {
-		if s, err := listenTables(); err != nil {
-			log.Printf("net: cannot watch nftables: %v", err)
-		} else {
-			o.watching = true
-			go o.watch(s)
-		}
-	}
 	if err := o.nft(rules); err != nil {
 		return err
 	}
 	if o.now = rules; m.Via == "direct" {
 		o.now = ""
 	}
-	forgetAll()
+	o.forgetFlows()
 	go exec.Command("resolvectl", "flush-caches").Run() // 앞의 길에서 푼 이름은 이 길의 답과 다를 수 있다
 	log.Printf("outgoing connections: %s (IPv4 %v, IPv6 %v)", m.Via, m.V4, m.V6)
 	return nil
+}
+
+// guard 는 relay 가 뜰 때 부른다. 이미 서 있는 우리 표가 있으면(부팅 때 막아 둔 것, 앞의 relay 가 세운 것) 앱이 길을 말하기 전에도 지킨다.
+func (o *outward) guard() {
+	s, err := listenTables()
+	if err != nil {
+		log.Printf("net: cannot watch nftables: %v", err)
+		return
+	}
+	o.mu.Lock()
+	if b, err := exec.Command(nftPath, "list", "table", "inet", outTable).Output(); err == nil && o.now == "" {
+		o.now = string(b)
+	}
+	o.mu.Unlock()
+	go o.watch(s)
 }
 
 // watch 는 우리 표가 사라지면 바로 다시 세운다: `nft flush ruleset` 이나 우분투의 nftables.service 가 다시 뜨는 것은 남의 표까지 모두 지운다.
@@ -217,7 +225,7 @@ func (o *outward) restore() {
 		log.Printf("net: %v", err)
 		return
 	}
-	forgetAll()
+	o.forgetFlows()
 	log.Print("outgoing connections: something removed our rules, restored them")
 }
 
@@ -258,7 +266,9 @@ func (o *outward) listen() error {
 		go o.serveUDP(u, busy)
 	}
 	for _, u := range turned[2:] {
-		go o.serveFlows(u)
+		s := &udpFlows{u: u, all: map[netip.AddrPort]*udpFlow{}}
+		o.flows = append(o.flows, s)
+		go s.serve(o)
 	}
 	// 짝을 우리가 먼저 놓아야 한다. 커널이 먼저 잊으면 같은 자리에서 온 것이 다른 곳으로 가려던 것일 수 있다
 	for _, name := range []string{"nf_conntrack_udp_timeout", "nf_conntrack_udp_timeout_stream"} {

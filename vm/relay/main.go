@@ -161,7 +161,9 @@ func main() {
 			log.Printf("%s looks empty until the phone is there: %v", phoneFilesPath, err)
 		}
 	}
-	if err := newRelay(*runDir, *user).start(listenOn); err != nil {
+	r := newRelay(*runDir, *user)
+	r.out.guard()
+	if err := r.start(listenOn); err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("pocketop-relay %s protocol %d", version, protocol)
