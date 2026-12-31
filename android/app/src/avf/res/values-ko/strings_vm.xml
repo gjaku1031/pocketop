@@ -38,6 +38,8 @@
     <string name="vm_why_disk_busy">이전 가상 머신이 디스크 사용 중</string>
     <string name="vm_why_disk_unsure">앞 가상 머신이 멈췄는지 알 수 없음. 폰을 다시 시작한 뒤 켜기</string>
     <string name="vm_why_disk_new">우분투의 디스크를 만들 수 없습니다. 폰의 저장 공간을 확인하십시오</string>
+    <string name="vm_why_disk_newer">더 새로운 Pocketop에서 쓰던 우분투. Pocketop을 업데이트한 뒤 켜기</string>
+    <string name="vm_why_disk_older">이 버전에서 쓸 수 없는 이전 우분투. 설정 › 우분투에서 다시 설치 필요</string>
     <string name="vm_why_other_app">다른 Pocketop이 켜져 있음. 그 앱에서 종료한 뒤 켜기</string>
     <string name="vm_why_crashing">%1$s분 안에 여러 번 비정상 종료되어 켜지 않음. 한 번 더 켜면 켜짐</string>
     <string name="vm_why_updating">Pocketop 업데이트 중. 설치를 끝내거나 취소한 뒤 켜기</string>

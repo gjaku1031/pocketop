@@ -346,11 +346,13 @@ class JobsAndFilesTest {
     /** 받아 둔 판이 있는 업데이트 일꾼. 긴 일의 이름은 work (글 번호, 0 이면 없음) */
     private final class ReadyUpdate implements UpdateCommands.Port {
         int work;
+        boolean strands;
         @Override public String status() { return "상태"; }
         @Override public String check() { return "상태"; }
         @Override public String phase() { return "ready"; }
         @Override public int percent() { return 0; }
         @Override public int newVersion() { return 42; }
+        @Override public boolean strands() { return strands; }
         @Override public void download() { }
         @Override public String longWork() { return work == 0 ? null : Texts.get(work); }
         @Override public void install() { did.add("install"); }
@@ -376,5 +378,16 @@ class JobsAndFilesTest {
         assertTrue(did.isEmpty(), did.toString());
         assertTrue(told.get(0).contains("우분투 설치 후 업데이트 설치 가능"), told.toString());
         assertFalse(hangul(Texts.inTerminal(CommandStatus::lastJob)), Texts.inTerminal(CommandStatus::lastJob));
+    }
+
+    @Test void 우분투를_쓰지_못하게_되는_판은_명령으로_받거나_깔지_못한다() {
+        ReadyUpdate update = new ReadyUpdate();
+        Commands cs = new Commands();
+        UpdateCommands.add(cs, update, jobs());
+        update.strands = true;
+        Reply r = run(cs, "update install");
+        assertTrue(r.error, r.text);
+        assertTrue(r.text.contains("폰에서 답할 것"), r.text);
+        assertTrue(later.isEmpty());
     }
 }

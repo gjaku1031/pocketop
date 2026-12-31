@@ -9,6 +9,7 @@
 #   vm/venus/build.sh asan        메모리 잘못을 잡는 렌더러와 나쁜 프로그램 시험 → out/asan/ (test-host.sh 가 돌린다)
 #   vm/venus/build.sh initrd      디스크 없이 GPU 만 시험하는 initrd → out/test-initrd (vm/module/build.sh 가 먼저)
 #   vm/venus/build.sh fetch       상류를 받아 해시만 본다
+#   vm/venus/build.sh ndk         안드로이드의 머리 파일과 라이브러리(NDK)만 받는다. 짓는 도구라 배포할 소스에 넣지 않는다
 set -euo pipefail
 # shellcheck source=vm/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
@@ -30,8 +31,8 @@ fetch() {
     get_git virglrenderer "$VIRGL_URL" "$VIRGL_COMMIT"
     get_git venus-protocol "$VENUS_PROTOCOL_URL" "$VENUS_PROTOCOL_COMMIT"
     get "$MESA_SHA256" "$MESA_URL"
-    get "$NDK_SHA256" "$NDK_URL"
 }
+ndk() { get "$NDK_SHA256" "$NDK_URL"; }
 
 # 상류에 고침을 얹은 트리. 판이나 고침이 바뀌면 새로 편다
 virgl() {
@@ -82,7 +83,7 @@ android() {
     virgl
     local b=$work/meson-virgl-android out=$here/out/android ndk=$work/ndk llvm sys rt lib needed exported
     llvm=android-ndk-r27b/toolchains/llvm/prebuilt/linux-x86_64
-    [ -d "$ndk" ] || { rm -rf "$ndk.new"; unzip -q "$dl/${NDK_URL##*/}" "$llvm/sysroot/*" "$llvm/lib/clang/*" -d "$ndk.new"; mv "$ndk.new" "$ndk"; }
+    [ -d "$ndk" ] || { ndk; rm -rf "$ndk.new"; unzip -q "$dl/${NDK_URL##*/}" "$llvm/sysroot/*" "$llvm/lib/clang/*" -d "$ndk.new"; mv "$ndk.new" "$ndk"; }
     sys=$ndk/$llvm/sysroot rt=$(echo "$ndk/$llvm"/lib/clang/*)
     printf '#!/bin/sh\nexec clang --target=aarch64-linux-android%s --sysroot=%s "$@"\n' "$API" "$sys" > "$work/android-cc"
     chmod +x "$work/android-cc"
@@ -176,7 +177,7 @@ initrd() {
 
 case ${1:-all} in
     all) linux; android; mesa; tests; asan ;;
-    android|linux|mesa|tests|asan|initrd|fetch) "$1" ;;
-    *) sed -n '2,12p' "$0"; exit 2 ;;
+    android|linux|mesa|tests|asan|initrd|fetch|ndk) "$1" ;;
+    *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
 [ ! -d "$here/out" ] || (cd "$here/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs -r sha256sum)

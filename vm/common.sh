@@ -3,6 +3,7 @@
 # 짓는 곳은 arm64 리눅스의 도커 안이고, 저장소는 늘 /pocketop 에 끼운다: 산출물에 남는 경로가 기계마다 같아진다.
 #   JOBS=<동시 작업 수, 기본 3>
 #   VM_DL=<받은 소스를 두는 폴더, 기본 vm/dl>   채워 두면 망 없이 짓는다. 배포할 때 함께 낼 상류 소스가 이 폴더다
+#   VM_OFFLINE=1   짓는 컨테이너의 망을 끊는다. 받은 소스만으로 지어지는지 볼 때 (이미지를 짓는 데는 망이 든다)
 vm=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 dl=${VM_DL:-$vm/dl}
 jobs=${JOBS:-3}
@@ -22,6 +23,7 @@ in_docker() {
     while [ "$1" != -- ]; do extra+=("$1"); shift; done; shift
     [ "$(uname -m)" = aarch64 ] || die "arm64 리눅스에서만 짓는다"
     mkdir -p "$dl"
+    [ -z "${VM_OFFLINE:-}" ] || extra+=(--network none)
     docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env POCKETOP_IN_DOCKER=1 --env JOBS="$jobs" --env VM_DL=/dl \
         --volume "$(dirname "$vm"):/pocketop" --volume "$dl:/dl" --workdir /pocketop "${extra[@]}" "$img" nice -n 10 "/pocketop/vm/$1" "${@:2}"
 }

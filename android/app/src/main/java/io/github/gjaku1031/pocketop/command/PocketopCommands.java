@@ -539,6 +539,7 @@ public final class PocketopCommands {
         @Override public String phase() { return onMain(() -> up().state().phase.name().toLowerCase(Locale.ROOT)); }
         @Override public int percent() { return onMain(() -> up().state().percent); }
         @Override public int newVersion() { return onMain(() -> up().state().release == null ? 0 : up().state().release.versionCode); }
+        @Override public boolean strands() { return onMain(() -> Updater.strands(up().state().release)); }
         @Override public void download() { onMainRun(() -> up().download(() -> { })); }
         @Override public void install() { onMainRun(() -> up().install()); }
         @Override public String longWork() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }

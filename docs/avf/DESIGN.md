@@ -203,10 +203,14 @@ KWin 이 낸 장은 우리 커널 모듈을 지나 `:gpu` 의 렌더러에 오�
 | `system.img` | 32GB | 우분투를 다시 깐다. 홈은 남는다 |
 | `home.img` | 64GB | 사람의 것. 백업하는 것 |
 | `data.json` | | 켜짐 표시와 앞에 끊긴 까닭 |
+| `format.json` | | 디스크마다의 꼴의 번호. 없으면 1 로 본다 |
 | `installing` | | 덜 끝난 설치: 새로 만들 디스크, 모바일 데이터를 허락했는지, 스스로 이은 횟수, 멈췄는지 |
 
 커널, 모듈, Venus 드라이버, relay, 우리 유닛은 디스크가 아니라 APK 의 커널과 initrd 에 있다. 앱을 갱신하면 늘 함께 바뀌므로 판이 어긋나지 않는다. 게스트의 `apt` 는 우리 것을 건드리지 않는다.
 빈 곳은 `fstrim` 으로 폰에 돌려준다. 폰의 빈자리가 1GB 아래면 켜지 않는다. 늘리기는 되고 줄이기는 없다. 덜 끝난 설치는 `files/vm/installing` 이 안다: 디스크 둘이 있고 이것이 없어야 깔린 것이다. 시작 사용자는 `ubuntu`(uid 1000), 폰의 파일은 `/mnt/phone`.
+
+**꼴의 번호** (`vm/VmDisks` 의 `FORMAT` 과 `OLDEST`): 앞 버전이 만든 디스크를 새 앱이 그대로 쓸 수 없게 바꿀 때만 올린다. 앱이 켤 때마다 디스크의 번호를 보고, 읽을 수 있는 것(`OLDEST` 부터 `FORMAT` 까지)이 아니면 켜지 않고 디스크에 쓰지도 않는다. 옛 앱으로 되돌려 깔아 디스크가 더 새것일 때도 같다.
+올릴 때는 `OLDEST` 를 그대로 두고 새 앱이 옛 디스크를 옮겨 쓰게 하는 것이 먼저다. 그럴 수 없을 때만 `OLDEST` 와 매니페스트의 `OLDEST_DISK` 를 함께 올린다. 그러면 갱신을 받기 전에 "우분투를 다시 설치해야 한다" 고 말하고 백업을 먼저 권한다.
 
 ## 처음 깔 때
 
@@ -304,6 +308,16 @@ VM 의 네트워크는 안드로이드의 테더링이다(`TETHERING_VIRTUAL`). 
 
 지금 백업에는 소유자와 권한이 온전히 없어서 우분투를 통째로 옮기지 않는다. 새 우분투를 깔고 홈과 앱 설정을 넣은 뒤 `pocketop/packages.txt` 의 패키지를 다시 깐다. 훅과 GPU 에 맞춘 설정(`~/.config/pocketop/desktop-…`)은 옮기지 않는다.
 `packages.txt` 와 `guest.json` 은 **0.7.2 에 넣기를 권한다**: 옮기기 전의 폰에서 새 백업을 떠야 쓸모가 있으므로 이를수록 좋고, 작고, 옛 앱은 모르는 이름을 건너뛴다.
+
+## 내보내기
+
+`.github/workflows/avf-release.yml` 이 한다. 지금 판의 내보내기(`build.yml`)와 서로 건드리지 않는다.
+
+- **내는 법**: `avf` 에 있는 커밋에 태그 `avf-N` 을 올린다. 다음 번호는 `tools/ci/release.sh avf-next` 가 말한다. 버전 이름은 `X.Y.Z-avf.N`(저장소의 `VERSION`), versionCode 는 커밋의 시각이다. 앞 avf 판보다 번호나 versionCode 가 크지 않거나, 서명한 열쇠가 앞 판과 다르면 내지 않는다.
+- **예행**: `tools/gh workflow run avf-release.yml --ref <브랜치>`. 다 짓고 다 보되 올리지 않는다. 정식 열쇠를 쓰지 않고 그 자리에서 만든 열쇠로 서명한다.
+- **나오는 것**: 늘 prerelease 이고 latest 가 아니다. `pocketop-avf-N.apk` 와 소스 묶음 `pocketop-avf-N-source.tar.gz` ([third-party.md](../third-party.md) 의 "대응 소스"). 본문의 첫 세 줄(`versionCode`, `versionName`, `oldestDisk`)은 앱이 읽는다.
+- **갱신**: avf 판의 앱은 `avf-N` 만 보고, 지금 판의 앱은 `vX.Y.Z` 와 `build-N` 만 본다. 채널이 하나라 고르는 줄이 없다. 앱의 ID 가 달라 서로 덮어 깔리지도 않는다. 깔기 전에 우분투를 먼저 끈다(`Updater.Hold`).
+- **열쇠**: 지금 판과 같은 것이다. 처음 낸 뒤에는 바꿀 수 없다: 다른 열쇠로 서명한 앱은 덮어 깔리지 않고, 지우고 깔면 우분투의 디스크도 지워진다. 두 앱이 서명을 보고 서로 여는 것은 없다(매니페스트에 `signature` 권한과 `sharedUserId` 가 없다). 앞으로 그런 것을 더하면 다른 쪽 앱도 열 수 있다는 것을 셈에 넣는다.
 
 ## 이 판에서 뒤집는 결정
 
