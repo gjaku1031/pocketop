@@ -15,6 +15,9 @@ fi
 # KWin 이 죽으면 KCrash 가 충돌 보고 창(drkonqi)을 띄우고 그 창이 닫힐 때까지 KWin 을 붙잡는다. 창을 그릴 데스크탑은 이미 없어 영영 끝나지 않고,
 # 래퍼는 죽은 줄도 모른다. 이 값이 있으면 KCrash 가 끼어들지 않는다
 export KDE_DEBUG=1
+# KWin 의 코어 덤프를 남기지 않는다: 커널이 덤프를 프로그램에 넘기는 곳(systemd-coredump 등)에서는 다 넘길 때까지 KWin 이 끝나지 않아
+# 데스크탑이 끝나는 것이 0.4~1초 늦고 그동안 모니터가 검다 (F-61). 그런 곳은 0 을 보지 않고 1 만 건너뛴다. exec 뒤의 KWin 이 물려받는다
+prlimit --pid $$ --core=1:1 2> /dev/null
 # GPU 를 바랐는데 얻지 못한 KWin 은 끝나지 않고 소프트웨어 그리기로 물러나, GPU 로 그리는 위 막대·바탕화면·터미널이 안 보이는 검은 화면이 된다 (F-154).
 # 그때는 데스크탑을 한 번 다시 띄운다. 이어서 또 얻지 못하면 그대로 둔다: GPU 가 안 되는 폰에서 돌고 돌지 않게. 한 번 얻으면 처음부터 다시 센다
 retried=$XDG_RUNTIME_DIR/pocketop-kwin-gpu-retried

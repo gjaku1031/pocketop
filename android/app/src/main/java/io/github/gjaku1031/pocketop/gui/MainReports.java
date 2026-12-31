@@ -53,7 +53,7 @@ final class MainReports {
         if (text != null) clipboard(text.getBytes(StandardCharsets.UTF_8), secret);
     }
 
-    /** 데스크탑에서 넘기지 않는 것(비밀, 그림, 파일)을 복사했다: 메인이 다시 넣으려고 쥔 앞의 글은 이제 옛것이다 */
+    /** 데스크탑에서 넘기지 않는 것(그림, 파일)을 복사했다: 메인이 다시 넣으려고 쥔 앞의 글은 이제 옛것이다 */
     void clipboardMovedOn() { clipboard((byte[]) null, false); }
 
     private void clipboard(byte[] utf8, boolean secret) {

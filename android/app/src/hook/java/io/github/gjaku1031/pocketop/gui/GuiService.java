@@ -89,7 +89,8 @@ public class GuiService extends Service {
         @Override void preedit(String text) { sendText('P', text); }
         @Override void awaitField() { sendText('F', ""); }
         @Override void keyboardLayout(String xkb) { setKeyboardLayout(xkb); }
-        @Override void clipboard(String text) { setClipboard(text); }
+        // 컴포지터는 폰의 글에 비밀 표시를 붙이지 못한다 (wl_clipboard.c): 비밀도 여느 글로 들어간다
+        @Override void clipboard(String text, boolean secret) { setClipboard(text); }
         @Override void audioTarget(String target) { audioTarget = target; AudioOut a = audio; if (a != null) a.setTarget(target); }
         @Override void guestVolume(int raw) { guestVolume = raw; AudioOut a = audio; if (a != null) a.guestVolume(raw); }
         @Override void openBrowser(String url) { GuiService.this.openBrowser(url); }
