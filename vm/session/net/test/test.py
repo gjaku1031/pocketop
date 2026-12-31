@@ -545,12 +545,14 @@ def test_vpn(app):
     run("nft", "add chain ip nat out { type nat hook output priority -100; }", ns="guest")   # 도커가 두는 것. 규칙을 지워도 NAT 가 남는다
     echo = start("python3", "-c", """
 import select, socket
-all = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2)]
-for s, a in zip(all, ('%s', '192.0.2.2')): s.bind((a, 5000))
+at = [(a, p) for a in ('%s', '192.0.2.2') for p in (5000, 5001, *range(6000, 6400))]
+all = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in at]
+for s, a in zip(all, at): s.bind(a)
 while True:
     for s in select.select(all, [], [])[0]:
         b, a = s.recvfrom(65535)
-        s.sendto(s.getsockname()[0].encode() + b' ' + b, a)
+        host, port = s.getsockname()
+        for _ in range(20 if port == 5001 else 1): s.sendto(host.encode() + b' ' + b, a)
 """ % FAR, ns="laptop", log="/tmp/echo.log")
     # 말 하나를 한 곳에 보내고 돌아온 것과 온 곳을 말한다. 답은 정말 받은 쪽의 이름으로 시작한다. 소켓은 끝까지 하나다
     talker = start("python3", "-uc", """
@@ -677,20 +679,74 @@ except OSError as e:
             time.sleep(0.5)
         for to in ("192.0.2.2", FAR) * 2:
             assert talk(to), f"{how}: {to}"
-    # 한 프로그램이 짝을 다 써도 남의 것은 된다
-    ntp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(5); s.connect(('%s', 5000)); s.send(b'box'); assert s.recv(99).endswith(b'box')" % FAR
-    greedy = start("python3", "-uc", f"""
+    # 길이 바뀌는 순간 밀려 있던 답이 다른 상대에게서 온 것처럼 닿지 않는다. 답마다 스무 번씩 보내 밀리게 한다
+    flood = start("python3", "-c", f"""
 import socket, time
-all = []
-for i in range(300):
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('{FAR}', 5000)); s.send(b'x'); all.append(s); time.sleep(0.01)
-print('open')
-time.sleep(500)
-""", ns="guest", log="/tmp/greedy.log", stdout=subprocess.PIPE, text=True)
-    assert greedy.stdout.readline() == "open\n"
-    run("python3", "-c", ntp, ns="guest")
-    assert talk("192.0.2.2") and talk(FAR)
-    greedy.kill()
+all = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(4)]
+got = wrong = i = 0
+end = time.time() + 8
+while time.time() < end:
+    i += 1
+    for s in all:
+        to = ('{FAR}', '192.0.2.2')[i % 2]
+        try: s.sendto(b'x' * 400, (to, 5001))
+        except OSError: pass
+        try:
+            while True:
+                b, a = s.recvfrom(9999, socket.MSG_DONTWAIT)
+                got += 1
+                wrong += b.split()[0].decode() != a[0]
+        except OSError: pass
+    time.sleep(0.002)
+print(got, wrong)
+""", ns="guest", log="/tmp/flood.log", stdout=subprocess.PIPE, text=True)
+    turn = 0
+    while flood.poll() is None:
+        turn += 1
+        if turn % 3:
+            assert app.say(("push app 46", "push app 4")[turn % 2]) == "ok"
+        else:
+            run("nft", "delete", "table", "inet", "pocketop_out", ns="guest", check=False)
+        time.sleep(0.2)
+    got, wrong = map(int, flood.stdout.read().split())
+    assert got > 1000 and not wrong, f"답 {got}개 가운데 {wrong}개가 다른 상대의 이름으로 왔다"
+    until("다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
+    # 한 프로그램이 둘 수 있는 것보다 많은 곳과 쉬지 않고 주고받는다: 소켓 하나로 (토런트), 곳마다 소켓 하나로. 쓰던 통화와 이름 찾기가 되고, 그 프로그램도 멎지 않는다
+    ntp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(1); s.connect(('%s', 5000)); s.send(b'box'); assert s.recv(99).endswith(b'box')" % FAR
+    for sockets in (1, 400):
+        assert talk("192.0.2.2") and talk(FAR)
+        crowd = start("python3", "-c", f"""
+import collections, socket, time
+all = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range({sockets})]
+for s in all: s.setblocking(False)
+got = collections.Counter()
+begin = time.time()
+while time.time() < begin + 12:
+    for i in range(400):
+        s = all[i % {sockets}]
+        try: s.sendto(b'x' * 100, ('{FAR}', 6000 + i))
+        except OSError: pass
+        try:
+            while True:
+                a = s.recvfrom(999)[1]
+                if time.time() > begin + 4: got[a] += 1
+        except OSError: pass
+        time.sleep(0.0005)
+print(sum(n > 5 for n in got.values()))
+""", ns="guest", log="/tmp/crowd.log", stdout=subprocess.PIPE, text=True)
+        for _ in range(8):   # 통화는 쉬지 않는다
+            assert talk("192.0.2.2") and talk(FAR), f"소켓 {sockets}개로 자리가 차는 동안 쓰던 UDP"
+            time.sleep(0.5)
+        for _ in range(10):
+            assert talk("192.0.2.2") and talk(FAR), f"소켓 {sockets}개가 400곳에 보내는 동안 쓰던 UDP"
+            assert ask_name("vpn.example.com", 1)[1] == 0
+            if sockets == 1:
+                run("python3", "-c", ntp, ns="guest")   # 새로 켠 것도
+            time.sleep(0.3)
+        assert crowd.poll() is None
+        many = int(crowd.communicate(timeout=20)[0])
+        assert many > 200, f"소켓 {sockets}개로 400곳에 보내 {many}곳만 이어졌다"
+    until("조용해진 것의 자리", lambda: run("python3", "-c", ntp, ns="guest", check=False).returncode == 0, 8)
     # 일부만 맡는 VPN 이 켜진 채 밑의 와이파이가 바뀐다. 쓰던 소켓이 새 주소로 이어진다
     run("ip", "addr", "del", f"{WIFI}/24", "dev", "wlan0", ns="phone")
     run("ip", "addr", "add", "192.0.2.50/24", "dev", "wlan0", ns="phone")

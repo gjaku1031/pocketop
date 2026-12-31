@@ -130,17 +130,15 @@ func conntrack(kind uint16, v6 bool, body []byte, fn func(map[uint16][]byte)) er
 	}
 }
 
-// wanted 는 돌려져 온 것이 가려던 곳이다. here 는 온 자리(127.0.0.1:971), from 은 보낸 쪽.
-func wanted(here, from netip.AddrPort) (to netip.AddrPort, err error) {
+// wanted 는 돌려져 온 것이 처음에 어디서 어디로 가려던 것인지다. here 는 온 자리(127.0.0.1:971), from 은 보낸 쪽.
+func wanted(here, from netip.AddrPort) (t tuple, err error) {
 	err = conntrack(ctGet, from.Addr().Is6(), tuple{here, from}.attr(ctReply), func(m map[uint16][]byte) {
-		if t, ok := readTuple(m[ctOrig]); ok {
-			to = t.to
-		}
+		t, _ = readTuple(m[ctOrig])
 	})
-	if err == nil && !to.IsValid() {
+	if err == nil && !t.to.IsValid() {
 		err = syscall.ENOENT
 	}
-	return to, err
+	return t, err
 }
 
 // forget 은 커널이 그 짝을 잊게 한다. 다음 것은 지금의 규칙대로 새 길을 간다.
