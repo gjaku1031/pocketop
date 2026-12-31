@@ -386,13 +386,23 @@ public final class DoorAuth {
      * @return 줄바꿈을 뺀 글
      * @throws IOException 줄이 끝나기 전에 스트림이 끝났거나 {@value #MAX_LINE} 바이트를 넘었다
      */
-    public static String readLine(InputStream in) throws IOException {
+    public static String readLine(InputStream in) throws IOException { return readLine(in, MAX_LINE); }
+
+    /**
+     * {@link #readLine(InputStream)} 의 한도를 정하는 것. 서로 확인하기 전에는 쓰지 않는다: 모르는 상대에게 긴 줄을 받지 않는다.
+     *
+     * @param in  읽을 곳
+     * @param max 줄의 한도 (바이트)
+     * @return 줄 끝을 뗀 글
+     * @throws IOException 줄이 끝나기 전에 스트림이 끝났거나 한도를 넘었다
+     */
+    public static String readLine(InputStream in, int max) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         while (true) {
             int c = in.read();
             if (c < 0) throw new IOException("stream ended mid-line");
             if (c == '\n') return b.toString(StandardCharsets.UTF_8.name());
-            if (b.size() >= MAX_LINE) throw new IOException("line too long");
+            if (b.size() >= max) throw new IOException("line too long");
             b.write(c);
         }
     }

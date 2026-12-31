@@ -182,6 +182,8 @@ final class AndroidPhoneScreenSources {
                     AndroidNotices.of(act).skip.addObserver(c);
                     updates.addObserver(c);
                     UbuntuInfo.of(act).addObserver(c);
+                    io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
+                    if (only != null) only.addObserver(c);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = slow(h, c);
                     install.addListener(l);
@@ -195,6 +197,7 @@ final class AndroidPhoneScreenSources {
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
                         UbuntuInfo.of(act).removeObserver(c);
+                        if (only != null) only.removeObserver(c);
                         install.removeListener(l);
                     };
                 }));

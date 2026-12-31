@@ -301,12 +301,20 @@ final class VmEngine {
     /**
      * 켠다. 이미 켜져 있거나 켜는 중이면 아무 일 없고, 끄는 중이면 다 꺼진 뒤에 켠다. 안 되면 상태와 까닭으로 알린다.
      *
-     * @param memMb 메모리 (MB). 0 이면 {@link #usualMb}
+     * @param memMb 메모리 (MB). 0 이면 {@link #roomMb}
      */
-    synchronized void start(int memMb) { start(new Wish(memMb == 0 ? usualMb() : memMb, memMb != 0, null)); }
+    synchronized void start(int memMb) { start(new Wish(memMb == 0 ? roomMb() : memMb, memMb != 0, null)); }
 
     /** 고르지 않았을 때의 크기. 도는 중에 폰이 잇달아 다시 켜졌으면 줄여 둔 것이다 */
     private int usualMb() { return lessMb == 0 ? DEFAULT_MB : Math.min(DEFAULT_MB, lessMb); }
+
+    /** 데스크탑의 크기: 데스크탑 전용 모드가 다른 앱을 껐으면 비운 만큼 늘린다. 줄여 둔 동안에는 늘리지 않는다 */
+    private int roomMb() {
+        if (lessMb != 0 || !phone.cleared()) return usualMb();
+        Room room = Room.of(phone.limitMb(), phone.availableMb(), true);
+        Log.i(TAG, "다른 앱을 끈 폰: 가상 머신 " + room.vmMb() + "MB, 그 밖에 " + room.otherMb() + "MB");
+        return room.vmMb();
+    }
 
     /**
      * 우분투를 깔려고 켠다. {@link #start(int)} 와 같되, 켜기 바로 전에 허락받은 디스크를 만든다. 이미 켜져 있으면 허락은 쓰이지 않는다.

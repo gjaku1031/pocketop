@@ -12,9 +12,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -78,6 +80,30 @@ public final class VmFacts {
      * @param c 아무 Context
      */
     public static void clearNotice(Context c) { c.getSystemService(android.app.NotificationManager.class).cancel(VmService.STOPPED); }
+
+    /** 정해진 크기 (MB). 데스크탑 전용 모드가 아니면 늘 이것이다 */
+    public static final int USUAL_MB = VmEngine.DEFAULT_MB;
+
+    /** @return 이 폰에서 가상 머신에 줄 수 있는 가장 큰 메모리 (MB) */
+    public static int limitMb() { return Chip.limitMb(AndroidVmPhone.soc(), AndroidVmPhone.property("ro.boot.hypervisor.version")); }
+
+    /**
+     * 데스크탑 전용 모드가 다른 앱을 껐는지를 {@code :vm} 에 알린다. 다음에 켤 때 본다. 표시가 잘못 남아도 폰에 남은 메모리와 칩의 한도 안에서만 늘린다.
+     *
+     * @param c   아무 Context
+     * @param yes 껐다
+     */
+    public static void cleared(Context c, boolean yes) {
+        File f = clearedMark(c);
+        try {
+            if (!yes) Files.deleteIfExists(f.toPath());
+            else if (!f.exists()) Files.createFile(f.toPath());
+        } catch (IOException e) {
+            Log.w("PocketopVm", "다른 앱을 껐다는 표시를 바꾸지 못함", e);
+        }
+    }
+
+    static File clearedMark(Context c) { return new File(VmService.dir(c), "cleared"); }
 
     /** @return 다른 가상 머신을 같이 켜면 폰이 멎을 수 있는 하이퍼바이저면 true (docs/avf/DESIGN.md "기준 폰과 메모리") */
     public static boolean alone() { return !Chip.kvm(AndroidVmPhone.property("ro.boot.hypervisor.version")); }

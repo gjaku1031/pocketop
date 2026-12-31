@@ -19,6 +19,9 @@ interface VmPhone {
     /** @return 앱들이 더 쓸 수 있는 폰의 메모리 (MB) */
     long availableMb();
 
+    /** @return 데스크탑 전용 모드가 다른 앱을 껐다: 우분투에 정해진 크기보다 더 줄 수 있다 */
+    default boolean cleared() { return false; }
+
     /**
      * 저장 공간.
      *

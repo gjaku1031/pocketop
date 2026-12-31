@@ -77,6 +77,7 @@ public final class UbuntuInfo {
      */
     public SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
+        io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
         UbuntuSetup gi = UbuntuSetup.get(app);
         BackupRunner backups = io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app);
         UbuntuSetup.Job job = gi.job();   // 막 시작하거나 끝나는 사이에는 도는 일이 있어도 이름이 없을 수 있다
@@ -95,7 +96,7 @@ public final class UbuntuInfo {
                 g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command(),
-                Gpu.videoDecode(), gi.videoDecodeNote(), gi.inVm());
+                Gpu.videoDecode(), gi.videoDecodeNote(), gi.inVm(), only == null ? null : only.look());
     }
 
     /** this 잠금 안에서 */
