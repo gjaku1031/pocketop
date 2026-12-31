@@ -29,7 +29,7 @@ public final class OnlyCommands {
                 .desc(Texts.get(R.string.cmd_only_status_desc))
                 .check(OnlyCommands::missing)
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("only_list", Texts.get(R.string.cmd_only_list_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("only_list", Texts.get(R.string.cmd_only_list_title)).grade(Grade.DEVELOPER)   // 폰에 깔린 앱의 이름을 내보낸다
                 .desc(Texts.get(R.string.cmd_only_list_desc))
                 .check(OnlyCommands::missing)
                 .body(call -> Reply.ok(list(port.plan()))));

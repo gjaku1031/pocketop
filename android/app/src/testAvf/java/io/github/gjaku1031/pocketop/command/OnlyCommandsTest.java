@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.only.OnlyPort;
@@ -57,10 +58,11 @@ class OnlyCommandsTest {
         assertEquals(List.of("turn false", "keep com.example.chat true", "keep com.example.chat false"), did);
     }
 
-    @Test void 개발자_옵션이_없으면_보기만_한다() {
+    @Test void 개발자_옵션이_없으면_상태만_답한다() {
         t.developer = false;
         assertEquals("off", run("only", "status").text);
-        for (String c : new String[] {"on", "off"}) assertTrue(run("only", c).error, c);
+        for (String c : new String[] {"list", "on", "off"}) assertTrue(run("only", c).error, c);
+        assertFalse(run("only", "list").text.contains("com.example"));
         assertEquals(List.of(), did);
     }
 }

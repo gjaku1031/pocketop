@@ -19,7 +19,7 @@ public interface OnlyPort extends DesktopOnly {
     /** 듣기 시작한다. 메인 프로세스에서 한 번. 앞에서 되돌리지 못한 것이 있으면 이어서 한다 */
     void start();
 
-    /** @return 여러 줄의 지금 상태 */
+    /** @return 여러 줄의 지금 상태. 앱의 이름은 없고 수만 있다 */
     String status();
 
     /**

@@ -234,23 +234,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         });
     }
 
-    @Override public String status() {
-        OnlyMode.View v = mode.view();
-        Look l = look();
-        StringBuilder b = new StringBuilder(Texts.get(l.on() ? R.string.only_is_on : R.string.only_is_off));
-        if (l.sub() != null) b.append('\n').append(l.sub());
-        if (v.phase() != OnlyMode.Phase.OFF) {
-            b.append('\n').append(Texts.get(R.string.only_stops, v.stops())).append('\n').append(Texts.get(R.string.only_memory, v.before(), v.now()));
-            line(b, R.string.only_squeezed, v.squeezed());
-            line(b, R.string.only_left, v.left());
-            line(b, R.string.only_busy, v.busy());
-        }
-        line(b, R.string.only_stuck_apps, v.stuck());
-        line(b, R.string.only_kept, chosen());
-        return b.toString();
-    }
-
-    private void line(StringBuilder b, int text, Set<String> apps) { if (!apps.isEmpty()) b.append('\n').append(Texts.get(text, names(apps))); }
+    @Override public String status() { return OnlyStatus.text(look(), mode.view(), chosen().size()); }
 
     private String names(Set<String> apps) { return apps.stream().map(p -> label(p) + " (" + p + ")").collect(Collectors.joining(", ")); }
 
