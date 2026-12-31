@@ -72,6 +72,7 @@ public class GuiService extends Service {
     private volatile boolean cursorResend;
     /** 데스크탑 클립보드에 넣을 폰 클립보드 글. 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
     private String clipboard;
+    private boolean clipboardSecret;
     /** 아래 둘은 박자 스레드만 쓴다 */
     private int cursorSent;
     private int[] cursorSnap;
@@ -89,8 +90,7 @@ public class GuiService extends Service {
         @Override void preedit(String text) { sendText('P', text); }
         @Override void awaitField() { sendText('F', ""); }
         @Override void keyboardLayout(String xkb) { setKeyboardLayout(xkb); }
-        // 컴포지터는 폰의 글에 비밀 표시를 붙이지 못한다 (wl_clipboard.c): 비밀도 여느 글로 들어간다
-        @Override void clipboard(String text, boolean secret) { setClipboard(text); }
+        @Override void clipboard(String text, boolean secret) { setClipboard(text, secret); }
         @Override void audioTarget(String target) { audioTarget = target; AudioOut a = audio; if (a != null) a.setTarget(target); }
         @Override void guestVolume(int raw) { guestVolume = raw; AudioOut a = audio; if (a != null) a.guestVolume(raw); }
         @Override void openBrowser(String url) { GuiService.this.openBrowser(url); }
@@ -230,7 +230,7 @@ public class GuiService extends Service {
                 started = true;
                 // 데스크탑 복사 → 메인 프로세스의 ClipboardHub 가 폰 클립보드에 넣는다
                 WaylandCompositor.setClipboardListener(reports::clipboard);
-                if (clipboard != null) WaylandCompositor.setClipboardText(clipboard);
+                if (clipboard != null) WaylandCompositor.setClipboardText(clipboard, clipboardSecret);
                 // 모니터 주사율을 SurfaceFlinger 에 요청 (DroidDeck CompositorHost.pace 와 같음).
                 // 안 하면 120Hz 모니터도 '원하는 화면이 없다'며 60Hz 로 돌고, 박자는 폰 화면 것이라 1초에 한 번꼴로 프레임이 밀렸다
                 WaylandCompositor.nativeSetLayerFrameRate(hz.wantedHz);
@@ -279,10 +279,11 @@ public class GuiService extends Service {
     }
 
     /** 폰 클립보드 글을 데스크탑 클립보드로. 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
-    private void setClipboard(String text) {
+    private void setClipboard(String text, boolean secret) {
         synchronized (lock) {
             clipboard = text;
-            if (started && text != null) WaylandCompositor.setClipboardText(text);
+            clipboardSecret = secret;
+            if (started && text != null) WaylandCompositor.setClipboardText(text, secret);
         }
     }
 

@@ -292,6 +292,9 @@ def main():
         check("표시 없는 글에는 비밀 MIME 이 없음", B.SECRET not in inner.read()[1])
         inner.set_text(b"hunter2", mimes=("text/plain;charset=utf-8", "text/plain", B.SECRET))
         check("비밀 표시도 함께 옮김", until(lambda: outer.owner_is_bridge() and outer.read()[0] == b"hunter2") and B.SECRET in outer.read()[1])
+        outer.set_text(b"hunter2 of phone", mimes=("text/plain;charset=utf-8", "text/plain", B.SECRET))
+        check("폰의 비밀도 표시와 함께 안으로", until(lambda: inner.owner_is_bridge() and inner.read()[0] == b"hunter2 of phone") and B.SECRET in inner.read()[1])
+        check("표시의 값은 secret (Klipper 가 이 값을 본다)", inner.read(B.SECRET)[0] == b"secret")
         outer.set_text(b"phone 3")
         until(lambda: inner.owner_is_bridge() and inner.read()[0] == b"phone 3")
 
@@ -320,6 +323,8 @@ def main():
         err = p.communicate()[1]
         outer.close()
     check("로그에 글 내용 없음", "폰 글" not in err and "from kde" not in err and "phone 2" not in err and "hunter2" not in err)
+    secrets = [line for line in err.splitlines() if "[secret]" in line]
+    check("비밀은 길이도 없음", len(secrets) == 2 and not any("바이트" in line for line in secrets) and "16바이트" not in err)
     if fail:
         print(err, file=sys.stderr)
     memory_test()
