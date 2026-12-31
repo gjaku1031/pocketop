@@ -320,6 +320,7 @@ static void 렌더러() {
     using pocketop::Venus;
     char window[4096] = {};
     std::string why, order;
+    bool late = true;
     const auto display = [&] {
         Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, nullptr, nullptr};
         d.present = [&](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
@@ -331,19 +332,26 @@ static void 렌더러() {
     const auto log = [](const char* line) { logged += std::string(line) + "|"; };
     same(Venus::problem(), "", "라이브러리를 연다");
     window[0] = 1;
-    expect(!Venus::start(window, sizeof window, 5, display(), log, why), "거절하면 null");
+    expect(!Venus::start(window, sizeof window, 5, display(), log, why, late) && !late, "거절하면 null");
     same(why, "드라이버 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
+    window[0] = 2;
+    expect(!Venus::start(window, sizeof window, 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
-    auto v = Venus::start(window, sizeof window, 5, display(), log, why);
+    auto v = Venus::start(window, sizeof window, 5, display(), log, why, late);
+    expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);
     v->latched(1, 9);
     v->vsync(2, 7);
     expect(v->stats().contexts == 3, "숫자를 묻는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
+    window[0] = 3;
+    expect(!v->stop(), "못 멈추면 그렇다고 답한다");
+    window[0] = 0;
+    expect(v->stop(), "멈춘다");
     v.reset();
-    same(window + 1, "start 5 4|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿고 없애면 멈춘다");
-    same(logged, "드라이버|들이지 못함|드라이버|멈춤|", "글은 줄마다 바로 나간다");
+    same(window + 1, "start 5 4|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿는다");
+    same(logged, "드라이버|들이지 못함|드라이버|답하지 않음|드라이버|멈춤|", "글은 줄마다 바로 나간다");
 }
 
 int main() {

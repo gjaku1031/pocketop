@@ -1,4 +1,5 @@
-/* venus.cpp 를 시험하는 가짜 libpocketop_venus.so. 창의 첫 바이트가 1 이면 시작을 거절한다. 받은 것은 창의 뒤쪽에 글로 적는다. */
+/* venus.cpp 를 시험하는 가짜 libpocketop_venus.so. 창의 첫 바이트가 1 이면 시작을 거절하고, 2 면 게스트가 늦은 것으로 답하고, 도는 동안 3 이 되면 멈추지 못한다. 받은 것은 창의 뒤쪽에 글로 적는다. */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,12 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	c->log(c->user, "드라이버");
 	if (*(char *)c->window == 1) {
 		c->log(c->user, "들이지 못함");
+		errno = ECONNREFUSED;
+		return NULL;
+	}
+	if (*(char *)c->window == 2) {
+		c->log(c->user, "답하지 않음");
+		errno = ETIMEDOUT;
 		return NULL;
 	}
 	v = calloc(1, sizeof(*v));
@@ -37,6 +44,8 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 
 bool pocketop_venus_stop(struct pocketop_venus *v)
 {
+	if (*(char *)v->config.window == 3)
+		return false;
 	v->config.log(v->config.user, "멈춤");
 	note(v, "stop", 0, 0);
 	free(v);
