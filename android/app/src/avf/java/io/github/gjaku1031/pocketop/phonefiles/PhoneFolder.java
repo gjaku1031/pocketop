@@ -27,7 +27,7 @@ final class PhoneFolder implements Tree {
     private final Supplier<String> off, broken;
     private final Consumer<IOException> log;
     /** 마지막으로 적은 까닭. 요청마다 다시 적지 않는다 */
-    private String logged;
+    private int logged;
     /** 한 번 열면 계속 쓴다 */
     private PhoneDisk disk;
     private boolean open;
@@ -72,8 +72,9 @@ final class PhoneFolder implements Tree {
             if (disk == null) disk = new PhoneDisk(dir, this::check);
             return disk;
         } catch (IOException e) {
-            if (!e.getMessage().equals(logged)) log.accept(e);
-            logged = e.getMessage();
+            int errno = e instanceof NineError n ? n.errno : -1;
+            if (errno != logged) log.accept(e);
+            logged = errno;
             return null;
         }
     }
