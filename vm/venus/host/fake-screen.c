@@ -50,8 +50,10 @@ static struct {
 	atomic_bool stopping, shoot;
 	struct shown now; /* 보이는 장. frame 이 0 이면 아직 없다 */
 	/* 셈 */
-	atomic_ullong ticks, latched, replaced, out_of_order, good, bad, late, torn, direct;
+	atomic_ullong ticks, latched, replaced, out_of_order, good, bad, late, torn, direct, jumped;
 	uint64_t last_frame;
+	uint64_t good_frame; /* 무늬가 맞은 마지막 장과 그 무늬 번호 */
+	uint8_t good_pattern;
 	uint8_t *pixels;
 } screen = { .mutex = PTHREAD_MUTEX_INITIALIZER };
 
@@ -205,8 +207,14 @@ static void check_pattern(void)
 	if (wrong && atomic_fetch_add(&screen.bad, 1) == 0)
 		fprintf(stderr, "[screen] 장 %llu: 무늬가 틀린 픽셀 %llu개\n", (unsigned long long)screen.now.frame,
 			(unsigned long long)wrong);
-	if (!wrong)
-		atomic_fetch_add(&screen.good, 1);
+	if (wrong)
+		return;
+	atomic_fetch_add(&screen.good, 1);
+	/* 옮기기 전에 게스트가 다시 그렸으면 픽셀은 다 맞지만 뒤의 장이다: 앞 장과 견준 번호가 장 번호만큼 늘지 않는다 */
+	if (n && screen.good_frame && (uint8_t)(n - screen.good_pattern) != (uint8_t)(screen.now.frame - screen.good_frame))
+		atomic_fetch_add(&screen.jumped, 1);
+	screen.good_frame = screen.now.frame;
+	screen.good_pattern = n;
 }
 
 /* ---- 박자 ---- */
@@ -379,11 +387,11 @@ void fake_screen_print(void)
 	qsort(lag, n, sizeof(*lag), by_value);
 	qsort(wait, n, sizeof(*wait), by_value);
 	printf("SCREEN ticks=%llu late=%llu latched=%llu replaced=%llu out_of_order=%llu good=%llu bad=%llu torn=%llu "
-	       "direct=%llu "
+	       "direct=%llu jumped=%llu "
 	       "frames=%u copy_us_median=%u flip_to_ready_us_median=%u wait_us_median=%u wait_us_p99=%u\n",
 	       atomic_load(&screen.ticks), atomic_load(&screen.late), atomic_load(&screen.latched),
 	       atomic_load(&screen.replaced), atomic_load(&screen.out_of_order), atomic_load(&screen.good),
-	       atomic_load(&screen.bad), atomic_load(&screen.torn), atomic_load(&screen.direct), n, n ? copy[n / 2] : 0, n ? lag[n / 2] : 0,
+	       atomic_load(&screen.bad), atomic_load(&screen.torn), atomic_load(&screen.direct), atomic_load(&screen.jumped), n, n ? copy[n / 2] : 0, n ? lag[n / 2] : 0,
 	       n ? wait[n / 2] : 0, n ? wait[n * 99 / 100] : 0);
 }
 

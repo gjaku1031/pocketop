@@ -157,6 +157,14 @@ struct pv_display {
 	uint32_t offset_count;
 	uint64_t guest_frames[32]; /* 우리의 장 번호 → 게스트의 장 번호 */
 	uint64_t latched;
+#ifndef __ANDROID__
+	struct late { /* 시험용. test_submit */
+		pthread_t thread;
+		struct image *img; /* 있으면 스레드가 있다 */
+		int fd;
+		uint32_t count;
+	} late;
+#endif
 };
 
 /* ---- 박자 ---- */
@@ -989,6 +997,67 @@ static bool take_release(struct pv_display *d, struct image *img, int fd)
 }
 
 /* 복사를 건다. 다 되면 끝나는 울타리를 *ready_fd 에. 안 되면 거짓이고 아무것도 걸리지 않았다. */
+#ifndef __ANDROID__
+/*
+ * 시험용: 이 기계에서 안 나오는 폰의 꼴을 흉내 낸다 (test-qemu.sh 의 late, late-copy).
+ *   PV_SLOW_SUBMIT_US  복사를 거는 데 이만큼 걸린다
+ *   PV_SLOW_COPY_US    걸기는 바로 끝나고, 게스트의 그림을 이만큼 뒤에 읽는다. 여기 드라이버(lavapipe)는 울타리를 내보낼 때
+ *                      GPU 가 끝나기를 기다려서, 복사가 도는 동안 다음 장이 오는 일이 저절로는 없다.
+ *   PV_FAIL_COPY       이 수마다 한 번 걸기가 실패한다
+ */
+static uint32_t test_number(const char *name)
+{
+	const char *value = getenv(name);
+
+	return value ? (uint32_t)atoi(value) : 0;
+}
+
+static void *late_copy(void *arg)
+{
+	struct pv_display *d = arg;
+	const VkSubmitInfo submit = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &d->late.img->cmd,
+	};
+	const uint64_t one = 1;
+
+	usleep(test_number("PV_SLOW_COPY_US"));
+	pthread_mutex_lock(&d->queue_mutex);
+	vk_ok(d, d->vk.QueueSubmit(d->queue, 1, &submit, d->late.img->fence), "늦은 복사 걸기");
+	d->vk.DeviceWaitIdle(d->dev);
+	pthread_mutex_unlock(&d->queue_mutex);
+	if (write(d->late.fd, &one, sizeof(one)) < 0)
+		pv_log(d->host, "늦은 복사의 울타리: %s", strerror(errno));
+	close(d->late.fd);
+	return NULL;
+}
+
+static void join_late(struct pv_display *d)
+{
+	if (d->late.img)
+		pthread_join(d->late.thread, NULL);
+	d->late.img = NULL;
+}
+
+/* 흉내로 다 했으면 참. 그때 ok 가 걸었는지이다 */
+static bool test_submit(struct pv_display *d, struct image *img, int *ready_fd, bool *ok)
+{
+	const uint32_t fail = test_number("PV_FAIL_COPY");
+
+	*ok = !fail || ++d->late.count % fail;
+	if (!*ok)
+		return true;
+	usleep(test_number("PV_SLOW_SUBMIT_US"));
+	if (!test_number("PV_SLOW_COPY_US"))
+		return false;
+	join_late(d);
+	*ready_fd = eventfd(0, EFD_CLOEXEC);
+	d->late.fd = dup(*ready_fd);
+	d->late.img = img;
+	pthread_create(&d->late.thread, NULL, late_copy, d);
+	return true;
+}
+#endif
+
 static bool submit_copy(struct pv_display *d, struct image *img, int release_fd, int *ready_fd)
 {
 	const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
@@ -1003,9 +1072,10 @@ static bool submit_copy(struct pv_display *d, struct image *img, int release_fd,
 	};
 
 #ifndef __ANDROID__
-	/* 시험용: 제출이 오래 걸리는 폰을 흉내 낸다 (test-qemu.sh 의 late) */
-	if (getenv("PV_SLOW_SUBMIT_US"))
-		usleep((useconds_t)atoi(getenv("PV_SLOW_SUBMIT_US")));
+	bool ok;
+
+	if (test_submit(d, img, ready_fd, &ok))
+		return ok;
 #endif
 	pthread_mutex_lock(&d->queue_mutex);
 	const VkResult ret = d->vk.QueueSubmit(d->queue, 1, &submit, img->fence);
@@ -1077,7 +1147,8 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 }
 
 /*
- * 게스트에게 이 장을 가져갔다고 알린다. 앞 장의 복사가 끝난 뒤에 부른다: 이것을 보고 컴포지터가 앞 장의 그림을 다시 쓴다.
+ * 게스트에게 이 장을 가져갔다고 알린다. 이것으로 풀리는 것은 앞 장의 그림이지 이 장의 그림이 아니다: 이 장의 것은 다음
+ * 장을 알릴 때 풀리고, 그 앞에서 finish_copy 가 이 장의 복사를 기다린다. 그래서 반드시 finish_copy 뒤에 부른다.
  * 이 장의 복사를 GPU 에 걸기 전에 알려야 한다. 폰에서 복사를 거는 데 드는 시간은 켤 때마다 0.3ms 이거나 1.0ms 인데(그 판 내내
  * 같다), 게스트의 vblank 는 낸 지 1.4ms 뒤에 오므로 걸고 나서 알리면 vblank 를 자주 놓친다.
  */
@@ -1366,6 +1437,9 @@ void pv_display_stop(struct pv_display *d)
 		pthread_join(d->thread, NULL);
 		d->started = false;
 		finish_copy(d);
+#ifndef __ANDROID__
+		join_late(d);
+#endif
 	}
 	if (d->next.res)
 		pv_res_unref(d->next.res);
