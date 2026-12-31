@@ -968,8 +968,8 @@ class VmEngineTest {
         tell(GETTING);
         Thread.sleep(100);
         assertEquals(State.UP, engine.status().state(), "허락했다");
-        installing(false);
         tell("{\"event\":\"install\",\"state\":\"running\",\"what\":\"desktop-setup\"}");
+        installing(false);   // 받는 걸음이 끝난 뒤에 거둔다. 먼저 거두면 그 틈에 지킴이가 끈다
         Thread.sleep(100);
         assertEquals(State.UP, engine.status().state(), "받지 않는 걸음이다");
         tell("{\"event\":\"install\",\"state\":\"done\",\"what\":\"desktop\"}");
