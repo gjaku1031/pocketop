@@ -32,11 +32,12 @@ final class FakeSwap implements SwapHost {
 
     @Override public Held open(ParcelFileDescriptor window, long at, int mb) throws IOException {
         if (refuse) throw new IOException("mmap");
-        opened++;
         this.at = at;
         size = mb;
         joined = false;
+        why = null;
         end = new CountDownLatch(1);
+        opened++;   // 끝에: 시험은 이것을 보고 end 를 부른다
         return new Held() {
             @Override public String serve(ParcelFileDescriptor guest) {
                 if (++dialed <= deafTimes || silent) return "no hello";
