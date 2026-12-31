@@ -1,0 +1,4 @@
+// Pocketop: ubuntu 의 암호는 잠겨 있어 암호 창에 넣을 답이 없다. 암호 없는 sudo 와 같은 권한을 준다 (/etc/sudoers.d/90-pocketop)
+polkit.addRule(function (action, subject) {
+    if (subject.user == "ubuntu") return polkit.Result.YES;
+});

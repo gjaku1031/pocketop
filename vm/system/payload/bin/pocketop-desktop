@@ -2,18 +2,30 @@
 # 데스크탑을 켜고 끄는 데 드는 일. pocketop-desktop.service 가 root 로 부른다.
 #   prepare   화면이 이어질 때까지 기다린다
 #   place     파일 관리자의 옆 목록에 폰 폴더를 넣는다. 사람이 지웠으면 다시 넣지 않는다 (사용자의 것이라 ubuntu 로 부른다)
-#   ready     KWin 이 그리고 plasmashell 이 바탕 화면을 불러오면 앱에 알린다
+#   ready     KWin 이 그리고 plasmashell 이 바탕 화면을 그리면 앱에 알린다. 안 그리면 plasmashell 을 한 번 다시 띄우고, 그래도 안 되면 그렇다고 알린다
 #   stop      사용자의 systemd 아래에서 도는 KWin, Plasma, 거기서 연 프로그램까지 끝낸다. 안 그러면 메모리가 돌아오지 않는다
 #   stopped   앱에 알린다
 set -u
 user=ubuntu uid=1000
 tell() { echo "desktop $*"; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
 flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
+as_user() { setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; }
 # plasmashell 이 바탕 화면을 불러왔는가. 버스에 이름만 올린 때는 화면이 아직 검다
 shell_up() {
-    setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus \
-        busctl --user --no-pager --auto-start=no call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'print(desktops().length)' 2> /dev/null |
-        grep -q '^s "[1-9]'
+    as_user busctl --user --no-pager --auto-start=no --timeout=20 call org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell evaluateScript s 'print(desktops().length)' 2> /dev/null | grep -q '^s "[1-9]'
+}
+# 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘길 때까지. <초> 가 지나면 1. 견줄 장(before)은 부르는 쪽이 불러오기 전에 적어 둔다
+drawn() {
+    local end=$((SECONDS + $1))
+    until shell_up; do
+        [ $SECONDS -lt $end ] || return 1
+        before=$(flips); sleep 0.5
+    done
+    until [ "$(flips)" -gt "${before:-0}" ]; do
+        [ $SECONDS -lt $end ] || return 1
+        sleep 0.2
+    done
 }
 
 case ${1:-} in
@@ -30,8 +42,23 @@ case ${1:-} in
         name="Phone files"; ! grep -q '^LANG="\?ko_' /etc/default/locale || name="폰 파일"
         POCKETOP_PHONE_PLACE=$name exec python3 "${0%/*}/pocketop-phone-place.py" ;;
     ready)
-        before=$(flips)
-        until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ] && shell_up; do sleep 0.5; done
+        # 그 안에 되지 않으면 고쳐 보는 초. 시험만 늘린다(에뮬레이션)
+        wait=${POCKETOP_DESKTOP_WAIT:-60} before=$(flips) end=$((SECONDS + ${POCKETOP_DESKTOP_WAIT:-60} * 2)) told=''
+        until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ]; do
+            [ -n "$told" ] || [ $SECONDS -lt $end ] || { tell state=failed error=no-picture; told=1; }
+            sleep 0.5
+        done
+        until as_user busctl --user --no-pager --auto-start=no status org.kde.plasmashell > /dev/null 2>&1; do
+            [ -n "$told" ] || [ $SECONDS -lt $end ] || { tell state=failed error=no-shell; told=1; }
+            before=$(flips); sleep 0.5
+        done
+        if ! drawn "$wait"; then
+            echo "plasmashell is up but drew no desktop in ${wait}s: restarting it"
+            before=$(flips)
+            as_user systemctl --user --no-block restart plasma-plasmashell.service
+            # 알린 뒤에도 기다린다. 늦게라도 그리면 up 이 간다
+            drawn "$wait" || { tell state=failed error=no-shell; until drawn 3600; do :; done; }
+        fi
         tell state=up up_ms="$(awk '{ print int($1 * 1000) }' /proc/uptime)" ;;
     stop)
         tell state=stopping

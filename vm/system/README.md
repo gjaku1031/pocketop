@@ -72,4 +72,4 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 - 5 와 6 사이에 제어 연결이 한 번 끊긴다: initrd 의 relay 가 내려가고 우분투의 relay 가 뜬다. 가상 머신은 꺼지지 않는다. `done` 뒤에도 스스로 꺼지거나 다시 켜지지 않는다.
 - 멈추기와 다시 하기는 요청이 따로 없다. 멈추려면 언제든 `poweroff`, 다시 하려면 끄고 켠다. 남은 걸음부터 한다. `retrying` 과 `error=clock` 은 켜 둔 채로도 스스로 이어진다.
 
-`desktop`: `state` 가 `starting`, `up`(KWin 이 그렸고 plasmashell 이 떴다), `stopping`, `off`. 까닭은 `journalctl -u pocketop-desktop`.
+`desktop`: `state` 가 `starting`, `up`(plasmashell 이 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘겼다), `failed`, `stopping`, `off`. `failed` 의 `error` 는 `no-picture`(KWin 이 한 장도 그리지 못했다), `no-shell`(화면은 있는데 바탕 화면이 나오지 않는다. plasmashell 을 한 번 다시 띄운 뒤에도 그렇다). `failed` 뒤에도 계속 기다리므로 늦게 `up` 이 올 수 있다. 까닭은 `journalctl -u pocketop-desktop`.

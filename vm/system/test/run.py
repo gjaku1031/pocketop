@@ -577,7 +577,7 @@ def stage_desktop():
     for path, name in zip(d, ("system.img", "home.img")):
         subprocess.run(["cp", "--sparse=always", f"{DONE}/{name}", path], check=True)
     # lavapipe 는 CPU 장치라 Zink 이 거절한다. 이 변수는 그 검사만 푼다. 폰에서는 필요 없다 (vm/venus/test/guest-init.sh)
-    session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; systemctl daemon-reload"
+    session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; mkdir -p /run/systemd/system/pocketop-desktop-ready.service.d; printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; systemctl daemon-reload"
     up = of("desktop", state="up")
 
     def start(vm, label):
@@ -606,6 +606,13 @@ def stage_desktop():
         info("desktop/processes", re.sub(r"\s+", " ", out))
         code, out = vm.sh("pgrep -l 'geoclue|kaccess|ksplash|baloo'")
         check("desktop/hidden-things-do-not-run", out == "", out)
+        # polkit: 데스크탑의 설정이 부르는 길 그대로 시간대를 바꾼다. 암호 창이 필요하면 여기서 거절된다. nobody 는 그대로 거절돼야 한다
+        zone = "busctl --timeout=120 call org.freedesktop.timedate1 /org/freedesktop/timedate1 org.freedesktop.timedate1 SetTimezone sb {} false 2>&1; readlink /etc/localtime"
+        code, out = vm.sh(zone.format("Asia/Tokyo"), user="ubuntu")
+        check("desktop/polkit-lets-the-user", out.endswith("Asia/Tokyo"), out)
+        code, out = vm.sh(f"setpriv --reuid=65534 --clear-groups sh -c '{zone.format('Europe/Paris')}'")
+        check("desktop/polkit-stops-others", out.endswith("Asia/Tokyo"), out)
+        info("desktop/polkit", vm.sh("systemctl is-active polkit; pgrep -l polkit")[1].replace("\n", " "))
         # 폰 파일: 붙지 않았을 때도 빈 폴더로 바로 열린다
         code, out = vm.sh("readlink /sdcard; time -p ls /sdcard/; grep -c 'file:///sdcard' ~/.local/share/user-places.xbel; grep -o '폰 파일' ~/.local/share/user-places.xbel", user="ubuntu")
         check("desktop/phone-files-place", out.startswith("mnt/phone") and "\n1\n폰 파일" in out, out)
