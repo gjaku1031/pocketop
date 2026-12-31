@@ -197,6 +197,9 @@ def main():
             if current is not None:
                 if text:
                     ctx_send(1, struct.pack("<I", serial) + wl_string(text))  # commit_string
+                    # 조합 중에 맡긴 commit 값을 비운다. 두면 다음 키가 앱의 'P' 보다 먼저 닿았을 때 KWin 이 그 글자를 한 번 더 넣는다
+                    # (F-192: Chrome 에서 "한한" 이 된다)
+                    ctx_send(2, struct.pack("<I", serial) + wl_string("") + wl_string(""))
                 # 답은 KWin 이 여기까지 처리했다고 알릴 때 (콜백의 done). 새 id 는 빈 번호 없이 이어서 준다
                 if free_ids:
                     callback = free_ids.pop()
