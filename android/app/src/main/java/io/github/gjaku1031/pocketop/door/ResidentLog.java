@@ -29,8 +29,8 @@ import java.util.concurrent.TimeUnit;
 @NotShown("상주의 기록 파일")
 public final class ResidentLog {
     /** 연결 순간 경주·일꾼·입력 상주의 기록 (셸 폴더, 폰 전체에 하나뿐인 이름) */
-    public static final String RACE = "/data/local/tmp/pocketop-connect-race.log", WORKER = "/data/local/tmp/pocketop-worker.log",
-            INPUT = "/data/local/tmp/pocketop-input.log";
+    public static final String RACE = ShellFiles.AT + "connect-race.log", WORKER = ShellFiles.AT + "worker.log",
+            INPUT = ShellFiles.AT + "input.log";
     private static final String TAG = "PocketopResidentLog";
     /** 이보다 커지면 뒤쪽 절반만 남긴다 */
     static final int MAX_BYTES = 64 << 10;

@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.panel;
 
 import io.github.gjaku1031.pocketop.door.ShellFile;
+import io.github.gjaku1031.pocketop.door.ShellFiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
@@ -16,7 +17,7 @@ import java.io.File;
 @NotShown("셸 프로세스와 앱이 주고받는 줄")
 public record PanelState(What what, String why, long at) {
     /** 상태 파일 */
-    public static final String FILE = "/data/local/tmp/pocketop-panel";
+    public static final String FILE = ShellFiles.AT + "panel";
     /** 이만큼 새로 적지 않은 '꺼짐' 은 지킴이가 없는 것으로 본다 (박동의 세 배) */
     public static final long STALE_MS = 3 * PanelGuard.BEAT_MS;
     static final String NONE = "-";

@@ -23,7 +23,8 @@ public final class LogPick {
             "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
     static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
 
-    static final String PACKAGE = "io.github.gjaku1031.pocketop";
+    /** 앱의 ID: 로그에 나오는 다른 앱의 이름과 가른다 */
+    static final String PACKAGE = io.github.gjaku1031.pocketop.BuildConfig.APPLICATION_ID;
 
     /** logcat -v threadtime (uid 칸이 있을 수도 있다) */
     private static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");

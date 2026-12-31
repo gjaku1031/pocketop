@@ -115,11 +115,16 @@ android {
     flavorDimensions = ['engine']
     productFlavors {
         // 밖에 내는 판. 앱 ID·판 번호·서명은 가르기 전과 같다: 쓰던 폰에 덮어 깔린다
-        hook { dimension = 'engine'; isDefault = true }
+        hook {
+            dimension = 'engine'
+            isDefault = true
+            buildConfigField 'String', 'SHELL_NAME', '"pocketop"'   // 셸 쪽 파일의 이름 (door/ShellFiles). 폰 전체에 하나라 판마다 다르다
+        }
         // 만드는 중이고 밖에 내지 않는다. 앱 ID 가 달라 지금 판과 한 폰에 같이 깔린다. 네이티브는 src/main/cpp/CMakeLists.txt 가 src/avf/cpp 를 더한다
         avf {
             dimension = 'engine'
             applicationId = 'io.github.gjaku1031.pocketop.avf'
+            buildConfigField 'String', 'SHELL_NAME', '"pocketop-avf"'
             externalNativeBuild { cmake { arguments '-DPOCKETOP_ENGINE=avf' } }
         }
     }

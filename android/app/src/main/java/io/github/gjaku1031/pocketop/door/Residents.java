@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.door;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,12 +25,17 @@ import java.util.List;
  * <p>
  * 상주는 셋이다: 연결 순간 경주({@code connectrace.ConnectRaceMain}), 입력({@code shellinput.ShellInputMain}, ADR-0037), 일꾼({@code shellworker.ShellWorkerMain}, ADR-0073).
  * 종류마다 따로 하나씩 돈다: 찾을 때 진입 클래스 이름을 준다.
+ * <p>
+ * 지금 판과 avf 판은 진입 클래스의 이름이 같다. 한 폰에 둘이 깔려 있으면 명령 줄에 적힌 앱 ID 로 제 앱의 상주만 센다 ({@link #ours}): 서로 내리지 않는다.
  */
 public final class Residents {
     private Residents() { }
 
     /** 셸 uid (AID_SHELL): 상주는 Pocketop 의 셸 권한(adb)으로만 뜬다 */
     static final int SHELL_UID = 2000;
+
+    /** 지금 판의 앱 ID 이고 다른 판의 앱 ID 의 앞부분: 코드의 패키지와 같다 (build.gradle 의 namespace) */
+    private static final String FIRST_ID = BuildConfig.class.getPackage().getName();
 
     /** 상주 하나: args = 명령 줄에서 상주의 main 클래스 이름 뒤 ("run", 목표, 폴링, APK) */
     public record Proc(int pid, long startTicks, List<String> args) {
@@ -57,6 +64,18 @@ public final class Residents {
             // 인자가 같고 나보다 나중에 뜬 것은 스스로 물러난다
         }
         return twin != null ? new Plan(true, twin.pid(), kill) : new Plan(false, 0, kill);
+    }
+
+    /**
+     * 제 앱이 띄운 상주인가. 다른 판의 앱 ID 가 인자에 있으면 남의 것이다. 앱 ID 를 적지 않던 옛 판의 상주는 제 것으로 센다: 덮어 깐 뒤에 내려야 한다.
+     *
+     * @param args 상주의 인자
+     * @param own  제 앱 ID
+     * @return 제 것이다
+     */
+    static boolean ours(List<String> args, String own) {
+        for (String a : args) if ((a.equals(FIRST_ID) || a.startsWith(FIRST_ID + ".")) && !a.equals(own)) return false;
+        return true;
     }
 
     /** 명령 줄(NUL 로 나뉜 인자)에서 mainClass 뒤의 인자들. 그 클래스가 없으면 null */
@@ -109,7 +128,7 @@ public final class Residents {
     }
 
     /**
-     * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse}).
+     * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 와 다른 판의 앱이 띄운 것은 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse}).
      * {@code /proc} 을 모두 훑으므로 메인 스레드에서 부르지 않는다.
      *
      * @param self      뺄 pid (보통 제 pid)
@@ -126,7 +145,7 @@ public final class Residents {
             try { pid = Integer.parseInt(name); } catch (NumberFormatException e) { continue; }
             if (pid == self) continue;
             Proc p = read(pid, mainClass);
-            if (p != null && !p.args().isEmpty() && p.args().get(0).equals(runVerb)) out.add(p);
+            if (p != null && !p.args().isEmpty() && p.args().get(0).equals(runVerb) && ours(p.args(), BuildConfig.APPLICATION_ID)) out.add(p);
         }
         return out;
     }
