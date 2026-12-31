@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- avf 판에만 더하는 것 (docs/avf/DESIGN.md). 두 판이 쓰는 것은 src/main/AndroidManifest.xml 에 있다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- 이름을 다르게: 지금 판과 한 폰에 같이 깔렸을 때 앱 목록에서 가려 보게 -->
+    <application android:label="Pocketop AVF" tools:replace="android:label" />
+</manifest>

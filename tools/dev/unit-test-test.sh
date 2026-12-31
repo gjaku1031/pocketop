@@ -24,8 +24,8 @@ cat > "$tmp/repo/android/gradlew" <<'G'
 #!/bin/bash
 echo "폴더 $PWD"; printf '인자 <%s>\n' "$@"; ls
 [ -e bad ] || exit 0
-mkdir -p app/build/test-results/testDebugUnitTest
-echo '<testsuite><testcase classname="a.B" name="c()"><failure message="m">왜 틀렸나</failure></testcase></testsuite>' > app/build/test-results/testDebugUnitTest/x.xml
+mkdir -p app/build/test-results/testHookDebugUnitTest
+echo '<testsuite><testcase classname="a.B" name="c()"><failure message="m">왜 틀렸나</failure></testcase></testsuite>' > app/build/test-results/testHookDebugUnitTest/x.xml
 exit 1
 G
 chmod +x "$tmp/bin"/* "$tmp/repo/android/gradlew"
@@ -36,9 +36,14 @@ run() { local r=0; PATH=$tmp/bin:$PATH POCKETOP_BUILD_HOST_FILE=${conf:-$tmp/con
 
 eq "통과면 0" 0 "$(run --tests '*Foo Bar*')"
 has "인자 <*Foo Bar*>"
+has "인자 <:app:testHookDebugUnitTest>"
 has "폴더 $tmp/linux/localbuild/"
 eq "새 파일은 가고, 지운 것·무시하는 것은 안 간다" new "$(grep -xE 'new|gone|ignored' "$tmp/out")"
 eq "끝나면 그쪽에 남기는 것 없음" "" "$(find "$tmp/win" "$tmp/linux/localbuild" -name 'pocketop-*')"
+eq "--avf 면 avf 판" 0 "$(run --avf --tests '*Foo*')"
+has "인자 <:app:testAvfDebugUnitTest>"
+has "인자 <*Foo*>"
+eq "--avf 는 gradle 에 넘기지 않음" 0 "$(grep -c -- '<--avf>' "$tmp/out" || true)"
 touch "$tmp/repo/android/bad"
 eq "시험이 실패하면 1" 1 "$(run)"
 has "a.B > c()"
