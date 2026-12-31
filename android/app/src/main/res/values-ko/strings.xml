@@ -806,7 +806,7 @@
     <string name="setup_install_why">새 Pocketop 버전 설치에 사용</string>
     <string name="setup_media">카메라·마이크</string>
     <string name="setup_media_why">우분투 데스크톱의 화상회의가 폰 카메라·마이크를 웹캠으로 쓸 때 사용. 게스트 앱이 쓰는 동안만 켜짐</string>
-    <string name="setup_phone_files_why">우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 나중에 이 권한을 끄면 우분투도 꺼짐</string>
+    <string name="setup_phone_files_why">우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 끌 때는 Pocketop 설정에서 끄기. 안드로이드 설정에서 끄면 우분투도 꺼짐</string>
     <string name="setup_local_network">로컬 네트워크 (근처 기기)</string>
     <string name="setup_local_network_why">무선 디버깅 페어링과 집 안 PC의 게임 스트리밍에 사용. 기본으로 켜져 있음 (폰 설정 &gt; 앱 정보 &gt; 권한 &gt; 근처 기기)</string>
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>
@@ -1148,6 +1148,8 @@
     <string name="capability_yes">됨</string>
     <string name="capability_no">안 됨</string>
     <string name="capability_maybe">모름</string>
+    <string name="capability_vm">우분투용 가상 머신</string>
+    <string name="capability_why_in_vm">우분투가 가상 머신에서 실행됨</string>
     <string name="capability_monitor_pacing">기준 화면을 모니터로</string>
     <string name="capability_plug_hz">꽂는 순간 고주사율</string>
     <string name="capability_key_grab">키 잡기 (⌘·Alt+Tab)</string>
@@ -1265,6 +1267,7 @@
     <string name="guide_device">이 폰</string>
     <string name="guide_intro">Pocketop은 폰 안에 우분투를 설치해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 우분투, 데스크톱 순서로 진행합니다.</string>
     <string name="guide_unsupported">이 폰에서 안 되는 것: %1$s (%2$s)</string>
+    <string name="guide_vm_impossible">이 폰에서는 우분투를 실행할 수 없습니다. %1$s. 게임 스트리밍은 사용 가능.</string>
     <string name="guide_start">시작</string>
     <string name="guide_next">다음</string>
     <string name="guide_back">뒤로</string>

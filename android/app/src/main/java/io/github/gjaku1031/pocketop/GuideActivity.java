@@ -18,6 +18,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
+import io.github.gjaku1031.pocketop.capability.Verdict;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
@@ -239,7 +240,12 @@ public class GuideActivity extends Activity {
         body.addView(views.heading(Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE));
         para(Texts.get(Capabilities.confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed_line));
         Capabilities.of(this).tellUnconfirmed();   // 여기서 알렸으니 홈의 머리줄은 되풀이하지 않는다
-        Capabilities.of(this).table().rows().forEach((c, v) -> { if (v.no()) para(Texts.get(R.string.guide_unsupported, Texts.get(c.label), v.why())); });
+        Verdict vm = Capabilities.of(this).table().get(Capability.VIRTUAL_MACHINE);
+        boolean impossible = vm != null && vm.no();
+        if (impossible) warn(Texts.get(R.string.guide_vm_impossible, vm.why()));
+        String memory = Capabilities.vmMemory();
+        if (memory != null) para(memory);
+        Capabilities.of(this).table().rows().forEach((c, v) -> { if (v.no() && c != Capability.VIRTUAL_MACHINE) para(Texts.get(R.string.guide_unsupported, Texts.get(c.label), v.why())); });
 
         PocketopSettings.Choice language = (PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.LANGUAGE);
         body.addView(views.heading(language.label()));
@@ -254,7 +260,9 @@ public class GuideActivity extends Activity {
                     })), GuideViews.wrap());
         }
         body.addView(row);
-        nextButton(R.string.guide_start);
+        // 뒤의 단계는 모두 우분투를 깔려는 것이다: 여기서 마치고 다시 띄우지 않는다
+        if (impossible) button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, () -> { guide.finish(); leave(); });
+        else nextButton(R.string.guide_start);
     }
 
     // ================= 우분투 =================

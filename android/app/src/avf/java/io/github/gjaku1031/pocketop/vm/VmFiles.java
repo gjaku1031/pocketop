@@ -71,6 +71,12 @@ final class VmFiles {
     /** @return 우분투가 다 깔려 있으면 true ({@link VmDisks#installed}) */
     boolean installed() { return disks.installed(); }
 
+    /** @return 까는 중이고, 데이터가 드는 네트워크로 받아도 된다는 답이 적혀 있지 않으면 true. 읽지 못한 것은 답이 없는 것이다 */
+    boolean mustNotPay() {
+        VmDisks.Setup s = disks.setup();
+        return s != null && !s.metered();
+    }
+
     File kernel() { return new File(dir, KERNEL); }
 
     File initrd() { return new File(dir, INITRD); }

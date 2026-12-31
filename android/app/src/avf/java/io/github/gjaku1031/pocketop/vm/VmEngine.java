@@ -8,6 +8,7 @@ import io.github.gjaku1031.pocketop.relay.RelayException;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -145,7 +146,7 @@ final class VmEngine {
     private static State ended(VmWhy why) {
         if (why == null) return State.OFF;
         return switch (why.kind()) {
-            case FORCED, GUEST_OFF, START -> State.OFF;
+            case FORCED, GUEST_OFF, START, METERED -> State.OFF;
             default -> State.DIED;
         };
     }
@@ -156,7 +157,7 @@ final class VmEngine {
         final long bootBy = now() + times.boot;
         Hypervisor.Machine machine;
         Control control;
-        boolean stopped, panic, late, powerOffSent, low, kill, unusable;
+        boolean stopped, panic, late, powerOffSent, low, unpaid, kill, unusable;
         int reason;
         long lowMb;
         /** 우분투에 마지막으로 보낸 때의 {@link VmPhone#clock} */
@@ -468,7 +469,7 @@ final class VmEngine {
             boolean powerOff;
             synchronized (this) {
                 if (r.stopped) break;
-                powerOff = (stopAsked || r.low) && r.control != null && !r.powerOffSent;
+                powerOff = (stopAsked || r.low || r.unpaid) && r.control != null && !r.powerOffSent;
                 // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
                 if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
@@ -601,6 +602,7 @@ final class VmEngine {
             if (r.unusable) return VmWhy.of(VmWhy.Kind.START);
             if (r.panic) return VmWhy.of(VmWhy.Kind.PANIC);
             if (r.low) return VmWhy.of(VmWhy.Kind.LOW_MEMORY, r.lowMb);
+            if (r.unpaid) return VmWhy.of(VmWhy.Kind.METERED);
             if (stopAsked) return r.kill && !forceAsked ? VmWhy.of(VmWhy.Kind.FORCED, times.powerOff / 1000) : null;
             if (r.late) return VmWhy.of(VmWhy.Kind.NO_ANSWER, times.boot / 60_000);
             return r.reason == SHUTDOWN || r.reason == REBOOT ? VmWhy.of(VmWhy.Kind.GUEST_OFF) : VmWhy.of(VmWhy.Kind.DIED, r.reason);
@@ -618,6 +620,7 @@ final class VmEngine {
     private void guard(Run r) {
         while (true) {
             long available = phone.availableMb();
+            boolean unpaid = unpaid(r);
             synchronized (this) {
                 if (r.stopped) return;
                 if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
@@ -629,6 +632,14 @@ final class VmEngine {
                     log.say("the phone has only " + available + " MB of memory left, powering off");
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                    notifyAll();
+                }
+                if (unpaid && !r.unpaid && !r.low && !stopAsked) {
+                    r.unpaid = true;
+                    r.offBy = now() + times.powerOff;
+                    Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
+                    log.say("the phone switched to a metered network while installing, powering off");
+                    set(State.STOPPING, VmWhy.of(VmWhy.Kind.METERED));
                     notifyAll();
                 }
                 // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
@@ -650,6 +661,25 @@ final class VmEngine {
         }
         log.say("cutting the power");
         cut(r);
+    }
+
+    /**
+     * 까는 동안 우분투가 받는 것이 허락 없이 돈이나 한도를 쓰는지. 앱의 화면 쪽 프로세스도 같은 것을 보지만({@code guest.AvfSetup}) 그쪽은 죽어 있을 수 있다.
+     * AVF 에는 켜진 가상 머신의 네트워크만 막는 길이 없어 끈다. 다 깔린 뒤에는 보지 않는다: 무엇으로 쓰든 사람의 자유다.
+     */
+    private boolean unpaid(Run r) {
+        String install;
+        synchronized (this) {
+            install = r.events.get("install");
+        }
+        if (install == null) return false;
+        try {
+            JSONObject e = new JSONObject(install);
+            if (e.optString("state").equals("done") || !InstallStep.of(e).downloads()) return false;
+        } catch (JSONException e) {
+            return false;
+        }
+        return files.mustNotPay() && phone.net() == Net.METERED;
     }
 
     /** 멈춤을 볼 때까지 끊는다. 끊는 부름은 다 꺼질 때까지 돌아오지 않을 수 있어 스레드를 따로 쓴다 */

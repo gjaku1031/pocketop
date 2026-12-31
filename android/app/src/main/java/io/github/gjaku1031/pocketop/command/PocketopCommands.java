@@ -611,6 +611,10 @@ public final class PocketopCommands {
         /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
         @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
         @Override public UbuntuSetup.Plan plan(UbuntuSetup.Job j, boolean keepHome) { return gi().plan(j, keepHome); }
+        @Override public String before() {
+            UbuntuSetup.Before b = gi().before();
+            return b == null ? null : b.text();
+        }
         @Override public boolean inVm() { return gi().inVm(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }

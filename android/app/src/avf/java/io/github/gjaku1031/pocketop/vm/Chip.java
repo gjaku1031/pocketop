@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.vm;
 
+import io.github.gjaku1031.pocketop.R;
+
 import java.util.Locale;
 
 /**
@@ -23,6 +25,13 @@ final class Chip {
      */
     static int limitMb(String soc, String hypervisor) {
         return kvm(hypervisor) && soc != null && soc.trim().equalsIgnoreCase("s5e9955") ? S5E9955_KVM_MB : SAFE_MB;
+    }
+
+    /** @return 한도를 그렇게 정한 까닭의 글 ({@code R.string}). 인자는 {@link #limitMb} 와 같다 */
+    static int why(String soc, String hypervisor) {
+        if (limitMb(soc, hypervisor) != SAFE_MB) return R.string.vm_limit_tested;
+        boolean halla = hypervisor != null && hypervisor.trim().toLowerCase(Locale.ROOT).startsWith("halla") || soc != null && soc.trim().equalsIgnoreCase("s5e9965");
+        return halla ? R.string.vm_limit_freezes : R.string.vm_limit_untested;
     }
 
     static boolean kvm(String hypervisor) { return hypervisor != null && hypervisor.trim().toLowerCase(Locale.ROOT).startsWith("kvm"); }

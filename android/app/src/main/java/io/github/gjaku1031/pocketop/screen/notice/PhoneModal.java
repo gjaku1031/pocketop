@@ -419,6 +419,7 @@ public final class PhoneModal {
         ScrollView s = new ScrollView(act) {
             @Override protected void onMeasure(int w, int h) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(dp(150), View.MeasureSpec.AT_MOST)); }
         };
+        s.setDefaultFocusHighlightEnabled(false);   // 키보드로 짚으면 기본 강조가 글 전체를 회색으로 덮는다. 초점은 둔다: 화살표로 굴린다
         s.addView(v);
         return s;
     }

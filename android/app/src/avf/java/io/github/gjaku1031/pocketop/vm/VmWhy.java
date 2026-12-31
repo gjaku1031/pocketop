@@ -48,6 +48,8 @@ record VmWhy(Kind kind, String... args) {
         PANIC(R.string.vm_why_panic, true),
         /** 도는 동안 폰의 메모리가 선 아래로 갔다 (남은 것) */
         LOW_MEMORY(R.string.vm_why_low_memory, true),
+        /** 까는 동안 허락받지 않은 모바일 데이터로 바뀌었다 */
+        METERED(R.string.setup_metered),
         /** 끄라고 했으나 답이 없어 바로 껐다 (초) */
         FORCED(R.string.vm_why_forced, true),
         /** 끊었는데 멈춘 것을 보지 못했다. 아직 돌고 있을 수 있다 */
