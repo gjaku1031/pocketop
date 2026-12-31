@@ -120,19 +120,19 @@ class PocketopImeTest(unittest.TestCase):
                 self.assertLess(time.monotonic(), until, "제어 소켓이 열리지 않음")
                 time.sleep(0.01)
 
-    def reply(self, wait):
-        self.ctrl.settimeout(wait)
-        try:
-            return self.ctrl.recv(16)
-        except socket.timeout:
-            return None
-
     def told(self, n):
         """알림 n 줄"""
         got = b""
         while got.count(b"\n") < n:
             got += self.reply(2) or self.fail("알림이 오지 않음: %r" % got)
         return got
+
+    def reply(self, wait):
+        self.ctrl.settimeout(wait)
+        try:
+            return self.ctrl.recv(16)
+        except socket.timeout:
+            return None
 
     def cleared(self):
         """KWin 에 맡긴 commit 값이 비었다. 남으면 다음 키 앞에서 KWin 이 같은 글자를 한 번 더 넣는다 (F-192)"""
@@ -190,13 +190,6 @@ class PocketopImeTest(unittest.TestCase):
         self.kwin.done(struct.unpack("<I", payload)[0])
         self.assertEqual(self.reply(2), b"k\n")
 
-    def test_KWin_이_입력기로_보지_않을_자판의_이름이_relay_가_만드는_것과_같다(self):
-        root = os.path.join(HERE, "../..")
-        with open(os.path.join(root, "vm/session/ime/user-units/plasma-kwin_wayland.service.d/pocketop-ime.conf"), encoding="utf-8") as f:
-            name = re.search('KWIN_DEVICE_SKIPS_INPUT_METHOD=([^"]+)"', f.read()).group(1)
-        with open(os.path.join(root, "vm/relay/uinput.go"), encoding="utf-8") as f:
-            self.assertIn('"%s"' % name, f.read())
-
     def test_조합_중_글자는_답_없이_보낸다(self):
         self.activate()
         self.control()
@@ -206,6 +199,13 @@ class PocketopImeTest(unittest.TestCase):
         self.assertEqual((obj, opcode), (CONTEXT, 2), "preedit_string")
         self.assertEqual(payload[4:], wl_string("ㄱ") + wl_string("ㄱ"))
         self.assertIsNone(self.reply(0.2))
+
+    def test_KWin_이_입력기로_보지_않을_자판의_이름이_relay_가_만드는_것과_같다(self):
+        root = os.path.join(HERE, "../..")
+        with open(os.path.join(root, "vm/session/ime/user-units/plasma-kwin_wayland.service.d/pocketop-ime.conf"), encoding="utf-8") as f:
+            name = re.search('KWIN_DEVICE_SKIPS_INPUT_METHOD=([^"]+)"', f.read()).group(1)
+        with open(os.path.join(root, "vm/relay/uinput.go"), encoding="utf-8") as f:
+            self.assertIn('"%s"' % name, f.read())
 
     def test_표시를_청한_연결에는_지금_것과_바뀔_때마다_알린다(self):
         self.control()
