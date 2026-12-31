@@ -2,15 +2,11 @@ package io.github.gjaku1031.pocketop.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,20 +43,5 @@ class KnownNamesTest {
         never.countDown();
         assertFalse(r.complete());
         assertEquals("<가림>", r.clean("FAKE U2799X"));
-    }
-
-    /** 우분투의 설정 파일은 다른 폴더에 두고 링크로 잇는 사람이 많다. 링크는 우분투의 뿌리에서 본다 */
-    @Test void 우분투의_파일은_링크를_따라_읽고_못_읽으면_던진다(@TempDir Path root) throws IOException {
-        Path home = Files.createDirectories(root.resolve("srv/fake")), ssh = Files.createDirectories(home.resolve(".ssh")), dots = Files.createDirectories(home.resolve("dots"));
-        java.io.File config = ssh.resolve("config").toFile();
-        assertEquals(List.of(), AndroidNames.lines(root.toFile(), config), "없는 파일");
-        Files.writeString(dots.resolve("ssh"), "Host fakebox\nUser fakeuser\n");
-        for (String to : new String[]{"/srv/fake/dots/ssh", "../dots/ssh"}) {
-            Files.deleteIfExists(config.toPath());
-            Files.createSymbolicLink(config.toPath(), Path.of(to));
-            assertEquals(List.of("Host fakebox", "User fakeuser"), AndroidNames.lines(root.toFile(), config), to);
-        }
-        Files.write(dots.resolve("ssh"), new byte[(1 << 20) + 1]);
-        assertThrows(IOException.class, () -> AndroidNames.lines(root.toFile(), config));
     }
 }

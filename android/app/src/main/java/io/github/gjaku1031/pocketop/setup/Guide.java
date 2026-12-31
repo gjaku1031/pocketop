@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.capability.DexWatch;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +42,7 @@ public final class Guide {
     private final BooleanSupplier ubuntu, dex;
 
     /**
-     * @param ubuntu 폰에 우분투가 있다. 망가져 띄울 수 없는 것도 있는 것이다 ({@link GuestInstall#replaces})
+     * @param ubuntu 폰에 우분투가 있다. 망가져 띄울 수 없는 것도 있는 것이다 ({@link UbuntuSetup#replaces})
      * @param dex 이 폰에 삼성 DeX 가 있다
      */
     Guide(Store store, BooleanSupplier ubuntu, BooleanSupplier dex) {
@@ -62,7 +62,7 @@ public final class Guide {
         return new Guide(new Store() {
             @Override public String get(String key) { return p.getString(key, null); }
             @Override public void put(String key, String value) { p.edit().putString(key, value).apply(); }
-        }, () -> GuestInstall.get(c).replaces(), () -> DexWatch.present(c));
+        }, () -> UbuntuSetup.get(c).replaces(), () -> DexWatch.present(c));
     }
 
     /**

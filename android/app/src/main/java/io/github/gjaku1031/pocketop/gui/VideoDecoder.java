@@ -58,7 +58,7 @@ final class VideoDecoder implements Runnable {
                     try {
                         p = running = port.start();
                     } catch (IOException e) {
-                        Log.w(GuiService.TAG, "영상 해독 데몬을 띄우지 못함", e);
+                        Log.w(DesktopCodes.TAG, "영상 해독 데몬을 띄우지 못함", e);
                     }
                 }
                 boolean steady = p != null && !p.waitFor(steadyMs, TimeUnit.MILLISECONDS);
@@ -73,7 +73,7 @@ final class VideoDecoder implements Runnable {
                     if (stopped) return;
                     long rest = rest(steady);
                     if (early >= MANY) port.failing(code);
-                    Log.w(GuiService.TAG, "영상 해독 데몬이 끝남 (" + code + "): " + rest + "ms 뒤 다시");
+                    Log.w(DesktopCodes.TAG, "영상 해독 데몬이 끝남 (" + code + "): " + rest + "ms 뒤 다시");
                     long until = System.nanoTime() + rest * 1_000_000;
                     for (long left; !stopped && (left = until - System.nanoTime()) > 0; ) wait(left / 1_000_000 + 1);
                 }

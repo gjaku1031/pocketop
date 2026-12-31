@@ -43,7 +43,7 @@ final class PocketopDebugWords {
         d.attach("pace", a.gui::pace);
         // 진단 도구가 읽을 로그 복사: run-as 가 안 되는 release 종류에서
         d.attach("files", rest -> DebugFiles.copy(a));
-        d.attach("guest", DebugWords.guest(sub -> io.github.gjaku1031.pocketop.guest.GuestInstall.get(a).debug(sub)));
+        d.attach("guest", DebugWords.guest(sub -> io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(a).debug(sub)));
         // 설치 가이드: guide [status] | open | reset (앱 데이터를 지우지 않고 처음부터, 다음에 앱을 열 때 뜬다)
         d.attach("guide", c -> {
             io.github.gjaku1031.pocketop.setup.Guide g = io.github.gjaku1031.pocketop.setup.Guide.of(a);

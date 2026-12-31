@@ -29,18 +29,18 @@ class GuiLinkTest {
 
         static String name(int code) {
             switch (code) {
-                case GuiService.T_CLEAR: return "clear";
-                case GuiService.T_MOVE: return "move";
-                case GuiService.T_KEY: return "key";
-                case GuiService.T_QUIT: return "quit";
-                case GuiService.T_COMMIT: return "commit";
-                case GuiService.T_AUDIO: return "audio";
-                case GuiService.T_CMD: return "cmd";
-                case GuiService.T_PACE: return "pace";
-                case GuiService.T_PACESETTER: return "pacesetter";
-                case GuiService.T_CLIPBOARD: return "clipboard";
-                case GuiService.T_KEYBOARD_LAYOUT: return "keyboard";
-                case GuiService.T_DESKTOP: return "desktop";
+                case DesktopCodes.T_CLEAR: return "clear";
+                case DesktopCodes.T_MOVE: return "move";
+                case DesktopCodes.T_KEY: return "key";
+                case DesktopCodes.T_QUIT: return "quit";
+                case DesktopCodes.T_COMMIT: return "commit";
+                case DesktopCodes.T_AUDIO: return "audio";
+                case DesktopCodes.T_CMD: return "cmd";
+                case DesktopCodes.T_PACE: return "pace";
+                case DesktopCodes.T_PACESETTER: return "pacesetter";
+                case DesktopCodes.T_CLIPBOARD: return "clipboard";
+                case DesktopCodes.T_KEYBOARD_LAYOUT: return "keyboard";
+                case DesktopCodes.T_DESKTOP: return "desktop";
                 default: return "code" + code;
             }
         }
@@ -145,7 +145,7 @@ class GuiLinkTest {
         link.audio("usb");
         link.setSurface("S1", 2560, 1440, 60f, 60f);
         link.pace("commit");
-        assertFalse(link.once(GuiService.T_CMD, "bash /tmp/x.cmd"));
+        assertFalse(link.once(DesktopCodes.T_CMD, "bash /tmp/x.cmd"));
         assertEquals("연결되면 보냄: raw 30 8", link.pace("raw"));
         FakeWire w = new FakeWire();
         link.connected(w);
@@ -155,7 +155,7 @@ class GuiLinkTest {
 
     @Test
     void 일회성_명령은_한_번만_보낸다() {
-        link.once(GuiService.T_CMD, "true");
+        link.once(DesktopCodes.T_CMD, "true");
         FakeWire w1 = new FakeWire();
         link.connected(w1);
         assertTrue(w1.sent.contains("cmd true"));
@@ -189,8 +189,8 @@ class GuiLinkTest {
         link.connected(w);
         w.sent.clear();
         assertEquals("보냄: off", link.pace("off"));
-        assertTrue(link.once(GuiService.T_CMD, "ls"));
-        assertTrue(link.input(GuiService.T_MOVE, 3, 4));
+        assertTrue(link.once(DesktopCodes.T_CMD, "ls"));
+        assertTrue(link.input(DesktopCodes.T_MOVE, 3, 4));
         link.setSurface("S2", 10, 20, 120f, 120f);
         link.clearSurface();
         assertEquals(List.of("pace off", "cmd ls", "move 3 4", "surface S2 10x20", "clear 0 0"), w.sent);
@@ -199,8 +199,8 @@ class GuiLinkTest {
 
     @Test
     void 입력과_한글_글자는_연결이_없으면_버린다() {
-        assertFalse(link.input(GuiService.T_KEY, 30, 1));
-        link.text(GuiService.T_COMMIT, "가");
+        assertFalse(link.input(DesktopCodes.T_KEY, 30, 1));
+        link.text(DesktopCodes.T_COMMIT, "가");
         assertEquals(0, binds, "입력으로는 컴포지터를 띄우지 않는다");
         FakeWire w = new FakeWire();
         link.connected(w);
@@ -212,15 +212,15 @@ class GuiLinkTest {
         assertFalse(link.pointerAt(false, 0, 0), "아직 보낸 것이 없다");
         FakeWire w = new FakeWire();
         link.connected(w);
-        link.input(GuiService.T_MOVE, 10, 20);
+        link.input(DesktopCodes.T_MOVE, 10, 20);
         assertFalse(link.pointerAt(false, 10, 20), "Surface 전에는 컴포지터가 떠 있지 않아 버린다");
         link.setSurface("S1", 1, 1, 60f, 60f);
-        link.input(GuiService.T_MOVE, 10, 20);
-        link.input(GuiService.T_KEY, 30, 1);
+        link.input(DesktopCodes.T_MOVE, 10, 20);
+        link.input(DesktopCodes.T_KEY, 30, 1);
         assertTrue(link.pointerAt(false, 10, 20));
         assertFalse(link.pointerAt(false, 10, 21));
         assertFalse(link.pointerAt(true, 10, 20), "폰 출력의 같은 자리가 아니다");
-        link.input(GuiService.T_PHONE_DOWN, 3, 4);
+        link.input(DesktopCodes.T_PHONE_DOWN, 3, 4);
         assertTrue(link.pointerAt(true, 3, 4), "폰을 만지면 포인터도 그리 간다");
         assertFalse(link.pointerAt(false, 10, 20));
 
@@ -257,7 +257,7 @@ class GuiLinkTest {
         link.quit();
         assertFalse(link.connected());
         assertEquals("quit 0 0", w.sent.get(w.sent.size() - 1));
-        link.once(GuiService.T_CMD, "x");
+        link.once(DesktopCodes.T_CMD, "x");
         link.quit();
         FakeWire w2 = new FakeWire();
         link.connected(w2);
@@ -279,7 +279,7 @@ class GuiLinkTest {
         FakeWire w = new FakeWire();
         link.connected(w);
         assertTrue(link.pace("raw 10 0").startsWith("모니터 Surface 가 생기면 보냄"));
-        assertTrue(link.once(GuiService.T_CMD, "ls"), "Surface 를 기다리지 않는 명령은 바로 간다");
+        assertTrue(link.once(DesktopCodes.T_CMD, "ls"), "Surface 를 기다리지 않는 명령은 바로 간다");
         link.setSurface("S1", 1, 1, 60f, 60f);
         assertEquals(List.of("audio auto", "cmd ls", "surface S1 1x1", "pace raw 10 0"), w.sent);
         w.sent.clear();
@@ -348,7 +348,7 @@ class GuiLinkTest {
     void 끊긴_뒤의_입력은_버린다() {
         link.connected(new FakeWire());
         link.disconnected();
-        assertFalse(link.input(GuiService.T_MOVE, 1, 1));
+        assertFalse(link.input(DesktopCodes.T_MOVE, 1, 1));
         assertFalse(link.connected());
     }
 
@@ -357,8 +357,8 @@ class GuiLinkTest {
         FakeWire w = new FakeWire();
         link.connected(w);
         w.dead = true;   // 프로세스는 죽었는데 onServiceDisconnected 가 아직
-        assertFalse(link.once(GuiService.T_CMD, "x"));
-        assertFalse(link.input(GuiService.T_KEY, 1, 1), "보내지 못한 입력은 보냈다고 하지 않는다");
+        assertFalse(link.once(DesktopCodes.T_CMD, "x"));
+        assertFalse(link.input(DesktopCodes.T_KEY, 1, 1), "보내지 못한 입력은 보냈다고 하지 않는다");
         link.disconnected();
         FakeWire w2 = new FakeWire();
         link.connected(w2);

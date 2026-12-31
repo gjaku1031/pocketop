@@ -26,10 +26,10 @@ import io.github.gjaku1031.pocketop.command.ScreenPorts;
 import io.github.gjaku1031.pocketop.command.WorkCommands;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -179,7 +179,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
         String r = withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
         // Windows 프로그램 준비 동안은 데스크톱을 앞에 두되 끝나야 열린다 (모니터에는 'Windows 프로그램 준비 중' 안내)
-        return r == null && GuestInstall.get(app).wineFinishing() ? Texts.get(R.string.wine_finish_opens_after) : r;
+        return r == null && UbuntuSetup.get(app).wineFinishing() ? Texts.get(R.string.wine_finish_opens_after) : r;
     }
 
     @Override public String closeDesktop() { return withScreen(a -> { a.quitDesktop(); return null; }); }
@@ -424,8 +424,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String tileIcon(String tile, String guestPath) {
         Uri photo;
         try {
-            photo = guestPath == null ? null : PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
-        } catch (ShownFailure e) {
+            photo = guestPath == null ? null : GuestPath.readable(app, guestPath);
+        } catch (IOException e) {
             return io.github.gjaku1031.pocketop.failure.FailureText.text(e);
         }
         if (guestPath != null && photo == null) return Texts.get(R.string.pocketop_file_missing, guestPath);
@@ -454,7 +454,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String running() {
         List<String> lines = new ArrayList<>();
         String guest = GuestWork.PROCESS.now();
-        if (guest != null) lines.add(Texts.get(R.string.cmd_job_ubuntu, guest, GuestInstall.get(app).running() ? GuestInstall.get(app).progress() : ""));
+        if (guest != null) lines.add(Texts.get(R.string.cmd_job_ubuntu, guest, UbuntuSetup.get(app).running() ? UbuntuSetup.get(app).progress() : ""));
         String job = PocketopCommands.get(app).runningJob();
         if (job != null) lines.add(Texts.get(R.string.cmd_job_scheduled, job));
         String waiting = CommandStatus.waiting();
@@ -472,7 +472,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String stop() {
         List<String> stopped = new ArrayList<>();
         // 설정 › 우분투의 '중지' (명령 ubuntu replace stop 과 같은 일)
-        if (GuestInstall.get(app).cancelReplace()) stopped.add(Texts.get(R.string.ubuntu_replace_stop_title));
+        if (UbuntuSetup.get(app).cancelReplace()) stopped.add(Texts.get(R.string.ubuntu_replace_stop_title));
         // 페어링 PIN 알림에서 '거절' 을 누른 것과 같다
         boolean pairing = onMain(() -> {
             PocketopActivity a = activity;
@@ -487,13 +487,11 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String wine() {
         GuestState g = GuestState.read();
         String busy = GuestWork.PROCESS.now();
-        // 지금 깔린 것으로 답한다 (dpkg 상태). 앱이 깐 뒤 사람이 apt remove 로 지웠으면 '지워짐': 앱은 다시 깔지 않는다 (리뷰 12-20)
-        boolean hangover = GuestState.hangoverInstalled(LinuxRuntime.root());
-        int state = hangover ? R.string.cmd_wine_on : io.github.gjaku1031.pocketop.guest.WineFinish.removed(g.wine, false) ? R.string.cmd_wine_removed : R.string.cmd_wine_off;
-        return Texts.get(state)
+        UbuntuSetup.Wine wine = UbuntuSetup.get(app).wine();
+        return Texts.get(wine == UbuntuSetup.Wine.ON ? R.string.cmd_wine_on : wine == UbuntuSetup.Wine.REMOVED ? R.string.cmd_wine_removed : R.string.cmd_wine_off)
                 + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
                 + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy))
-                + (GuestInstall.get(app).wineFinishNeeded() ? " · " + Texts.get(R.string.wine_finish_failed) : "");
+                + (UbuntuSetup.get(app).wineFinishNeeded() ? " · " + Texts.get(R.string.wine_finish_failed) : "");
     }
 
     // ================= 화면 찍기 =================
@@ -501,21 +499,31 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         boolean monitor = screen.equals("monitor");
         String path = guestPath.isEmpty()
                 ? WorkCommands.SHOT_DIR + screen + "-" + new SimpleDateFormat("yyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".png"
-                : GuestPath.guest("/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, guestPath);
+                : GuestPath.guest(Guest.HOME, guestPath);
         File out = GuestPath.hostFile(path);
         // 1) 셸 권한(무선 디버깅 페어링)이 있으면 그 화면 전체: 폰의 다른 앱·커서·모달이 그대로 담긴다
         PhoneCommand.Result r = PhoneCommand.run(app, WorkCommands.shellShot(monitor, path), SHOT_SHELL_MS);
         if (r.ran()) {
             if (r.out().contains(WorkCommands.NO_DISPLAY)) throw new ShownFailure(Texts.get(R.string.cmd_shot_no_monitor));
-            if (!out.isFile() || out.length() == 0) throw new ShownFailure(Texts.get(R.string.cmd_shot_failed, r.out().trim()));
+            if (out == null || !out.isFile() || out.length() == 0) throw new ShownFailure(Texts.get(R.string.cmd_shot_failed, r.out().trim()));
             return Texts.get(R.string.cmd_shot_done_full, path);
         }
         // 2) 셸이 없으면 Pocketop 이 그린 창만 (폰 화면이나 모니터 화면)
         Bitmap bmp = windowShot(monitor);
         // 폰 파일 쓰기가 꺼져 있으면 앱은 폰 저장소에 경로로 쓰지 못한다 (F-180): 우분투의 임시 폴더에 둔다
         if (!PhoneFiles.on(app)) {
-            path = WorkCommands.SHOT_DIR_UBUNTU + out.getName();
+            path = WorkCommands.SHOT_DIR_UBUNTU + path.substring(path.lastIndexOf('/') + 1);
             out = GuestPath.hostFile(path);
+        }
+        if (out == null) {
+            // 우분투의 파일을 폰에서 바로 열 수 없는 판
+            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, png)) throw new IOException("PNG 로 쓰지 못함");
+            bmp.recycle();
+            Guest.get().write(path, png.toByteArray());
+            return Texts.get(R.string.cmd_shot_done_app, path, r.why());
+        }
+        if (path.startsWith(WorkCommands.SHOT_DIR_UBUNTU)) {
             // 우분투의 프로그램이 그 폴더를 링크로 바꿔 두었으면 앱이 링크 너머(폰, 앱 폴더)에 쓰게 된다
             if (java.nio.file.Files.isSymbolicLink(out.getParentFile().toPath())) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
             PhoneStorage.checkWrite(app, out);

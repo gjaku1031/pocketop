@@ -6,7 +6,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
@@ -61,7 +61,7 @@ public final class Mic {
 
     private Mic(Context app) {
         this.app = app;
-        in = new MicIn(app, LinuxRuntime.guestRun("mic.fifo"), new MicIn.Listener() {
+        in = new MicIn(app, Guest.get()::microphone, new MicIn.Listener() {
             @Override public void onState(MicIn.State s) {
                 if (s == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
                 else MediaInUse.set(MediaInUse.Kind.MIC, s == MicIn.State.ON, user);

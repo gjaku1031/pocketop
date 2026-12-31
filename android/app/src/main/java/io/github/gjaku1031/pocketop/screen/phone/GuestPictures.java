@@ -6,11 +6,9 @@ import android.os.Handler;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.guest.GuestFiles;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -22,6 +20,8 @@ import java.util.Map;
 final class GuestPictures implements TileGrid.Pictures {
     /** 아이콘 그림의 가장 큰 변 */
     private static final int MAX = 512;
+    /** 그림 파일의 상한. {@link #MAX} 안의 그림은 압축하지 않아도 이보다 훨씬 작다 */
+    private static final int MOST_BYTES = 16 << 20;
 
     private final Handler main;
     private final Runnable loaded;
@@ -49,12 +49,13 @@ final class GuestPictures implements TileGrid.Pictures {
 
     private static Bitmap read(String path) {
         try {
-            File f = GuestFiles.unlinked(LinuxRuntime.root(), path);
+            byte[] file = Guest.get().read(path, MOST_BYTES, false);
+            if (file == null) throw new IOException("없음");
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(f.getPath(), o);
+            BitmapFactory.decodeByteArray(file, 0, file.length, o);
             if (o.outWidth <= 0 || o.outWidth > MAX || o.outHeight > MAX) throw new IOException("크기 " + o.outWidth + "x" + o.outHeight);
-            return BitmapFactory.decodeFile(f.getPath());
+            return BitmapFactory.decodeByteArray(file, 0, file.length);
         } catch (IOException e) {
             Log.w(PocketopActivity.TAG, "게스트의 그림을 쓸 수 없어 기본 아이콘을 그림: " + path, e);
             return null;

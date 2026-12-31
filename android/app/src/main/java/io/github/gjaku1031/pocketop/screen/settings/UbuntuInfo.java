@@ -5,12 +5,11 @@ import android.content.Context;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.capability.Gpu;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.backup.LastBackup;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.time.ZoneId;
@@ -78,7 +77,7 @@ public final class UbuntuInfo {
      */
     public SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
-        GuestInstall gi = GuestInstall.get(app);
+        UbuntuSetup gi = UbuntuSetup.get(app);
         BackupRunner backups = io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app);
         String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
         GuestWork.Failure f = GuestWork.PROCESS.failed();
@@ -106,7 +105,7 @@ public final class UbuntuInfo {
             long at = 0;
             try {
                 at = LastBackup.at(app);
-                s = GuestSize.measure(LinuxRuntime.root(), GuestInstall.get(app).freeBytes());
+                s = UbuntuSetup.get(app).size();
             } finally {
                 synchronized (this) {
                     size = s;

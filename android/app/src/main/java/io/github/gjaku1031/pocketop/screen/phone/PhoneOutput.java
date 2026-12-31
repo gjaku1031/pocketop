@@ -10,18 +10,15 @@ import android.view.Surface;
 import android.view.ViewGroup;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
-import io.github.gjaku1031.pocketop.gui.GuiService;
+import io.github.gjaku1031.pocketop.gui.DesktopCodes;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputSize;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /**
  * 폰 출력을 켜고 끈다 (타일, Ctrl+Alt+Shift+D, 명령 {@code second-screen}). 우분투 데스크탑에서만 켜진다: 게임 스트리밍에서는 쓰지 않는다.
@@ -77,7 +74,7 @@ public final class PhoneOutput {
         @Override public boolean desktopFront() { return host().desktopFront(); }
         @Override public boolean desktopUp() { return host().gui().desktopUp(); }
         @Override public boolean desktopGaveUp() { return host().gui().desktopGaveUp(); }
-        @Override public boolean secondOutput() { return host().gui().phoneState() != GuiService.PHONE_ABSENT; }
+        @Override public boolean secondOutput() { return host().gui().phoneState() != DesktopCodes.PHONE_ABSENT; }
         @Override public void open() { cover(); }
         @Override public void close() { uncover(); }
         @Override public void guest(boolean on) { host().gui().cmd(GUEST + (on ? "on" : "off")); }
@@ -225,8 +222,8 @@ public final class PhoneOutput {
     private String missing() {
         if (life.restarting()) return Texts.get(R.string.second_screen_restarting);
         switch (host.gui().phoneState()) {
-            case GuiService.PHONE_SHOWN: return null;
-            case GuiService.PHONE_FAILED: return Texts.get(R.string.second_screen_failed);
+            case DesktopCodes.PHONE_SHOWN: return null;
+            case DesktopCodes.PHONE_FAILED: return Texts.get(R.string.second_screen_failed);
             default: return Texts.get(R.string.second_screen_waiting);
         }
     }
@@ -280,9 +277,9 @@ public final class PhoneOutput {
     }
 
     private static PhoneOutputLayout read() {
-        File f = LinuxRuntime.guestRun("phone-output.layout");
+        String said = Guest.get().note("phone-output.layout");
         try {
-            return f.isFile() ? PhoneOutputLayout.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)) : null;
+            return said == null ? null : PhoneOutputLayout.parse(said);
         } catch (Exception e) {
             return null;
         }

@@ -44,7 +44,7 @@ final class DesktopVideo {
         try {
             VideoDecode.tidy(root, on);
         } catch (IOException e) {
-            Log.w(GuiService.TAG, "쓰지 않는 영상 해독 부품을 지우지 못함", e);
+            Log.w(DesktopCodes.TAG, "쓰지 않는 영상 해독 부품을 지우지 못함", e);
         }
         ready = on && VideoDecode.installed(root);
         if (ready) VideoDecode.environment(env);
@@ -67,6 +67,6 @@ final class DesktopVideo {
             @Override public void failing(Integer code) { VideoDecode.desktopState(port.files(), code == null ? VideoDecode.IN_USE : code.toString()); }
         });
         new Thread(decoder, "pocketop-video").start();
-        Log.i(GuiService.TAG, "영상 해독 데몬 시작");
+        Log.i(DesktopCodes.TAG, "영상 해독 데몬 시작");
     }
 }

@@ -10,7 +10,8 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestCommand;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
@@ -65,8 +66,8 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     public void forgetOld() { nm.cancel(NOTICE_ID); }
 
     @Override public String resolve(String host) throws IOException {
-        if (!LinuxRuntime.available() || !LinuxRuntime.prepared()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
-        Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, "--resolve", host).redirectErrorStream(true).start();
+        if (!Guest.get().ready()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
+        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", PROGRAM, "--resolve", host).mergeError());
         p.getOutputStream().close();
         String answer = null;
         try (BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
@@ -95,8 +96,8 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     }
 
     @Override public RemoteTunnel.Running start(String host, String destination, String token, long seconds) throws IOException {
-        if (!LinuxRuntime.available() || !LinuxRuntime.prepared()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
-        Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, host, Long.toString(seconds), destination).redirectErrorStream(true).start();
+        if (!Guest.get().ready()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
+        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", PROGRAM, host, Long.toString(seconds), destination).mergeError());
         try (OutputStream in = p.getOutputStream()) {
             in.write((token + "\n").getBytes(StandardCharsets.US_ASCII));   // 토큰은 명령줄 인자에 두지 않는다
         }

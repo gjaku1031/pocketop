@@ -43,16 +43,33 @@ public final class GuestState {
     /** 어느 x86 번역기로 도나: "fex-emu-wine 판" | "hangover 판". 적힌 것이 없으면 null (Wine 이 꺼졌거나 이 표시 전에 켬) */
     public final String wineFex;
 
-    private GuestState(File root, boolean installed) {
+    /** 우분투가 없다 */
+    public static final GuestState NONE = new GuestState(false, null, 0, 0, null, false, false, false, null);
+
+    /**
+     * 알아낸 것으로 만든다. 뜻은 이름이 같은 필드에 있다.
+     *
+     * @param installed        {@link #installed}
+     * @param base             {@link #base}
+     * @param rev              {@link #rev}
+     * @param wantedRev        {@link #wantedRev}
+     * @param desktop          {@link #desktop}
+     * @param desktopUnpacked  {@link #desktopUnpacked}
+     * @param desktopRemovable {@link #desktopRemovable}
+     * @param wine             {@link #wine}
+     * @param wineFex          {@link #wineFex}
+     */
+    public GuestState(boolean installed, String base, int rev, int wantedRev, String desktop, boolean desktopUnpacked, boolean desktopRemovable,
+                      boolean wine, String wineFex) {
         this.installed = installed;
-        base = read(new File(root, "var/lib/pocketop/base"));
-        rev = number(read(new File(root, "var/lib/pocketop/guest-rev")));
-        wantedRev = number(read(new File(root, "usr/local/share/pocketop/guest-rev")));
-        desktop = desktopLine(read(new File(root, "var/lib/pocketop/desktop-installed")));
-        desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
-        desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
-        wine = new File(root, "var/lib/pocketop/wine-installed").isFile();
-        wineFex = read(new File(root, "var/lib/pocketop/wine-fex"));
+        this.base = base;
+        this.rev = rev;
+        this.wantedRev = wantedRev;
+        this.desktop = desktop;
+        this.desktopUnpacked = desktopUnpacked;
+        this.desktopRemovable = desktopRemovable;
+        this.wine = wine;
+        this.wineFex = wineFex;
     }
 
     /**
@@ -67,17 +84,29 @@ public final class GuestState {
     }
 
     /**
-     * 지금 앱의 rootfs 에서 설치 표시 파일들을 읽는다 (디스크를 읽는다).
+     * 지금의 상태 ({@link Guest#state}).
      *
-     * @return 읽은 상태. 앱 Context 가 없으면(단위 시험) 설치 안 된 것
+     * @return 읽은 상태
      */
-    public static GuestState read() {
-        // 앱 Context 가 없으면(단위 테스트) 설치 안 된 것으로
-        if (LinuxRuntime.context() == null) return new GuestState(new File("/nonexistent"), false);
-        return new GuestState(LinuxRuntime.root(), LinuxRuntime.available());
-    }
+    public static GuestState read() { return Guest.get().state(); }
 
-    static GuestState read(File root, boolean installed) { return new GuestState(root, installed); }
+    /**
+     * rootfs 의 설치 표시 파일들을 읽는다 (디스크를 읽는다).
+     *
+     * @param root      rootfs
+     * @param installed 실행할 수 있는 rootfs 인지
+     * @return 읽은 상태
+     */
+    static GuestState read(File root, boolean installed) {
+        return new GuestState(installed, read(new File(root, "var/lib/pocketop/base")),
+                number(read(new File(root, "var/lib/pocketop/guest-rev"))),
+                number(read(new File(root, "usr/local/share/pocketop/guest-rev"))),
+                desktopLine(read(new File(root, "var/lib/pocketop/desktop-installed"))),
+                new File(root, "usr/bin/startplasma-wayland").isFile(),
+                new File(root, "var/lib/pocketop/desktop-packages").isFile(),
+                new File(root, "var/lib/pocketop/wine-installed").isFile(),
+                read(new File(root, "var/lib/pocketop/wine-fex")));
+    }
 
     /**
      * 1단계가 끝났는지: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다.

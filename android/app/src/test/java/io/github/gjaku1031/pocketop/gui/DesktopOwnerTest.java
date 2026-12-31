@@ -127,7 +127,7 @@ class DesktopOwnerTest {
         port.broken = true;
         thread.start();
         owner.surface(true);
-        port.await(GuiService.DESKTOP_STARTING);
+        port.await(DesktopCodes.DESKTOP_STARTING);
         Thread.sleep(150);
         assertTrue(port.multicast.isEmpty(), "띄우지 못했는데 쥐었다");
     }
@@ -144,7 +144,7 @@ class DesktopOwnerTest {
         thread.start();
         owner.surface(true);
         for (int i = 0; i < 2; i++) port.kill(port.next());
-        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.await(DesktopCodes.DESKTOP_GAVE_UP);
         port.none();
         owner.surface(true);
         port.next();
@@ -157,9 +157,9 @@ class DesktopOwnerTest {
         for (int i = 0; i < 5; i++) logOut(port.next());
         port.kill(port.next());   // 로그아웃이 앞의 죽음을 지우지도 않는다
         logOut(port.next());
-        assertFalse(port.states.contains(GuiService.DESKTOP_GAVE_UP));
+        assertFalse(port.states.contains(DesktopCodes.DESKTOP_GAVE_UP));
         port.kill(port.next());
-        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.await(DesktopCodes.DESKTOP_GAVE_UP);
         port.none();
     }
 
@@ -177,7 +177,7 @@ class DesktopOwnerTest {
             p.code = 0;
             port.kill(p);
         }
-        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.await(DesktopCodes.DESKTOP_GAVE_UP);
     }
 
     @Test void 데스크탑만_내리면_남은_것을_치우고_다시_바랄_때까지_띄우지_않는다() throws Exception {
@@ -214,7 +214,7 @@ class DesktopOwnerTest {
             port.kill(p);
         }
         port.next();
-        assertFalse(port.states.contains(GuiService.DESKTOP_GAVE_UP));
+        assertFalse(port.states.contains(DesktopCodes.DESKTOP_GAVE_UP));
     }
 
     @Test void 깔리기_전에는_시도하지_않고_깔리면_바로_띄운다() throws Exception {
@@ -229,7 +229,7 @@ class DesktopOwnerTest {
         assertEquals(looked, port.looked.get(), "알림 없이 되풀이해 보지 않는다");
         port.usable = true;
         owner.installed();
-        port.await(GuiService.DESKTOP_STARTING);
+        port.await(DesktopCodes.DESKTOP_STARTING);
         port.next();
     }
 
@@ -288,7 +288,7 @@ class DesktopOwnerTest {
         port.broken = true;
         thread.start();
         owner.surface(true);
-        port.await(GuiService.DESKTOP_GAVE_UP);
+        port.await(DesktopCodes.DESKTOP_GAVE_UP);
         assertEquals(2, port.starts.get());
     }
 
@@ -296,7 +296,7 @@ class DesktopOwnerTest {
         port.gate = new CountDownLatch(1);
         thread.start();
         owner.surface(true);
-        port.await(GuiService.DESKTOP_STARTING);
+        port.await(DesktopCodes.DESKTOP_STARTING);
         while (port.starts.get() == 0) Thread.sleep(1);
         assertNull(owner.quit());
         port.gate.countDown();

@@ -1,12 +1,12 @@
 package io.github.gjaku1031.pocketop.web;
 
-import android.net.LocalServerSocket;
-import android.net.LocalSocket;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestStream;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -17,15 +17,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 폰 게스트가 연 주소를 받는 곳 (스펙 17): abstract 소켓 {@code @pocketop-open}.
+ * 폰 게스트가 연 주소를 받는 곳 (스펙 17): {@link Guest#listen} 의 이름 {@code open}.
  * 게스트의 BROWSER(= /usr/local/bin/pocketop-open, 원본 guest/assets/linux/pocketop-open)가 xdg-open·BROWSER 로 연 주소를 한 줄 보내고
- * 답 한 줄을 받는다. abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Pocketop 과 같은 uid(= 게스트 프로세스)만 받는다.
+ * 답 한 줄을 받는다.
  * 받은 주소는 메인 스레드에서 {@link Opener} 로 넘긴다 (모니터의 게스트 브라우저 새 탭). 열 수 있는 주소인지는 그쪽이 본다.
  */
 public final class GuestOpen {
     static final String TAG = "PocketopWeb";
-    /** abstract 이름 (게스트에서는 "\0pocketop-open") */
-    public static final String SOCKET = "pocketop-open";
     /** 한 요청의 상한: 주소 한 줄 */
     static final int MAX = 8192;
 
@@ -41,7 +39,7 @@ public final class GuestOpen {
 
     private final Opener opener;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private Thread thread;
+    private boolean listening;
 
     /**
      * 소켓 받기를 만든다. 듣기는 {@link #start} 부터다.
@@ -50,55 +48,21 @@ public final class GuestOpen {
      */
     public GuestOpen(Opener opener) { this.opener = opener; }
 
-    /** abstract 소켓 {@value #SOCKET} 을 열고 듣는 스레드를 띄운다. 두 번째부터는 아무것도 하지 않는다. */
+    /** 게스트가 부르기를 듣는다. 두 번째부터는 아무것도 하지 않는다. */
     public void start() {
-        if (thread != null) return;
-        thread = new Thread(this::serve, "pocketop-open");
-        thread.setDaemon(true);
-        thread.start();
+        if (listening) return;
+        listening = true;
+        // 답은 게스트의 pocketop-open 이 터미널에 찍는다: 터미널 글은 영어만 (결정 128)
+        Guest.get().listen(TAG, "open", s -> Texts.inTerminal(() -> { handle(s); return null; }));
     }
 
-    private void serve() {
-        LocalServerSocket server;
-        try {
-            server = new LocalServerSocket(SOCKET);
-        } catch (IOException e) {
-            Log.w(TAG, "@" + SOCKET + " 소켓을 열지 못함: 게스트가 연 주소를 받지 못한다", e);
-            return;
-        }
-        Log.i(TAG, "@" + SOCKET + " 소켓 열림 (폰 게스트의 xdg-open·BROWSER)");
-        while (true) {
-            LocalSocket s;
-            try {
-                s = server.accept();
-            } catch (IOException e) {
-                // 받기가 계속 실패하면(소켓이 망가짐 등) 바로 다시 돌지 않게 잠깐 쉰다: 로그와 CPU 가 넘치지 않게
-                Log.w(TAG, "@" + SOCKET + " 받기 실패: 1초 쉼", e);
-                try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
-                continue;
-            }
-            try (LocalSocket c = s) {
-                // 답은 게스트의 pocketop-open 이 터미널에 찍는다: 터미널 글은 영어만 (결정 128)
-                Texts.inTerminal(() -> { handle(c); return null; });
-            } catch (IOException e) {
-                Log.w(TAG, "@" + SOCKET + " 요청 실패", e);
-            }
-        }
-    }
-
-    /** 한 요청: 같은 uid 인지 보고, 주소 한 줄을 읽고, 답 한 줄 */
-    private void handle(LocalSocket s) throws IOException {
-        int uid = s.getPeerCredentials().getUid();
-        OutputStream out = s.getOutputStream();
-        if (uid != android.os.Process.myUid()) {
-            Log.w(TAG, "@" + SOCKET + " 다른 앱(uid " + uid + ")의 요청을 거절");
-            answer(out, Texts.get(R.string.web_denied));
-            return;
-        }
-        s.setSoTimeout(3000);
-        String url = readLine(s.getInputStream());
+    /** 한 요청: 주소 한 줄을 읽고, 답 한 줄 */
+    private void handle(GuestStream s) throws IOException {
+        OutputStream out = s.out();
+        s.readTimeout(3000);
+        String url = readLine(s.in());
         if (url == null) {
-            Log.w(TAG, "@" + SOCKET + " 요청이 " + MAX + " 바이트를 넘어 거절");
+            Log.w(TAG, "요청이 " + MAX + " 바이트를 넘어 거절");
             answer(out, Texts.get(R.string.web_too_long, MAX));
             return;
         }

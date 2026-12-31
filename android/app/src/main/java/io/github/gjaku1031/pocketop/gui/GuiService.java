@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.*;
+
 import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
@@ -15,6 +17,7 @@ import android.view.Surface;
 import com.droiddeck.launcher.wayland.WaylandCompositor;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestScripts;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
@@ -35,26 +38,6 @@ import java.nio.charset.StandardCharsets;
  * 메인 프로세스와는 Binder.transact 로 주고받는다 (Surface 는 동기, 입력은 oneway).
  */
 public class GuiService extends Service {
-    static final String TAG = "PocketopGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25,
-            /** 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 크기·배치 글, Surface, 터치와 폰 위의 마우스 이동(0 누름·1 뗌·2 움직임) */
-            T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
-    /**
-     * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
-     * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
-     * 폰 출력의 상태 ({@link #PHONE_ABSENT} 등)
-     */
-    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_PHONE_STATE = 6;   // 5 는 없앤 T_FRONT_SHOWN
-    /**
-     * 폰 출력의 상태 (T_PHONE_STATE). 지금 데스크탑에 둘째 출력이 없음 / 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log).
-     * 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수
-     */
-    public static final int PHONE_ABSENT = -1, PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2;
-    /**
-     * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
-     * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
-     */
-    static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
     /** nativeSendSceneInput 종류 */
     static final int SCENE_MOVE = 2, SCENE_BUTTON = 3, SCENE_AXIS = 11;
 
@@ -481,13 +464,12 @@ public class GuiService extends Service {
     }
 
     private void flushBrowser() {
-        File sock = new File(runtimeDir(), "wayland-1");
         long until = android.os.SystemClock.elapsedRealtime() + BROWSER_WAIT_MS;
         boolean logged = false;
         while (true) {
             // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 브라우저가
             // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (폰 확인 11-30).
-            if (desktop.running() && sock.exists() && answers(sock)) break;
+            if (desktop.running() && Guest.get().desktopUp()) break;
             if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
                 synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + browserUrls.size() + "개를 버림"); browserUrls.clear(); browserWaiting = false; }
@@ -545,38 +527,6 @@ public class GuiService extends Service {
         } catch (Exception e) {
             Log.w(TAG, "브라우저 앞으로 알림 실패", e);
         } finally { d.recycle(); }
-    }
-
-    /** {@code wl_display.sync}: 물체 1, opcode 0 과 길이 12, 새 콜백 2 (리틀 엔디언). 컴포지터가 처리하면 콜백의 답이 온다 */
-    private static final byte[] WL_SYNC = {1, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0};
-    private static final int WL_ANSWER_MS = 2_000;
-
-    /**
-     * 데스크탑이 떠 있는지 본다 (중첩 KWin 이 wayland-1 에서 답하는지). 컴포지터 밖의 프로세스에서도 부른다. 멈춘 KWin 이면 2초 걸리니 뒷 스레드에서.
-     *
-     * @return 소켓이 있고 답하면 true
-     */
-    public static boolean desktopListening() {
-        File sock = LinuxRuntime.guestRun("wayland-1");
-        return sock.exists() && answers(sock);
-    }
-
-    /**
-     * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다: wayland-1 을 여는 것은 kwin_wayland_wrapper 라
-     * KWin 이 뜨기 전이나 멈춘 뒤에도 연결은 된다
-     */
-    private static boolean answers(File sock) {
-        android.net.LocalSocket s = new android.net.LocalSocket();
-        try {
-            s.connect(new android.net.LocalSocketAddress(sock.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
-            s.setSoTimeout(WL_ANSWER_MS);
-            s.getOutputStream().write(WL_SYNC);
-            return s.getInputStream().read() >= 0;
-        } catch (java.io.IOException e) {
-            return false;
-        } finally {
-            try { s.close(); } catch (java.io.IOException ignored) { }
-        }
     }
 
     /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
@@ -874,14 +824,13 @@ public class GuiService extends Service {
 
     /**
      * 데스크탑(중첩 KWin)이 wayland-1 에서 받기 시작하면 메인 프로세스에 알린다: 모니터의 '띄우는 중' 안내를 걷는다.
-     * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 답을 받아 본다 ({@link #answers})
+     * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 답을 받아 본다 ({@link Guest#desktopUp})
      */
     private void watchDesktopUp(Process p) {
         new Thread(() -> {
-            File sock = new File(runtimeDir(), "wayland-1");
             long until = android.os.SystemClock.elapsedRealtime() + DESKTOP_UP_WAIT_MS;
             while (p.isAlive() && android.os.SystemClock.elapsedRealtime() < until) {
-                if (sock.exists() && answers(sock)) {
+                if (Guest.get().desktopUp()) {
                     if (!desktop.cameUp(p)) return;
                     Log.i(TAG, "데스크탑 뜸 (wayland-1 받음)");
                     sendDesktopState(DESKTOP_UP);

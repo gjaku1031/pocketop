@@ -67,8 +67,8 @@ public final class Session {
     private MoonlightStream moonlight;
     private Ui attached;
 
-    /** 로컬 터미널의 셸이 뜬 때의 게스트 세대 ({@link io.github.gjaku1031.pocketop.guest.LinuxRuntime#generation}) */
-    private int guestGeneration = io.github.gjaku1031.pocketop.guest.LinuxRuntime.generation();
+    /** 로컬 터미널의 셸이 뜬 때의 게스트 세대 ({@link io.github.gjaku1031.pocketop.guest.Guest#generation}) */
+    private int guestGeneration = io.github.gjaku1031.pocketop.guest.Guest.get().generation();
     /** {@link #stopGuest} 로 멈춘 채다: 다음 {@link #syncGuest} 가 다시 띄운다 */
     private boolean guestStopped;
     /** 셸을 띄우거나 멈출 때마다 는다: 그 전에 예약한 다시 띄우기는 버린다 */
@@ -174,7 +174,7 @@ public final class Session {
      * 우분투가 없을 때 뜬 안드로이드 셸, 지워진 옛 rootfs 의 셸을 그대로 두지 않는다. 화면이 앞으로 올 때 부른다
      */
     public void syncGuest() {
-        int g = io.github.gjaku1031.pocketop.guest.LinuxRuntime.generation();
+        int g = io.github.gjaku1031.pocketop.guest.Guest.get().generation();
         boolean replaced = g != guestGeneration, stopped = guestStopped;
         if (!replaced && !stopped) return;
         guestGeneration = g;

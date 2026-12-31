@@ -27,7 +27,7 @@ public final class LinuxRuntime {
     public static final String LOADER = "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1";
     private static final String[] LIB_DIRS = {"usr/lib", "usr/lib/aarch64-linux-gnu", "usr/local/lib", "usr/lib/systemd"};
     public static final String HOSTNAME = "pocketop";
-    public static final String USER = "ubuntu";
+    public static final String USER = Guest.USER;
     public static final String PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
     private static Context app;
@@ -440,7 +440,7 @@ public final class LinuxRuntime {
         e.put("LOGNAME", USER);
         e.put("SHELL", "/bin/bash");
         e.put("PATH", PATH);
-        e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (env, GuiService.guestEnv)
+        e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (GhosttyBackend, GuiService.guestEnv)
         e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // 앱이 돌리는 Pocketop 스크립트의 글만 앱 언어로: 폰 화면(설치 단계·로그 칸)에 보인다
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
@@ -466,25 +466,6 @@ public final class LinuxRuntime {
     }
 
     /**
-     * 폰 터미널 셸의 환경: {@link #envMap} 에 기기 언어를 얹고, 스크립트 글의 언어({@link GuestLanguage#VARIABLE})는 뺀다.
-     *
-     * @param program 띄울 실행 파일의 절대 게스트 경로
-     * @param extra   더하거나 덮을 "K=V" (LANG 도 덮을 수 있다)
-     * @return "K=V" 들
-     */
-    public static String[] env(String program, String... extra) {
-        String[] all = new String[extra.length + 1];
-        all[0] = "LANG=" + GuestLanguage.lang();
-        System.arraycopy(extra, 0, all, 1, extra.length);
-        List<String> out = new ArrayList<>();
-        Map<String, String> e = envMap(program, all);
-        bindPhoneFiles(e);
-        e.remove(GuestLanguage.VARIABLE);   // 터미널 글은 영어만 (결정 128): 터미널에서 돌린 Pocketop 스크립트는 영어로 찍는다
-        for (Map.Entry<String, String> kv : e.entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
-        return out.toArray(new String[0]);
-    }
-
-    /**
      * 게스트 /run/pocketop (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}).
      *
      * @param name 파일 이름 (예: 소켓 이름)
@@ -507,12 +488,21 @@ public final class LinuxRuntime {
      * @param args    넘길 인자
      * @return 작업 폴더(게스트 홈)와 환경을 맞춘 것. 아직 띄우지 않았다
      */
-    public static ProcessBuilder process(String program, String... args) {
-        String name = program.substring(program.lastIndexOf('/') + 1);
-        ProcessBuilder pb = new ProcessBuilder(argv(program, name, args));
+    public static ProcessBuilder process(String program, String... args) { return builder(new GuestCommand(program, args)); }
+
+    /** @return {@link GuestCommand} 대로 맞춘 것. 아직 띄우지 않았다 */
+    static ProcessBuilder builder(GuestCommand c) {
+        ProcessBuilder pb = new ProcessBuilder(argv(c.program, c.name, c.args));
         pb.directory(new File(hostHome()));
-        pb.environment().clear();
-        pb.environment().putAll(envMap(program));
-        return pb;
+        Map<String, String> env = pb.environment();
+        env.clear();
+        env.putAll(envMap(c.program));
+        if (c.phoneFiles) bindPhoneFiles(env);
+        c.env.forEach((k, v) -> { if (v == null) env.remove(k); else env.put(k, v); });
+        if (c.noInput) pb.redirectInput(NOTHING);
+        if (c.dropError) pb.redirectError(NOTHING);
+        return pb.redirectErrorStream(c.mergeError);
     }
+
+    private static final File NOTHING = new File("/dev/null");
 }

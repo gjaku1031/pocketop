@@ -62,13 +62,13 @@ final class AndroidPhoneScreenSources {
                 // 우분투 상태는 파일을 읽는다. 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다
                 source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
-                    io.github.gjaku1031.pocketop.guest.GuestInstall gi = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup gi = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     PhoneScreenGather.Wine wine = gi.wineFinishing() ? PhoneScreenGather.Wine.PREPARING
                             : gi.wineFinishNeeded() ? PhoneScreenGather.Wine.FAILED : PhoneScreenGather.Wine.NONE;
                     return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running()), g.desktopUsable(), wine);
                 }, c -> {
-                    io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
-                    io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = install.onGuestChanged(c);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = install.onGuestChanged(c);
                     install.addListener(l);
                     return () -> install.removeListener(l);
                 }),
@@ -182,8 +182,8 @@ final class AndroidPhoneScreenSources {
                     AndroidNotices.of(act).skip.addObserver(c);
                     updates.addObserver(c);
                     UbuntuInfo.of(act).addObserver(c);
-                    io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
-                    io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = slow(h, c);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = slow(h, c);
                     install.addListener(l);
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);
@@ -247,7 +247,7 @@ final class AndroidPhoneScreenSources {
     }
 
     /** 설치의 진행은 받는 바이트와 로그 줄마다 온다: 반 초에 한 번만 */
-    private static io.github.gjaku1031.pocketop.guest.GuestInstall.Listener slow(Handler h, Runnable c) {
+    private static io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener slow(Handler h, Runnable c) {
         java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean();
         return () -> {
             if (waiting.compareAndSet(false, true)) h.postDelayed(() -> { waiting.set(false); c.run(); }, 500);
