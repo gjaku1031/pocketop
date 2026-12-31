@@ -1,7 +1,8 @@
 #!/bin/bash
 # 새 디스크에서 데스크탑까지를 QEMU 에서 시험한다. 게스트의 메모리는 S26 과 같다: 2048MB 가운데 창이 512MB.
-#   vm/system/test.sh                    disks source system (CI 가 도는 것)
+#   vm/system/test.sh                    disks repair source system (CI 가 도는 것)
 #   vm/system/test.sh disks              앱이 새것이라고 적은 디스크만 포맷하는지. 비어 보이는 디스크, 모르는 것이 든 디스크, 못 읽는 디스크, 포맷하다 끊긴 디스크
+#   vm/system/test.sh repair             앞부분을 잃은 홈을 고치고, 파일이 남는지
 #   vm/system/test.sh source             처음 받는 우분투의 해시와 서명, 시계가 오지 않을 때, 저장소의 파일이 없어졌을 때
 #   vm/system/test.sh system             우분투의 뼈대까지 통으로, 그리고 위험한 자리마다 전원이 끊긴 디스크에서. FEW_CUTS=1 이면 두 자리만
 #   vm/system/test.sh full               빈 디스크에서 데스크탑까지 통으로. 시간과 양을 재고, 끊는 자리마다 디스크의 사본을 남긴다

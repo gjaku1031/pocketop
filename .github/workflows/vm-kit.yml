@@ -126,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stages: ['disks source', 'system']
+        stages: ['disks repair source', 'system']
     steps:
       - uses: actions/checkout@v4
 

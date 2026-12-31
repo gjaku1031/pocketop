@@ -71,18 +71,22 @@ not_new() {
         blockdev --flushbufs "$1" && ! is_new "$1"
 }
 
-# 이름표. 앞이 상한 디스크면 ext4 가 뒤에 둔 사본에서 읽는다
-label() {
-    e2label "$1" 2> /dev/null && return
+# 앞이 상한 디스크면 ext4 가 뒤에 둔 사본의 자리. 앞이 멀쩡하거나 사본도 없으면 빈 글
+# debugfs 의 -c: 상한 비트맵을 읽지 않는다. 없으면 이름표도 못 읽는다
+backup() {
+    e2label "$1" > /dev/null 2>&1 && return
     local at
     for at in 32768 98304 163840; do
-        debugfs -b 4096 -s $at -R 'stats -h' "$1" 2> /dev/null | sed -n 's/^Filesystem volume name: *//p' | grep . && return
+        debugfs -c -b 4096 -s $at -R 'stats -h' "$1" 2> /dev/null | grep -q '^Filesystem volume name:' && { echo $at; return; }
     done
 }
+# look <장치> <debugfs 의 명령>
+look() { local at; at=$(backup "$1"); debugfs -c ${at:+-b 4096 -s $at} -R "$2" "$1" 2> /dev/null; }
+label() { look "$1" 'stats -h' | sed -n 's/^Filesystem volume name: *//p'; }
 
 # 포맷하던 디스크에 우리 이름표가 있을 때: 파일이 들었거나 흠이 없으면 포맷은 끝난 것이다. 끝나고 표시를 지우기 전에 끊겼다
 formatted() {
-    debugfs -R 'ls -p /' "$1" 2> /dev/null | awk -F/ '$6 != "" && $6 != "." && $6 != ".." && $6 != "lost+found" { found = 1 } END { exit !found }' ||
+    look "$1" 'ls -p /' | awk -F/ '$6 != "" && $6 != "." && $6 != ".." && $6 != "lost+found" { found = 1 } END { exit !found }' ||
         e2fsck -fn "$1" > /tmp/fsck 2>&1
 }
 
@@ -98,7 +102,7 @@ format() {
 # ready <장치> <이름표> <이름> : 디스크를 붙일 수 있게 한다. 한 일을 $did 에 남긴다: new, clean, repaired
 # 모르는 디스크에는 한 글자도 쓰지 않고 앱에 말한다.
 ready() {
-    local dev=$1 want=$2 name=$3 i=0 have r pid
+    local dev=$1 want=$2 name=$3 i=0 have r pid at
     while [ ! -b "$dev" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
     [ -b "$dev" ] || stuck boot state=failed error=disk-missing disk="$name"
     did=clean
@@ -126,10 +130,12 @@ ready() {
         say "e2fsck -p $dev = $r: $(tail -2 /tmp/fsck | tr '\n' ' ')"
         relay_on
         tell boot state=repairing disk="$name"
-        set --
+        # -z(되돌리기)를 주면 e2fsck 가 사본을 스스로 찾지 않는다
+        at=$(backup "$dev")
+        set -- ${at:+-B 4096 -b $at}
         if [ "$name" = home ]; then
             mkdir -p $STATE
-            set -- -z "$STATE/home-before-repair-$(cat /proc/sys/kernel/random/boot_id).e2undo"
+            set -- "$@" -z "$STATE/home-before-repair-$(cat /proc/sys/kernel/random/boot_id).e2undo"
         fi
         e2fsck -y "$@" "$dev" > /tmp/fsck 2>&1; r=$?
         did=repaired
@@ -228,7 +234,7 @@ fetch_base() {
                 # 받다가 깨진 것이면 다시 받으면 된다. 서명된 목록에서 고른 것까지 다르면 믿을 것이 없다
                 [ $wrong -lt 3 ] || give_up signature "$BASE_FILE does not match its checksum"
             fi
-            why=$(tail -1 /tmp/wget)
+            [ $r = 0 ] && why="$BASE_FILE does not match its checksum" || why=$(tail -1 /tmp/wget)
             if [ $r = 2 ] || [ $wrong = 2 ]; then
                 had=$BASE_FILE$BASE_SHA256
                 pick_signed && [ "$BASE_FILE$BASE_SHA256" != "$had" ] && continue

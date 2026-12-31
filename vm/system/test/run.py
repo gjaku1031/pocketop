@@ -65,23 +65,22 @@ def stored_mb(path):
 
 
 def digest(path):
-    """드문 파일의 든 곳만 읽어 해시를 낸다"""
-    h, size = hashlib.sha256(), os.path.getsize(path)
+    """0 이 아닌 64KB 블록마다의 해시. 드문 파일의 든 곳만 읽는다. 어디까지 든 곳으로 치는지는 파일 시스템이 바꾸므로 세지 않는다"""
+    out, size, at, block = {}, os.path.getsize(path), 0, 65536
     with open(path, "rb") as f:
-        at = 0
         while at < size:
             try:
-                at = os.lseek(f.fileno(), at, os.SEEK_DATA)
+                at = os.lseek(f.fileno(), at, os.SEEK_DATA) // block * block
             except OSError:
                 break
-            end = os.lseek(f.fileno(), at, os.SEEK_HOLE)
+            end = os.lseek(f.fileno(), at, os.SEEK_HOLE) if os.lseek(f.fileno(), at, os.SEEK_DATA) == at else at + 1
             f.seek(at)
             while at < end:
-                piece = f.read(min(MB, end - at))
+                piece = f.read(block)
                 if piece.strip(b"\0"):
-                    h.update(str(at).encode() + piece)
-                at += len(piece)
-    return h.hexdigest()
+                    out[at] = hashlib.sha256(piece).hexdigest()
+                at += block
+    return out
 
 
 def make_fs(path, label, files):
@@ -141,16 +140,18 @@ def settled(e):
 
 # ---- 단계 ----
 
+def look(name, drives, **kw):
+    """켜서 디스크를 다 살필 때까지. (마지막 사건, 포맷한 장치들, 콘솔)"""
+    vm = boot(name, drives, clock=False, **kw)
+    e = vm.wait(settled, 240) or {}
+    time.sleep(1)
+    text = vm.text()
+    vm.cut()
+    return e, re.findall(r"formatting (/dev/vd.)", text), text
+
+
 def stage_disks():
     """포맷하는 것은 앱이 새것이라고 적은 디스크뿐이다. 시계를 주지 않아 모두 우분투를 받기 전에 멈춘다"""
-    def look(name, drives, **kw):
-        vm = boot(name, drives, clock=False, **kw)
-        e = vm.wait(settled, 240) or {}
-        time.sleep(1)
-        text = vm.text()
-        vm.cut()
-        return e, re.findall(r"formatting (/dev/vd.)", text), text
-
     d = disks("blank")
     e, made, text = look("blank", d)
     check("disks/blank", e.get("what") == "clock" and made == ["/dev/vda", "/dev/vdb"], (e, made))
@@ -185,11 +186,12 @@ def stage_disks():
     make_fs(system, "pocketop-system", {"etc/x": "system"})
     home = blank("home.img", 4, new=False)
 
-    def untouched(name, want, drives=None, same=True, **kw):
+    def untouched(name, want, drives=None, **kw):
         before = digest(home)
         e, made, text = look(name, drives or [system, home], **kw)
-        ok = e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and (not same or digest(home) == before)
-        check(f"disks/{name}", ok, e)
+        after = digest(home)
+        changed = [at for at in before.keys() | after.keys() if before.get(at) != after.get(at)]
+        check(f"disks/{name}", e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and not changed, (e, changed[:9]))
 
     untouched("home-looks-empty", "disk-unknown")
     # 새것이라고 적은 뒤에 늘거나 잘린 디스크
@@ -222,16 +224,28 @@ def stage_disks():
     e, made, text = look("home-cannot-be-read", [system, f"blkdebug:{WORK}/errors:{home}"])
     check("disks/home-cannot-be-read", e.get("error") == "disk-unreadable" and "/dev/vdb" not in made and digest(home) == before, e)
 
-    # 앞 1MB 를 잃은 홈: 사본으로 고치고, 사람의 파일이 남는다
+
+def stage_repair():
+    """상한 홈을 고친다. 사람의 파일이 남고, 고친 것을 되돌릴 수 있고, 어떤 표시가 있어도 포맷하지 않는다"""
+    system = disks("repair")[0]
+    make_fs(system, "pocketop-system", {"etc/x": "system"})
+    home = blank("home.img", 4, new=False)
+    make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
+    # 앞 1MB 를 잃은 홈: 사본으로 고친다
     write_at(home, 0, bytes(MB))
     e, made, text = look("home-lost-its-head", [system, home])
     check("disks/home-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
     kept = subprocess.run(["debugfs", "-R", "ls -p /var/lib/pocketop", system], capture_output=True, text=True).stdout
     check("disks/repair-can-be-undone", "home-before-repair-" in kept, kept)
-    # 표시가 남았지만 무엇이 든 홈
+    check("disks/repair-is-told", re.search(r"boot state=repairing disk=home", text))
+    # 새것이라고 적혔지만 무엇이 든 홈. 앞이 멀쩡할 때와 잃었을 때
     mark_new(home)
     e, made, text = look("home-marked-new-but-used", [system, home])
     check("disks/home-marked-new-but-used", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+    mark_new(home)
+    write_at(home, 0, bytes(MB))
+    e, made, text = look("home-marked-new-and-lost-its-head", [system, home])
+    check("disks/home-marked-new-and-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
 
 
 def stage_source():
@@ -546,7 +560,7 @@ def stage_desktop():
 
 def main():
     global net
-    stages = sys.argv[1:] or ["disks", "source", "system"]
+    stages = sys.argv[1:] or ["disks", "repair", "source", "system"]
     os.makedirs(WORK, exist_ok=True)
     upstream = {h: a.split(",") for h, _, a in (x.partition("=") for x in os.environ["UPSTREAM"].split())}
     net = mirror.Mirror("/cache", "192.0.2.2", upstream)
