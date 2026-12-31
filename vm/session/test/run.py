@@ -455,7 +455,7 @@ def clipboard(vm, keys, ime):
     old, clip = clip.run, Clip(vm)
     check("clip/daemon-restarts", clip.run != old)
     check("clip/secret-is-gone-with-the-daemon", clip.next(5) is None and "hunter2" not in desk_read(vm))
-    log = vm.sh("journalctl -b --no-pager --user-unit pocketop-clip")[1]   # 사용자의 기록은 root 만 읽을 수 있다
+    log = vm.sh("journalctl -b --no-pager _SYSTEMD_USER_UNIT=pocketop-clip.service")[1]   # --user-unit 은 부른 이(root)의 것만 찾는다
     check("clip/log-has-no-content", "bytes" in log and "a secret" in log and not any(x in log for x in ("horse", "hunter2", " 20 bytes", " 13 bytes", "폰의")), log[-1500:])
     clip.put("text/plain", b"last thing before the restart")
     check("clip/after-the-secrets", until(lambda: desk_read(vm) == "last thing before the restart", 20))
@@ -474,7 +474,7 @@ def restart(vm):
     check("restart/phone-text-wins", desk_read(vm) == "copied on the phone meanwhile", desk_read(vm))
     got = clip.next(2)
     check("restart/old-text-is-not-sent", got is None, got)
-    info("데몬의 로그", vm.sh("journalctl -b --no-pager -o cat --user-unit pocketop-clip | tail -12")[1])
+    info("데몬의 로그", vm.sh("journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT=pocketop-clip.service | tail -12")[1])
 
 
 def session(vm):
