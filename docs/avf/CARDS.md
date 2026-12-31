@@ -48,7 +48,7 @@
 - `avf-screen` 은 `avf-vm` 을 기다리지 않고 시제품의 VM 코드로 시작하고, 끝에 `VmService` 로 바꾼다.
 - `avf-vm`: 제어의 사건을 듣는 곳(`listener.event`)에서 `RelayControl.ask` 를 부르지 않는다. 답을 읽을 스레드가 그 스레드라 한도까지 멎는다. Javadoc 에도 적는다.
 - `avf-system`: 부팅 스크립트가 `pocketop-relay event` 에 걸리지 않게 `vm/relay/local.go` 의 accept 를 되풀이하고 `event` 에 기다리는 한도를 둔다. 사건 이름 64개가 차면 새 이름이 막히는 것과, 스크립트가 `ports` 를 덮어쓸 수 있는 것도 막는다.
-- `avf-screen`: 입력에 묶음의 끝(`op` 0)이 오지 않아도 쌓이는 데 끝을 둔다 (`vm/relay/uinput.go`).
+- `avf-system`: 데스크탑의 유닛 이름은 `pocketop-desktop.service` 다. 앱이 화면을 이을 때마다 root 로 `start`, 데스크탑을 끌 때 `stop` 을 부른다. 내려갈 때는 사용자의 systemd 아래에서 도는 KWin 과 Plasma 까지 끝내야 한다: 시제품의 유닛은 `stop` 뒤에도 둘이 남는다. 렌더러만 다시 이어질 때는 유닛을 건드리지 않아도 둘이 스스로 다시 뜬다.
 - `avf-bench` 는 보통 우분투 이미지에 relay 만 얹어 시작하고, `avf-system` 이 되면 그 이미지로 바꾼다.
 
 ## 물결 3: 써 보기 시작
@@ -64,6 +64,7 @@
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
+- `avf-setup`: 디스크를 만들기 전에 `files/vm/installing` 을 만들고, 데스크탑까지 다 깔리면 지운다. 이 파일이 있거나 디스크가 비어 있으면 앱은 우분투가 없다고 본다 (`guest/AvfGuest`). 터미널만 먼저 여는 것처럼 더 잘게 가르는 것은 이 카드의 몫이다.
 - `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다.
 
 ## 물결 4: 옮겨 와서 하루를 난다
