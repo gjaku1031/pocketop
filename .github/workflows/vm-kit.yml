@@ -1,5 +1,5 @@
 # AVF 판의 가상 머신에 드는 것(커널, 모듈, Venus)을 짓고 QEMU 에서 시험한다 (vm/README.md).
-# 앱의 build.yml 과 따로 둔 까닭: 4코어로 30분이 넘게 걸리고, vm/ 의 이 폴더들이 바뀔 때만 돌면 된다.
+# 앱의 build.yml 과 따로 둔 까닭: 처음부터 지으면 10분쯤 걸리고, vm/ 의 이 폴더들이 바뀔 때만 돌면 된다.
 # 산출물은 폴더의 해시로 캐시한다. 바뀌지 않은 조각은 꺼내 쓰고, 처음부터 지은 것을 원하면 손으로 돌리며 scratch 를 켠다.
 name: vm-kit
 
@@ -74,3 +74,27 @@ jobs:
           name: vm-kit
           path: vm/out
           retention-days: 7
+
+      # GPU 의 통로는 진짜 vsock 과 udmabuf 로 본다. 러너의 커널에 모듈이 있다
+      - name: QEMU 시험의 준비
+        run: |
+          sudo modprobe vhost_vsock
+          sudo modprobe udmabuf || true
+          ls -l /dev/vhost-vsock /dev/udmabuf
+
+      - name: QEMU 시험 (커널)
+        run: vm/kernel/test-qemu.sh
+
+      # GL 과 되풀이하는 단계는 에뮬레이션에서 30분이 넘게 걸려 손으로 돌린다 (vm/kit.sh test)
+      - name: QEMU 시험 (커널 설정, Vulkan, 화면)
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill restart kms
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: vm-kit-test-logs
+          path: |
+            vm/build/test-kernel/*/console
+            vm/build/test-venus/*.log
+          if-no-files-found: ignore
+          retention-days: 3

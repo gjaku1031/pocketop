@@ -22,7 +22,7 @@ window_off=$((ram - 2 * MB - window))
 all_stages=(kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
-    for f in /dev/vhost-vsock /dev/udmabuf; do [ -r $f ] && [ -w $f ] || die "$f 를 쓸 수 없다"; done
+    for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
     guest=$(image guest) build=$(image build)
     if [ "$(cat "$rootfs.id" 2> /dev/null)" != "$guest" ]; then
         # 파일의 주인을 지키려고 컨테이너 안의 root 로 푼다

@@ -93,15 +93,17 @@ stage_kernel() {
         "$1" -t nat -A OUTPUT -p tcp -m addrtype --dst-type LOCAL -m multiport --dports 80,81 -j DNAT --to-destination 198.51.100.2:80 &&
             "$1" -A FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && "$1" -A INPUT -m limit --limit 5/s -j LOG && "$1" -A INPUT -p tcp --dport 9 -j REJECT
     }
+    # 크롬이 카메라로 보게 하는 설정(exclusive_caps)으로: 쓰는 쪽이 있는 동안에만 카메라로 보인다
     camera() {
+        local frame=$((320 * 240 * 2)) w ret
         insmod /pt/v4l2loopback.ko devices=1 card_label=Pocketop exclusive_caps=1 && sleep 1
-        v4l2-ctl -d /dev/video0 --set-fmt-video-out=width=320,height=240,pixelformat=YUYV &&
-            head -c $((320 * 240 * 2 * 20)) /dev/zero | tr '\0' 'P' > /tmp/frames
-        v4l2-ctl -d /dev/video0 --stream-out-mmap --stream-from=/tmp/frames --stream-loop --stream-count=600 > /tmp/writer 2>&1 & local w=$!
-        sleep 3
-        timeout 60 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=5 --stream-to=/tmp/read; local ret=$?
-        kill $w 2> /dev/null; wait $w 2> /dev/null
-        [ $ret = 0 ] && [ "$(stat -c %s /tmp/read)" = $((320 * 240 * 2 * 5)) ] && [ -z "$(tr -d P < /tmp/read | head -c 1)" ]
+        v4l2-ctl -d /dev/video0 --set-fmt-video-out=width=320,height=240,pixelformat=YUYV || return 1
+        head -c $frame /dev/zero | tr '\0' P > /tmp/frame
+        (exec > /dev/video0; for _ in $(seq 400); do dd if=/tmp/frame bs=$frame status=none; sleep 0.05; done) & w=$!
+        sleep 2
+        timeout 60 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=5 --stream-to=/tmp/read; ret=$?
+        kill $w; wait $w 2> /dev/null
+        [ $ret = 0 ] && [ "$(tr -dc P < /tmp/read | wc -c)" = $((frame * 5)) ] || { ls -l /tmp/read; v4l2-ctl -d /dev/video0 -D; return 1; }
     }
     filesystems() { local f; for f in 9p overlay squashfs binfmt_misc fuse cgroup2; do grep -qw $f /proc/filesystems || { echo "$f 없음"; return 1; }; done; }
     cgroups() { mount -t cgroup2 cgroup2 $t/cgroup; local c; for c in cpuset cpu io memory pids; do grep -qw $c $t/cgroup/cgroup.controllers || { echo "$c 없음"; return 1; }; done; }
