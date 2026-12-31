@@ -65,7 +65,7 @@ final class ByteQueue extends InputStream {
         }
         if (closed) throw new IOException("stream closed");
         if (held == 0) {
-            if (broken != null) throw new IOException(broken.getMessage(), broken);
+            if (broken != null) throw new IOException("stream broken", broken);
             return -1;
         }
         byte[] first = chunks.element();
