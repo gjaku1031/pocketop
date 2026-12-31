@@ -182,7 +182,11 @@ android {
     // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다 (훅으로 도는 지금 판만)
     sourceSets { hook { assets.srcDirs += ['../../guest/assets'] } }
     packaging {
-        jniLibs { useLegacyPackaging true }
+        jniLibs {
+            useLegacyPackaging true
+            // avf 판에 담는 adb (tools/adb-build 가 지으면서 이미 줄였다): 다시 줄이지 않아야 APK 의 것이 지은 것과 같은지 볼 수 있다 (tools/ci/avf-adb-check.py)
+            keepDebugSymbols += '**/libpocketop_adb.so'
+        }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)
         // LICENSE.md 는 셋이 같은 글(Bouncy Castle 의 허가문)이라 하나를 남긴다 (1.87 부터 들어 있다)
         resources { pickFirsts += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/LICENSE.md'] }

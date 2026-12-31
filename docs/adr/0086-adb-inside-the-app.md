@@ -20,7 +20,7 @@
 - Termux 가 지은 adb 담기: 라이브러리 여럿으로 갈려 있고 Termux 의 폴더를 찾는다.
 
 ## 결과와 주의
-- APK 가 adb 만큼 커진다. 저장소에는 지은 파일을 두지 않는다.
+- APK 가 adb 만큼 커진다. 저장소에는 지은 파일을 두지 않는다. CI 는 `build.yml` 의 `apk-avf` job 에서 짓고 `tools/adb-build/` 의 해시로 캐시한다. 손으로 지은 avf 판에 담으려면 `tools/adb-build/build.sh build/adb` 가 낸 `arm64-v8a/libpocketop_adb.so` 를 `android/app/src/avf/jniLibs/arm64-v8a/` 에 둔다.
 - adb 의 판을 올리면 `AdbCommands` 가 읽는 글(접속 실패의 두 꼴, `Post-handshake SSL_peek failed`, `Wrong password`)이 그대로인지 본다.
 - 무선 디버깅을 처음 켜고 페어링하는 것은 사람의 손이 든다. 안드로이드에 다른 길이 없다.
 - 허용한 적 없는 와이파이에서는 앱이 무선 디버깅을 켜도 안드로이드가 바로 끄고 "이 네트워크에서 허용" 창을 띄운다. 사람이 "항상 허용" 을 골라야 다음부터 앱이 혼자 켠다.
