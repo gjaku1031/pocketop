@@ -1,0 +1,213 @@
+Pocketop: 상류의 게스트 훅에 없는 고침. 흉내 낸 하드 링크의 표가 틀려, 상관없는 두 파일이 서로의 링크로 보이던 것.
+목록: docs/UPSTREAM.md U-28 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+- hardlinks.c (읽는 쪽): 표가 바빠 64번 다시 읽어도 안 되면 "링크가 없다" 고 답하지 않고, 쓰는 쪽과 같은 잠금을 읽기로 쥐고 읽는다. 쓰다 죽은 쪽이 남긴
+  표는 짝수로 돌려놓는다.
+시험은 test/signal-locks-test.sh.
+
+diff --git a/tools/nativeguest/hook/hardlinks.c b/tools/nativeguest/hook/hardlinks.c
+index 3453434..d2a7970 100644
+--- a/tools/nativeguest/hook/hardlinks.c
++++ b/tools/nativeguest/hook/hardlinks.c
+@@ -56,6 +56,7 @@ static ddnatv_hl_table_t *g_hl_table = NULL; // set once, then never changed (un
+ static int g_hl_shared = 0;                  // mapped from the rootfs' file
+ static long g_hl_next_try = 0;               // when to look for the file again (monotonic seconds)
+ static pthread_mutex_t g_hardlinks_lock = PTHREAD_MUTEX_INITIALIZER; // Pocketop: psl_lock 으로만 쥔다 (pocketop/signal-locks.c)
++static __thread int t_hl_held; // Pocketop: 이 스레드가 g_hardlinks_lock 을 쥐고 있다 (U-28)
+ 
+ #ifndef DDNATV_HOST_TEST
+ static void init_ddnatv_hook(void);
+@@ -86,18 +87,31 @@ static int hl_open_file(const char *path, int create) {
+     return (int)syscall(SYS_openat, AT_FDCWD, path, O_RDWR | O_CLOEXEC | (create ? O_CREAT : 0), 0600);
+ }
+ 
++// Pocketop: fcntl 의 잠금을 기다려 쥔다. 커널은 주인을 프로세스로 보므로, 다른 스레드가 다른 파일의 잠금을 기다리고 있으면 서로 기다리지
++// 않는데도 EDEADLK 로 거절할 수 있다. 표의 잠금을 쥔 쪽은 다른 잠금을 기다리지 않으니 곧 놓는다: 조금 뒤 다시 한다 (U-28)
++static int hl_wait_lock(int fd, short type) {
++    struct flock fl;
++    memset(&fl, 0, sizeof(fl));
++    fl.l_type = type;
++    fl.l_whence = SEEK_SET;
++    while (fcntl(fd, F_SETLKW, &fl) != 0) {
++        if (errno == EDEADLK) nanosleep(&(struct timespec){0, 1000000}, NULL);
++        else if (errno != EINTR) return -1;
++    }
++    return 0;
++}
++
+ // Takes the writers' lock on the table's file (blocking); -1 when there is no file to lock.
+-static int hl_lock_file(void) {
++// Pocketop: 읽는 쪽은 F_RDLCK 로 쥔다
++static int hl_lock_file(short type) {
+     if (!g_hl_shared) return -1;
+     char path[PATH_MAX];
+     if (!hl_table_path(path, sizeof(path))) return -1;
+     int fd = hl_open_file(path, 0);
+     if (fd < 0) return -1;
+-    struct flock fl;
+-    memset(&fl, 0, sizeof(fl));
+-    fl.l_type = F_WRLCK;
+-    fl.l_whence = SEEK_SET;
+-    while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
++    if (hl_wait_lock(fd, type) != 0) { // Pocketop: 잠그지 못했으면 잠근 척하지 않는다
++        syscall(SYS_close, fd);
++        return -1;
+     }
+     return fd;
+ }
+@@ -127,12 +141,11 @@ static ddnatv_hl_table_t *hl_table(int create) {
+     if (t) return t;
+     if (!create && __atomic_load_n(&g_hl_next_try, __ATOMIC_RELAXED) > hl_now_seconds()) return NULL;
+     int saved_errno = errno;
+-    if (create) {
+-        psl_lock(&g_hardlinks_lock);
+-    } else if (psl_trylock(&g_hardlinks_lock) != 0) {
+-        errno = saved_errno;
+-        return NULL;
+-    }
++    // Pocketop: 다른 스레드가 쥐고 있으면 기다린다. 전에는 표가 없다고 답해, 그때 지운 링크의 칸이 남았다. 기다리면 안 되는 것은 자기가 쥔
++    // 때뿐이다 (아래의 hl_table_path 가 훅의 stat 을 부를 수 있다). 시그널 처리기와 fork 한 자식은 signal-locks.c 가 맡는다 (U-28)
++    if (t_hl_held) return NULL;
++    psl_lock(&g_hardlinks_lock);
++    t_hl_held = 1;
+     t = g_hl_table;
+     if (!t) {
+         char path[PATH_MAX];
+@@ -153,12 +166,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+                 // New (or an older, shorter format): made by a writer, under the lock
+                 ok = 0;
+                 if (create) {
+-                    struct flock fl;
+-                    memset(&fl, 0, sizeof(fl));
+-                    fl.l_type = F_WRLCK;
+-                    fl.l_whence = SEEK_SET;
+-                    while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
+-                    }
++                    hl_wait_lock(fd, F_WRLCK); // Pocketop
+                     size = hl_file_size(fd);
+                     ok = size >= 0 &&
+                          ((size_t)size >= DDNATV_HL_MAP_SIZE || ftruncate(fd, DDNATV_HL_MAP_SIZE) == 0);
+@@ -171,12 +179,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+                     if (t->magic != DDNATV_HL_MAGIC || t->version != DDNATV_HL_VERSION) {
+                         if (create) {
+                             // Still under the lock taken above when the file was new; otherwise take it
+-                            struct flock fl;
+-                            memset(&fl, 0, sizeof(fl));
+-                            fl.l_type = F_WRLCK;
+-                            fl.l_whence = SEEK_SET;
+-                            while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
+-                            }
++                            hl_wait_lock(fd, F_WRLCK); // Pocketop
+                             if (t->magic != DDNATV_HL_MAGIC || t->version != DDNATV_HL_VERSION) hl_init_header(t);
+                         } else {
+                             munmap(m, DDNATV_HL_MAP_SIZE);
+@@ -204,6 +207,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+             __atomic_store_n(&g_hl_next_try, hl_now_seconds() + 1, __ATOMIC_RELAXED);
+         }
+     }
++    t_hl_held = 0; // Pocketop
+     psl_unlock(&g_hardlinks_lock);
+     errno = saved_errno;
+     return t;
+@@ -234,7 +238,8 @@ static long hl_find_locked(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino) {
+ // Writers: the process' mutex, the file's lock, then the sequence number made odd.
+ static int hl_write_begin(ddnatv_hl_table_t *t) {
+     psl_lock(&g_hardlinks_lock);
+-    int fd = hl_lock_file();
++    t_hl_held = 1; // Pocketop
++    int fd = hl_lock_file(F_WRLCK);
+     uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_RELAXED);
+     // An odd number left by a writer that died: the lock was given up with it
+     if (!(seq & 1)) seq++;
+@@ -246,6 +251,7 @@ static int hl_write_begin(ddnatv_hl_table_t *t) {
+ static void hl_write_end(ddnatv_hl_table_t *t, int fd) {
+     __atomic_store_n(&t->seq, __atomic_load_n(&t->seq, __ATOMIC_RELAXED) + 1, __ATOMIC_RELEASE);
+     hl_unlock_file(fd);
++    t_hl_held = 0; // Pocketop
+     psl_unlock(&g_hardlinks_lock);
+ }
+ 
+@@ -383,30 +389,64 @@ static void unregister_emulated_hardlink(dev_t dev, ino_t ino) {
+     errno = saved_errno;
+ }
+ 
++// Pocketop: 표에서 칸을 찾아 out 에 담는다. 그 사이 쓴 쪽이 없었는지는 부른 쪽이 본다
++static int hl_scan(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    uint32_t i = hl_hash(dev, ino);
++    for (uint32_t n = 0; n < DDNATV_HL_SLOTS; n++, i = (i + 1) & (DDNATV_HL_SLOTS - 1)) {
++        const volatile ddnatv_hl_slot_t *s = &t->slots[i];
++        uint32_t state = s->state;
++        if (state == DDNATV_HL_EMPTY) break;
++        if (state == DDNATV_HL_USED && s->ino == ino && s->dev == dev) {
++            memcpy(out, (const void *)s, sizeof(*out));
++            return 1;
++        }
++    }
++    return 0;
++}
++
++// Pocketop: 잠그지 않고 한 번 읽는다. 읽는 사이 쓴 쪽이 있었으면 0
++static int hl_try_read(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out, int *found) {
++    uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE);
++    if (seq & 1) return 0;
++    *found = hl_scan(t, dev, ino, out);
++    __atomic_thread_fence(__ATOMIC_ACQUIRE);
++    return __atomic_load_n(&t->seq, __ATOMIC_RELAXED) == seq;
++}
++
++// Pocketop: 쓰는 쪽을 멈춰 세우고 읽는다 (U-28). 프로세스의 자물쇠를 먼저 쥐는 까닭은 fcntl 의 잠금이 프로세스의 것이어서다: 여기서 파일을
++// 닫으면 같은 프로세스의 다른 스레드가 쓰는 중에 쥔 잠금까지 풀린다
++static int hl_read_locked(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    int found = 0, died = 0, saved_errno = errno;
++    psl_lock(&g_hardlinks_lock);
++    t_hl_held = 1;
++    int fd = hl_lock_file(F_RDLCK);
++    if (fd >= 0) {
++        // 잠금을 쥐었는데 홀수면 쓰다 죽은 쪽이 남긴 것이다
++        died = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE) & 1;
++        found = hl_scan(t, dev, ino, out);
++    } else {
++        // 잠글 파일이 없거나 열 fd 가 모자라다: 1초까지 틈을 기다리고, 그래도 없으면 있는 대로 읽는다
++        int ok = 0;
++        for (int i = 0; i < 1000 && !(ok = hl_try_read(t, dev, ino, out, &found)); i++) nanosleep(&(struct timespec){0, 1000000}, NULL);
++        if (!ok) found = hl_scan(t, dev, ino, out);
++    }
++    hl_unlock_file(fd);
++    t_hl_held = 0;
++    psl_unlock(&g_hardlinks_lock);
++    if (died) hl_write_end(t, hl_write_begin(t)); // 짝수로 돌려놓는다: 두면 다음 링크를 만들 때까지 모든 stat 이 여기로 온다
++    errno = saved_errno;
++    return found;
++}
++
+ // Reads the slot of a copy without a lock: 1 and [out] when there is one.
+ static int hl_read(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    if (t_hl_held) return hl_scan(t, dev, ino, out); // Pocketop: 쓰는 쪽이 자기다
++    int found = 0;
+     for (int tries = 0; tries < 64; tries++) {
+-        uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE);
+-        if (seq & 1) {
+-            sched_yield();
+-            continue;
+-        }
+-        int found = 0;
+-        uint32_t i = hl_hash(dev, ino);
+-        for (uint32_t n = 0; n < DDNATV_HL_SLOTS; n++, i = (i + 1) & (DDNATV_HL_SLOTS - 1)) {
+-            const volatile ddnatv_hl_slot_t *s = &t->slots[i];
+-            uint32_t state = s->state;
+-            if (state == DDNATV_HL_EMPTY) break;
+-            if (state == DDNATV_HL_USED && s->ino == ino && s->dev == dev) {
+-                memcpy(out, (const void *)s, sizeof(*out));
+-                found = 1;
+-                break;
+-            }
+-        }
+-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+-        if (__atomic_load_n(&t->seq, __ATOMIC_RELAXED) == seq) return found;
++        if (hl_try_read(t, dev, ino, out, &found)) return found;
++        sched_yield();
+     }
+-    return 0; // a writer that does not finish: as if there were no links
++    return hl_read_locked(t, dev, ino, out); // Pocketop: 전에는 링크가 없다고 답했다
+ }
+ 
+ // Makes a stat() result of an emulated hard link look like a real one: the inode number of the

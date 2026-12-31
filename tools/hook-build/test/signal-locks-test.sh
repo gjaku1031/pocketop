@@ -33,6 +33,7 @@ forks "/proc/<번호>/root 를 여닫는 중에" proc-root 1
 wrap=("$t/android-filter")   # 하드 링크를 막아야 훅이 흉내 낸다 (폰의 SELinux)
 locks "흉내 낸 하드 링크 만들기" link 1
 locks "흉내 낸 하드 링크 지우기" unlink 1
+locks "바쁜 표에서 링크의 수 보기" busy-stat 1
 forks "흉내 낸 하드 링크를 만들고 지우는 중에" link 1
 forks "흉내 낸 하드 링크를 되풀이하는 스레드가 있는 채로" storm 300 300
 # 부모와 자식이 함께 쓴 표가 스스로 맞는지. 표의 꼴은 상류 hook/hardlinks.c 의 ddnatv_hl_table_t: 머리 64바이트(magic, version, seq, used,

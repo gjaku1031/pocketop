@@ -52,14 +52,6 @@ static void psl_lock(pthread_mutex_t *m) {
     pthread_mutex_lock(m);
 }
 
-// pthread_mutex_trylock 과 같은 답. 0 이 아니면 쥐지 않았고 시그널도 막혀 있지 않다
-static int psl_trylock(pthread_mutex_t *m) {
-    psl_block();
-    int r = pthread_mutex_trylock(m);
-    if (r != 0) psl_unblock();
-    return r;
-}
-
 static void psl_unlock(pthread_mutex_t *m) {
     pthread_mutex_unlock(m);
     psl_unblock();

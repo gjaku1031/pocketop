@@ -3,7 +3,7 @@
 // 표를 만드는 도중(strrchr: 묶은 폴더의 표, getenv: 카메라의 자리)에 스스로 시그널을 보낸다. 훅이 일 하나에 지나는 자리를 차례로 하나씩 본다.
 // 처음 여는 일에서는 훅이 malloc 을 부르지 않는 것도 본다: 처리기가 malloc 도중에 끼어들었으면 그 안의 자물쇠에 걸린다.
 // 일은 저마다 새로 fork 한 자식에서 한다: 부모는 파일을 열지 않아 자식의 것이 늘 첫 호출이다. 10초 안에 끝나지 않으면 멎은 것이다.
-// usage: signal-locks-test openat|open|link|unlink|proc-root|close <먼저 열어 둘 파일>
+// usage: signal-locks-test openat|open|link|unlink|busy-stat|proc-root|close <먼저 열어 둘 파일>
 //   "ok <시그널을 보낸 자리의 수>" 를 찍고 0. 멎으면 "멎음: …" 과 1
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -15,6 +15,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -106,6 +108,9 @@ static void work(void) {
         NEED(link("f", name) == 0);
     } else if (!strcmp(how, "unlink")) {
         NEED(unlink(name) == 0);
+    } else if (!strcmp(how, "busy-stat")) {
+        struct stat st;
+        NEED(stat("f", &st) == 0 && st.st_nlink >= 2);
     } else {
         int fd = dup(base);
         NEED(fd >= 0 && dup2(base, 90 + made) >= 0 && close(90 + made) == 0 && close(fd) == 0);
@@ -125,6 +130,14 @@ static void child(int n) {
     if (device && (base = open(device, O_RDWR)) < 0) { // 훅은 fork 한 자식에서 카메라를 잊는다: 자식이 연다
         perror(device);
         _exit(1);
+    }
+    if (!strcmp(how, "busy-stat")) { // 표의 seq 를 홀수로: 읽는 쪽이 자물쇠를 쥐는 길로 간다 (U-28)
+        int fd = open("/var/lib/ddnatv/hardlinks", O_RDWR);
+        unsigned *table = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        struct stat st;
+        if (fd < 0 || table == MAP_FAILED || stat("f", &st) != 0) _exit(1);
+        close(fd);
+        table[2] |= 1;
     }
     signal(SIGUSR1, handler);
     stop_at = n;
@@ -172,7 +185,7 @@ int main(int argc, char **argv) {
     }
     int seen = 0;
     for (int n = 1; n < 60; n++) {
-        if (!strcmp(how, "link") || !strcmp(how, "unlink")) names(!strcmp(how, "unlink"));
+        if (!strcmp(how, "link") || !strcmp(how, "unlink") || !strcmp(how, "busy-stat")) names(strcmp(how, "link") != 0);
         pid_t pid = fork();
         if (pid == 0) child(n);
         int st = 0, left = 1000;
