@@ -32,6 +32,7 @@
 | `avf-adb` | 우분투 없이 앱이 스스로 무선 디버깅에 짝짓고 셸을 부른다 | `pacesetter/` 전체, 새 폴더 `tools/adb-build/`, ADR 한 장 | 단위 시험, 에뮬레이터의 adbd 에 붙기 | 짝짓기, `pm grant` 셋, 폰을 다시 켠 뒤 다시 붙기 | 보통 · medium |
 
 - `avf-adb` 를 먼저 머지한다. `GuestAdb.java` 를 `src/hook` 으로 옮기는 커밋 하나는 그 뒤에 `avf-seam` 이 한다. 두 카드가 만나는 곳은 이 파일뿐이다.
+- 앱에 담을 adb 를 CI 에서 지어 avf 판의 APK 에 넣는 것도 `avf-seam` 이 한다(`build.yml` 의 `apk-avf` job, `tools/ci/avf-adb-check.py`). `avf-release` 는 서명과 내보내기만 그 위에 더한다.
 - `backup-guest-json` 은 작으니 먼저 끝내 `avf` 로 머지한다. `avf-seam` 이 `backup/` 도 만지기 때문이다.
 - `avf-kit` 은 시제품 저장소가 조용해진 커밋에서 뜬다. 그 전에는 짓는 틀부터 만든다.
 

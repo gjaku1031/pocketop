@@ -27,3 +27,6 @@ __pycache__/
 
 # OpenSSL 소스: 소스 묶음에만 들어 있다 (openssl/build.sh, #9)
 android/moonlight/src/main/jni/moonlight-core/openssl/*.tar.gz
+
+# avf 판에 담는 adb: tools/adb-build/build.sh 가 짓는다 (ADR-0086)
+android/app/src/avf/jniLibs/arm64-v8a/libpocketop_adb.so
