@@ -1,0 +1,29 @@
+# 우분투의 뼈대: 켜지고, 이어지고, 터미널에서 쓸 수 있는 데까지. initrd 가 chroot 안에서 깐다.
+systemd-sysv
+systemd-resolved
+libpam-systemd
+libnss-systemd
+dbus
+dbus-user-session
+udev
+kmod
+e2fsprogs
+sudo
+locales
+tzdata
+# 안드로이드가 아직 쓰는 옛 이름(Asia/Calcutta 등)
+tzdata-legacy
+ca-certificates
+# 지금 판의 1단계(pocketop-guest-setup)가 까는 도구. adb 는 앱 안에 있어 뺐다
+curl
+openssh-client
+less
+nano
+psmisc
+iproute2
+iputils-ping
+file
+bash-completion
+xz-utils
+zstd
+python3

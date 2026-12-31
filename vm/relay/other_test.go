@@ -491,7 +491,7 @@ func (a *app) ask(q object) object {
 
 func TestControl(t *testing.T) {
 	b := newBench(t)
-	b.events.publish([]byte(`{"event":"boot","phase":"ready"}`))
+	b.events.publish([]byte(`{"event":"boot","phase":"ready"}`), rootUID)
 	a := b.control(1)
 	if e := a.reply(); e["event"] != "boot" || e["phase"] != "ready" {
 		t.Fatal(e)
@@ -589,7 +589,7 @@ func TestClosePhoneLeavesALinkAlone(t *testing.T) {
 
 func TestControlOfAnotherProtocol(t *testing.T) {
 	b := newBench(t)
-	b.events.publish([]byte(`{"event":"boot"}`))
+	b.events.publish([]byte(`{"event":"boot"}`), rootUID)
 	a := b.control(2)
 	if r := a.ask(object{"id": 1, "do": "status"}); r["error"] != "protocol" {
 		t.Fatal(r)
@@ -609,7 +609,7 @@ func TestEventsKeepOnlyTheLast(t *testing.T) {
 	a.ask(object{"id": 1, "do": "sync"})
 	pad := strings.Repeat("x", 30000)
 	for i := range 300 { // 9MB. 다 쌓으면 소켓에 들어가지 않는다
-		if err := b.events.publish(fmt.Appendf(nil, `{"event":"install","step":%d,"pad":"%s"}`, i, pad)); err != nil {
+		if err := b.events.publish(fmt.Appendf(nil, `{"event":"install","step":%d,"pad":"%s"}`, i, pad), rootUID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -636,6 +636,81 @@ func TestEventCommand(t *testing.T) {
 	}
 	if err := sendEvent(b.runDir, []string{"Bad Name"}); err == nil {
 		t.Fatal("accepted")
+	}
+}
+
+// 이름을 쏟아 내는 프로그램이 있어도 root 의 사건은 들어가고, 남의 것이나 relay 의 것을 바꾸지 못한다.
+func TestEventNamesCannotBeUsedUp(t *testing.T) {
+	const person = 1000
+	b := newBench(t)
+	say := func(uid uint32, name, state string) error {
+		return b.events.publish(fmt.Appendf(nil, `{"event":"%s","state":"%s"}`, name, state), uid)
+	}
+	if err := say(rootUID, "install", "running"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxEventNames + 10 {
+		if err := say(person, fmt.Sprintf("x%d", i), "on"); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	if err := say(rootUID, "boot", "up"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(b.events.all()); n != maxEventNames || !b.heard("install") || !b.heard("boot") || b.heard("x0") {
+		t.Fatal(n, b.heard("install"), b.heard("boot"), b.heard("x0"))
+	}
+	if files, _ := os.ReadDir(filepath.Join(b.runDir, "events")); len(files) != maxEventNames {
+		t.Fatal(len(files), "files")
+	}
+	if err := say(person, "install", "done"); err == nil {
+		t.Fatal("a user changed what root said")
+	}
+	if err := say(rootUID, "ports", "none"); err == nil {
+		t.Fatal("a script changed the relay's own event")
+	}
+}
+
+// flaky 는 처음 몇 번 받기에 실패한다 (fd 가 모자랄 때).
+type flaky struct {
+	net.Listener
+	left int
+}
+
+func (f *flaky) Accept() (net.Conn, error) {
+	if f.left > 0 {
+		f.left--
+		return nil, syscall.EMFILE
+	}
+	return f.Listener.Accept()
+}
+
+func TestEventsSurviveAFailedAccept(t *testing.T) {
+	r := newRelay(t.TempDir(), newBench(t).defaultUser)
+	l, err := listenUnix(filepath.Join(r.runDir, localSocket+".sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go r.serveLocal(&flaky{l, 3})
+	if err := sendEvent(r.runDir, []string{"boot", "state=up"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// relay 가 멎어도 부팅 스크립트는 멎지 않는다.
+func TestEventCommandGivesUp(t *testing.T) {
+	defer func(d time.Duration) { eventWait = d }(eventWait)
+	eventWait = 200 * time.Millisecond
+	dir := t.TempDir()
+	l, err := listenUnix(filepath.Join(dir, localSocket+".sock")) // 아무도 받지 않는다
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	start := time.Now()
+	if err := sendEvent(dir, []string{"boot", "state=up"}); err == nil || time.Since(start) > 5*time.Second {
+		t.Fatal(err, time.Since(start))
 	}
 }
 

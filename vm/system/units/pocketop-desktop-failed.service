@@ -1,0 +1,7 @@
+# 데스크탑의 유닛이 스크립트를 부르지도 못하고 실패했을 때도 앱이 안다. systemctl start --no-block 은 그때도 0 을 답한다
+[Unit]
+Description=Pocketop: tell the app that the desktop could not start
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+ExecStart=/run/pocketop/bin/pocketop-desktop unit-failed

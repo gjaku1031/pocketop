@@ -1,0 +1,1 @@
+../../../../guest/assets/linux/pocketop-phone-place.py

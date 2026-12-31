@@ -94,6 +94,7 @@
 - `avf-import`: 가이드의 "백업에서 가져오기" 는 할 수 있게 되면 다시 보인다 (`GuideActivity.ubuntu` 가 가상 머신 판에서 숨긴다).
 - `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
 - `avf-setup`: 기준 폰이 Halla 면 리눅스 터미널 같은 다른 가상 머신을 같이 켜지 말라고 가이드에서 말한다. 자리를 함께 써서 앱이 한도를 지켜도 폰이 멎을 수 있다.
+- `avf-release`: initrd 에 담는 우분투 프로그램(`docs/third-party.md` 의 줄)의 소스 꾸러미를 소스 묶음에 넣는다. 판은 `vm/Dockerfile` 의 이미지와 snapshot 날짜가 정하므로, 그 이미지에서 `apt-get source` 로 받는다.
 
 게임 스트리밍은 우분투와 상관없는 앱 쪽 기능이라 카드가 없다. `avf-screen` 뒤에 기준 폰에서 한 번 본다.
 

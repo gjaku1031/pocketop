@@ -1,0 +1,54 @@
+# 데스크탑. 켜진 우분투에서 pocketop-install 이 깐다. 권장 패키지는 따라오지 않으므로 필요한 것을 모두 적는다.
+# 브라우저, 사무용 프로그램, 게임처럼 특정한 프로그램은 넣지 않는다 (ADR-0069).
+# 여기서 줄을 지워도 이미 깐 우분투에서는 지워지지 않고, 더하면 앱을 갱신한 뒤 처음 켤 때 그것만 더 깐다.
+
+# 화면과 KDE Plasma
+plasma-desktop
+plasma-workspace
+kwin-wayland
+kwin-addons
+xwayland
+qt6-wayland
+breeze
+breeze-gtk-theme
+kde-config-gtk-style
+kde-cli-tools
+polkit-kde-agent-1
+xdg-desktop-portal-kde
+xdg-utils
+xdg-user-dirs
+dbus-x11
+systemsettings
+kscreen
+kinfocenter
+kmenuedit
+libgl1-mesa-dri
+libegl-mesa0
+libgbm1
+
+# 소리
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+plasma-pa
+
+# 글꼴
+fonts-noto-core
+fonts-noto-mono
+fonts-noto-cjk
+fonts-noto-color-emoji
+fonts-hack
+
+# KDE 의 기본 도구
+konsole
+dolphin
+kio-extras
+ffmpegthumbs
+ark
+kate
+okular
+gwenview
+kcalc
+kde-spectacle
+plasma-systemmonitor
