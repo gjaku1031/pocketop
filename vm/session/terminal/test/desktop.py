@@ -20,8 +20,8 @@ WORK = f"{VM}/build/test-terminal"
 BIN = "/run/pocketop/bin"
 FAVOURITE = f"env LANG=ko_KR.UTF-8 BROWSER={BIN}/pocketop-open POCKETOP_FAVOURITE=mark python3 {BIN}/pocketop-favourite.py"
 IN_DESKTOP = "systemd-run --user --quiet --collect --wait --pipe --expand-environment=no --property=KillMode=process --property=RuntimeMaxSec=90 --"   # gui/DesktopBrowser
-# systemd 와 셸이 바꾸려 들 꼴도 그대로 가야 한다
-URL = "https://example.com/?a=1&b=${HOME}&c=$$x&d=$HOME&e=%20"
+# systemd 와 셸이 바꾸려 들 꼴도 그대로 가야 한다. 빈칸(%20)을 끝에 두지 않는다: vm.sh 가 답의 끝을 다듬는다
+URL = "https://example.com/?a=1&b=${HOME}&c=$$x&d=$HOME&e=%20z"
 # KWin 이 본 창: 이름, 내려갔나, 맨 앞인가
 WINDOWS = r"""export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 echo 'workspace.stackingOrder.filter(w => w.normalWindow).forEach(w => print("WIN" + MARK, w.desktopFileName, w.minimized, w === workspace.activeWindow));' | sed "s/MARK/'$1'/" > /tmp/w.js

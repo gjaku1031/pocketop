@@ -205,6 +205,26 @@ def test_devices():
     check("처음부터 우리 것이 기본 출력과 마이크다", "Default Sink: pocketop\n" in info and "Default Source: pocketop_mic\n" in info, info.split("Default Sink")[1].split("Cookie")[0].split())
 
 
+def output():
+    """우리 출력의 (음소거, 음량 %). KDE 의 음량 아이콘이 보이는 것이다"""
+    return re.findall(r"Mute: (\w+)|/ +(\d+)% /", sh("pactl get-sink-mute pocketop; pactl get-sink-volume pocketop"))
+
+
+def test_mute():
+    """처음에는 소리가 나고, 사람이 끈 것은 우분투를 다시 켜도 꺼져 있다"""
+    was = output()
+    check("처음 뜬 출력은 음소거가 아니고 100% 다", was == [("no", ""), ("", "100"), ("", "100")], was)
+    for mute, volume in (("yes", "40"), ("no", "70")):
+        sh(f"pactl set-sink-mute pocketop {mute}; pactl set-sink-volume pocketop {volume}%")
+        want = [(mute, ""), ("", volume), ("", volume)]
+        time.sleep(2 * SLOW)   # WirePlumber 는 1초 모아 디스크에 적는다
+        stop_pipewire()
+        start_pipewire()
+        until(lambda: output() == want, 5)
+        check(f"다시 떠도 음소거 {mute}, 음량 {volume}% 그대로다", output() == want, output())
+    sh("pactl set-sink-volume pocketop 100%")
+
+
 def test_idle():
     s, hello = attach("pocketop-sound.sock")
     h = Heard(s)
