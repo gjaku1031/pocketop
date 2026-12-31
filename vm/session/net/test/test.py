@@ -6,6 +6,7 @@
   laptop  와이파이와 VPN 의 다른 컴퓨터
   mobile  모바일 데이터 너머의 누군가
 """
+import glob
 import hashlib
 import os
 import re
@@ -491,12 +492,14 @@ def setup():
 
 def build():
     """앱의 코드를 그대로 짓는다. 안드로이드의 껍데기는 host/ 의 것뿐이다"""
-    with open(f"{SRC}/avf/java/{PKG}/net/PhonePorts.java", encoding="utf-8") as f:
-        names = sorted(set(re.findall(r"R\.string\.(\w+)", f.read())))
+    names = set()
+    for source in glob.glob(f"{SRC}/avf/java/{PKG}/net/*.java") + glob.glob(f"{SRC}/avf/java/{PKG}/relay/*.java"):
+        with open(source, encoding="utf-8") as f:
+            names |= set(re.findall(r"R\.string\.(\w+)", f.read()))
     os.makedirs(f"/tmp/gen/{PKG}")
     with open(f"/tmp/gen/{PKG}/R.java", "w", encoding="utf-8") as f:
         f.write("package io.github.gjaku1031.pocketop;\npublic final class R { public static final class string {\n"
-                + "".join(f'public static final String {n} = "{n}";\n' for n in names) + "} }\n")
+                + "".join(f'public static final String {n} = "{n}";\n' for n in sorted(names)) + "} }\n")
     run("javac", "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", "/tmp/classes", "-cp", "/usr/share/java/json-android.jar",
         "-sourcepath", f"{HERE}/test/host:/tmp/gen:{SRC}/avf/java:{SRC}/main/java", f"{HERE}/test/host/{PKG}/net/Bench.java")
 
