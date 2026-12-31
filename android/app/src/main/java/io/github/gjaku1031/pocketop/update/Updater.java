@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 
 /**
  * 자체 업데이트: 고른 채널({@link Channel})의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
@@ -52,6 +53,30 @@ public final class Updater {
      */
     public static void hold(Hold h) { hold = h; }
 
+    /** 판이 채널 하나만 쓰면 그것. 설정대로면 null */
+    private static Channel only;
+    private static IntPredicate strands = oldest -> false;
+
+    /**
+     * 이 판은 채널 하나만 본다. 달지 않으면 설정에서 고른 것을 본다.
+     *
+     * @param channel    볼 채널
+     * @param strandedBy 이어 쓸 수 있는 가장 옛 디스크의 꼴({@link Release#oldestDisk})을 받아, 그 판을 깔면 지금 우분투를 쓰지 못하게 되면 true.
+     *                   메인 스레드에서 불린다
+     */
+    public static void only(Channel channel, IntPredicate strandedBy) {
+        only = channel;
+        strands = strandedBy;
+    }
+
+    /**
+     * 그 판을 깔면 지금 우분투를 쓰지 못하고 다시 깔아야 하는지. 그런 판은 사람이 알고 고를 때만 받는다 ({@link UpdateOffer}).
+     *
+     * @param r 새 버전 (null 이면 false)
+     * @return 다시 깔아야 하면 true
+     */
+    public static boolean strands(Release r) { return r != null && strands.test(r.oldestDisk); }
+
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
      * 앞 판의 업데이트 토큰은 여기서 다루지 않는다: 앱이 뜰 때 {@link RetiredUpdateToken} 이 지운다.
@@ -64,7 +89,7 @@ public final class Updater {
             Context app = c.getApplicationContext();
             ApkCache apks = new ApkCache(new java.io.File(app.getCacheDir(), "update"));
             instance = new Updater(
-                    new GitHubSource(() -> Channel.of(PocketopSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
+                    new GitHubSource(() -> only != null ? only : Channel.of(PocketopSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
                     new SystemInstaller(app, apks),
                     new MainRunner());
         }

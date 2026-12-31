@@ -79,6 +79,9 @@ final class VmFiles {
     /** @return 우분투가 다 깔려 있으면 true ({@link VmDisks#installed}) */
     boolean installed() { return disks.installed(); }
 
+    /** 새로 만들지 않을 디스크를 이 앱이 쓸 수 있는지 ({@link VmDisks#fits}) */
+    void fits() throws VmWhy.Refused { disks.fits(null); }
+
     /** @return 까는 중이고, 데이터가 드는 네트워크로 받아도 된다는 답이 적혀 있지 않으면 true. 읽지 못한 것은 답이 없는 것이다 */
     boolean mustNotPay() {
         VmDisks.Setup s = disks.setup();

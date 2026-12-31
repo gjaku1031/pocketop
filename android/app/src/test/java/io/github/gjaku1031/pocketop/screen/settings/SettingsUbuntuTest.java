@@ -99,6 +99,18 @@ class SettingsUbuntuTest {
         }
     }
 
+    @Test void 데스크톱_전용_모드는_켤_때_앱을_보이고_끌_때는_바로_끈다() {
+        for (boolean on : new boolean[]{false, true}) {
+            Row r = row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true, new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(on, null)));
+            assertEquals(on, r.on());
+            assertEquals(Press.What.ONLY, SettingsPage.press(r).what(), "줄을 누르면 늘 창이다");
+            assertEquals(on ? Press.What.COMMAND : Press.What.ONLY, SettingsPage.press(r.flip()).what());
+        }
+        assertEquals("only_off", SettingsPage.press(row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true,
+                new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(true, null))).flip()).command());
+        assertNull(row("desktop_only", full(true, null, null, null)), "지금 판에는 없다");
+    }
+
     @Test void 다시_설치는_홈만_남기기와_전부_지우기를_고른다() {
         assertEquals(Press.What.OPTIONS, SettingsPage.press(row("ubuntu_replace", full(true, null, null, null))).what());
         assertEquals(List.of("홈만 남기기", "전부 지우기"), SettingsUbuntu.options().stream().map(SettingsPage.Option::label).toList());

@@ -34,6 +34,9 @@ mkdir -p vm/kernel/out vm/system/out vm/build/logs
 cp vm/out/assets/vm/Image vm/kernel/out/
 cp vm/out/assets/vm/initrd vm/system/out/
 sha256sum vm/out/assets/vm/initrd
-r=0; vm/system/test.sh "$1" 2>&1 | tee vm/build/logs/result.txt || r=$?
+test=(vm/system/test.sh "$1")
+[ "$1" != home ] || test=(vm/session/import/desktop-test.sh "$work/done")
+r=0; "${test[@]}" 2>&1 | tee vm/build/logs/result.txt || r=$?
+[ "$1" != home ] || work=vm/build/test-import
 for f in $work/*.console $work/*.qemu $work/*.host $work/*.png; do [ ! -s "$f" ] || cp "$f" vm/build/logs/; done
 exit $r

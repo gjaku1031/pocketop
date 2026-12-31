@@ -297,6 +297,8 @@
     <string name="update_offer_title">Pocketop %1$s(으)로 업데이트</string>
     <string name="update_offer_text">새 버전을 받아 안드로이드 설치 확인 창을 엽니다. 설치하면 Pocketop이 다시 시작되어 터미널 세션이 끊깁니다.</string>
     <string name="update_closes_programs">모니터에서 연 프로그램이 닫힙니다.</string>
+    <string name="update_strands">이 버전은 지금 우분투를 사용할 수 없습니다. 업데이트하면 우분투를 다시 설치해야 하고 파일이 사라질 수 있습니다. 먼저 설정에서 백업을 내보내십시오.</string>
+    <string name="update_strands_phone">업데이트하려면 pocketop update check를 실행하고 폰에서 답할 것</string>
     <string name="update_later_quit">나중에(종료 때)</string>
 
     <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
@@ -1197,6 +1199,7 @@
     <string name="backup_interrupted">지난 백업·복원 중 Pocketop이 종료되어 끝나지 않았습니다. 다시 시도하십시오</string>
     <string name="backup_no_picker">이 폰에 파일 선택 화면 없음</string>
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
+    <string name="backup_export_warn" />
     <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
     <string name="install_removing_desktop">데스크톱 삭제 중</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
@@ -1803,4 +1806,13 @@
     <string name="phone_dark_unconfirmed">켜는 중 (켜졌는지 확인 안 됨)</string>
     <string name="settings_phone_screen_usb_off">USB 디버깅 꺼짐 — 어둡게만</string>
     <string name="settings_phone_screen_usb_unknown">USB 디버깅 확인 안 됨 — 어둡게만</string>
+    <string name="only_title">데스크톱 전용 모드</string>
+    <string name="only_sub">데스크톱을 쓰는 동안 다른 앱 끄기</string>
+    <string name="only_info">모니터에서 데스크톱을 쓰는 동안 다른 앱을 끄고, 다시 켜진 앱도 끔. 전화·문자·알람·키보드·VPN 앱은 남김. 메신저도 꺼지므로 알림이 오지 않음. 통화나 녹음 중인 앱은 끝난 뒤에 끔. 모니터를 뽑거나 우분투가 꺼지고 1분이 지나면 앱이 다시 동작함</string>
+    <string name="only_reading">앱 확인 중</string>
+    <string name="only_turn_on">켜기</string>
+    <string name="only_stop_head">꺼지는 앱 %1$d개</string>
+    <string name="only_keep_head">남는 앱 %1$d개</string>
+    <string name="only_tap_keep">앱을 누르면 남김</string>
+    <string name="only_in_use">사용 중, 끝나면 꺼짐</string>
 </resources>

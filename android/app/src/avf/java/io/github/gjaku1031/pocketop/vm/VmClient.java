@@ -82,7 +82,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         }
     }
 
-    /** 상태를 통째로 듣는 쪽. 아무 스레드에서나 불린다 */
+    /** 상태를 통째로 듣는 쪽. 아무 스레드에서나 불린다. 다른 쪽도 이것이 돌아오기를 기다리므로 붙잡지 않는다 */
     interface StatusListener {
         void status(VmStatus s);
 
@@ -102,6 +102,8 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<StatusListener> listeners = new CopyOnWriteArrayList<>();
+    /** 알리는 동안 쥔다: 막 듣기 시작한 쪽에 가는 지금 것이, 그사이 온 새것보다 늦게 닿지 않게. this 를 쥔 채로는 잡지 않는다 */
+    private final Object telling = new Object();
     private IBinder service;
     private VmStatus last;
     /** 도는 우분투가 알린 것의 마지막 것들 */
@@ -165,20 +167,25 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         app.bindService(new Intent(app, VmService.class), Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT, Runnable::run, connection);
     }
 
-    private void heard(VmStatus s) {
-        synchronized (this) {
-            last = s;
-            told.values().removeIf(t -> t.run != s.run());
-            notifyAll();
+    /** :vm 이 알린 것 */
+    void heard(VmStatus s) {
+        synchronized (telling) {
+            synchronized (this) {
+                last = s;
+                told.values().removeIf(t -> t.run != s.run());
+                notifyAll();
+            }
+            for (StatusListener l : listeners) l.status(s);
         }
-        for (StatusListener l : listeners) l.status(s);
     }
 
     private void heard(Told t) {
-        synchronized (this) {
-            told.put(t.name, t);
+        synchronized (telling) {
+            synchronized (this) {
+                told.put(t.name, t);
+            }
+            for (StatusListener l : listeners) l.event(t.run, t.name, t.json);
         }
-        for (StatusListener l : listeners) l.event(t.run, t.name, t.json);
     }
 
     /**
@@ -217,15 +224,17 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
 
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {
-        listeners.add(l);
-        VmStatus now;
-        List<Told> events;
-        synchronized (this) {
-            now = last;
-            events = List.copyOf(told.values());
+        synchronized (telling) {
+            listeners.add(l);
+            VmStatus now;
+            List<Told> events;
+            synchronized (this) {
+                now = last;
+                events = List.copyOf(told.values());
+            }
+            if (now != null) l.status(now);
+            for (Told t : events) l.event(t.run, t.name, t.json);
         }
-        if (now != null) l.status(now);
-        for (Told t : events) l.event(t.run, t.name, t.json);
     }
 
     /** 정해진 크기로 켜라고 한다. 이미 켜져 있거나 켜는 중이면 아무 일 없다. 됐는지는 {@link Listener} 로 온다 */

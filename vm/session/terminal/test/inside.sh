@@ -9,7 +9,7 @@ javac -encoding UTF-8 -proc:none -nowarn -XDignore.symbol.file -d /tmp/classes -
   $here/test/host/android/*/*.java 2> /tmp/javac.log ||
   { grep -A3 "error:" /tmp/javac.log; exit 1; }
 mkdir -p /run/pocketop
-cp -RL $here/payload/. /run/pocketop/ && cp -RL $here/disk/. /
+cp -RL $here/payload/. /pocketop/vm/session/net/payload/. /run/pocketop/ && cp -RL $here/disk/. /
 cp "$RELAY" /run/pocketop/bin/pocketop-relay
 chmod a+x /run/pocketop/bin/*
 base=21000

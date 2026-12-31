@@ -1,0 +1,237 @@
+# avf 판을 GitHub Release 로 낸다 (docs/avf/DESIGN.md 의 "내보내기"). 지금 판의 내보내기는 build.yml 이고 서로 건드리지 않는다.
+# 내는 법: avf 에 있는 커밋에 태그 avf-N 을 올린다. 번호는 `tools/ci/release.sh avf-next` 가 말한다.
+#   버전 이름은 X.Y.Z-avf.N, versionCode 는 그 커밋의 시각이다. 늘 prerelease 이고 latest 가 아니다.
+# 손으로 돌리거나 이 파일들을 고친 PR 에서는 예행이다: 다 짓고 다 보되 Release 를 만들지 않고, 정식 열쇠 대신 그 자리에서 만든 열쇠로 서명한다.
+#   tools/gh workflow run avf-release.yml --ref <브랜치>
+# 열쇠는 지금 판과 같은 시크릿 POCKETOP_RELEASE_* 넷이다. 태그 실행만 쓴다.
+name: avf-release
+
+permissions:
+  contents: read
+
+on:
+  push:
+    tags: ['avf-[0-9]+']
+  workflow_dispatch:
+  # 기본 브랜치에 없는 워크플로는 한 번이라도 돈 적이 있어야 손으로 부를 수 있다. 고친 것을 합치기 전에 보는 길이기도 하다
+  pull_request:
+    paths:
+      - .github/workflows/avf-release.yml
+      - .github/actions/avf-parts/**
+      - tools/ci/source-bundle.sh
+      - tools/ci/source-bundle-avf.txt
+      - tools/ci/source-rebuild-check.sh
+      - tools/ci/release.sh
+      - vm/system/sources.*
+
+concurrency:
+  group: avf-release-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # 내도 되는 태그인지부터 본다: 열쇠가 없거나 번호가 뒤로 간 것을 한 시간 뒤에 아는 일이 없게
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      code: ${{ steps.version.outputs.code }}
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - name: 릴리스 키 시크릿 (태그에서만)
+        if: github.event_name == 'push'
+        env:
+          KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.POCKETOP_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.POCKETOP_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}
+        run: |
+          missing=()
+          for n in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do [ -n "${!n}" ] || missing+=("POCKETOP_RELEASE_$n"); done
+          if [ ${#missing[@]} -gt 0 ]; then echo "::error::릴리스 키 시크릿이 없다: ${missing[*]} — 저장소 설정에 만든다"; exit 1; fi
+          echo "릴리스 키 시크릿 넷 있음"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 태그의 자리 (avf 나 main 에 있는 커밋만)
+        if: github.event_name == 'push'
+        run: |
+          for b in $(git branch -r --format='%(refname:short)' --list origin/avf origin/main); do
+            if git merge-base --is-ancestor HEAD "$b"; then echo "$b 에 있음"; exit 0; fi
+          done
+          echo "::error::이 태그의 커밋이 avf 나 main 에 없다"; exit 1
+
+      - name: 번호와 버전
+        id: version
+        env:
+          PUSHED: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          tag=${PUSHED:-$(tools/ci/release.sh avf-next)}
+          code=$(tools/ci/version-code.sh "$(git show -s --format=%ct HEAD)")
+          name=$(tools/ci/version-name.sh avf "$tag")
+          AVF_TAG=$tag CODE=$code tools/ci/release.sh avf-check
+          { echo "tag=$tag"; echo "code=$code"; echo "name=$name"; } | tee -a "$GITHUB_OUTPUT"
+
+  # 커널, 모듈, 렌더러, initrd. 태그에서는 QEMU 시험까지 지나야 낸다
+  kit:
+    needs: preflight
+    uses: ./.github/workflows/vm-kit.yml
+    with:
+      build_only: ${{ github.event_name != 'push' }}
+
+  # GPL 대응 소스. 묶음만으로 다시 지은 것이 APK 에 담는 것과 같아야 낸다
+  source:
+    needs: kit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 소스 묶음 만들기
+        run: tools/ci/source-bundle.sh --avf "$GITHUB_SHA" "$RUNNER_TEMP/source.tar.gz"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vm-kit
+          path: build/vm-kit
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: 묶음만으로 다시 지어 견주기
+        run: tools/ci/source-rebuild-check.sh "$RUNNER_TEMP/source.tar.gz" build/vm-kit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avf-source
+          path: ${{ runner.temp }}/source.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  apk:
+    needs: [preflight, kit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
+      ORG_GRADLE_PROJECT_pocketopVersionCode: ${{ needs.preflight.outputs.code }}
+      ORG_GRADLE_PROJECT_pocketopVersionName: ${{ needs.preflight.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 담을 adb·커널·렌더러, Java 와 SDK
+        uses: ./.github/actions/avf-parts
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      # 열쇠를 풀기 전에 한다: 시험과 그 의존성이 열쇠를 볼 수 없다
+      - name: debug APK · 단위 시험 · lint
+        id: check
+        working-directory: android
+        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:testAvfReleaseUnitTest :app:lintAvfDebug --continue --no-daemon
+
+      - name: release APK (정식 열쇠, 태그에서만)
+        if: github.event_name == 'push'
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
+          POCKETOP_RELEASE_KEYSTORE: ${{ runner.temp }}/pocketop-release.jks
+          POCKETOP_RELEASE_STORE_PASSWORD: ${{ secrets.POCKETOP_RELEASE_STORE_PASSWORD }}
+          POCKETOP_RELEASE_KEY_ALIAS: ${{ secrets.POCKETOP_RELEASE_KEY_ALIAS }}
+          POCKETOP_RELEASE_KEY_PASSWORD: ${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$POCKETOP_RELEASE_KEYSTORE"' EXIT
+          (umask 077; base64 -d > "$POCKETOP_RELEASE_KEYSTORE" <<< "$KEYSTORE_B64")
+          unset KEYSTORE_B64
+          ../tools/ci/gradle-retry.sh :app:assembleAvfRelease --no-daemon
+
+      - name: release APK (시험용 열쇠, 예행)
+        if: github.event_name != 'push'
+        working-directory: android
+        env:
+          POCKETOP_RELEASE_KEYSTORE: ${{ runner.temp }}/rehearsal.jks
+          POCKETOP_RELEASE_STORE_PASSWORD: rehearsal
+          POCKETOP_RELEASE_KEY_ALIAS: rehearsal
+          POCKETOP_RELEASE_KEY_PASSWORD: rehearsal
+        run: |
+          keytool -genkeypair -keystore "$POCKETOP_RELEASE_KEYSTORE" -storepass rehearsal -alias rehearsal -keyalg RSA -keysize 3072 -validity 30 -dname CN=rehearsal
+          ../tools/ci/gradle-retry.sh :app:assembleAvfRelease --no-daemon
+
+      - name: APK 검사 (담긴 adb·커널·렌더러, 라이선스, release 에서만 빠지는 것, 16KB 정렬, 서명)
+        run: |
+          out=android/app/build/outputs/apk/avf
+          apk=$out/release/app-avf-release.apk
+          python3 tools/ci/avf-adb-check.py "$apk" build/adb
+          python3 tools/ci/avf-vm-check.py "$apk" build/vm-kit
+          python3 tools/ci/legal-check.py "$apk"
+          python3 tools/ci/release-apk-check.py "$out/debug/app-avf-debug.apk" "$apk"
+          python3 tools/ci/apk-align-check.py "$apk"
+          "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs "$apk"
+
+      - name: 단위 시험·lint 보고서 (실패할 때만)
+        if: failure() && steps.check.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: avf-check-report
+          path: |
+            android/app/build/reports/tests
+            android/app/build/reports/lint-results-*
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avf-release-apk
+          path: android/app/build/outputs/apk/avf/release/app-avf-release.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # 마지막 올리기만 뺀 전부. 쓰는 권한이 없는 job 이라 스크립트가 틀려도 Release 가 생기지 않는다
+  rehearse:
+    needs: [preflight, source, apk]
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: &release_env
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      AVF_TAG: ${{ needs.preflight.outputs.tag }}
+      CODE: ${{ needs.preflight.outputs.code }}
+      NAME: ${{ needs.preflight.outputs.name }}
+      DRY_RUN: ${{ github.event_name != 'push' && '1' || '' }}
+    steps: &release_steps
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 앞 avf 판 이후의 커밋 목록
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: avf-*
+          path: build/release
+
+      - name: Release 만들기 (예행이면 만들기 바로 앞까지)
+        run: tools/ci/release.sh publish build/release/avf-release-apk/app-avf-release.apk build/release/avf-source/source.tar.gz
+
+  publish:
+    needs: [preflight, source, apk]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env: *release_env
+    steps: *release_steps

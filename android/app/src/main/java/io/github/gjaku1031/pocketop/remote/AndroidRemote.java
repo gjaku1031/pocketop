@@ -35,7 +35,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     public static final String TAG = "PocketopRemote";
     /** 알림의 '닫기' 가 보내는 동작 */
     public static final String ACTION_CLOSE = "io.github.gjaku1031.pocketop.REMOTE_CLOSE";
-    private static final String PROGRAM = "/usr/local/bin/pocketop-remote";
+    private static final String PROGRAM = "pocketop-remote";
     private static final String CHANNEL = "pocketop-remote";
     private static final int NOTICE_ID = 0x7e30;
     /** "통로가 끊김" 알림: 열려 있음 알림과 따로 둔다 (그것은 밀어 지우면 통로를 닫는다) */
@@ -67,7 +67,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
 
     @Override public String resolve(String host) throws IOException {
         if (!Guest.get().ready()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
-        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", PROGRAM, "--resolve", host).mergeError());
+        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", Guest.get().script(PROGRAM), "--resolve", host).mergeError());
         p.getOutputStream().close();
         String answer = null;
         try (BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
@@ -97,7 +97,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
 
     @Override public RemoteTunnel.Running start(String host, String destination, String token, long seconds) throws IOException {
         if (!Guest.get().ready()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
-        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", PROGRAM, host, Long.toString(seconds), destination).mergeError());
+        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", Guest.get().script(PROGRAM), host, Long.toString(seconds), destination).mergeError());
         try (OutputStream in = p.getOutputStream()) {
             in.write((token + "\n").getBytes(StandardCharsets.US_ASCII));   // 토큰은 명령줄 인자에 두지 않는다
         }

@@ -4,7 +4,7 @@
 #   vm/kit.sh build     커널 → 모듈 → Venus → initrd → 모으기 (4코어에서 10~20분, 바뀐 것만 다시 짓는다). Go 도 있어야 한다
 #   vm/kit.sh collect   지어 둔 것을 모으기만
 #   vm/kit.sh test      지은 것으로 렌더러의 시험과 QEMU 시험 모두 (/dev/vhost-vsock, /dev/udmabuf 가 있어야 한다)
-#   vm/kit.sh fetch     상류 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낼 소스가 이 폴더다
+#   vm/kit.sh fetch     상류와 우분투의 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낸다 (tools/ci/source-bundle.sh)
 #
 # 나오는 것 (vm/out/). assets 와 jniLibs 는 android/app/src/avf/ 아래의 자리 그대로다:
 #   assets/vm/Image                              커널
@@ -43,6 +43,6 @@ case ${1:-} in
     build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; "$vm/system/build.sh"; collect ;;
     test) "$vm/venus/test-host.sh"; "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh"; "$vm/system/test.sh" ;;
     collect) collect ;;
-    fetch) "$vm/kernel/build.sh" fetch; "$vm/module/build.sh" fetch; "$vm/venus/build.sh" fetch ;;
+    fetch) "$vm/kernel/build.sh" fetch; "$vm/module/build.sh" fetch; "$vm/venus/build.sh" fetch; "$vm/system/sources.sh" fetch ;;
     *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

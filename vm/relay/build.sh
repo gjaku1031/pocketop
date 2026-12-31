@@ -10,7 +10,8 @@ go=${GO:-go}
 tags='' suffix=''
 if [ "${1:-}" = --bench ]; then tags=bench suffix=-bench; shift; fi
 [ $# -gt 0 ] || set -- arm64
-version=$(git describe --always --dirty --abbrev=7 --exclude '*' 2> /dev/null || echo unknown)
+# 소스 묶음에는 git 이 없고 커밋이 COMMIT 에 적혀 있다 (tools/ci/source-bundle.sh)
+version=$(git describe --always --dirty --abbrev=7 --exclude '*' 2> /dev/null || cut -c1-7 ../../COMMIT 2> /dev/null || echo unknown)
 for arch in "$@"; do
   out=out/$arch$suffix/pocketop-relay
   # -trimpath 와 빈 buildid: 같은 소스와 같은 Go 면 어느 기계에서 지어도 같은 바이트

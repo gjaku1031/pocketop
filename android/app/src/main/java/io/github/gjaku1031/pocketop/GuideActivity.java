@@ -285,7 +285,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         if (look == UbuntuStep.READY) {
             para(Texts.get(R.string.guide_ubuntu_ready));
             // 데스크탑 단계가 없는 판이다: 거기서 말하던 케이블을 여기서 말한다
-            if (installer.inVm()) cable();
+            if (installer.inVm()) { cable(); restorePart(); }
             nextButton(R.string.guide_next);
             return;
         }
@@ -309,7 +309,11 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         if (look == UbuntuStep.SHORT)
             warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(installer.baseFree(), installer.freeBytes()))));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
-        if (installer.inVm()) return;   // 가상 머신의 우분투를 백업에서 가져오는 것은 아직 없다 (backup.AvfGuestBackup)
+        // 가상 머신 판은 백업에서 홈만 가져온다: 우분투를 깐 뒤에 보인다
+        if (!installer.inVm()) restorePart();
+    }
+
+    private void restorePart() {
         para(Texts.get(R.string.guide_restore_text));
         pill(R.string.guide_restore, false, this::restore);
     }

@@ -13,5 +13,7 @@ final class EngineCommands {
     static void add(Commands cs, GuestCommands.Port port) {
         VmCommands.add(cs);
         PortCommands.add(cs);
+        OnlyCommands.add(cs);
+        ImportCommands.add(cs);
     }
 }
