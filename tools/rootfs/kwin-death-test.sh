@@ -79,6 +79,7 @@ within() { # within <이름> <열쇠> <ms>: 걸린 시간이 그 안인지
 }
 eq "데스크탑이 떠서 답한다" up yes
 eq "프로그램 하나를 연다" app_before yes
+eq "KWin 은 코어 덤프를 남기지 않는다: 덤프하는 동안은 죽은 줄 모른다" core_limit 1
 eq "쓰는 중에 KWin 이 SEGV: 데스크탑이 끝난다 (143 = pocketop-kwin 이 끝냄)" crash_end 143
 within "죽은 지 1초 안에 끝난다: 앱은 그때 안내를 띄운다" crash_end_ms 1000
 eq "열려 있던 프로그램은 닫힌다" app_after no

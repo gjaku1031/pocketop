@@ -3,12 +3,14 @@
 // 다른 스레드가 fork 한다. 자식의 물음이 10초 안에 끝나지 않으면 멈춘 것이다. 훅이 물음 하나에 쥐는 잠금을 차례로 하나씩 본다.
 // usage: hook-fork-test name <이름> [hosts 의 차례를 덮어쓸 글]   getaddrinfo (names-test.sh, docs/UPSTREAM.md U-22)
 //        hook-fork-test fstat [먼저 열어 둘 장치]                 fstat (camera-test.sh, U-11)
+//        hook-fork-test fstat-search                              fstat 이 하드 링크의 표를 찾는 순간 (signal-locks-test.sh, U-27)
 //        hook-fork-test bindtextdomain <폴더>                     bindtextdomain (gettext-test.sh, U-05)
 //        hook-fork-test link                                      흉내 낸 하드 링크를 만들고 지우기 (signal-locks-test.sh, U-27)
 //        hook-fork-test proc-root                                 /proc/<번호>/root 를 열고 dup2, close (같은 시험)
 //        hook-fork-test storm <횟수>                              세우지 않고 겹친다: 링크를 되풀이하는 스레드가 있는 채로 fork (같은 시험)
 //   "ok <훅이 물음 하나에 쥔 잠금 수>" 를 찍고 0, 멈추면 까닭과 1
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <libintl.h>
@@ -43,6 +45,20 @@ int pthread_mutex_lock(pthread_mutex_t *m) {
     return r;
 }
 
+// 하드 링크의 표가 없으면 훅의 stat 은 이 시계의 초가 바뀔 때마다 잠금을 하나 더 쥐고 표를 다시 찾는다 (hl_table). 그 초가 시험 중에 바뀌면
+// 잠금의 수가 달라지므로 시계를 세워 둔다. fstat-search 는 거꾸로 볼 때마다 초를 넘겨 늘 찾게 한다. 물음을 맡은 스레드와 자식만 그렇게 한다:
+// fork 하는 스레드도 찾으면 세워 둔 잠금이 풀린 뒤에야 갈라져, 자식이 멎는 훅도 통과한다
+static int search;
+static _Thread_local int searching;
+int clock_gettime(clockid_t clock, struct timespec *ts) {
+    static int (*real)(clockid_t, struct timespec *);
+    static atomic_long second = 1000; // 세워 둔 쪽은 늘 1000: 넘어간 초를 보여 주면 그쪽도 찾는다
+    if (!real) real = dlsym(RTLD_NEXT, "clock_gettime");
+    if (clock != CLOCK_MONOTONIC_COARSE) return real(clock, ts);
+    *ts = (struct timespec){searching ? second += 2 : 1000, 0};
+    return 0;
+}
+
 // 스레드와 자식마다 다른 이름으로
 static int ask_link(void) {
     char copy[64];
@@ -65,7 +81,7 @@ static int ask_proc_root(void) {
 static int ask(void) {
     if (!strcmp(how, "link")) return ask_link();
     if (!strcmp(how, "proc-root")) return ask_proc_root();
-    if (!strcmp(how, "fstat")) {
+    if (!strncmp(how, "fstat", 5)) {
         struct stat st;
         return fstat(STDOUT_FILENO, &st);
     }
@@ -76,8 +92,19 @@ static int ask(void) {
     return rc;
 }
 
+// 자식의 물음. 카메라를 연 프로그램의 자식은 연 장치가 없는 것으로 시작해 fstat 이 그 잠금에 닿지 않는다. /dev 를 훑는 것은 닿는다
+static int ask_child(void) {
+    searching = search;
+    if (!strcmp(how, "fstat") && name) {
+        DIR *dev = opendir("/dev");
+        if (!dev || closedir(dev) != 0) return -1;
+    }
+    return ask();
+}
+
 static void *asker(void *arg) {
     asking = 1;
+    searching = search;
     *(int *)arg = ask();
     return NULL;
 }
@@ -119,6 +146,8 @@ int main(int argc, char **argv) {
     name = argc > 2 ? argv[2] : NULL;
     if (!strcmp(how, "fstat")) {
         if (name && open(name, O_RDWR) < 0) { perror(name); return 2; }
+    } else if (!strcmp(how, "fstat-search")) {
+        search = 1;
     } else if (!strcmp(how, "storm")) {
         return storm(name ? atoi(name) : 300);
     } else if (!strcmp(how, "proc-root")) {
@@ -128,6 +157,11 @@ int main(int argc, char **argv) {
     } else if (!name || (strcmp(how, "name") && strcmp(how, "bindtextdomain"))) return 2;
     if (argc > 3 && __nss_configure_lookup("hosts", argv[3]) != 0) { perror("__nss_configure_lookup"); return 2; }
     if (ask() != 0) { printf("%s %s 이 안 됨\n", how, name ? name : ""); return 2; }  // 처음 한 번만 하는 준비를 끝낸다
+    // 프로세스의 첫 fork 에서는 훅이 exec 를 미리 해 본다 (prepare_exec_in_parent). 그때 파일을 여닫으며 세워 둔 잠금을 기다려, 자식은 늘 풀린
+    // 잠금을 물려받는다: 자식이 멎는 훅도 통과한다. 그래서 첫 fork 는 여기서 해 둔다
+    pid_t first = fork();
+    if (first == 0) _exit(0);
+    waitpid(first, NULL, 0);
     for (stop_at = 1;; stop_at++) {
         pthread_t t;
         int rc = -1, status = 0, done = 0;
@@ -140,7 +174,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         pid_t child = fork();
-        if (child == 0) _exit(ask() == 0 ? 0 : 3);
+        if (child == 0) _exit(ask_child() == 0 ? 0 : 3);
         forked = 1;
         for (int i = 0; i < 1000 && !(done = waitpid(child, &status, WNOHANG) == child); i++) nap(10);
         pthread_join(t, NULL);

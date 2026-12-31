@@ -68,10 +68,17 @@ static void psl_once(pthread_once_t *once, int *ready, void (*make)(void)) {
     errno = saved;
 }
 
-// malloc 대신 커널에서 바로 받은 자리 (0 으로 차 있다). 돌려주지 않을 것에만 쓴다. 없으면 NULL
+// malloc 대신 커널에서 바로 받은 자리 (0 으로 차 있다). 없으면 NULL
 static void *psl_pages(size_t size) {
     long p = call_orig_syscall(SYS_mmap, 0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, (unsigned long)-1, 0);
     return p == -1 ? NULL : (void *)p;
+}
+
+// 받을 때의 크기로 돌려준다
+static void psl_pages_free(void *p, size_t size) {
+    int saved = errno;
+    call_orig_syscall(SYS_munmap, (unsigned long)p, size, 0, 0, 0, 0);
+    errno = saved;
 }
 
 // fork: 다른 스레드가 자물쇠를 쥔 순간 fork 하면 자식에는 풀어 줄 스레드가 없다. 흉내 낸 하드 링크를 만들고 지우는 스레드가 있는 프로그램이
