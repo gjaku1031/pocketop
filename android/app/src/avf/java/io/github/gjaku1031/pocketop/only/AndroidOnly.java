@@ -126,8 +126,10 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
     // ================= OnlyMode.Store =================
     @Override public boolean on() { return prefs().getBoolean(ON, false); }
     @Override public boolean owed() { return prefs().getBoolean(OWED, false); }
+    @android.annotation.SuppressLint("ApplySharedPref")   // 앱이 죽어도 되돌릴 것이 남아야 한다
     @Override public void owed(boolean owed) { if (owed != owed()) prefs().edit().putBoolean(OWED, owed).commit(); }
     @Override public Set<String> squeezed() { return new TreeSet<>(prefs().getStringSet(SQUEEZED, Set.of())); }
+    @android.annotation.SuppressLint("ApplySharedPref")   // 앱이 죽어도 되돌릴 것이 남아야 한다
     @Override public void squeezed(Set<String> apps) { prefs().edit().putStringSet(SQUEEZED, new HashSet<>(apps)).commit(); }
 
     private Set<String> chosen() { return new TreeSet<>(prefs().getStringSet(KEEP, Set.of())); }
@@ -276,7 +278,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
 
     @Override public void turn(boolean on) throws IOException {
         if (on) plan();   // 되지 않는 폰에서 켜진 것처럼 두지 않는다
-        prefs().edit().putBoolean(ON, on).commit();
+        prefs().edit().putBoolean(ON, on).apply();
         if (on) main.post(this::watchVm);
         worker.post(mode::settings);
         changed();
@@ -289,7 +291,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
             if (all.size() >= WorkerRequest.MAX_NAMES / 2) throw new ShownFailure(() -> Texts.get(R.string.only_keep_full));
             all.add(pkg);
         } else if (!all.remove(pkg)) throw new ShownFailure(() -> Texts.get(R.string.only_not_kept, pkg));
-        prefs().edit().putStringSet(KEEP, all).commit();
+        prefs().edit().putStringSet(KEEP, all).apply();
         worker.post(mode::settings);
         changed();
     }
