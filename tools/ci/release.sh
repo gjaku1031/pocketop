@@ -62,14 +62,15 @@ oldest_disk() {
     | awk '/^ *E: /{hit=0} /OLDEST_DISK"/{hit=1} hit && /:value\(/{sub(/.*=/, ""); print; exit}' | grep -xE '[0-9]+'
 }
 
-signer() { build_tool apksigner verify --print-certs "$1" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64}).*/\1/p' | sort; }
+signer() { build_tool apksigner verify --print-certs "$1" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64}).*/\1/p' | sort -u; }
 
 # 앞 avf 판과 같은 열쇠여야 덮어 깔린다. 처음이면 안정판의 것과 같아야 한다 (두 앱이 한 열쇠를 쓴다). 다르면 3 으로 끝난다
 same_signer() {
   local dir ours theirs; dir=$(mktemp -d)
   gh release download ${avf_prev:+"avf-$avf_prev"} -p 'pocketop-*.apk' -O "$dir/last.apk" || { echo "release.sh: 견줄 APK 를 받지 못함" >&2; exit 1; }
   ours=$(signer "$1") theirs=$(signer "$dir/last.apk"); rm -rf "$dir"
-  [ -n "$ours" ] && [ "$ours" = "$theirs" ] || { echo "::error::서명한 열쇠가 앞 판의 것과 다르다: 이대로 내면 덮어 깔리지 않는다" >&2; exit 3; }
+  [ -n "$ours" ] && [ -n "$theirs" ] || { echo "release.sh: 서명을 읽지 못함" >&2; exit 1; }
+  [ "$ours" = "$theirs" ] || { echo "::error::서명한 열쇠가 앞 판의 것과 다르다: 이대로 내면 덮어 깔리지 않는다" >&2; exit 3; }
 }
 
 publish() {
