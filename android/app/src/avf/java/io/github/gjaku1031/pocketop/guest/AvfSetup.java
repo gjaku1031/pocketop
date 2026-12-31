@@ -146,7 +146,7 @@ public final class AvfSetup extends NoSetup {
 
     @Override public String progress() {
         long all = total;
-        return step() + (all > 0 ? " " + done * 100 / all + "%" : "");
+        return step() + (all > 0 ? " · " + done * 100 / all + "%" : "");
     }
 
     @Override public String error() {

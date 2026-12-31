@@ -119,7 +119,7 @@ class AvfSetupTest {
             assertTrue(state().stage1Interrupted(), "까는 동안은 깔린 것이 아니다");
             made();
             w.said(DOWNLOADING);
-            assertEquals("6/7 · 데스크톱 받는 중 · 10 MB / 40 MB 25%", setup.progress());
+            assertEquals("6/7 · 데스크톱 받는 중 · 10 MB / 40 MB · 25%", setup.progress());
         };
         GuestRun run = setup.begin(Job.BASE, true);
         assertTrue(run.running() && setup.running());

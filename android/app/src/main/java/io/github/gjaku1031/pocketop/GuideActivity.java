@@ -84,6 +84,8 @@ public class GuideActivity extends Activity {
     /** 무선 디버깅 단계에 그려 둔 것 */
     private Wireless wirelessDrawn;
     private PhoneModal modal;
+    /** 이 프로세스에서 가이드가 뜬 적이 있다 (메인 스레드) */
+    static boolean opened;
     /** 케이블 글. 보이지 않는 단계면 null */
     private TextView cable;
     private Monitor monitor;
@@ -101,6 +103,7 @@ public class GuideActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        opened = true;
         guide = Guide.of(this);
         installer = UbuntuSetup.get(this);
         views = new GuideViews(this);
