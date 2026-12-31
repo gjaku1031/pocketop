@@ -212,6 +212,7 @@ else:
 
 
 def desk_copy(vm, data, *mimes):
+    """mimes 는 셸을 지난다: ; 가 든 이름은 쓰지 않는다"""
     vm.sh(f"python3 -c \"open('/tmp/desk','wb').write(bytes.fromhex('{data.hex()}'))\"", user="ubuntu")
     program(vm, "copy", "python3", "/tmp/desk.py", "copy", *mimes)
 
@@ -429,7 +430,7 @@ def clipboard(vm, keys, ime):
     check("clip/picture-is-not-replaced", clip.next(3) is None and desk_read(vm) == "none", desk_read(vm))
     clip.put("text/plain", b"text after the picture")
     check("clip/text-after-the-picture", until(lambda: desk_read(vm) == "text after the picture", 20), desk_read(vm))
-    desk_copy(vm, b"correct horse", "text/plain;charset=utf-8", "text/plain", "x-kde-passwordManagerHint")
+    desk_copy(vm, b"correct horse", "text/plain", "x-kde-passwordManagerHint")
     got = clip.next()
     check("clip/password-stays", got == ("none", b""), got and got[0])
     log = vm.sh("journalctl -b --no-pager --user-unit pocketop-clip")[1]   # 사용자의 기록은 root 만 읽을 수 있다
