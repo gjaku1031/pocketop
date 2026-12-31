@@ -260,7 +260,7 @@ jobs:
       - name: 게스트 클립보드 다리 시험
         run: python3 tools/dev/clip-bridge-test.py
 
-      # avf 판의 클립보드 데몬: 같은 가짜 KWin 에 붙이고 앱 노릇을 한다. 글, 넘기지 않는 그림과 비밀번호, Klipper 의 옛 글, 끊겼다 붙기. 20초
+      # avf 판의 클립보드 데몬: 같은 가짜 KWin 에 붙이고 앱 노릇을 한다. 글, 비밀번호, 넘기지 않는 그림, Klipper 의 옛 글, 끊겼다 붙기. 40초
       - name: 가상 머신의 클립보드 데몬 시험
         run: python3 vm/session/clip/test.py
 

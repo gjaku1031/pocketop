@@ -25,23 +25,28 @@ class ClipRelayTest {
         /** 폰에 넣기를 곧바로 끝내지 않고 쥔다 (#407: 셸 uid 상주를 거쳐 늦게 끝난다) */
         boolean phoneLater;
         final List<String> phonePending = new ArrayList<>();
+        /** 폰에 마지막으로 넣으라고 한 글이 비밀인가: 안드로이드가 그 표시를 그대로 돌려준다 */
+        boolean phoneSecret;
+        /** 안드로이드가 바뀜마다 적는 때 */
+        long clock = 100;
         /** 폰 클립보드: 넣으면 안드로이드처럼 바뀜을 알린다 */
         ClipRelay relay;
-        @Override public void send(ClipRelay.Side to, String text, Runnable delivered) {
+        @Override public void send(ClipRelay.Side to, String text, boolean secret, Runnable delivered) {
             if (to == ClipRelay.Side.PC && !streaming) return;
-            sent.add(to + " " + text);
+            sent.add(to + " " + text + (secret ? " (비밀)" : ""));
             if (to == ClipRelay.Side.DESKTOP && desktopFails) return;
             if (to == ClipRelay.Side.PC && pcLater) pcPending.add(delivered);
             else delivered.run();
         }
         @Override public void toPhone(String text, boolean secret) {
             sent.add("PHONE " + text + (secret ? " (비밀)" : ""));
+            phoneSecret = secret;
             if (phoneLater) { phonePending.add(text); return; }
             land(text);
         }
         /** 넣기가 끝났다: 안드로이드처럼 바뀜 알림이 되돌아오고, 허브가 끝을 알린다 */
         void land(String text) {
-            relay.phoneChanged(text);   // OnPrimaryClipChangedListener 가 되돌아온다
+            relay.phoneChanged(new ClipRelay.Copied(text, phoneSecret, clock));   // OnPrimaryClipChangedListener 가 되돌아온다
             relay.phonePut(text, true);
         }
         @Override public void log(String line) { logs.add(line); }
@@ -80,21 +85,21 @@ class ClipRelayTest {
         relay.phoneChanged("x");
         relay.phoneChanged("y");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "y");
+        relay.sideUp(ClipRelay.Side.PC, new ClipRelay.Copied("y", false, 0));
         assertEquals(List.of("DESKTOP x", "DESKTOP y", "PC y"), out.sent);
     }
 
     @Test void 스트림_시작때_읽은_글이_새것이면_그것만_간다() {
         relay.phoneChanged("옛 글");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "새 글");   // Pocketop 이 뒤에 있는 동안 바뀌었다
+        relay.sideUp(ClipRelay.Side.PC, new ClipRelay.Copied("새 글", false, 0));   // Pocketop 이 뒤에 있는 동안 바뀌었다
         assertEquals(List.of("DESKTOP 옛 글", "DESKTOP 새 글", "PC 새 글"), out.sent);
     }
 
     @Test void 다시_붙으면_같은_글이라도_한번_보낸다() {
         out.streaming = true;
         relay.phoneChanged("z");
-        relay.sideUp(ClipRelay.Side.PC, "z");   // 새 스트림: PC 가 무엇을 갖는지 모른다
+        relay.sideUp(ClipRelay.Side.PC, new ClipRelay.Copied("z", false, 0));   // 새 스트림: PC 가 무엇을 갖는지 모른다
         assertEquals(List.of("DESKTOP z", "PC z", "PC z"), out.sent);
     }
 
@@ -180,7 +185,7 @@ class ClipRelayTest {
         out.pcLater = true;
         relay.phoneChanged("폰 글");
         relay.fromPc("앞 PC 의 글");
-        relay.sideUp(ClipRelay.Side.PC, "폰 글");  // 다른 PC 일 수 있다: 앞에서 견준 것은 쓸 수 없다
+        relay.sideUp(ClipRelay.Side.PC, new ClipRelay.Copied("폰 글", false, 0));  // 다른 PC 일 수 있다: 앞에서 견준 것은 쓸 수 없다
         out.sent.clear();
         relay.fromPc("새 PC 의 옛 글");
         assertEquals("폰 글", relay.phone());
@@ -298,7 +303,7 @@ class ClipRelayTest {
     }
 
     @Test void 빈_글은_무시() {
-        relay.phoneChanged(null);
+        relay.phoneChanged((String) null);
         relay.phoneChanged("");
         relay.fromDesktop("");
         assertEquals(List.of(), out.sent);
@@ -316,5 +321,55 @@ class ClipRelayTest {
         relay.fromDesktop("암호", true);
         assertEquals("PHONE 암호 (비밀)", out.sent.get(0));
         assertTrue(out.logs.stream().noneMatch(l -> l.contains("암호")));
+    }
+
+    /** 열일곱 글자 */
+    private static final String PASSWORD = "correct-horse-key";
+
+    private boolean copiedOnPhone(String text, boolean secret, long at) { return relay.phoneChanged(new ClipRelay.Copied(text, secret, at)); }
+
+    @Test void 폰의_비밀은_표시와_함께_가고_로그에는_길이도_없다() {
+        out.streaming = true;
+        copiedOnPhone(PASSWORD, true, 1);
+        assertEquals(List.of("DESKTOP " + PASSWORD + " (비밀)", "PC " + PASSWORD + " (비밀)"), out.sent);
+        relay.fromPc(PASSWORD);
+        relay.fromDesktop(PASSWORD, true);
+        out.phoneLater = true;
+        relay.fromDesktop("새 글");
+        copiedOnPhone(PASSWORD, true, 1);   // 넣는 중에 읽은 옛 글
+        relay.phonePut("새 글", true);
+        relay.fromDesktop(PASSWORD, true);
+        relay.phonePut(PASSWORD, false);
+        copiedOnPhone(PASSWORD.repeat(ClipRelay.MAX_BYTES / 17 + 1), true, 2);
+        assertTrue(out.logs.stream().noneMatch(l -> l.contains("horse") || l.contains("17") || l.contains("바이트")), out.logs.toString());
+    }
+
+    @Test void 비밀은_복사할_때마다_한_번만_데스크탑에_간다() {
+        out.desktopFails = true;                // 데스크탑이 아직 없다: GuiLink 가 쥐었다가 뜰 때 한 번 넣는다
+        assertTrue(copiedOnPhone(PASSWORD, true, 1));
+        out.desktopFails = false;
+        assertFalse(copiedOnPhone(PASSWORD, true, 1), "앞으로 와서 읽었을 뿐이다");
+        assertEquals(List.of("DESKTOP " + PASSWORD + " (비밀)"), out.sent);
+        assertTrue(copiedOnPhone(PASSWORD, true, 2), "다시 복사했다: 데스크탑은 그사이 다시 떠서 잃었을 수 있다");
+        assertEquals(2, out.sent.size());
+        copiedOnPhone(PASSWORD, false, 3);
+        assertEquals("DESKTOP " + PASSWORD, out.sent.get(2), "이제 비밀이 아니다");
+    }
+
+    @Test void 데스크탑의_비밀은_폰에서_다시_복사할_때만_돌아간다() {
+        relay.fromDesktop(PASSWORD, true);      // 넣은 것의 바뀜 알림까지 온다
+        assertFalse(copiedOnPhone(PASSWORD, true, out.clock));
+        assertEquals(List.of("PHONE " + PASSWORD + " (비밀)"), out.sent);
+        assertTrue(copiedOnPhone(PASSWORD, true, out.clock + 1));
+        assertEquals("DESKTOP " + PASSWORD + " (비밀)", out.sent.get(1));
+    }
+
+    @Test void PC_가_돌려준_비밀은_표시를_되찾는다() {
+        copiedOnPhone(PASSWORD, true, 1);
+        copiedOnPhone("다른 글", false, 2);
+        relay.fromPc("옛 PC 글");
+        relay.fromPc(PASSWORD);
+        assertTrue(out.sent.contains("PHONE " + PASSWORD + " (비밀)"), out.sent.toString());
+        assertEquals("DESKTOP " + PASSWORD + " (비밀)", out.sent.get(out.sent.size() - 1));
     }
 }

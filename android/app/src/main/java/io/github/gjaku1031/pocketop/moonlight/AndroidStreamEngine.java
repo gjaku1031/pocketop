@@ -481,16 +481,16 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         if (l == null || l.connectedAt == 0 || text == null) return;
         StreamPc pc = l.pc;
         // 클립보드 받기는 Apollo 만 한다 (Sunshine 은 404 를 200 으로 감싸 준다, 상류 NvHTTP.sendClipboard)
-        if (!pc.apollo) { info("PC 클립보드: Apollo 가 아니라 보내지 않음 (" + text.length() + "자)"); return; }
+        if (!pc.apollo) { info("PC 클립보드: Apollo 가 아니라 보내지 않음"); return; }
         clipboard.execute(() -> {
             try {
                 NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(pc.address, pc.httpPort), pc.httpsPort, uniqueId(), certOf(pc), crypto());
                 boolean ok = http.sendClipboard(text);
-                // 글 내용은 쓰지 않는다: 길이만
-                if (ok) { info("폰 클립보드 → PC " + text.length() + "자"); main.post(delivered); }
-                else warn("PC 클립보드: PC 가 받지 않음 (" + text.length() + "자, Apollo 에서 이 기기의 클립보드 권한을 확인)");
+                // 길이도 쓰지 않는다: 여기서는 비밀인지 모른다. 비밀이 아니면 ClipRelay 가 적는다
+                if (ok) { info("폰 클립보드 → PC"); main.post(delivered); }
+                else warn("PC 클립보드: PC 가 받지 않음 (Apollo 에서 이 기기의 클립보드 권한을 확인)");
             } catch (Exception e) {
-                warn("PC 클립보드 보내기 실패 (" + text.length() + "자): " + e.getClass().getSimpleName());
+                warn("PC 클립보드 보내기 실패: " + e.getClass().getSimpleName());
             }
         });
     }

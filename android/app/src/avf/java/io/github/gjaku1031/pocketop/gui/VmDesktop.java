@@ -54,7 +54,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         machine = new VmClient(c);
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
-            @Override public void text(String s) { reports.clipboard(s, false); }
+            @Override public void text(String s, boolean secret) { reports.clipboard(s, secret); }
             @Override public void movedOn() { reports.clipboardMovedOn(); }
         });
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
@@ -110,7 +110,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void preedit(String s) { order.text('P', s); }
     @Override void awaitField() { order.text('F', ""); }
     @Override void keyboardLayout(String xkb) { layout.set(xkb); }
-    @Override void clipboard(String s) { clip.phoneCopied(s); }
+    @Override void clipboard(String s, boolean secret) { clip.phoneCopied(s, secret); }
     @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
 
