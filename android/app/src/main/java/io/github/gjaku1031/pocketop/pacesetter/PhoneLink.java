@@ -19,7 +19,7 @@ import java.util.Set;
  * 메모리 정리가 알림을 다시 띄우지 않게. 그 밖에는 마지막으로 쓴 뒤 {@link #LINGER_MS} 두었다 끊어, 앱이 뜰 때 잇달아 도는 일이 한 번에 묶인다.
  * 붙지 못했거나 놓으라고 하면({@link #drop}) 바로 서버를 내린다.
  * <p>
- * 안드로이드 API 를 쓰지 않는다: 게스트 adb 는 {@link Adb}, 포트 찾기는 {@link Ports}, 시계와 로그는 {@link Host} 뒤에 있다
+ * 안드로이드 API 를 쓰지 않는다: adb 는 {@link Adb}, 포트 찾기는 {@link Ports}, 시계와 로그는 {@link Host} 뒤에 있다
  * (운영은 {@link PhoneLinkFeed}, 시험은 가짜). {@link #keep}·{@link #drop} 말고는 막히므로 뒷 스레드에서만 부른다.
  */
 final class PhoneLink {
@@ -45,7 +45,7 @@ final class PhoneLink {
         boolean failed() { return timedOut || exit != 0; }
     }
 
-    /** 게스트 adb. 서버를 띄운 사이에만 run·spawn 을 부른다 */
+    /** adb 프로그램 (운영은 {@link LocalAdb}). 서버를 띄운 사이에만 run·spawn 을 부른다 */
     interface Adb {
         void startServer() throws IOException;
         /** 띄운 서버가 아직 살아 있다 */

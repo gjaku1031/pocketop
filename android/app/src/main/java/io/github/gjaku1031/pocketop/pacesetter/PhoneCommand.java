@@ -11,7 +11,7 @@ import java.util.ArrayList;
 
 /**
  * Pocketop 의 셸 권한으로 폰에서 셸 명령 하나를 끝까지 돌린다 (예: 메모리 몰아주기의 {@code am kill-all}).
- * 길은 {@link PhoneShell} 과 같다 (ADR-0025): 게스트 adb → 이 폰의 무선 디버깅. 막는 까닭({@link PhoneShell#blocked})도 같다.
+ * 길은 {@link PhoneShell} 과 같다 (ADR-0025): adb → 이 폰의 무선 디버깅. 막는 까닭({@link PhoneShell#blocked})도 같다.
  * <p>
  * 연결은 다른 일과 하나를 나눠 쓴다 ({@link PhoneLink}). 그래서 메인 프로세스에서만 쓴다. 막히며 돈다: 뒷 스레드에서만 부른다.
  */

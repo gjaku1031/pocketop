@@ -88,6 +88,14 @@ Android Open Source Project (https://source.android.com) - Apache-2.0
   The key number table in evdev/EvdevKeys.java is taken from
   frameworks/base data/keyboards/Generic.kl (android-13.0.0_r1).
 
+adb (Android Open Source Project) 37.0.1 - Apache-2.0, modified
+  Copyright (c) 2006-2009, The Android Open Source Project
+  (licenses/Apache-2.0.txt)
+  Built by tools/adb-build from the nmeum/android-tools source package and
+  packed only in the avf edition of the app. It contains BoringSSL
+  (Apache-2.0), and Protocol Buffers, Brotli, LZ4, Zstandard and {fmt}
+  (BSD and MIT licenses, texts in licenses/adb.txt).
+
 scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified
   Copyright (C) 2018 Genymobile
   Copyright (C) 2018-2026 Romain Vimont

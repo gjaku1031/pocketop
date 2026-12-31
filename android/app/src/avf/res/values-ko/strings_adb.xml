@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pacer_app_adb_run">앱에 든 adb를 실행할 수 없습니다. 앱을 다시 설치하십시오</string>
+</resources>
