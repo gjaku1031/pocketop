@@ -426,12 +426,74 @@ head -c 5000000 ~/keep > ~/5; cp ~/5 fits; echo "fits $?"; mv ~/5 moved; echo "m
     subprocess.run(["fusermount3", "-u", LAZY], check=True)
 
 
-def stuck():
-    return sh("ps -eo state,pid,comm | awk '$1 ~ /^D/ && !/\\[/'", "root", "/")[1]
+# D 는 디스크를 쓰는 한순간에도 보인다. 처음 볼 때부터 끝까지 그대로 D 인 것만 멎은 것이다. 실마다 보고, 커널의 것도 센다.
+# 디스크를 내내 쓰는 것도 볼 때마다 D 일 수 있지만 그런 것은 그동안 수없이 깼다 잔다. 가끔(본 횟수보다 드물게) 깨어 다시 자는 것은 멎은 것으로 센다.
+# cmdline 은 읽지 않는다: 멎은 것이 제 메모리를 쥐고 있으면 읽는 쪽도 멎는다
+STUCK = r"""python3 - %d %g <<'E'
+import glob, re, sys, time
+
+def look():
+    found = {}
+    for path in glob.glob("/proc/[0-9]*/task/[0-9]*"):
+        try:
+            name, rest = open(path + "/stat").read().split("(", 1)[1].rsplit(")", 1)
+            rest = rest.split()
+            if rest[0] == "D":
+                woke = int(re.search(r"^voluntary_ctxt_switches:\s*(\d+)", open(path + "/status").read(), re.M)[1])
+                found[path, rest[19]] = name, woke   # 번호가 다시 쓰여도 시작한 때가 다르다
+        except (OSError, IndexError):   # 그새 끝났다
+            pass
+    return found
+
+looks, pause = int(sys.argv[1]), float(sys.argv[2])
+first = left = look()
+for _ in range(looks - 1):
+    if not left:
+        break
+    time.sleep(pause)
+    now = look()
+    left = {k: now[k] for k in left if k in now}
+for (path, start), (name, woke) in left.items():
+    woke -= first[path, start][1]
+    if woke >= looks:
+        continue
+    try:
+        stack = open(path + "/stack").read()
+    except OSError as e:
+        stack = str(e)
+    print(path.split("/")[-1], name, "woke", woke, "times\n" + stack)
+E"""
+
+
+def stuck(looks=26, pause=0.2):
+    """멎은 것의 번호, 이름, 커널 안의 자리. 없으면 빈 글"""
+    code, out = sh(STUCK % (looks, pause), "root", "/")
+    return out if code == 0 else f"exit {code}: {out}"
+
+
+def finds_stuck(m):
+    """stuck() 이 멎은 것은 잡고 바쁜 것은 잡지 않는가"""
+    busy = Job("while :; do dd if=/dev/zero of=/var/tmp/busy bs=4k count=200 oflag=dsync 2> /dev/null; done", "root", "/")
+    seen = any("dd" in stuck(looks=1) for _ in range(50))
+    out = stuck()
+    check("a program that keeps writing to the disk is seen waiting, but does not count as hung", seen and out == "", f"seen {seen}: {out}")
+    busy.l.s.close()
+    # 살아 있지만 답하지 않는 서버: 읽는 프로그램이 커널 안에서 기다린다
+    m.server.p.send_signal(signal.SIGSTOP)
+    try:
+        j = Job("exec cat /mnt/phone/dir/f", cwd="/")
+        time.sleep(2)
+        out = stuck()
+    finally:
+        m.server.p.send_signal(signal.SIGCONT)
+    check("a program waiting for a silent server counts as hung, with its place in the kernel", re.search(r"^\d+ cat woke \d+ times\n.*p9_client", out, re.M | re.S), out)
+    j.end(60)
+    check("and goes on when the server answers", (j.code, j.out) == (0, b"hello"), (j.code, j.out))
 
 
 def kill(m):
     put("dir/f", b"hello")
+    finds_stuck(m)
     put("long", b"\0" * (300 << 20))
     shell = Job("exec bash -i 2>&1", cwd="/mnt/phone/dir")
     shell.type(b"exec 5<f; echo rea''dy\n")
@@ -447,14 +509,16 @@ def kill(m):
     t = time.time()
     code, out = sh("ls /mnt/phone; cat /mnt/phone/long; echo x > /mnt/phone/n; stat -f /mnt/phone; true", cwd="/")
     check("so does whatever comes next, at once", time.time() - t < 20 and code == 0, f"{time.time() - t:.1f} s: {out.splitlines()[:2]}")
-    check("nothing hangs", stuck() == "", stuck())
+    hung = stuck()
+    check("nothing hangs", hung == "", hung)
     m.server = m.mount()
     good("mounted again", "cat dir/f", "hello")
     shell.type(b"cat <&5; ls; echo old $?; cd \"$PWD\"; cat f; echo; echo ne''w\n")
     shell.until(b"new")
     text = shell.out.decode()
     check("a shell that stood there gets errors, and cd to the same place brings it back", "old 0" not in text and "hello\r\nnew" in text or "hello\nnew" in text, text[-500:])
-    check("still nothing hangs", stuck() == "", stuck())
+    hung = stuck()
+    check("still nothing hangs", hung == "", hung)
     shell.type(b"exit\n")
     shell.end(60)
     # 제어만 다시 이어져 새로 붙여도 열려 있던 것은 그대로 쓰인다

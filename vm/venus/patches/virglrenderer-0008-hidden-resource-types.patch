@@ -1,0 +1,45 @@
+창 밖의 자원은 CPU 로 볼 수 없는 종류로만 들이게 답한다.
+
+게스트의 CPU 가 볼 일이 없는 버퍼는 함께 보는 창에 자리를 잡지 않는다 (PROTOCOL.md 의 PV_REQ_F_OUTSIDE). 그것을 받은 프로그램이
+HOST_VISIBLE 종류를 고르면 vkMapMemory 가 실패하므로, 종류를 물을 때 빼고 답한다.
+
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -997,6 +997,19 @@
+    vkr_physical_device_mem_type_spoof(dev->physical_device,
+                                       &args->pMemoryResourceProperties->memoryTypeBits);
+ 
++   /* 게스트의 CPU 가 볼 수 없는 자원을 볼 수 있는 종류로 들이면 그 프로그램의 vkMapMemory 가 나중에 실패한다. 볼 수 없는
++    * 종류가 하나도 없으면 GPU 로는 쓸 수 있게 그대로 둔다.
++    */
++   if (res->range && res->range->outside) {
++      const VkPhysicalDeviceMemoryProperties *props = &dev->physical_device->memory_properties;
++      uint32_t hidden = args->pMemoryResourceProperties->memoryTypeBits;
++      for (uint32_t i = 0; i < props->memoryTypeCount; i++)
++         if (props->memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
++            hidden &= ~(1u << i);
++      if (hidden)
++         args->pMemoryResourceProperties->memoryTypeBits = hidden;
++   }
++
+    VkMemoryResourceAllocationSizePropertiesMESA *alloc_size_props =
+       vkr_find_struct(args->pMemoryResourceProperties->pNext,
+                       VK_STRUCTURE_TYPE_MEMORY_RESOURCE_ALLOCATION_SIZE_PROPERTIES_MESA);
+--- a/src/venus/vkr_host_range.h
++++ b/src/venus/vkr_host_range.h
+@@ -8,12 +8,15 @@
+ #ifndef VKR_HOST_RANGE_H
+ #define VKR_HOST_RANGE_H
+ 
++#include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+ struct vkr_host_range {
+    void *ptr;
+    size_t size;
++   /* 게스트의 CPU 는 이 자리를 볼 수 없다 */
++   bool outside;
+    /* 0 이상이면 VkDeviceMemory 는 ptr 이 아니라 이 dma-buf 를 들인다. ptr 은 그대로 자원의 CPU 쪽이다.
+     * range 가 사는 동안 살아 있어야 한다.
+     */

@@ -171,14 +171,24 @@ static void pv_scan_fences(struct pv_dev *pv, bool all)
 	spin_unlock_irqrestore(&pv->fence_lock, flags);
 }
 
+/* 잡은 자리를 되돌린다. mm_lock 을 쥔 채로 부른다 */
+static void pv_mem_give_back(struct pv_dev *pv, struct pv_mem *mem)
+{
+	if (mem->outside) {
+		pv->stats.outside_used -= mem->size;
+		return;
+	}
+	pv->stats.window_used -= mem->size;
+	drm_mm_remove_node(&mem->node);
+}
+
 /* mm_lock 을 쥔 채로 부른다 */
 static void pv_mem_release(struct pv_dev *pv, struct pv_mem *mem)
 {
 	if (mem->dying)
 		pv->dying--;
 	xa_erase(&pv->res, mem->res_id);
-	pv->stats.window_used -= mem->node.size;
-	drm_mm_remove_node(&mem->node);
+	pv_mem_give_back(pv, mem);
 	kfree(mem);
 }
 
@@ -262,6 +272,7 @@ static int pv_link_up(struct pv_dev *pv, struct socket *sock)
 		pv->align = hello.align;
 		pv->capset_size = hello.capset_size;
 		pv->direct = hello.flags & PV_HELLO_F_DIRECT;
+		pv->outside_max = hello.outside_max;
 		bitmap_zero(pv->slot_used, PV_CTX_MAX);
 		__set_bit(0, pv->slot_used);
 		memset(pv->slot_destroys, 0, sizeof(pv->slot_destroys));
@@ -466,7 +477,66 @@ static struct pv_fence *pv_fence_create(struct pv_dev *pv, struct pv_file *pf, u
 
 /* ---- 창 안의 메모리 ---- */
 
-static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size)
+/*
+ * 창의 끝은 컴포지터만 쓴다. 다른 프로그램이 창을 채워도 데스크탑은 그릴 수 있어야 한다: KWin 은 메모리를 한 번 못 받으면
+ * 장치를 잃고, Mesa 는 그 장치를 치우다 멎는다. 나중에 온 프로그램이 대신 실패한다.
+ */
+static uint keep_mb = 64;
+module_param(keep_mb, uint, 0644);
+MODULE_PARM_DESC(keep_mb, "window space only the compositor may use, at most a sixth of the window (default 64)");
+
+/* 창 밖도 같다. 4K 그림 넉 장쯤 (기본 한도 1GB 의 8분의 1) */
+static u64 pv_outside_kept(struct pv_dev *pv)
+{
+	return pv->outside_max / 8;
+}
+
+static u64 pv_window_kept(struct pv_dev *pv)
+{
+	return min_t(u64, (u64)keep_mb << 20, rounddown(pv->win_size / 6, SZ_2M));
+}
+
+/* 지금 창 밖에 잡아도 되는 총량. 앱이 폰의 남은 메모리를 따라 바꾼다 */
+static u64 pv_outside_room(struct pv_dev *pv, bool painter)
+{
+	const u64 now = min(READ_ONCE(pv->ctrl->outside_max), pv->outside_max);
+	const u64 kept = painter ? 0 : pv_outside_kept(pv);
+
+	return now > kept ? now - kept : 0;
+}
+
+/* 자리를 하나 잡는다. 없으면 -ENOSPC. mm_lock 을 쥔 채로 부른다 */
+static int pv_mem_take(struct pv_dev *pv, struct pv_mem *mem)
+{
+	const bool painter = READ_ONCE(pv->pipe.painter) == mem->owner;
+	struct pv_stats *s = &pv->stats;
+	int ret;
+
+	if (mem->outside) {
+		const u64 room = pv_outside_room(pv, painter);
+
+		if (mem->size <= room && s->outside_used <= room - mem->size) {
+			s->outside_used += mem->size;
+			s->outside_peak = max(s->outside_peak, s->outside_used);
+			return 0;
+		}
+		/* 폰의 메모리가 모자란다. 창에 남은 자리라도 준다 */
+		s->outside_fails++;
+		mem->outside = false;
+	}
+	ret = drm_mm_insert_node_in_range(&pv->mm, &mem->node, mem->size, pv->align, 0, PV_OFF_DATA,
+					  pv->win_size - pv_window_kept(pv), DRM_MM_INSERT_BEST);
+	if (ret == -ENOSPC && painter)
+		ret = drm_mm_insert_node_generic(&pv->mm, &mem->node, mem->size, pv->align, 0, DRM_MM_INSERT_BEST);
+	if (ret)
+		return ret;
+	s->window_used += mem->size;
+	s->window_peak = max(s->window_peak, s->window_used);
+	s->window_reach = max(s->window_reach, mem->node.start + mem->size - PV_OFF_DATA);
+	return 0;
+}
+
+static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size, bool outside)
 {
 	struct pv_mem *mem = kzalloc(sizeof(*mem), GFP_KERNEL);
 	unsigned long deadline = jiffies + PV_FREE_TIMEOUT;
@@ -474,13 +544,16 @@ static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size)
 
 	if (!mem)
 		return ERR_PTR(-ENOMEM);
+	mem->size = size;
+	mem->outside = outside;
+	mem->owner = current->tgid;
+	get_task_comm(mem->comm, current->group_leader);
 
 	mutex_lock(&pv->mm_lock);
 	mem->gen = pv->gen;
 	for (;;) {
 		pv_reap_freed(pv);
-		ret = drm_mm_insert_node_generic(&pv->mm, &mem->node, size, pv->align, 0,
-						 DRM_MM_INSERT_BEST);
+		ret = pv_mem_take(pv, mem);
 		/* 앱이 아직 놓지 않은 자리가 있을 때만 기다린다 */
 		if (ret != -ENOSPC || !pv->dying || time_after(jiffies, deadline))
 			break;
@@ -495,25 +568,20 @@ static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size)
 		if (ret >= 0)
 			ret = 0;
 		else
-			drm_mm_remove_node(&mem->node);
+			pv_mem_give_back(pv, mem);
 	}
-	if (ret) {
+	if (ret)
 		pv->stats.alloc_fails++;
-	} else {
-		struct pv_stats *s = &pv->stats;
-
-		s->window_used += mem->node.size;
-		s->window_peak = max(s->window_peak, s->window_used);
-		s->window_reach = max(s->window_reach, mem->node.start + mem->node.size - PV_OFF_DATA);
-	}
 	mutex_unlock(&pv->mm_lock);
 	if (ret) {
+		pr_warn_ratelimited("%s(%d) 에게 줄 GPU 메모리가 없음: %llu 바이트\n", mem->comm, mem->owner, size);
 		kfree(mem);
 		return ERR_PTR(ret);
 	}
 
-	/* 다른 프로그램이 쓰던 내용이 보이지 않게 */
-	memset(pv->win + mem->node.start, 0, size);
+	/* 다른 프로그램이 쓰던 내용이 보이지 않게. 창 밖의 것은 앱이 늘 새 메모리로 준다 */
+	if (!mem->outside)
+		memset(pv->win + mem->node.start, 0, size);
 	atomic64_inc(&pv->stats.allocs);
 	atomic64_add(size, &pv->stats.alloc_bytes);
 	return mem;
@@ -581,7 +649,7 @@ static int pv_obj_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma)
 	const unsigned long pages = vma_pages(vma);
 	const phys_addr_t phys = to_pv(obj->dev)->win_phys + to_bo(obj)->mem->node.start;
 
-	if (!(vma->vm_flags & VM_SHARED))
+	if (!(vma->vm_flags & VM_SHARED) || to_bo(obj)->mem->outside)
 		return -EINVAL;
 	if (pages > obj->size >> PAGE_SHIFT || pgoff > (obj->size >> PAGE_SHIFT) - pages)
 		return -EINVAL;
@@ -595,8 +663,11 @@ static int pv_obj_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma)
 static struct sg_table *pv_obj_sg_table(struct drm_gem_object *obj)
 {
 	const phys_addr_t phys = to_pv(obj->dev)->win_phys + to_bo(obj)->mem->node.start;
-	struct sg_table *sgt = kmalloc(sizeof(*sgt), GFP_KERNEL);
+	struct sg_table *sgt;
 
+	if (to_bo(obj)->mem->outside)
+		return ERR_PTR(-EINVAL);
+	sgt = kmalloc(sizeof(*sgt), GFP_KERNEL);
 	if (!sgt)
 		return ERR_PTR(-ENOMEM);
 	if (sg_alloc_table(sgt, 1, GFP_KERNEL)) {
@@ -621,11 +692,12 @@ static const struct drm_gem_object_funcs pv_obj_funcs = {
 	.vm_ops = &pv_vm_ops,
 };
 
-/* 창에 자리를 잡고 앱에 알린다. 자리는 늘 게스트가 나눈다. */
-struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout)
+/* 창에 자리를 잡고 앱에 알린다. 자리는 늘 게스트가 나눈다. outside 면 자리 없이 앱에게 잡아 달라고 한다. */
+struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside)
 {
 	struct pv_req req = {
-		.type = PV_REQ_RES_CREATE, .flags = scanout ? PV_REQ_F_SCANOUT : 0, .arg1 = size,
+		.type = PV_REQ_RES_CREATE, .arg1 = size,
+		.flags = scanout ? PV_REQ_F_SCANOUT : 0,
 	};
 	struct pv_bo *bo = kzalloc(sizeof(*bo), GFP_KERNEL);
 	int ret;
@@ -634,14 +706,17 @@ struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout)
 		return ERR_PTR(-ENOMEM);
 	bo->base.funcs = &pv_obj_funcs;
 	drm_gem_private_object_init(&pv->drm, &bo->base, size);
-	bo->mem = pv_mem_alloc(pv, size);
+	bo->mem = pv_mem_alloc(pv, size, outside);
 	if (IS_ERR(bo->mem)) {
 		ret = PTR_ERR(bo->mem);
 		bo->mem = NULL;
 		goto err;
 	}
 	req.res_id = bo->mem->res_id;
-	req.arg0 = bo->mem->node.start;
+	if (bo->mem->outside)
+		req.flags |= PV_REQ_F_OUTSIDE;
+	else
+		req.arg0 = bo->mem->node.start;
 	ret = pv_send(pv, bo->mem->gen, &req, NULL);
 	if (!ret)
 		return bo;
@@ -1025,12 +1100,13 @@ static int pv_create_blob_ioctl(struct drm_device *drm, void *data, struct drm_f
 	struct pv_file *pf = file->driver_priv;
 	struct drm_virtgpu_resource_create_blob *args = data;
 	struct pv_bo *bo;
+	bool outside;
 	int ret;
 
 	if (args->blob_mem != VIRTGPU_BLOB_MEM_HOST3D ||
 	    args->blob_flags & ~(VIRTGPU_BLOB_FLAG_USE_MAPPABLE | VIRTGPU_BLOB_FLAG_USE_SHAREABLE))
 		return -EINVAL;
-	if (!args->size || args->size > pv->win_size || !IS_ALIGNED(args->size, pv->align) ||
+	if (!args->size || args->size > max_t(u64, pv->win_size, pv->outside_max) || !IS_ALIGNED(args->size, pv->align) ||
 	    args->cmd_size % 4)
 		return -EINVAL;
 
@@ -1047,7 +1123,9 @@ static int pv_create_blob_ioctl(struct drm_device *drm, void *data, struct drm_f
 	 * blob_id 가 가리키는 앱 쪽 메모리는 아직 없다: 기능 묶음의 use_guest_vram 을 본 Mesa 가
 	 * 이 자원을 들여(import) 만든다.
 	 */
-	bo = pv_bo_create(pv, args->size, pv_is_scanout(pv, args->blob_flags));
+	/* 볼 수 있어야 한다는 말이 없으면 창의 자리를 쓰지 않는다 */
+	outside = pv->outside_max && !(args->blob_flags & VIRTGPU_BLOB_FLAG_USE_MAPPABLE);
+	bo = pv_bo_create(pv, args->size, pv_is_scanout(pv, args->blob_flags), outside);
 	if (IS_ERR(bo))
 		return PTR_ERR(bo);
 	bo->blob_mem = args->blob_mem;
@@ -1074,7 +1152,15 @@ static int pv_resource_info_ioctl(struct drm_device *drm, void *data, struct drm
 static int pv_map_ioctl(struct drm_device *drm, void *data, struct drm_file *file)
 {
 	struct drm_virtgpu_map *args = data;
+	struct drm_gem_object *obj = drm_gem_object_lookup(file, args->handle);
+	bool outside;
 
+	if (!obj)
+		return -ENOENT;
+	outside = to_bo(obj)->mem->outside;
+	drm_gem_object_put(obj);
+	if (outside)
+		return -EINVAL;
 	return drm_gem_dumb_map_offset(file, drm, args->handle, &args->offset);
 }
 
@@ -1205,15 +1291,20 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 	struct pv_dev *pv = dev_get_drvdata(dev);
 	struct pv_stats *s = &pv->stats;
 	unsigned long id, total = 0, ctxs;
-	u64 bytes = 0, alloc_fails, peak, reach;
+	u64 bytes, alloc_fails, peak, reach, out, out_peak, out_fails, hole = 0, start, end;
+	struct drm_mm_node *node;
 	struct pv_mem *mem;
 
 	pv_scan(pv);
 	mutex_lock(&pv->mm_lock);
-	xa_for_each(&pv->res, id, mem) {
-		bytes += mem->node.size;
+	xa_for_each(&pv->res, id, mem)
 		total++;
-	}
+	drm_mm_for_each_hole(node, &pv->mm, start, end)
+		hole = max(hole, end - start);
+	bytes = s->window_used;
+	out = s->outside_used;
+	out_peak = s->outside_peak;
+	out_fails = s->outside_fails;
 	ctxs = bitmap_weight(pv->slot_used, PV_CTX_MAX);
 	alloc_fails = s->alloc_fails;
 	peak = s->window_peak;
@@ -1222,11 +1313,13 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 	return sysfs_emit(buf,
 		"link=%d gen=%u contexts=%lu resources=%lu dying=%u window_bytes=%llu window_size=%zu\n"
 		"requests=%lld kicks_sent=%lld wakes=%lld submits=%lld submit_bytes=%lld fences=%lld\n"
+		"window_hole=%llu window_kept=%llu outside_bytes=%llu outside_peak=%llu outside_max=%llu outside_fails=%llu\n"
 		"allocs=%lld alloc_bytes=%lld alloc_waits=%lld alloc_fails=%llu window_peak=%llu window_reach=%llu\n"
 		"flips=%lld late_vblanks=%lld flip_timeouts=%lld missed_idle=%lld missed_fence=%lld missed_app=%lld\n",
 		pv->up, pv->gen, ctxs ? ctxs - 1 : 0, total - pv->dying, pv->dying, bytes, pv->win_size - PV_OFF_DATA,
 		atomic64_read(&s->requests), atomic64_read(&s->kicks_sent), atomic64_read(&s->wakes),
 		atomic64_read(&s->submits), atomic64_read(&s->submit_bytes), atomic64_read(&s->fences),
+		hole, pv_window_kept(pv), out, out_peak, pv_outside_room(pv, true), out_fails,
 		atomic64_read(&s->allocs), atomic64_read(&s->alloc_bytes), atomic64_read(&s->waits),
 		alloc_fails, peak, reach,
 		atomic64_read(&s->flips), atomic64_read(&s->late_vblanks), atomic64_read(&s->flip_timeouts),
@@ -1234,7 +1327,52 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 }
 static DEVICE_ATTR_RO(stats);
 
-static struct attribute *pv_attrs[] = { &dev_attr_stats.attr, NULL };
+/* 프로그램마다 쥔 것: <pid> <이름> 창 <KB> <개수> 밖 <KB> <개수>. 만든 프로그램의 몫으로 센다 */
+struct pv_share {
+	pid_t owner;
+	char comm[TASK_COMM_LEN];
+	u64 bytes[2];
+	u32 count[2];
+};
+
+#define PV_SHARES 48
+
+static ssize_t programs_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct pv_dev *pv = dev_get_drvdata(dev);
+	struct pv_share *shares = kcalloc(PV_SHARES, sizeof(*shares), GFP_KERNEL);
+	struct pv_mem *mem;
+	unsigned long id;
+	u32 n = 0, i;
+	int len = 0;
+
+	if (!shares)
+		return -ENOMEM;
+	pv_scan(pv);
+	mutex_lock(&pv->mm_lock);
+	xa_for_each(&pv->res, id, mem) {
+		for (i = 0; i < n && shares[i].owner != mem->owner; i++)
+			;
+		if (i == PV_SHARES)
+			i--; /* 넘친 것은 마지막 줄에 모은다 */
+		if (i == n) {
+			shares[n].owner = mem->owner;
+			strscpy(shares[n++].comm, mem->comm);
+		}
+		shares[i].bytes[mem->outside] += mem->size;
+		shares[i].count[mem->outside]++;
+	}
+	mutex_unlock(&pv->mm_lock);
+	for (i = 0; i < n; i++)
+		len += sysfs_emit_at(buf, len, "%d %s window_kb=%llu n=%u outside_kb=%llu n=%u\n", shares[i].owner,
+				     shares[i].comm, shares[i].bytes[0] >> 10, shares[i].count[0],
+				     shares[i].bytes[1] >> 10, shares[i].count[1]);
+	kfree(shares);
+	return len;
+}
+static DEVICE_ATTR_RO(programs);
+
+static struct attribute *pv_attrs[] = { &dev_attr_stats.attr, &dev_attr_programs.attr, NULL };
 ATTRIBUTE_GROUPS(pv);
 
 static int pv_probe(struct platform_device *pdev)

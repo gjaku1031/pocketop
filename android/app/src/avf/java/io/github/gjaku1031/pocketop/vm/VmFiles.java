@@ -30,6 +30,8 @@ final class VmFiles {
     private static final int ARM64_MAGIC_AT = 56;
     /** 갑자기 꺼진 뒤 다시 켠 것이 {@link #AGAIN_WINDOW_MS} 안에 이만큼이면 잇따라 꺼지는 것이다 */
     static final int AGAIN_MAX = 2;
+    /** 우분투가 {@link #AGAIN_WINDOW_MS} 안에 이만큼 다시 시작했으면 그다음에는 다시 켜지 않는다: 켜지자마자 다시 시작하는 우분투다 */
+    static final int RESTARTS_MAX = 2;
     static final long AGAIN_WINDOW_MS = 10 * 60_000;
     /** 우분투가 도는 중에 폰이 이만큼 다시 켜지면 메모리를 줄인다 */
     static final int REBOOTS_MAX = 2;
@@ -189,7 +191,8 @@ final class VmFiles {
      *
      * @param memMb  켠 메모리 (MB)
      * @param chosen 사람이 고른 크기다: 폰이 다시 켜져 줄여 둔 것({@link #lessMb})을 잊는다
-     * @param first  켜라는 말 한 번에 처음 켜는 것이다. 네트워크 없이 또 켜는 것이면 false: 앞의 것이 갑자기 꺼진 것을 두 번 세지 않는다
+     * @param first  켜라는 말 한 번에 처음 켜는 것이다. 네트워크 없이 또 켜는 것이면 false: 앞의 것이 갑자기 꺼진 것을 두 번 세지 않는다. 우분투가 다시
+     *               시작해 켜는 것도 false: 켜라고 한 이가 없으니 세던 것을 그대로 둔다
      * @param boots  폰이 켜진 횟수 ({@link VmPhone#boots})
      * @param upMs   폰이 켜진 뒤 흐른 시간 ({@link VmPhone#upMs})
      * @throws IOException 쓰지 못함
@@ -198,8 +201,9 @@ final class VmFiles {
         try {
             JSONObject o = read();
             if (first) {
-                JSONArray again = crashed(o) ? recent(o, upMs).put(upMs) : null;
+                JSONArray again = crashed(o) ? recent(o, "again", upMs).put(upMs) : null;
                 o.put("again", again);   // null 이면 지운다
+                o.remove("restarts");
             }
             if (chosen) {
                 o.remove("less_mb");
@@ -217,14 +221,15 @@ final class VmFiles {
     /**
      * 켰던 것이 멈췄다: 표시를 지운다.
      *
-     * @param why 꺼진 까닭. 제대로 꺼지지 못한 것이면 남긴다. 없으면 null
+     * @param why        꺼진 까닭. 제대로 꺼지지 못한 것이면 남긴다. 없으면 null
+     * @param restarting 우분투가 다시 시작한다. 끝난 것이 아니므로 폰이 다시 켜진 수를 지우지 않는다
      * @throws IOException 쓰지 못함
      */
-    synchronized void markOff(VmWhy why) throws IOException {
+    synchronized void markOff(VmWhy why, boolean restarting) throws IOException {
         try {
             JSONObject o = read().put("on", false);
             if (why != null && why.kind().cut) put(o, why);
-            else o.remove("reboots");
+            else if (!restarting) o.remove("reboots");
             write(o);
         } catch (JSONException e) {
             throw new IOException(e);
@@ -292,15 +297,41 @@ final class VmFiles {
     /** @return 폰이 잇달아 다시 켜져 줄여 둔 메모리 (MB). 줄이지 않았으면 0 */
     int lessMb() { return read().optInt("less_mb"); }
 
+    /** @return 폰의 램을 스왑으로 쓸지 사람이 고른 것. 고르지 않았으면 {@link SwapPlan.Choice#AUTO} */
+    SwapPlan.Choice swap() {
+        try {
+            return SwapPlan.Choice.valueOf(read().optString("swap", SwapPlan.Choice.AUTO.name()));
+        } catch (IllegalArgumentException e) {
+            return SwapPlan.Choice.AUTO;
+        }
+    }
+
+    /**
+     * 폰의 램을 스왑으로 쓸지 적는다. 다음에 켤 때부터 듣는다.
+     *
+     * @param c 고른 것
+     * @throws IOException 쓰지 못함
+     */
+    synchronized void swap(SwapPlan.Choice c) throws IOException {
+        try {
+            write(read().put("swap", c.name()));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
     /** 앞의 것이 갑자기 꺼졌고 폰이나 사람이 끈 것이 아니다 */
     private static boolean crashed(JSONObject o) {
         VmWhy cut = cut(o);
         return o.optBoolean("on") || cut != null && cut.kind().cut && cut.kind() != VmWhy.Kind.FORCED && cut.kind() != VmWhy.Kind.PHONE_OFF;
     }
 
-    /** 갑자기 꺼진 뒤 다시 켠 때 가운데 {@link #AGAIN_WINDOW_MS} 안의 것. 폰이 다시 켜지기 전의 것은 {@code upMs} 보다 커서 빠진다 */
-    private static JSONArray recent(JSONObject o, long upMs) {
-        JSONArray all = o.optJSONArray("again"), out = new JSONArray();
+    /**
+     * 적어 둔 때({@code again} 은 갑자기 꺼진 뒤 다시 켠 때, {@code restarts} 는 우분투가 다시 시작한 때) 가운데 {@link #AGAIN_WINDOW_MS} 안의 것.
+     * 폰이 다시 켜지기 전의 것은 {@code upMs} 보다 커서 빠진다
+     */
+    private static JSONArray recent(JSONObject o, String name, long upMs) {
+        JSONArray all = o.optJSONArray(name), out = new JSONArray();
         for (int i = 0; all != null && i < all.length(); i++) {
             long at = all.optLong(i);
             if (at <= upMs && upMs - at < AGAIN_WINDOW_MS) out.put(at);
@@ -317,10 +348,30 @@ final class VmFiles {
      */
     synchronized boolean crashingAgain(long upMs) throws IOException {
         JSONObject o = read();
-        if (!crashed(o) || recent(o, upMs).length() < AGAIN_MAX) return false;
+        if (!crashed(o) || recent(o, "again", upMs).length() < AGAIN_MAX) return false;
         o.remove("again");
         write(o);
         return true;
+    }
+
+    /**
+     * 우분투가 다시 시작했다. 갑자기 꺼진 것과 따로 센다. 너무 잦다고 답하면 잊고, 누가 켜도 잊는다 ({@link #markOn}).
+     *
+     * @param upMs 폰이 켜진 뒤 흐른 시간
+     * @return 다시 켜지 않아야 하면 true
+     * @throws IOException 쓰지 못함
+     */
+    synchronized boolean restartingAgain(long upMs) throws IOException {
+        try {
+            JSONObject o = read();
+            JSONArray at = recent(o, "restarts", upMs);
+            boolean tooMany = at.length() >= RESTARTS_MAX;
+            o.put("restarts", tooMany ? null : at.put(upMs));
+            write(o);
+            return tooMany;
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
     }
 
     private void write(JSONObject o) throws IOException {

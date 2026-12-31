@@ -92,7 +92,7 @@ class InstallCutTest {
             t.dial = t.relink = t.guard = 2;
             t.killed = 100;
             engine = e[0] = new VmEngine(files, new VmLog(dir), new VmEngineTest.Phone(), fake, t, "t",
-                    () -> { if (engine == e[0]) tell(e[0]); }, NOTHING_LINKED);
+                    () -> { if (engine == e[0]) tell(e[0]); }, NOTHING_LINKED, new FakeSwap());
         }
 
         private void tell(VmEngine e) { for (VmClient.StatusListener l : watchers) tell(l, e); }
@@ -121,7 +121,7 @@ class InstallCutTest {
             fake.now = null;
             openVm();
             if (r != null) r.end(-1);
-            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE));
+            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE));
         }
 
         void settle() throws InterruptedException {
@@ -221,6 +221,7 @@ class InstallCutTest {
         @Override public void stop(boolean force) { app.d.engine.stop(force); }
 
         @Override public void hold() { throw new AssertionError(); }
+        @Override public void swap(SwapPlan.Choice choice) { throw new AssertionError(); }
 
         @Override public void close() { app.d.watchers.remove(to); }
     }
@@ -231,6 +232,7 @@ class InstallCutTest {
         @Override public String start(int memMb, Consumer<String> progress) throws IOException { return app.desk.start(memMb, progress); }
         @Override public String stop(boolean force, Consumer<String> progress) { throw new AssertionError(); }
         @Override public Closeable hold() { throw new AssertionError(); }
+        @Override public String swap(String choice) { throw new AssertionError(); }
         @Override public List<String> log(boolean previous, int lines) { throw new AssertionError(); }
 
         @Override public String powerOff() throws IOException {

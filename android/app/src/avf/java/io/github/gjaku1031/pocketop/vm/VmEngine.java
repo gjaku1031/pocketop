@@ -23,7 +23,8 @@ import java.util.TimeZone;
 /**
  * 가상 머신 하나를 켜고, 우분투가 답하기를 기다리고, 끈다. 안드로이드를 부르지 않는다: 기기의 일은 {@link Hypervisor} 와 {@link VmPhone} 뒤에 있다.
  * <p>
- * 스레드는 가상 머신마다 둘이다. {@code vm-life} 가 차례를 처음부터 끝까지 몰고, {@code vm-guard} 는 폰의 메모리를 보다가 끊는다. 끊는 일을 따로 둔
+ * 스레드는 가상 머신마다 둘이다. {@code vm-life} 가 차례를 처음부터 끝까지 몰고, {@code vm-guard} 는 폰의 메모리를 보다가 끊는다. 폰의 램을 스왑으로 주면
+ * 그것을 담는 {@code vm-swap} 이 하나 더 있다. 끊는 일을 따로 둔
  * 까닭은 앞의 것이 답 없는 게스트를 기다리는 동안에도 끊을 수 있어야 해서다. 밖에서 온 것(끄기, 멈춤, 패닉)은 표시만 남기고 둘을 깨운다.
  * <p>
  * 켜라고 한 것이 멈춘 것을 보기 전에는 어느 길로도 새것을 켜지 않는다: 둘이 한 디스크에 쓰면 디스크가 상하고, 메모리가 겹치면 폰이 멎을 수 있다.
@@ -52,9 +53,11 @@ final class VmEngine {
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것", {@code ports} 는 docs/avf/PROTOCOL.md */
-    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports");
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
+    /** 붙잡힌 메모리가 이만큼 더 늘 때마다 기록에 적는다 (MB) */
+    private static final int PINNED_SAY_MB = 128;
 
     /** 켜진 우분투에 무엇을 붙이는 쪽 */
     interface Linked {
@@ -90,8 +93,12 @@ final class VmEngine {
         long guardLow = 100;
         /** 메모리가 모자랄 때 우분투가 디스크를 맞추고 꺼지기까지 */
         long low = 3000;
+        /** 스왑이 붙지 않았을 때 다시 거는 틈과, 그만 거는 때. 우분투는 120초를 기다린다 (vm/system/payload/bin/pocketop-swap) */
+        long swapRedial = 5000, swapBy = 90_000;
         /** 앞 가상 머신이 디스크를 놓기까지 */
         long disk = 10_000;
+        /** 우분투가 다시 시작할 때 앞 가상 머신이 쓰던 폰의 메모리가 돌아오기까지 */
+        long room = 10_000;
         /** 끊은 뒤 멈췄다는 말까지. 지나면 멈춘 것을 보지 못했다고 하고 다시 끊는다 */
         long killed = 5000;
         /** 폰이 꺼질 때 우분투의 서비스가 끝나기를 기다리는 동안. 안드로이드는 폰을 끄기 전에 앱을 10초까지만 기다린다 */
@@ -107,6 +114,7 @@ final class VmEngine {
     /** 바뀔 때마다 부른다. 이 객체의 잠금을 쥔 채이므로 맡기고 바로 돌아와야 한다 */
     private final Runnable changed;
     private final Linked linked;
+    private final SwapHost swaps;
 
     private State state;
     private VmWhy why;
@@ -129,7 +137,7 @@ final class VmEngine {
     /** 폰이 꺼진다: 이때까지 꺼지지 않은 우분투는 서비스를 기다리지 않게 한다. 아니면 0 */
     private long hurryAt;
 
-    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked) {
+    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked, SwapHost swaps) {
         this.files = files;
         this.log = log;
         this.phone = phone;
@@ -138,6 +146,7 @@ final class VmEngine {
         this.appVersion = appVersion;
         this.changed = changed;
         this.linked = linked;
+        this.swaps = swaps;
         if (!files.markedOn()) {
             why = files.lastCut();
         } else if (files.rebooted(phone.boots(), phone.upMs())) {
@@ -161,14 +170,15 @@ final class VmEngine {
      * @param memMb  메모리 (MB)
      * @param chosen 메모리를 사람이 골랐다
      * @param permit 디스크를 만들어도 된다는 허락. 설치가 아니면 null 이고, 그러면 다 깔린 우분투만 켜고 디스크를 바꾸는 코드에 닿지 않는다
+     * @param restart 켜라고 한 이가 없다: 우분투가 다시 시작했다
      */
-    private record Wish(int memMb, boolean chosen, VmDisks.Permit permit) { }
+    private record Wish(int memMb, boolean chosen, VmDisks.Permit permit, boolean restart) { }
 
     /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
     private static State ended(VmWhy why) {
         if (why == null) return State.OFF;
         return switch (why.kind()) {
-            case FORCED, GUEST_OFF, START, METERED -> State.OFF;
+            case FORCED, GUEST_OFF, RESTARTING, START, METERED -> State.OFF;
             default -> State.DIED;
         };
     }
@@ -192,8 +202,26 @@ final class VmEngine {
         long offBy;
         /** 앱이 보는 사건({@link #SHOWN})의 마지막 것 */
         final Map<String, String> events = new LinkedHashMap<>();
+        /** 우분투의 스왑을 담은 것. 붙기 전이거나 끊겼으면 null */
+        SwapHost.Held swap;
+        /** 스왑을 붙이기 시작했다. 한 번만 한다 */
+        boolean swapAsked;
+        /** 스왑이 붙지 못했다 */
+        boolean swapFailed;
+        /** 폰의 메모리가 모자라 더 담지 않는다고 적어 두었다 */
+        boolean swapFull;
+        /** 담아 둔 것을 잃었다 */
+        boolean swapLost;
+        /** 켜기 바로 전에 폰이 붙잡고 있던 메모리 ({@link VmPhone#pinnedMb}), 모르면 -1. 그리고 선을 넘었을 때의 늘어난 양 */
+        long pinnedBefore, pinnedMb;
+        /** 잇달아 선을 넘은 것을 본 번과, 기록에 적은 가장 큰 늘어난 양 */
+        int pinnedLooks;
+        long pinnedPeak;
         /** 디스크의 우분투가 답한 적이 있다. 제어가 끊겨도 남는다: 우분투는 꺼지기 전에 initrd 로 돌아가지 않는다 */
         boolean ubuntu;
+
+        /** 폰이 위험해 우분투의 서비스를 기다리지 않고 끈다 */
+        boolean urgent() { return low || pinnedMb != 0; }
 
         Run(VmSpec spec) { this.spec = spec; }
 
@@ -229,6 +257,7 @@ final class VmEngine {
             synchronized (VmEngine.this) {
                 if (event.toString().equals(run.events.put(name, event.toString()))) return;
                 if (name.equals("boot")) sayDisk(event);
+                if (name.equals("swap")) log.say("swap on the phone's memory: " + event);
                 changed.run();
             }
         }
@@ -250,7 +279,49 @@ final class VmEngine {
     synchronized VmStatus status() {
         VmSpec s = run == null ? null : run.spec;
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
-                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk());
+                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk(), swap());
+    }
+
+    private VmStatus.Swap swap() {
+        if (run == null) {
+            SwapPlan.Choice c = files.swap();
+            int mb = SwapPlan.swapMb(phone.limitMb(), c, phone.pageBytes());
+            return mb == 0 ? unused(c) : new VmStatus.Swap(VmStatus.Swap.Now.WAITING, mb, 0);
+        }
+        int mb = run.spec.swapMb();
+        if (mb == 0) return unused(files.swap());
+        String told = state(run.events.get("swap"));
+        if (run.swapFailed || told.equals("failed")) return new VmStatus.Swap(VmStatus.Swap.Now.FAILED, mb, 0);
+        if (run.swap == null || !told.equals("on")) return new VmStatus.Swap(VmStatus.Swap.Now.WAITING, mb, 0);
+        SwapHost.Look l = run.swap.look();
+        return new VmStatus.Swap(l.full() ? VmStatus.Swap.Now.FULL : VmStatus.Swap.Now.ON, mb, l.mb());
+    }
+
+    private VmStatus.Swap unused(SwapPlan.Choice c) {
+        return new VmStatus.Swap(c == SwapPlan.Choice.OFF ? VmStatus.Swap.Now.OFF : phone.pageBytes() != SwapPlan.PAGE_BYTES ? VmStatus.Swap.Now.UNABLE : VmStatus.Swap.Now.NEEDLESS, 0, 0);
+    }
+
+    /** @return 사건의 {@code state}. 사건이 없거나 읽지 못하면 빈 글 */
+    private static String state(String event) {
+        if (event == null) return "";
+        try {
+            return new JSONObject(event).optString("state");
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+
+    /**
+     * 폰의 램을 스왑으로 쓸지 고른다. 다음에 켤 때부터 듣는다.
+     *
+     * @param c 고른 것
+     * @throws IOException 적지 못함
+     */
+    void swap(SwapPlan.Choice c) throws IOException {
+        files.swap(c);
+        synchronized (this) {
+            changed.run();
+        }
     }
 
     private VmStatus.Disk disk() {
@@ -280,14 +351,7 @@ final class VmEngine {
     }
 
     /** 우분투가 켤 때마다 한 번 하는 말이다 (vm/system/README.md 의 {@code install}) */
-    private static boolean installed(String install) {
-        if (install == null) return false;
-        try {
-            return new JSONObject(install).optString("state").equals("done");
-        } catch (JSONException e) {
-            return false;
-        }
-    }
+    private static boolean installed(String install) { return state(install).equals("done"); }
 
     /** @return 도는 우분투가 알린 것: 사건의 이름과 그 JSON. 연결이 잠깐 끊겨도 남고, 꺼지면 빈다 */
     synchronized Map<String, String> events() { return run == null ? Map.of() : new LinkedHashMap<>(run.events); }
@@ -303,10 +367,12 @@ final class VmEngine {
      *
      * @param memMb 메모리 (MB). 0 이면 {@link #roomMb}
      */
-    synchronized void start(int memMb) { start(new Wish(memMb == 0 ? roomMb() : memMb, memMb != 0, null)); }
+    synchronized void start(int memMb) { start(new Wish(memMb == 0 ? roomMb() : memMb, memMb != 0, null, false)); }
 
     /** 고르지 않았을 때의 크기. 도는 중에 폰이 잇달아 다시 켜졌으면 줄여 둔 것이다 */
-    private int usualMb() { return lessMb == 0 ? DEFAULT_MB : Math.min(DEFAULT_MB, lessMb); }
+    private int usualMb() {
+        return lessMb == 0 ? DEFAULT_MB : Math.min(DEFAULT_MB, lessMb);
+    }
 
     /** 데스크탑의 크기: 데스크탑 전용 모드가 다른 앱을 껐으면 비운 만큼 늘린다. 줄여 둔 동안에는 늘리지 않는다 */
     private int roomMb() {
@@ -321,7 +387,7 @@ final class VmEngine {
      *
      * @param p 이 설치의 허락
      */
-    synchronized void install(VmDisks.Permit p) { start(new Wish(usualMb(), false, p)); }
+    synchronized void install(VmDisks.Permit p) { start(new Wish(usualMb(), false, p, false)); }
 
     private void start(Wish w) {
         if (state == State.STOPPING) {
@@ -410,6 +476,7 @@ final class VmEngine {
     private void life(Wish w) {
         State end;
         VmWhy because;
+        Wish reboot = null;
         try {
             if (w.permit == null) files.fits();   // 설치는 무엇을 새로 만드는지 아는 renew 가 본다
             Run r = launch(prepare(w.memMb), w);
@@ -418,6 +485,10 @@ final class VmEngine {
                 because = null;
             } else {
                 because = untilStopped(r);
+                if (restarts(r, because)) {
+                    if (files.restartingAgain(phone.upMs())) because = VmWhy.of(VmWhy.Kind.RESTARTING, VmFiles.AGAIN_WINDOW_MS / 60_000);
+                    else reboot = new Wish(w.memMb, false, null, true);
+                }
                 synchronized (this) {
                     before = because != null && because.kind().cut ? because : null;
                     end = stopAsked ? State.OFF : ended(because);
@@ -433,16 +504,23 @@ final class VmEngine {
             end = State.OFF;
             because = VmWhy.of(VmWhy.Kind.START);
         }
-        log.say("off" + (because == null ? "" : ": " + because));
+        log.say(reboot != null ? "Ubuntu is restarting" : "off" + (because == null ? "" : ": " + because));
         log.close();
         link(linked::off);
         synchronized (this) {
             run = null;
             Wish next = again;
+            if (reboot != null && !stopAsked) {   // 그새 끄라고 했으면 켜지 않는다
+                begin(reboot);   // 꺼졌다고 알리지 않는다: 듣는 쪽이 켜는 중으로 바로 넘어간다
+                return;
+            }
             set(end, because);
             if (next != null) begin(next);
         }
     }
+
+    /** 디스크의 우분투가 다시 시작하려고 멈췄다. 우분투가 답하는 것은 부팅의 앞쪽이라 이것만으로는 부팅이 끝났는지 모른다: 되풀이는 {@link VmFiles#restartingAgain} 이 막는다 */
+    private static boolean restarts(Run r, VmWhy why) { return r.reason == REBOOT && r.ubuntu && why != null && why.kind() == VmWhy.Kind.GUEST_OFF; }
 
     /** 켜도 되는지 살피고 파일을 갖춘다 */
     private VmSpec prepare(int memMb) throws IOException {
@@ -456,7 +534,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
     /**
@@ -480,6 +558,23 @@ final class VmEngine {
         }
     }
 
+    /**
+     * 우분투가 다시 시작한다: 앞 가상 머신은 끝났어도 폰이 그 메모리를 다 거두기까지 조금 걸린다. 모자란 채 켜지는 않으므로 돌아올 때까지 본다.
+     * 누가 켠 것은 기다리지 않고 모자란다고 바로 말한다.
+     *
+     * @return 마지막에 본 남은 메모리 (MB). 한도가 지났거나 끄라고 했으면 needMb 보다 적을 수 있다
+     */
+    private long waitForMemory(int needMb) {
+        long by = now() + times.room;
+        while (true) {
+            long available = phone.availableMb();
+            synchronized (this) {
+                if (available >= needMb || stopAsked || now() > by) return available;
+                pause(times.dial);
+            }
+        }
+    }
+
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
     private Run launch(VmSpec spec, Wish w) throws IOException {
         log.begin();
@@ -487,7 +582,7 @@ final class VmEngine {
         if (cut != null) log.say("the last run did not shut down properly: " + cut);
         Run r;
         try {
-            r = boot(spec, false, w.chosen, w.permit);
+            r = boot(spec, false, w, w.permit);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -495,7 +590,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline(), true, w.chosen, null);   // 디스크는 앞에서 이미 만들었다
+                r = boot(spec.offline(), true, w, null);   // 디스크는 앞에서 이미 만들었다
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -524,17 +619,17 @@ final class VmEngine {
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
      * @param over   {@link #waitForDisks}
-     * @param chosen {@link Wish#chosen}
+     * @param w      켜라는 말
      * @param permit 디스크를 만들 허락. 만들지 않으면 null
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec, boolean over, boolean chosen, VmDisks.Permit permit) throws IOException {
+    private Run boot(VmSpec spec, boolean over, Wish w, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
-        long available = phone.availableMb();
-        if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
+        long available = w.restart ? waitForMemory(spec.memMb() + SPARE_MB) : phone.availableMb();
         synchronized (this) {
             if (stopAsked) return null;
         }
+        if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
         // 디스크를 쥔 것이 없다고 본 바로 뒤이고, 켜지 못할 까닭도 다 본 뒤다: 여기까지 오지 못하면 쓰던 우분투는 그대로다
         if (permit != null) try {
             files.renewDisks(permit);
@@ -543,11 +638,13 @@ final class VmEngine {
         } catch (IOException e) {
             throw new VmWhy.Refused(VmWhy.of(VmWhy.Kind.DISK_NEW), e);   // 네트워크 탓이 아니다: 네트워크 없이 다시 켜 볼 일이 아니다
         }
-        files.markOn(spec.memMb(), chosen, !over, phone.boots(), phone.upMs());
-        if (chosen) synchronized (this) {
+        files.markOn(spec.memMb(), w.chosen, !over && !w.restart, phone.boots(), phone.upMs());
+        if (w.chosen) synchronized (this) {
             lessMb = 0;
         }
         Run r = new Run(spec);
+        r.pinnedBefore = phone.pinnedMb();
+        if (spec.swapMb() != 0) log.say(r.pinnedBefore < 0 ? "pinned memory: not watched, the phone doesn't tell" : "pinned memory before the start: " + r.pinnedBefore + " MB on the whole phone");
         try {
             r.machine = hypervisor.start(spec, r);
         } catch (Hypervisor.Left e) {
@@ -565,7 +662,7 @@ final class VmEngine {
             boolean powerOff;
             synchronized (this) {
                 if (r.stopped) break;
-                powerOff = (stopAsked || r.low || r.unpaid) && r.control != null && !r.powerOffSent;
+                powerOff = (stopAsked || r.urgent() || r.unpaid) && r.control != null && !r.powerOffSent;
                 // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
                 if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
@@ -587,11 +684,15 @@ final class VmEngine {
             }
         }
         VmWhy why = because(r);
+        Control last;
+        synchronized (this) {
+            last = r.control;   // 멈추면 연결도 끊겨 듣는 스레드가 이 칸을 비운다: 살핀 것을 닫는다
+        }
         try {
-            if (r.control != null) r.control.wire.close();
+            if (last != null) last.wire.close();
             r.machine.release();
             // 물어볼 곳이 없어졌으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
-            if (r.reason != SERVICE_DIED) files.markOff(why);
+            if (r.reason != SERVICE_DIED) files.markOff(why, restarts(r, why));
         } catch (IOException e) {
             Log.w(TAG, "꺼진 뒤를 치우지 못함", e);
         }
@@ -602,7 +703,7 @@ final class VmEngine {
         RelayControl wire;
         boolean force;
         synchronized (this) {
-            force = r.low;
+            force = r.urgent();
             if (r.control == null) {
                 r.powerOffSent = false;
                 return;
@@ -651,6 +752,10 @@ final class VmEngine {
             r.control = c;
             r.ubuntu |= c.wire.inUbuntu();
             r.clocking = true;
+            if (r.ubuntu && r.spec.swapMb() != 0 && !r.swapAsked) {
+                r.swapAsked = true;
+                new Thread(() -> swap(r), "vm-swap").start();
+            }
             changed.run();
         }
         // 가상 머신에는 시계가 없어 부팅한 우분투의 날짜는 엉뚱하다. 켜졌다고 하기 전에 맞춘다: 켜지자마자 도는 apt 와 https 가 날짜를 본다
@@ -659,6 +764,106 @@ final class VmEngine {
             if (state == State.STARTING) set(State.UP, null);
         }
         if (c.wire.sameProtocol()) link(() -> linked.on(r.machine, c.wire));
+    }
+
+    // ================= 스왑 (vm-swap) =================
+
+    /**
+     * 우분투의 스왑을 폰의 램에 담는다. 디스크의 우분투가 답한 뒤에 부른다: 게스트의 모듈은 initrd 에서부터 듣고 있다. 아직 듣지 않는 게스트에 걸면
+     * 다른 연결까지 몇 초 막힌다.
+     * <p>
+     * 붙지 못하면 우분투는 스왑 없이 돈다. 붙은 뒤에 끊기면 맡긴 것을 돌려줄 수 없다: 우분투의 프로그램들은 오류를 받고 하나씩 죽는다. 그대로 두지 않고
+     * 까닭을 말하며 끈다.
+     */
+    private void swap(Run r) {
+        SwapHost.Held h = null;
+        String why;
+        try {
+            h = swaps.open(r.machine.window(), r.spec.windowBytes(), r.spec.swapMb());
+            allow(r, h);
+            synchronized (this) {
+                r.swap = h;
+            }
+            long by = now() + times.swapBy;
+            while (true) {
+                why = serve(r, h);
+                synchronized (this) {
+                    if (h.look().joined() || r.stopped || now() > by) break;
+                    Log.w(TAG, "스왑이 붙지 않아 다시 검: " + why);
+                    long next = now() + times.swapRedial;
+                    while (!r.stopped && now() < next) pause(times.swapRedial);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "스왑을 붙이지 못함", e);
+            why = String.valueOf(e);
+        }
+        synchronized (this) {
+            r.swap = null;
+            if (h == null || !h.look().joined()) {
+                r.swapFailed = true;
+                if (!r.stopped) log.say("no swap on the phone's memory: " + why);
+                changed.run();
+            } else {
+                // 가상 머신이 꺼지면 이음이 먼저 끊기고 멈췄다는 말이 뒤에 온다
+                long by = now() + times.killed;
+                while (why == null && !r.stopped && now() < by) pause(times.dial);
+                if (!r.stopped) {
+                    Log.e(TAG, "담아 둔 스왑을 잃음: " + why);
+                    log.say("lost the memory held for Ubuntu: " + (why == null ? "disconnected" : why));
+                    r.swapLost = r.kill = true;
+                    notifyAll();
+                }
+            }
+        }
+        if (h != null) h.close();
+    }
+
+    /** 한 번 걸어 끝날 때까지. 걸지 못했으면 그 까닭 */
+    private static String serve(Run r, SwapHost.Held h) {
+        try (ParcelFileDescriptor guest = r.machine.socket(SwapPlan.PORT)) {
+            return h.serve(guest);
+        } catch (IOException e) {
+            return String.valueOf(e);
+        }
+    }
+
+    /** 얼마까지 담을지 정한다. 담은 것을 먼저 읽는다: 남은 메모리를 먼저 읽으면 그 사이에 맡긴 만큼 한도가 부푼다 */
+    private long allow(Run r, SwapHost.Held h) {
+        int held = h.look().mb();
+        long available = phone.availableMb();
+        h.limit(SwapPlan.allowMb(r.spec.swapMb(), held, available, r.spec.memMb(), phone.appLimitMb()));
+        return available;
+    }
+
+    /** 폰의 메모리를 볼 때마다: 얼마까지 담을지 다시 정한다 */
+    private void watchSwap(Run r) {
+        SwapHost.Held h;
+        synchronized (this) {
+            h = r.swap;
+        }
+        if (h != null) {
+            long available = allow(r, h);
+            SwapHost.Look l = h.look();
+            synchronized (this) {
+                if (l.full() != r.swapFull) {
+                    r.swapFull = l.full();
+                    log.say((l.full() ? "holding no more memory for Ubuntu: " : "holding memory for Ubuntu again: ") + l.mb() + " MB held, " + available + " MB left on the phone");
+                    changed.run();
+                }
+            }
+        }
+    }
+
+    /** @return 켠 뒤로 폰이 붙잡은 메모리가 늘어난 양 (MB). 다른 앱이 붙잡은 것도 든다. 보지 않으면 0 */
+    private long pinned(Run r) {
+        long now = r.spec.swapMb() == 0 || r.pinnedBefore < 0 ? -1 : phone.pinnedMb();
+        long grown = now < 0 ? 0 : now - r.pinnedBefore;
+        if (grown >= r.pinnedPeak + PINNED_SAY_MB) {
+            r.pinnedPeak = grown;
+            log.say("pinned memory: " + grown + " MB more than before the start");
+        }
+        return grown;
     }
 
     /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
@@ -698,6 +903,8 @@ final class VmEngine {
             Log.i(TAG, "꺼짐: 까닭 " + r.reason + ", 끊음 " + r.kill);
             if (r.unusable) return VmWhy.of(VmWhy.Kind.START);
             if (r.panic) return VmWhy.of(VmWhy.Kind.PANIC);
+            if (r.swapLost) return VmWhy.of(VmWhy.Kind.SWAP_LOST);
+            if (r.pinnedMb != 0) return VmWhy.of(VmWhy.Kind.PINNED, r.pinnedMb);
             if (r.low) return VmWhy.of(VmWhy.Kind.LOW_MEMORY, r.lowMb);
             if (r.unpaid) return VmWhy.of(VmWhy.Kind.METERED);
             if (stopAsked) return r.kill && !forceAsked ? VmWhy.of(VmWhy.Kind.FORCED, times.powerOff / 1000) : null;
@@ -718,6 +925,8 @@ final class VmEngine {
         while (true) {
             long available = phone.availableMb();
             boolean unpaid = unpaid(r);
+            watchSwap(r);
+            long pinned = pinned(r);
             synchronized (this) {
                 if (r.stopped) return;
                 if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
@@ -731,7 +940,17 @@ final class VmEngine {
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
                 }
-                if (unpaid && !r.unpaid && !r.low && !stopAsked) {
+                r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
+                if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
+                    r.pinnedMb = pinned;
+                    r.offBy = now() + times.low;
+                    Log.e(TAG, "폰이 붙잡은 메모리가 " + pinned + "MB 늘어 끔");
+                    log.say("the phone has pinned " + pinned + " MB more, close to where phones freeze, powering off");
+                    if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.PINNED, pinned));
+                    if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                    notifyAll();
+                }
+                if (unpaid && !r.unpaid && !r.urgent() && !stopAsked) {
                     r.unpaid = true;
                     r.offBy = now() + times.powerOff;
                     Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
@@ -751,10 +970,10 @@ final class VmEngine {
                 }
                 r.late = state == State.STARTING && now() > r.bootBy;
                 // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다
-                boolean hopeless = r.low && (available < WORST_MB || r.control == null && !r.powerOffSent);
+                boolean hopeless = r.low && available < WORST_MB || r.urgent() && r.control == null && !r.powerOffSent;
                 r.kill |= forceAsked || r.late || hopeless || r.offBy != 0 && now() > r.offBy;
                 if (!r.kill) {
-                    pause(r.low ? times.guardLow : times.guard);
+                    pause(r.urgent() ? times.guardLow : times.guard);
                     continue;
                 }
             }

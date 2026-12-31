@@ -6,6 +6,7 @@
 #   vm/system/test.sh source             처음 받는 우분투의 해시와 서명, 시계가 오지 않을 때, 저장소의 파일이 없어졌을 때
 #   vm/system/test.sh system             우분투의 뼈대까지 통으로, 그리고 위험한 자리마다 전원이 끊긴 디스크에서. FEW_CUTS=1 이면 두 자리만
 #   vm/system/test.sh installed          뼈대까지 깔린 디스크로: 틀린 언어와 시간대, 상한 꾸러미, 폰의 폴더가 잘못 붙은 때
+#   vm/system/test.sh swap               폰의 램을 스왑으로 (vm/swap): 값, 돌려주기, 경합, 앱이 더 담지 않을 때, 앱이 끊기거나 잇지 않을 때
 #   vm/system/test.sh full               빈 디스크에서 데스크탑까지 통으로. 시간과 양을 재고, 끊는 자리마다 디스크의 사본을 남긴다
 #   vm/system/test.sh system_cuts desktop_cuts   그 사본에서 다시 켜서 끝까지 가는지. 한 자리만: cut:<이름>
 #   vm/system/test.sh marks              다 깔았다는 표시를 적기 바로 앞뒤에 끊긴 디스크. full 이 다 깐 것으로 만든다

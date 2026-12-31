@@ -46,6 +46,8 @@ record VmWhy(Kind kind, String... args) {
         OTHER_APP(R.string.vm_why_other_app),
         /** 짧은 동안 되풀이해 갑자기 꺼졌다. 이번 한 번만 켜지 않는다 */
         CRASHING(R.string.vm_why_crashing),
+        /** 우분투가 짧은 동안 되풀이해 다시 시작했다. 스스로는 다시 켜지 않고, 누가 켜면 켜진다 (분) */
+        RESTARTING(R.string.vm_why_restarting),
         /** 앱을 업데이트하는 중이다: 설치하는 순간 앱의 프로세스가 모두 내려간다 */
         UPDATING(R.string.vm_why_updating),
         /** 안드로이드가 켜지 못했다 */
@@ -56,6 +58,10 @@ record VmWhy(Kind kind, String... args) {
         PANIC(R.string.vm_why_panic, true),
         /** 도는 동안 폰의 메모리가 선 아래로 갔다 (남은 것) */
         LOW_MEMORY(R.string.vm_why_low_memory, true),
+        /** 앱에 담아 둔 우분투의 메모리를 돌려줄 수 없게 됐다 ({@link SwapHost}) */
+        SWAP_LOST(R.string.vm_why_swap_lost, true),
+        /** 가상 머신이 붙잡은 메모리가 폰이 견디는 데까지 갔다 (MB) */
+        PINNED(R.string.vm_why_pinned, true),
         /** 까는 동안 허락받지 않은 모바일 데이터로 바뀌었다 */
         METERED(R.string.setup_metered),
         /** 끄라고 했으나 답이 없어 바로 껐다 (초) */

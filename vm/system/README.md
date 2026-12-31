@@ -24,7 +24,7 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 우분투를 아직 풀지 않았을 수 있어 `/.pocketop-repair` 에 적고, 다 깔린 뒤 옮긴다. 먼저 메타데이터의 사본에서 고쳐 보고, 그것이 안 되거나 되돌리기를 적을 자리가 모자라면 홈에는 아무것도 쓰지 않고 `disk-unreadable` 로 말한다. `e2fsck -z` 는 자리가 모자라면 고친 것을 되돌리지 못하기 때문이다.
 2. 우분투가 없으면 깐다.
 3. 우리 것을 `/run` 에 놓고 systemd 로 넘어간다. `pocketop-install.service` 가 데스크탑의 덜 깔린 것을 마저 깐다. 다 깔려 있으면 바로 끝난다.
-4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다.
+4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다. 뜬 뒤로는 `pocketop-desktop-watch.service` 가 KWin 이 답하는지 본다. 30~60초 동안 답이 없으면 KWin 만 죽이고, KDE 의 `kwin_wayland_wrapper` 가 다시 띄운다: Plasma 와 Qt 프로그램은 다시 붙고, 그러지 못하는 프로그램은 닫힌다. 10분에 세 번이면 세션을 새로 띄운다. KWin 이 스스로 하는 감시(`WatchdogSec`)를 켜지 않은 까닭: systemd 는 그때 KWin 만이 아니라 유닛을 통째로 내린다.
 
 ## 지키는 것
 
@@ -43,12 +43,13 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 | `time` 요청 | 처음 깔 때 기다린다. 1분 뒤 `error=clock` 을 알리고, 오면 이어 간다 |
 | 커널 인자 `pocketop.lang=ko_KR.UTF-8` | `en_US.UTF-8`. 처음 깔 때만 본다 |
 | 커널 인자 `pocketop.tz=Asia/Seoul` | UTC. 켤 때마다 본다 |
+| 커널 인자 `pocketop.swap` (창에 스왑 자리를 줄 때만) | 폰의 램을 스왑으로 쓰지 않고 메모리를 압축해서 버틴다 |
 
 두 디스크에 저마다 적는다. 우분투만 다시 깔 때는 `system.img` 만 새로 만들고 `home.img` 는 그대로 둔다: 홈의 파일과 설정이 남는다. 새 디스크는 앱이 `O_EXCL` 로 새로 연 바로 그 fd 에서 길이를 늘리고, 글을 적고, `fsync` 한 뒤 `system.img`, `home.img` 로 이름을 바꾼다. 있는 파일에는 어떤 길로도 적지 않는다. 게스트는 포맷이 끝나면 처음 붙이기 전에 이 글을 지운다. 그 전에 끊기면 남아 있으므로 다음에 다시 포맷하고, 포맷이 이미 끝나 있으면 글만 지운다. 크기가 디스크와 다르면 만든 뒤에 늘거나 잘린 것이라 새것으로 치지 않는다.
 
 ## 앱에 알리는 것
 
-[사건](../../docs/avf/PROTOCOL.md#사건) 셋. 모르는 `what` 과 `error` 가 올 수 있다: 이름 그대로 보여 주거나 넘긴다.
+[사건](../../docs/avf/PROTOCOL.md#사건) 넷. 모르는 `what` 과 `error` 가 올 수 있다: 이름 그대로 보여 주거나 넘긴다.
 
 `boot`: 디스크를 살핀 결과
 
@@ -74,3 +75,5 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 - 멈추기와 다시 하기는 요청이 따로 없다. 멈추려면 언제든 `poweroff`, 다시 하려면 끄고 켠다. 남은 걸음부터 한다. `retrying` 과 `error=clock` 은 켜 둔 채로도 스스로 이어진다.
 
 `desktop`: `state` 가 `starting`, `up`(plasmashell 이 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘겼다), `failed`, `stopping`, `off`. `failed` 의 `error` 는 `no-picture`(KWin 이 한 장도 그리지 못했다), `no-shell`(화면은 있는데 바탕 화면이 나오지 않는다. plasmashell 을 한 번 다시 띄운 뒤에도 그렇다), `no-screen`(앱의 화면이 2분 안에 이어지지 않았다), `not-installed`(아직 다 깔리지 않았다. 다 깔리면 스스로 뜬다), `session`(본체가 갑자기 끝났다), `unit`(systemd 가 띄우지 못했다). 어느 것이든 뒤에도 기다리거나 2초에서 30초 사이로 늦추며 다시 띄우므로 늦게 `up` 이 올 수 있다. `systemctl start --no-block` 의 답이 0 이어도 뜬 것은 아니다: `up` 이나 `failed` 를 기다린다. 까닭은 `journalctl -u pocketop-desktop`.
+
+`swap`: `pocketop.swap` 을 준 때만 온다. `state` 가 `on`(`mb` 는 크기)이거나 `failed`. `failed` 의 `error` 는 `not-attached`(앱이 120초 안에 7006 에 잇지 않았다), `swapon`(켜지 못했다). `failed` 여도 우분투는 압축 스왑으로 돈다. 자세한 것은 [vm/swap](../swap/README.md).

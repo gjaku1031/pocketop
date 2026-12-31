@@ -36,6 +36,7 @@ type relay struct {
 	events *events
 	calls  *calls
 	phone  phoneFiles
+	out    *outward
 	folder sync.Mutex // 폰의 폴더를 붙이고 떼는 일은 하나씩
 	jobs   atomic.Int64
 
@@ -47,6 +48,7 @@ type relay struct {
 func newRelay(runDir, defaultUser string) *relay {
 	r := &relay{runDir: runDir, defaultUser: defaultUser, shutdown: shutdown, events: newEvents(filepath.Join(runDir, "events")), phone: make(phoneFiles, 1)}
 	r.calls = &calls{dir: runDir, allowed: r.allowed, sockets: map[string]net.Listener{}}
+	r.out = &outward{calls: r.calls, nft: runNft}
 	return r
 }
 
@@ -122,7 +124,7 @@ func main() {
 	runDir := flag.String("run-dir", "/run/pocketop", "directory of the sockets for guest programs")
 	user := flag.String("user", "ubuntu", "account for jobs that name no user")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: pocketop-relay [flags]\n       pocketop-relay event <name> [key=value ...]\n       pocketop-relay call <name>\n       pocketop-relay version")
+		fmt.Fprintln(os.Stderr, "usage: pocketop-relay [flags]\n       pocketop-relay event <name> [key=value ...]\n       pocketop-relay call <name>\n       pocketop-relay hold\n       pocketop-relay version")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -130,6 +132,12 @@ func main() {
 	case "":
 	case "version":
 		fmt.Printf("%s protocol=%d %s\n", version, protocol, runtime.GOARCH)
+		return
+	case "hold":
+		if err := holdNet(); err != nil {
+			fmt.Fprintln(os.Stderr, "pocketop-relay:", err)
+			os.Exit(1)
+		}
 		return
 	case "event", "call":
 		fn := sendEvent
@@ -153,7 +161,9 @@ func main() {
 			log.Printf("%s looks empty until the phone is there: %v", phoneFilesPath, err)
 		}
 	}
-	if err := newRelay(*runDir, *user).start(listenOn); err != nil {
+	r := newRelay(*runDir, *user)
+	r.out.guard()
+	if err := r.start(listenOn); err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("pocketop-relay %s protocol %d", version, protocol)

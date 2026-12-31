@@ -153,7 +153,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             }
             Log.w(TAG, "가상 머신을 쥔 프로세스가 죽음");
             if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT,
-                    was.before(), was.lessMb(), VmStatus.Disk.FINE));
+                    was.before(), was.lessMb(), VmStatus.Disk.FINE, VmStatus.Swap.NONE));
         }
     };
 
@@ -219,6 +219,13 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         });
     }
 
+    /**
+     * 디스크의 우분투가 앱에 답하는지 듣는다. 이것을 닫을 때까지 듣는다. 게스트의 relay 만 다시 떠도 false 와 true 가 온다.
+     *
+     * @param l 들을 쪽. 같은 것이 되풀이해 오기도 한다. 아무 스레드에서나 불리므로 오래 붙잡지 않는다
+     */
+    public void listenAnswers(Consumer<Boolean> l) { watch(s -> l.accept(s.live() && s.answers() && s.ubuntu() != Ubuntu.ABSENT)); }
+
     /** @return 켜지 않은 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이면 true. 마지막으로 들은 상태로 답한다 */
     public synchronized boolean blockedByOther() { return last != null && last.why() != null && last.why().kind() == VmWhy.Kind.OTHER_APP; }
 
@@ -269,6 +276,15 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         try (Call c = new Call()) {
             c.data.writeInt(force ? 1 : 0);
             c.send(VmWire.STOP);
+        }
+    }
+
+    @Override public void swap(SwapPlan.Choice choice) throws IOException {
+        try (Call c = new Call()) {
+            c.data.writeString(choice.name());
+            c.send(VmWire.SWAP);
+            String failed = c.reply.readString();
+            if (failed != null) throw new IOException(failed);
         }
     }
 

@@ -28,7 +28,7 @@ class VmClientTest {
     }
 
     private static VmStatus status(VmClient.State now, VmClient.Ubuntu ubuntu) {
-        return new VmStatus(now, null, 2048, 4, true, true, 2048, 1, ubuntu, null, 0, VmStatus.Disk.FINE);
+        return new VmStatus(now, null, 2048, 4, true, true, 2048, 1, ubuntu, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE);
     }
 
     /** 듣기 시작하며 지금 것을 받는 사이에 새것이 왔다. 옛것이 나중에 닿으면 다음 변화까지 그대로 남는다 */

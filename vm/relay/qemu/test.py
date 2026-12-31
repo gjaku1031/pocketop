@@ -243,7 +243,11 @@ def test():
         if out.count(f"line {i}\r\n".encode()) != 2 or end != (0, 0):
             bad.append((i, out, end))
     check("64 terminals at once", not bad, bad[:2] or "")
-    check("no jobs left", ask(c, do="status")["jobs"] == 0)
+    # 끝났다는 말이 먼저 나가고 세던 것은 그 뒤에 준다
+    end = time.time() + 10
+    while (jobs := ask(c, do="status")["jobs"]) and time.time() < end:
+        time.sleep(0.1)
+    check("no jobs left", jobs == 0, jobs or "")
 
     # 파일: 앱이 닫기 전에 답을 받으므로 shutdown 없이 된다
     data = os.urandom(3_000_000)
