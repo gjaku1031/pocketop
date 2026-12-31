@@ -18,12 +18,24 @@ import java.io.IOException;
  *     게스트의 GPU 를 쓰던 프로그램이 모두 죽는다. 새 크기로 잇는 것은 데스크탑을 껐다 켤 때다.</li>
  * <li>주사율은 이음에는 모니터가 낼 수 있는 가장 높은 것을 알리고, 박자는 지금 도는 것을 바로 따른다.</li>
  * <li>렌더러만 멈추면 우분투는 두고 다시 잇는다. 잇달아 멈추면 그만둔다 ({@link DesktopRestarts}). 새 창은 새 기회다.</li>
+ * <li>돌던 가상 머신이 스스로 죽으면 한 번 다시 켠다. 렌더러가 먼저 알든 나중에 알든 같다. 일부러 끈 것은 켜지 않는다.</li>
+ * <li>게스트에 걸리지 않으면 걸릴 때까지 다시 하고, 걸렸는데 렌더러가 거절하면({@link Refused}) 몇 번 만에 그만둔다.</li>
  * </ul>
  */
 final class ScreenOwner<S> implements Runnable {
+    /** 게스트에 걸렸는데 렌더러가 돌지 못한다: 통로의 판이 다르거나 폰의 드라이버가 모자라다. 기다려도 같다 */
+    static final class Refused extends IOException {
+        Refused(String why) { super(why); }
+    }
+
     /** 렌더러 하나와 그것이 그리는 창 */
     interface Link<S> {
-        /** 게스트와 인사하고 돌기 시작한다. 몇 초까지 막힌다 */
+        /**
+         * 게스트와 인사하고 돌기 시작한다. 몇 초까지 막힌다
+         *
+         * @throws Refused     기다려도 되지 않는다
+         * @throws IOException 게스트가 아직 듣지 않는다
+         */
         void start() throws IOException;
 
         /** 창에 올린다. 돌아온 뒤에는 앞의 창에 올리지 않는다 */
@@ -64,11 +76,14 @@ final class ScreenOwner<S> implements Runnable {
 
     /** 이음이 안 됐거나 끊긴 뒤 다시 잇기까지 (ms) */
     static final long AGAIN_MS = 1_000;
+    /** 잇따라 이만큼 거절당하면 그만둔다. 한 번이 아닌 것은 바쁜 게스트가 인사에 늦은 것도 거절로 보여서다 */
+    static final int REFUSALS = 3;
 
-    private enum Step { START, OPEN, CLOSE, STOP_SESSION, GIVE_UP, QUIT }
+    private enum Step { START, OPEN, CLOSE, STOP_SESSION, QUIT }
 
     private final Port<S> port;
-    private final DesktopRestarts restarts = new DesktopRestarts();
+    /** 이음이 끊긴 것과 가상 머신이 죽은 것을 따로 센다: 한 번 죽으면 이음도 끊긴다 */
+    private final DesktopRestarts restarts = new DesktopRestarts(), deaths = new DesktopRestarts();
 
     // 아래는 모두 this 를 쥐고
     private S surface;
@@ -77,7 +92,7 @@ final class ScreenOwner<S> implements Runnable {
     /** 아직 모르면 null */
     private VmClient.State machine;
     private boolean wanted = true, quitting;
-    /** 꺼져 있는 가상 머신을 켜도 된다: 새 창이 왔거나 사용자가 켰다. 한 번 켜 보면 지운다 */
+    /** 꺼져 있는 가상 머신을 켜도 된다: 새 창이 왔거나, 사용자가 켰거나, 돌다가 스스로 죽었다. 켜 보거나 켜지면 지운다 */
     private boolean mayStart;
     /** 데스크탑을 껐다: 세션을 내리고 이음을 끝내야 한다 */
     private boolean stopSession;
@@ -91,6 +106,10 @@ final class ScreenOwner<S> implements Runnable {
     private boolean linkDead;
     /** 이보다 먼저 잇지 않는다 ({@link Port#now}) */
     private long notBefore;
+    /** 잇따라 잇지 못한 수와, 그 가운데 끝에서부터 잇따라 거절당한 수 */
+    private int misses, refusals;
+    /** 마지막으로 잇지 못한 까닭 (로그와 dumpsys 만 본다). 이어지면 null */
+    private IOException trouble;
 
     ScreenOwner(Port<S> port) { this.port = port; }
 
@@ -118,10 +137,31 @@ final class ScreenOwner<S> implements Runnable {
     }
 
     synchronized void machine(VmClient.State now) {
+        VmClient.State before = machine;
         machine = now;
-        if (now == VmClient.State.STARTING || now == VmClient.State.UP) gaveUp = false;   // 밖에서 켰다 (명령, 터미널)
-        if (now == VmClient.State.UP || now == VmClient.State.STOPPING) mayStart = false;
+        if (now != before) changed(before);   // 같은 상태가 다시 오기도 한다: 바뀐 것이 아니면 정해 둔 것을 건드리지 않는다
         notifyAll();
+    }
+
+    /** 가상 머신의 상태가 바뀌었다. this 를 쥐고 */
+    private void changed(VmClient.State before) {
+        switch (machine) {
+            case STARTING:
+                gaveUp = false;   // 밖에서 켰다 (명령, 터미널)
+                break;
+            case UP:
+                gaveUp = mayStart = false;
+                misses = refusals = 0;
+                break;
+            case STOPPING:
+                mayStart = false;
+                break;
+            case DIED:
+                // 끄는 중을 거친 것은 일부러 끈 것이다. 이음은 이것보다 먼저 끊기기도 해서 여기서 정한다
+                if (before == VmClient.State.UP && deaths.ended(port.now())) mayStart = true;
+                break;
+            default:
+        }
     }
 
     synchronized void wanted(boolean on) {
@@ -142,7 +182,9 @@ final class ScreenOwner<S> implements Runnable {
         mayStart = machine != VmClient.State.UP;
         if (!up) {
             restarts.reset();
+            deaths.reset();
             gaveUp = false;
+            misses = refusals = 0;
         }
         notifyAll();
     }
@@ -173,24 +215,21 @@ final class ScreenOwner<S> implements Runnable {
     @NotShown("로그와 dumpsys 의 답")
     synchronized String describe() {
         return "가상 머신 " + machine + ", 창 " + (surface == null ? "없음" : w + "x" + h + " " + hz) + ", 이음 "
-                + (link == null ? "없음" : linkW + "x" + linkH + (linkDead ? " (멈춤)" : "")) + (up ? ", 뜸" : "") + (gaveUp ? ", 그만둠" : "") + (wanted ? "" : ", 끔");
+                + (link == null ? "없음" : linkW + "x" + linkH + (linkDead ? " (멈춤)" : "")) + (up ? ", 뜸" : "") + (gaveUp ? ", 그만둠" : "") + (wanted ? "" : ", 끔")
+                + (trouble == null ? "" : ", 잇지 못함: " + trouble);
     }
 
     // ================= 주인 스레드 =================
-    /** 잇따라 잇지 못하는 동안이다: 1초마다 같은 줄을 남기지 않는다 */
-    private boolean refused;
-
     @Override public void run() {
         try {
             for (Step s; ; ) {
                 s = next();
-                if (!refused) Log.i(DesktopCodes.TAG, "화면: " + s + " — " + describe());
+                if (s != Step.OPEN || !missing()) Log.i(DesktopCodes.TAG, "화면: " + s + " — " + describe());
                 switch (s) {
                     case START: start(); break;
                     case OPEN: open(); break;
                     case CLOSE: ended(); break;
                     case STOP_SESSION: stopSession(); break;
-                    case GIVE_UP: giveUp(); break;
                     case QUIT:
                         stopSession();
                         return;
@@ -201,6 +240,9 @@ final class ScreenOwner<S> implements Runnable {
         }
     }
 
+    /** 잇따라 잇지 못하는 동안이다: 1초마다 같은 말을 되풀이하지 않는다 */
+    private synchronized boolean missing() { return misses > 0; }
+
     /** 할 일이 생길 때까지 기다린다 */
     private synchronized Step next() throws InterruptedException {
         while (true) {
@@ -210,7 +252,10 @@ final class ScreenOwner<S> implements Runnable {
             long wait = 0;
             if (link == null && wanted && surface != null && !gaveUp && machine != null) {
                 switch (machine) {
-                    case OFF: case DIED: return mayStart ? Step.START : Step.GIVE_UP;
+                    case OFF: case DIED:
+                        if (mayStart) return Step.START;
+                        giveUp();
+                        break;
                     case UP:
                         wait = notBefore - port.now();
                         if (wait <= 0) return Step.OPEN;
@@ -239,14 +284,18 @@ final class ScreenOwner<S> implements Runnable {
             h = this.h;
             hz = Math.max(this.hz.wantedHz, this.hz.guestHz);
             up = false;
-            port.state(DesktopCodes.DESKTOP_STARTING);
+            // 다시 해 볼 때마다 알리면 메인이 재는 시간(MonitorNotice 90초)이 처음으로 돌아가 오래 걸린다는 안내가 나오지 않는다
+            if (misses == 0) port.state(DesktopCodes.DESKTOP_STARTING);
         }
         Link<S> l;
         try {
             l = port.open(w, h, hz);
         } catch (IOException e) {
             Log.e(DesktopCodes.TAG, "화면을 만들지 못함", e);
-            giveUp();
+            synchronized (this) {
+                trouble = e;
+                giveUp();
+            }
             return;
         }
         synchronized (this) {
@@ -259,15 +308,27 @@ final class ScreenOwner<S> implements Runnable {
         try {
             l.start();
         } catch (IOException e) {
-            if (!refused) Log.w(DesktopCodes.TAG, "렌더러를 게스트에 잇지 못함: 될 때까지 다시 해 봄", e);
-            refused = true;
-            close();
-            // 게스트가 덜 떴거나 앞의 이음을 아직 놓지 않았다: 될 때까지 다시. 너무 오래면 모니터 안내가 말한다 (MonitorNotice 90초)
-            synchronized (this) { notBefore = port.now() + AGAIN_MS; }
+            missed(e);
             return;
         }
-        refused = false;
+        synchronized (this) {
+            misses = refusals = 0;
+            trouble = null;
+        }
         session(true);
+    }
+
+    /** 잇지 못했다. 게스트가 덜 떴으면 될 때까지 다시 하고, 너무 오래면 모니터 안내가 말한다 (MonitorNotice 90초) */
+    private void missed(IOException e) {
+        synchronized (this) {
+            if (misses++ == 0) Log.w(DesktopCodes.TAG, "렌더러를 게스트에 잇지 못함: 다시 해 봄", e);
+            refusals = e instanceof Refused ? refusals + 1 : 0;
+            trouble = e;
+        }
+        close(AGAIN_MS);
+        synchronized (this) {
+            if (refusals >= REFUSALS) giveUp();   // 끝내는 사이 새 창이 왔으면 처음부터 다시 센다
+        }
     }
 
     /** 이음을 창에 맞춘다. this 를 쥐고 */
@@ -280,26 +341,26 @@ final class ScreenOwner<S> implements Runnable {
 
     /** 렌더러나 가상 머신이 없어졌다 */
     private void ended() {
-        close();
+        close(AGAIN_MS);
         synchronized (this) {
             boolean lost = up;
             up = false;
-            notBefore = port.now() + AGAIN_MS;
             if (!wanted || surface == null) return;   // 볼 화면이 없다: 실패로 세지 않고 다음 창을 기다린다
-            // 가상 머신을 일부러 껐으면(STOPPING·OFF) 다시 켜지 않는다. 죽은 것은 한 번 다시 켠다
+            // 가상 머신을 일부러 껐으면(STOPPING·OFF) 바로 그만둔다. 죽은 것을 다시 켤지는 changed 가 정한다
             boolean off = machine == VmClient.State.STOPPING || machine == VmClient.State.OFF;
             if (!off && restarts.ended(port.now())) {
-                mayStart |= machine == VmClient.State.DIED;
                 if (lost) port.state(DesktopCodes.DESKTOP_STARTING);
                 return;
             }
+            giveUp();
         }
-        giveUp();
     }
 
-    private synchronized void giveUp() {
+    /** 새 기회({@link #again})까지 쉰다. 정한 그 자리에서 this 를 쥔 채 부른다: 놓았다 부르면 그 사이 온 새 창을 덮는다 */
+    private void giveUp() {
         gaveUp = true;
         up = false;
+        Log.w(DesktopCodes.TAG, "화면: 그만둠 — " + describe());
         port.state(DesktopCodes.DESKTOP_GAVE_UP);
     }
 
@@ -307,7 +368,7 @@ final class ScreenOwner<S> implements Runnable {
         boolean down;
         synchronized (this) { down = sessionDown || machine != VmClient.State.UP; }
         if (!down) session(false);
-        close();
+        close(0);
         synchronized (this) {
             sessionDown = true;
             stopSession = false;
@@ -322,10 +383,17 @@ final class ScreenOwner<S> implements Runnable {
         }
     }
 
-    private void close() {
+    /**
+     * 이음을 끝낸다. 렌더러가 끝나기를 기다리는 사이 창이 없어질 수 있어 ({@link #clear}) 손부터 뗀다
+     *
+     * @param rest 다시 잇기까지 둘 틈 (ms)
+     */
+    private void close(long rest) {
         Link<S> l;
         synchronized (this) {
+            notBefore = port.now() + rest;
             l = link;
+            if (l != null) l.hide();
             link = null;
         }
         if (l != null) l.close();

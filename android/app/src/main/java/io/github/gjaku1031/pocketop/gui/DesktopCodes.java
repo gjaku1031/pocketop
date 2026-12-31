@@ -16,10 +16,10 @@ public final class DesktopCodes {
      */
     public static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_PHONE_STATE = 6;   // 5 는 없앤 T_FRONT_SHOWN
     /**
-     * 폰 출력의 상태 (T_PHONE_STATE). 지금 데스크탑에 둘째 출력이 없음 / 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log).
-     * 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수
+     * 폰 출력의 상태 (T_PHONE_STATE). 이 판의 데스크탑에는 둘째 출력을 만드는 길이 없음 / 지금 데스크탑에 둘째 출력이 없음(다시 띄우면 생긴다) /
+     * 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log). 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수
      */
-    public static final int PHONE_ABSENT = -1, PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2;
+    public static final int PHONE_UNSUPPORTED = -2, PHONE_ABSENT = -1, PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다

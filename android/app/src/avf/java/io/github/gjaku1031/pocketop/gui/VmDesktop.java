@@ -87,6 +87,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
 
     @Override void watch(IBinder main) {
         reports.to(main);
+        reports.phone(DesktopCodes.PHONE_UNSUPPORTED);
         screen.wanted(true);   // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
         if (screen.up()) state(DesktopCodes.DESKTOP_UP);
     }

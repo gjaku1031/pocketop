@@ -881,7 +881,8 @@ public class PhoneScreen implements TileGrid.Listener {
      */
     public void togglePhoneOutput() {
         if (act.phoneOutput.shown()) { act.phoneOutput.off(); return; }
-        if (!act.phoneOutput.usable()) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.second_screen_no_desktop)); return; }
+        int why = act.phoneOutput.refusal();
+        if (why != 0) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(why)); return; }
         if (!act.phoneOutput.needsRestart()) { act.phoneOutput.on(false); return; }
         act.phoneTerminal.close();   // 묻는 창은 폰 화면에 뜬다
         java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();

@@ -832,6 +832,7 @@
     <string name="second_screen_failed">This phone’s graphics can’t show the second screen</string>
     <string name="second_screen_off_how">Turn off: Back or Ctrl+Alt+Shift+D</string>
     <string name="second_screen_no_desktop">Available only while the desktop is open on the monitor</string>
+    <string name="second_screen_unsupported">The second screen isn’t available in this version yet</string>
     <string name="second_screen_reopen">Reopen and turn on</string>
     <string name="second_screen_reopen_why">The desktop has to reopen the first time. Open programs will close.</string>
     <string name="setting_picture_bad">This picture can’t be read</string>

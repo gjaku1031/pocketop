@@ -53,7 +53,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
             byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd());
-            if (why != null) throw new IOException(text(why));
+            if (why != null) throw new ScreenOwner.Refused(text(why));
         }
         running = true;
         watcher = new Thread(this::watch, "pocketop-link");

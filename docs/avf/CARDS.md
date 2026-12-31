@@ -49,6 +49,7 @@
 - `avf-vm`: 제어의 사건을 듣는 곳(`listener.event`)에서 `RelayControl.ask` 를 부르지 않는다. 답을 읽을 스레드가 그 스레드라 한도까지 멎는다. Javadoc 에도 적는다.
 - `avf-system`: 부팅 스크립트가 `pocketop-relay event` 에 걸리지 않게 `vm/relay/local.go` 의 accept 를 되풀이하고 `event` 에 기다리는 한도를 둔다. 사건 이름 64개가 차면 새 이름이 막히는 것과, 스크립트가 `ports` 를 덮어쓸 수 있는 것도 막는다.
 - `avf-system`: 데스크탑의 유닛 이름은 `pocketop-desktop.service` 다. 앱이 화면을 이을 때마다 root 로 `start`, 데스크탑을 끌 때 `stop` 을 부른다. 내려갈 때는 사용자의 systemd 아래에서 도는 KWin 과 Plasma 까지 끝내야 한다: 시제품의 유닛은 `stop` 뒤에도 둘이 남는다. 렌더러만 다시 이어질 때는 유닛을 건드리지 않아도 둘이 스스로 다시 뜬다.
+- `avf-system`: `stop` 이 15초 안에 끝나야 한다. 넘기거나 실패해도 앱은 내린 것으로 치고 렌더러를 끊는다 (`gui/ScreenOwner`).
 - `avf-bench` 는 보통 우분투 이미지에 relay 만 얹어 시작하고, `avf-system` 이 되면 그 이미지로 바꾼다.
 
 ## 물결 3: 써 보기 시작
@@ -65,7 +66,8 @@
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 디스크를 만들기 전에 `files/vm/installing` 을 만들고, 데스크탑까지 다 깔리면 지운다. 이 파일이 있거나 디스크가 비어 있으면 앱은 우분투가 없다고 본다 (`guest/AvfGuest`). 터미널만 먼저 여는 것처럼 더 잘게 가르는 것은 이 카드의 몫이다.
-- `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다.
+- `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
+- `avf-clip-ime`: 입력의 연결이 끊긴 것을 써 보아야 안다 (`gui/GuestInput`). relay 만 다시 떴으면 그 뒤 첫 키나 클릭이 사라진다. 읽는 쪽도 지켜보다 끊기면 바로 다시 붙게 한다.
 
 ## 물결 4: 옮겨 와서 하루를 난다
 
@@ -78,6 +80,8 @@
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
 
 - `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
+- `avf-keep`: 모니터의 "멈췄어요" 에 까닭을 붙인다. 메모리가 모자라 끔, 명령으로 끔, 렌더러가 맞지 않음이 지금은 모두 같은 말이다. 까닭은 `VmClient.Listener` 의 `why` 와 `gui/ScreenOwner` 가 안다.
+- `avf-keep`: 종료의 유예(3초)가 데스크탑 세션 내리기(15초까지)보다 짧아 그 사이 `:gpu` 가 끊긴다. 종료가 우분투를 제대로 끄면 잃는 것은 없다. 종료의 차례를 고칠 때 함께 본다.
 - `avf-keep`: 지금 판의 세션이 켜져 있으면 avf 판이 말하고 켜지 않는다. 상주는 서로 내리지 않지만 둘 다 모니터의 주사율을 정하고 같은 키보드와 마우스를 독점하려 한다. 0.7.1 까지의 지금 판은 avf 판의 상주를 내린다.
 
 게임 스트리밍은 우분투와 상관없는 앱 쪽 기능이라 카드가 없다. `avf-screen` 뒤에 기준 폰에서 한 번 본다.
@@ -96,6 +100,8 @@
 | `avf-second-screen` | 폰 화면을 둘째 모니터로 | 보통 |
 | `avf-video` | 영상 하드웨어 해독 | 큼 |
 | USB, Wine | 따로 정한다 | |
+
+- `avf-second-screen`: 지금은 데스크탑 서비스가 `PHONE_UNSUPPORTED` 라고 알려 켤 수 없게 막아 두었다 (`gui/VmDesktop.watch`). 만들면 그 줄을 지운다.
 
 ## 폰 없이 도는 시험대
 
