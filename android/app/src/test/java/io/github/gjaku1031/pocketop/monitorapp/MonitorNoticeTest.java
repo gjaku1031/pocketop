@@ -123,7 +123,7 @@ class MonitorNoticeTest {
         s.gaveUp = s.otherApp = true;
         MonitorNotice n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 띄운다");
-        assertEquals("다른 Pocketop 이 켜져 있어 데스크톱을 켜지 않음", n.title);
+        assertEquals("다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음", n.title);
         assertTrue(n.message.contains("‘종료’"), n.message);
     }
 

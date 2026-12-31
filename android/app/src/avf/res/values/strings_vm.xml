@@ -13,7 +13,7 @@
     <string name="vm_answers">Ubuntu: connected</string>
     <string name="vm_silent">Ubuntu: not responding</string>
     <string name="vm_limit">Memory limit on this phone: %1$d MB</string>
-    <string name="vm_less">The phone kept restarting while Ubuntu was running, so memory is now %1$d MB. To change it back: pocketop vm start --memory &lt;MB&gt;</string>
+    <string name="vm_less">The phone kept restarting while Ubuntu was running, so memory is now %1$d MB. To change it back: pocketop vm start 2048</string>
     <string name="vm_before">Last time it stopped: %1$s</string>
     <string name="vm_disk_checking">Checking the Ubuntu disk</string>
     <string name="vm_disk_repaired">The Ubuntu disk was checked and repaired</string>
