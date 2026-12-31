@@ -717,6 +717,7 @@ def stage_desktop():
             info("desktop/too-slow-here", ", ".join(late))
         check("desktop/no-failed-units", not bad, (bad, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if bad else ""))
         session_parts(vm, "first")
+        vm.shoot("desktop-settled")   # 첫 장의 소리 아이콘은 잠시 음소거로 보인다 (F-196)
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
         code, out = vm.sh("pgrep -l 'geoclue|kaccess|ksplash|baloo'")
