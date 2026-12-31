@@ -24,7 +24,7 @@ collect() {
     cp "$vm/venus/out/android/libpocketop_venus.so" "$out/jniLibs/arm64-v8a/"
     cp "$vm"/module/out/*.ko "$out/guest/"
     cp "$vm"/venus/out/mesa/* "$out/guest/mesa/"
-    # 통로의 두 끝이 같은 판을 말하는지 산출물에서 읽는다. 둘 다 "pocketop_venus_proto=3" 이라는 글을 품고 있다
+    # 통로의 두 끝이 같은 판을 말하는지 산출물에서 읽는다. 둘 다 "pocketop_venus_proto=4" 이라는 글을 품고 있다
     proto() { grep -aom1 'pocketop_venus_proto=[0-9]*' "$1" | cut -d= -f2; }
     lib=$(proto "$out/jniLibs/arm64-v8a/libpocketop_venus.so") mod=$(proto "$out/guest/pocketop_gpu.ko")
     [ -n "$lib" ] && [ "$lib" = "$mod" ] || die "통로의 판이 다르다: 앱 쪽 ${lib:-없음}, 모듈 ${mod:-없음}"

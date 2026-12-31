@@ -6,6 +6,9 @@
  *   vktest bench <초> [한 변]  쉬지 않고 한 번, 60Hz 처럼 쉬어 가며 한 번. 걸린 시간의 중앙값과 p99
  *   vktest loop <초>           위의 둘을 되풀이. 번마다 새 버퍼·그림을 만든다
  *   vktest share               프로그램 둘: 한쪽이 그린 dmabuf 를 다른 쪽이 GPU 로, CPU 로 읽고 되써 준다
+ *   vktest share-hidden        같은 것을 CPU 로 볼 수 없는 메모리로. 창의 자리를 쓰지 않고, CPU 로 보려 하면 거절된다
+ *   vktest windows <장> [한 변]  창 여럿의 버퍼처럼 내보내는 그림을 잡아 그린다. 창의 자리를 쓰지 않고, 한도를 넘으면 오류를 받는다
+ *   vktest hog                 창 안팎을 가득 채우고 HELD 를 낸 뒤 죽일 때까지 쥐고 있는다
  *   vktest poweroff            게스트를 끈다 (첫 프로그램의 마지막 일)
  *   vktest fill                창을 가득 채울 때까지 잡고, 오류가 나면 놓고 다시 잡는다
  */
@@ -57,6 +60,8 @@ static float timestamp_period; /* 0 이면 타임스탬프를 못 쓰는 큐 */
 static VkCommandPool pool;
 static VkPhysicalDeviceMemoryProperties mem_props;
 static bool has_modifier;
+static VkMemoryPropertyFlags target_flags; /* 그림의 메모리가 가져야 할 성질 */
+static bool hidden;			   /* 나누는 메모리를 CPU 로 볼 수 없는 종류로 */
 
 static VkShaderModule shader(const uint32_t *code, size_t size)
 {
@@ -440,7 +445,7 @@ static void target_bind(struct target *t, const struct painter *p, const void *a
 	};
 	const VkMemoryAllocateInfo alloc = {
 		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = alloc_next ? &dedicated : NULL,
-		.allocationSize = req.size, .memoryTypeIndex = memory_type(req.memoryTypeBits & type_bits, 0),
+		.allocationSize = req.size, .memoryTypeIndex = memory_type(req.memoryTypeBits & type_bits, target_flags),
 	};
 	VK(vkAllocateMemory(dev, &alloc, NULL, &t->mem));
 	VK(vkBindImageMemory(dev, t->image, t->mem, 0));
@@ -800,6 +805,24 @@ static void share_peer(int sock)
 	submit_and_wait(cmd);
 	check_picture(b.map, extent * 4, 2, "받은 dmabuf(GPU)");
 
+	if (hidden) {
+		if (memory_type(fd_props.memoryTypeBits, 0) == memory_type(~0u, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+			die("CPU 로 볼 수 없는 것을 볼 수 있는 종류로 답함: %x", fd_props.memoryTypeBits);
+		if (mmap(NULL, msg.size, PROT_READ, MAP_SHARED, fd, 0) != MAP_FAILED)
+			die("창 밖의 dmabuf 가 mmap 됨");
+		cmd = begin();
+		paint(cmd, &p, &t, 1);
+		submit_and_wait(cmd);
+		sync_byte(sock, true);
+		sync_byte(sock, false);
+		cmd = begin();
+		copy_out(cmd, &t, &b);
+		submit_and_wait(cmd);
+		check_picture(b.map, extent * 4, 1, "주인이 놓은 뒤의 dmabuf(GPU)");
+		close(fd);
+		goto out;
+	}
+
 	/* CPU 로 읽기: 컴포지터가 없이 바로 mmap 하는 길 */
 	uint8_t *map = mmap(NULL, msg.size, PROT_READ, MAP_SHARED, fd, 0);
 	if (map == MAP_FAILED)
@@ -815,6 +838,7 @@ static void share_peer(int sock)
 
 	munmap(map, msg.size);
 	close(fd);
+out:
 	target_destroy(&t);
 	buffer_destroy(&b);
 	painter_destroy(&p);
@@ -833,6 +857,7 @@ static void share(void)
 	open_device();
 	if (!has_modifier)
 		die("dmabuf·수정자 확장이 없음");
+	target_flags = hidden ? 0 : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
 	if (child)
 		share_owner(socks[0]);
 	else
@@ -887,6 +912,127 @@ static void fill(void)
 	compute(1);
 }
 
+/* ---- 창 여럿 ---- */
+
+/* 커널 모듈이 세는 값 하나 */
+static uint64_t counted(const char *name)
+{
+	FILE *f = fopen("/sys/devices/platform/pocketop-gpu/stats", "r");
+	const size_t len = strlen(name);
+	char word[128];
+	uint64_t value = 0;
+
+	if (!f)
+		die("stats: %s", strerror(errno));
+	while (fscanf(f, "%127s", word) == 1)
+		if (!strncmp(word, name, len) && word[len] == '=')
+			value = strtoull(word + len + 1, NULL, 10);
+	fclose(f);
+	return value;
+}
+
+static const uint64_t linear_only = 0; /* DRM_FORMAT_MOD_LINEAR */
+static const VkImageDrmFormatModifierListCreateInfoEXT linear_mods = {
+	.sType = VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT, .pNext = &dmabuf_image,
+	.drmFormatModifierCount = 1, .pDrmFormatModifiers = &linear_only,
+};
+static const VkExportMemoryAllocateInfo dmabuf_export = {
+	.sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO,
+	.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+};
+
+static VkResult export_memory(VkDeviceSize size, VkDeviceMemory *mem)
+{
+	const VkMemoryAllocateInfo alloc = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &dmabuf_export, .allocationSize = size,
+		.memoryTypeIndex = memory_type(~0u, 0),
+	};
+
+	return vkAllocateMemory(dev, &alloc, NULL, mem);
+}
+
+static void windows(uint32_t n)
+{
+	const VkImageCreateInfo info = image_info(&linear_mods, VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT);
+	const VkDeviceSize frame = (VkDeviceSize)extent * extent * 4;
+	struct painter p = painter_create();
+	struct buffer b = buffer_create(frame, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+	struct target t[64];
+	VkDeviceMemory more[256];
+	uint32_t counts[3];
+	VkCommandBuffer cmd;
+
+	if (n > 64)
+		die("64장까지");
+	const uint64_t inside = counted("window_bytes"), outside = counted("outside_bytes");
+	for (uint32_t i = 0; i < n; i++) {
+		VK(vkCreateImage(dev, &info, NULL, &t[i].image));
+		target_bind(&t[i], &p, &dmabuf_export, ~0u);
+		cmd = begin();
+		paint(cmd, &p, &t[i], 1 + i % 3);
+		submit_and_wait(cmd);
+	}
+	const uint64_t grew = counted("window_bytes") - inside, out = counted("outside_bytes") - outside;
+	if (grew > 4u << 20 || out < n * frame)
+		die("그림 %u장에 창이 %llu KB 늘고 창 밖은 %llu KB", n, (unsigned long long)grew >> 10, (unsigned long long)out >> 10);
+	/* 다 그린 뒤에 읽는다: 메모리가 겹쳤으면 뒤에 그린 것이 덮었다 */
+	for (uint32_t i = 0; i < n; i++) {
+		cmd = begin();
+		copy_out(cmd, &t[i], &b);
+		submit_and_wait(cmd);
+		check_picture(b.map, extent * 4, 1 + i % 3, "창 밖에 그린 것");
+	}
+	/* 한도를 넘으면 이 프로그램이 오류를 받고, 놓으면 같은 만큼 다시 잡힌다 */
+	for (uint32_t round = 0; round < 3; round++) {
+		VkResult ret = VK_SUCCESS;
+		uint32_t got = 0;
+
+		while (got < 256 && (ret = export_memory(frame, &more[got])) == VK_SUCCESS)
+			got++;
+		if (got == 256 || (ret != VK_ERROR_OUT_OF_DEVICE_MEMORY && ret != VK_ERROR_OUT_OF_HOST_MEMORY))
+			die("%u장 더 잡은 뒤의 결과 %d", got, ret);
+		counts[round] = got;
+		for (uint32_t i = 0; i < got; i++)
+			vkFreeMemory(dev, more[i], NULL);
+	}
+	if (counts[1] != counts[0] || counts[2] != counts[0])
+		die("다시 잡히는 수가 줄어듦: %u, %u, %u", counts[0], counts[1], counts[2]);
+	cmd = begin();
+	copy_out(cmd, &t[0], &b);
+	submit_and_wait(cmd);
+	check_picture(b.map, extent * 4, 1, "한도에 걸린 뒤의 그림");
+	report("INFO", "%.1fMB 그림 %u장: 창은 %llu KB, 창 밖은 %llu MB 늘었고 %u장 더 들어간 뒤 오류를 받음", frame / 1048576.0, n,
+	       (unsigned long long)grew >> 10, (unsigned long long)out >> 20, counts[0]);
+	for (uint32_t i = 0; i < n; i++)
+		target_destroy(&t[i]);
+	buffer_destroy(&b);
+	painter_destroy(&p);
+}
+
+/* 새는 프로그램 하나가 다 가져간다 */
+static void hog(void)
+{
+	uint32_t inside = 0, outside = 0;
+	VkDeviceMemory mem;
+
+	for (VkDeviceSize size = 8u << 20; size >= 4096; size /= 2) {
+		const VkMemoryAllocateInfo alloc = {
+			.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = size,
+			.memoryTypeIndex = memory_type(~0u, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+							    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
+		};
+
+		while (vkAllocateMemory(dev, &alloc, NULL, &mem) == VK_SUCCESS)
+			inside++;
+		while (export_memory(size, &mem) == VK_SUCCESS)
+			outside++;
+	}
+	report("INFO", "HELD 창 %u번, 창 밖 %u번: 창 %llu KB (컴포지터의 몫 %llu KB), 창 밖 %llu KB", inside, outside,
+	       (unsigned long long)counted("window_bytes") >> 10, (unsigned long long)counted("window_kept") >> 10,
+	       (unsigned long long)counted("outside_bytes") >> 10);
+	pause();
+}
+
 int main(int argc, char **argv)
 {
 	const uint32_t n = argc > 2 ? (uint32_t)atoi(argv[2]) : 1;
@@ -899,6 +1045,12 @@ int main(int argc, char **argv)
 	if (!strcmp(mode, "poweroff")) {
 		sync();
 		return reboot(RB_POWER_OFF);
+	}
+	if (!strcmp(mode, "share-hidden")) {
+		hidden = true;
+		share();
+		report("PASS", "두 프로그램이 창 밖의 dmabuf 를 GPU 로 읽고 되써 주고, CPU 로는 볼 수 없음");
+		return 0;
 	}
 	if (!strcmp(mode, "share")) {
 		share();
@@ -927,11 +1079,16 @@ int main(int argc, char **argv)
 			triangle(3);
 		}
 		report("PASS", "%u초 동안 %u번, 모두 맞음", n, rounds);
+	} else if (!strcmp(mode, "windows")) {
+		windows(n);
+		report("PASS", "창의 자리를 쓰지 않고, 한도에 걸려도 그린 것이 그대로임");
+	} else if (!strcmp(mode, "hog")) {
+		hog();
 	} else if (!strcmp(mode, "fill")) {
 		fill();
 		report("PASS", "가득 차면 오류를 받고, 놓으면 다시 잡힘");
 	} else {
-		fprintf(stderr, "vktest compute|triangle|bench|loop|share|fill [수] [그림의 한 변]\n");
+		fprintf(stderr, "vktest compute|triangle|bench|loop|share|share-hidden|windows|hog|fill [수] [그림의 한 변]\n");
 		return 2;
 	}
 	close_device();

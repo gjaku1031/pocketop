@@ -344,6 +344,7 @@ static void 렌더러() {
     v->latched(1, 9);
     v->vsync(2, 7);
     expect(v->stats().contexts == 3, "숫자를 묻는다");
+    expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
     window[0] = 3;
     expect(!v->stop(), "못 멈추면 그렇다고 답한다");

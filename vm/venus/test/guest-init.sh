@@ -207,6 +207,46 @@ stage_stall() {
     check_empty stall-clean
 }
 
+# 4K 창 여럿. 창(함께 보는 메모리)은 작고 창 밖의 한도도 정해져 있다 (test-qemu.sh 의 crowd)
+stage_crowd() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json
+    local i
+    # 한 변 2880 은 3840x2160 과 넓이가 같다: 한 장 32MB
+    run crowd 600 /pt/vktest windows 8 2880
+    check_empty crowd-clean
+    # 화면 공유처럼 버퍼를 만들어 넘기고 놓기를 되풀이한다. 하나라도 남으면 check_empty 가 안다
+    for i in $(seq 8); do run crowd-share 120 /pt/vktest share-hidden > /tmp/share || { cat /tmp/share; break; }; done
+    tail -1 /tmp/share
+    check_empty crowd-share-clean
+    # 프로그램 하나의 고정 몫: 삼각형을 그리는 가장 작은 프로그램
+    PT_STEP=fixed timeout 60 /pt/vktest loop 6 > /dev/null 2>&1 &
+    sleep 4; say crowd-fixed INFO "$(tr '\n' ' ' < ${stats%stats}programs)"; wait
+}
+
+# 새는 프로그램이 다 가져간 뒤에 컴포지터가 뜨고 그린다. 나중에 온 보통 프로그램은 오류를 받는다
+stage_crowd-full() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    local h i ret
+    PT_STEP=crowd-hog /pt/vktest hog > /tmp/hog 2>&1 & h=$!
+    for i in $(seq 300); do grep -q HELD /tmp/hog && break; sleep 0.2; done
+    cat /tmp/hog
+    PT_STEP=late timeout 60 /pt/vktest triangle 3 > /tmp/late 2>&1; ret=$?
+    # 시간이 다 된 것(124)이나 죽은 것(128 넘음. 134 는 Mesa 가 스스로 멈춘 것이라 된다)은 오류를 받은 것이 아니다
+    if [ $ret != 0 ] && { [ $ret -lt 124 ] || [ $ret = 134 ]; }; then
+        say crowd-late PASS "나중에 온 프로그램은 오류를 받음($ret): $(tr '\n|' '  ' < /tmp/late | head -c 200)"
+    else
+        say crowd-late FAIL "끝난 값 $ret: $(tr '\n|' '  ' < /tmp/late | head -c 200)"
+    fi
+    say kms ASK "mark kms"; sleep 1.2
+    run crowd-compositor 240 /pt/kmstest-gl gl 120 3
+    sleep 0.5; say kms ASK "mark kms-end"; sleep 1.2
+    tr '\n' ' ' < ${stats%stats}programs; echo
+    kill -0 $h && say crowd-held PASS "그동안 다른 프로그램이 다 쥐고 있었음" || say crowd-held FAIL "쥐고 있던 프로그램이 먼저 끝남"
+    kill -KILL $h; wait $h 2> /dev/null
+    stat_line crowd-full
+    check_empty crowd-full-clean
+}
+
 # 화면 장치: CPU 로 그린 무늬를 내고, 앱 쪽에서 장마다 견준다
 stage_kms() {
     run kms-info 30 /pt/kmstest info || return

@@ -110,7 +110,7 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
   virglrenderer, MIT, modified (licenses/virglrenderer.txt, with the notices
                       of venus-protocol, xxHash and the C11 threads emulation).
                       The changes are in vm/venus/patches.
-  Mesa 26.2.8, Venus Vulkan driver, MIT
+  Mesa 26.2.8, Venus Vulkan driver, MIT, modified (vm/venus/patches/mesa-*.patch)
                       Copyright 2019-2026 Google LLC and the Mesa authors
                       (licenses/mesa-MIT.txt)
   Ubuntu 26.04 programs in the initrd (vm/system), not modified: busybox

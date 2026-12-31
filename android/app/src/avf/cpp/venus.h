@@ -40,6 +40,10 @@ public:
     void latched(uint64_t frame, uint64_t ns);
     void vsync(uint64_t ns, uint64_t period);
     pocketop_venus_stats stats();
+    // 공유 창 밖에 지금보다 더 잡아도 되는 메모리
+    void spare(uint64_t bytes);
+    // GPU 메모리를 무엇이 얼마나 쓰는지. 여러 줄
+    std::string describe();
 
 private:
     Venus() = default;

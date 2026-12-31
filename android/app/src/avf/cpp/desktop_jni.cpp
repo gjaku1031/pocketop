@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <memory>
@@ -123,13 +124,16 @@ JNI(void, nativeShow)(JNIEnv* env, jclass, jlong handle, jobject surface, jint l
     if (w) ANativeWindow_release(w);
 }
 
+// 공유 창 밖에 지금보다 더 잡아도 되는 메모리 (바이트). 도는 동안만 부른다
+JNI(void, nativeSpare)(JNIEnv*, jclass, jlong handle, jlong bytes) { link(handle)->venus->spare(static_cast<uint64_t>(bytes)); }
+
 JNI(void, nativeRefresh)(JNIEnv*, jclass, jlong handle, jfloat hz) { link(handle)->screen->refresh(hz); }
 
-// 다음 일을 기다린다: 1 첫 장이 나왔다, 2 렌더러가 스스로 멈췄다, 0 nativeLeave 가 불렸다
+// 다음 일을 기다린다: 1 첫 장이 나왔다, 2 렌더러가 스스로 멈췄다, 3 1초 동안 아무 일도 없었다, 0 nativeLeave 가 불렸다
 JNI(jint, nativeNext)(JNIEnv*, jclass, jlong handle) {
     Link* l = link(handle);
     std::unique_lock lock(l->mutex);
-    l->changed.wait(lock, [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); });
+    if (!l->changed.wait_for(lock, std::chrono::seconds(1), [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); })) return 3;
     if (l->leaving) return 0;
     if (!l->stopped.empty()) return 2;
     l->told = true;
@@ -150,8 +154,8 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 프로그램 " + std::to_string(v.contexts) + ", GPU 메모리 " + std::to_string(v.resource_bytes >> 20) + "MB, 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
-             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts);
+        s += ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
 }

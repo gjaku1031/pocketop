@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
@@ -37,6 +38,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
      */
     private static final long QUIT_MS = 45_000;
 
+    private final ActivityManager phone;
     private final VmClient machine;
     private final MainReports reports = new MainReports();
     private final ScreenOwner<Surface> screen;
@@ -53,6 +55,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private volatile RendererLink link;
 
     VmDesktop(Context c) {
+        phone = c.getSystemService(ActivityManager.class);
         machine = new VmClient(c);
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
@@ -145,7 +148,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void startMachine() { machine.start(); }
     @Override public void die() { Process.killProcess(Process.myPid()); }
 
-    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(machine, screen, w, h, hz); }
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(phone, machine, screen, w, h, hz); }
 
     @Override public void session(boolean on) throws IOException {
         RelayProcess p = new Relay(machine).start(new RelayCommand("systemctl", on ? "start" : "stop", on ? "--no-block" : "--quiet", SESSION).user("root").mergeErrors());

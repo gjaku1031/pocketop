@@ -1,0 +1,8 @@
+[Unit]
+Description=Pocketop: restart KWin when it hangs
+# ready 는 바탕 화면이 그려져야 끝난다. 뜨는 동안의 느린 KWin 은 보지 않는다
+After=pocketop-desktop.service pocketop-desktop-ready.service
+PartOf=pocketop-desktop.service
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/run/pocketop/bin/pocketop-desktop watch

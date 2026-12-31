@@ -1,6 +1,6 @@
 # Venus: 게스트의 Vulkan 을 앱에서 실행하기
 
-게스트의 표준 Mesa Venus 드라이버(고치지 않음)가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
+게스트의 Mesa Venus 드라이버가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
 
 | 자리 | 무엇 |
 |---|---|
@@ -8,7 +8,7 @@
 | `include/pocketop_venus_proto.h` | 창과 소켓의 형식 (커널 모듈과 앱이 같이 씀) |
 | `host/` | 앱 쪽 라이브러리. `venus-host.c` 와 `fake-screen.c` 는 앱과 화면을 흉내 내는 시험 프로그램 |
 | `../module/` | 6.12 용 DRM 모듈. Mesa 에는 virtio-gpu 의 렌더 노드로 보인다. `gpu.c` = 렌더 노드와 이음, `display.c` = 모니터 하나(KMS) |
-| `patches/` | virglrenderer 를 고친 것. 판과 해시는 `SOURCE` |
+| `patches/` | virglrenderer 와 Mesa 를 고친 것. 판과 해시는 `SOURCE` |
 | `test/` | 시험 프로그램과 게스트에서 도는 단계 |
 
 ## 짓기와 시험
@@ -44,6 +44,8 @@ GPU 만 볼 때는 우리 커널에 `out/test-initrd` 를 준다. 디스크 없�
 | `vblank_lead_us` | 앱 | 1000 | 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 늘리면 그만큼 늦게 보인다 (S26+ 에서 3000 은 놓친 박자도 늘었다) |
 | `wait_spin_us` | 모듈 | 0 | `vkWaitForFences` 가 자기 전에 울타리를 지켜보는 시간 |
 | `flip_on_latch` | 모듈 | 0 | flip 을 화면이 집은 때에 끝낸다. 장이 겹쳐 밀리지 않는 대신 늦다 |
+| `outside_max` | 앱 | 1GB | [창 밖의 자원](PROTOCOL.md#창-밖의-자원)의 한도 |
+| `keep_mb` | 모듈 | 64 | 창에서 컴포지터만 쓰는 몫 |
 | `flip_timeout_ms` | 모듈 | 100 | 앱이 답하지 않을 때 스스로 flip 을 끝내는 시간 |
 | `venus_implicit_fencing=true` | 게스트의 Mesa 설정, **`kwin_wayland` 에만** (아래) | 꺼짐 (Mesa) | KWin 이 그림의 울타리를 내보낼 때 GPU 가 끝날 때까지 주 스레드가 서지 않는다. Vulkan 으로 창을 내는 다른 프로그램에 켜면 덜 그린 그림이 나갈 수 있다 |
 
@@ -58,6 +60,7 @@ GPU 만 볼 때는 우리 커널에 `out/test-initrd` 를 준다. 디스크 없�
 모듈의 것은 `/sys/module/pocketop_gpu/parameters/` 에 쓰면 바로 바뀐다. 폰의 시험 꾸러미에는 커널 인자 `pt.wait_spin_us=<us>` 로 준다.
 게스트의 셈은 `/sys/devices/platform/pocketop-gpu/stats` 의 `flips`, `late_vblanks`(반 박자 넘게 늦은 vblank), `flip_timeouts` 와, 놓친 박자를 까닭대로 나눈 셋이다: `missed_idle`(커밋이 없었다), `missed_fence`(커밋한 그림이 덜 그려졌다), `missed_app`(앱이 vblank 까지 가져가지 않았다).
 KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 것도 `missed_idle` 에 든다. 그 안은 KWin 을 `KWIN_LOG_PERFORMANCE_DATA=1` 로 띄워 얻은 기록을 `test/kwin-beats.py` 로 가른다.
+같은 파일의 `window_bytes`, `window_hole`(가장 큰 빈 자리), `outside_bytes`, `alloc_fails`, `outside_fails` 가 GPU 메모리이고, 옆의 `programs` 는 프로그램마다의 몫이다. 앱 쪽에서는 화면의 덤프(`pocketop_venus_describe`)에 같은 것이 나온다.
 창이 모자란지는 같은 파일의 `window_peak`(한때 가장 많이 잡힌 양), `window_reach`(여태 건드린 데까지, 폰의 메모리를 실제로 쓴 양), `alloc_fails`(자리가 없어 못 준 횟수)로 본다.
 
 이 기계에서 화면만 보기: `test-qemu.sh kms kms-gl direct beat late late-copy`. `beat` 는 진짜 화면처럼 놓임이 한두 박자 늦어도, `late` 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다. `stall` 은 앱이 멎었을 때 이음이 끊기는지, `kms-off` 는 화면을 끄고 켜는 커밋이 바로 돌아오는지 본다. `late-copy` 는 복사가 두 박자 넘게 늦게 읽어도 게스트가 그 그림을 먼저 다시 그리지 않는지, 복사가 실패해도 멈추지 않는지 본다. 앱과 SurfaceFlinger 는 `host/fake-screen.c` 가 흉내 내고, 장마다 모든 픽셀을 견준다. 보인 그림은 `vm/build/test-venus/*.png`.
