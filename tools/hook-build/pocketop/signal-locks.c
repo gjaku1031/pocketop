@@ -81,3 +81,19 @@ static void *psl_pages(size_t size) {
     long p = call_orig_syscall(SYS_mmap, 0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, (unsigned long)-1, 0);
     return p == -1 ? NULL : (void *)p;
 }
+
+// fork: 다른 스레드가 자물쇠를 쥔 순간 fork 하면 자식에는 풀어 줄 스레드가 없다. 흉내 낸 하드 링크를 만들고 지우는 스레드가 있는 프로그램이
+// fork 하고 자식도 링크를 만들면 20번에 5번 멎었다 (12-31, 서버에서 잼). 자식에서 새것으로 만든다. fork 하는 쪽이 쥐고 기다리지 않는 까닭은
+// 훅의 다른 fork 처리(kept.c, handoff.c)와 쥐는 차례가 엇갈릴 수 있어서다. 부모의 스레드가 표를 반쯤 쓴 때였어도 된다:
+// - 하드 링크의 표는 파일이고, 쓰는 쪽은 파일의 잠금(fcntl, 프로세스마다 따로)도 쥔다. 자식은 거기서 부모가 다 쓰기를 기다린다.
+//   (파일을 만들지 못해 메모리에만 둔 표는 전부터 프로세스 사이의 잠금이 없다. 여기서 달라지는 것은 없다)
+// - /proc/<번호>/root 를 연 fd 의 표는 자식의 사본이다. 반쯤 쓰인 칸은 그때 열거나 닫던 fd 의 것이고, 읽을 때 dev·ino 를 fstat 과 견준다.
+static pthread_mutex_t g_hardlinks_lock, g_proc_root_mutex; // hook/hardlinks.c, hook/setup.c
+
+static void psl_forked(void) {
+    pthread_mutex_init(&g_hardlinks_lock, NULL);
+    pthread_mutex_init(&g_proc_root_mutex, NULL);
+}
+
+// 먼저 등록한 것이 자식에서 먼저 돈다: 훅의 다른 fork 처리가 이 자물쇠를 쥐기 전에
+__attribute__((constructor(101))) static void psl_register_fork(void) { pthread_atfork(NULL, NULL, psl_forked); }
