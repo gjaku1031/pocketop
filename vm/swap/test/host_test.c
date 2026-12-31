@@ -85,7 +85,7 @@ static void *run(void *arg)
             submit(PS_WRITE, first + p, 1, page);
             __atomic_add_fetch(&writes, 1, __ATOMIC_RELAXED);
         } else if (what == 6) {
-            const uint32_t n = p + 64 > EACH ? EACH - p : 64;
+            const uint32_t len = 1 + (uint32_t)(seed >> 20) % 8, n = p + len > EACH ? EACH - p : len; /* 더 버리면 담긴 것이 얼마 없어 내보낼 것도 없다 */
             submit(PS_DISCARD, first + p, n, NULL);
             memset(gen + p, 0, n * 4);
         } else {
@@ -126,6 +126,7 @@ int main(int argc, char **argv)
     struct ps_hello hello;
     int fds[2];
     long out = 0;
+    uint64_t most = 0;
 
     if (argc != 3) return 2;
     secs = atoi(argv[1]);
@@ -142,6 +143,7 @@ int main(int argc, char **argv)
         usleep(100000);
         const long now = out_kb();
         if (now > out) out = now;
+        if (stats.touched_pages > most) most = stats.touched_pages;
         /* 가운데에서 1.5초 동안 가득: 0.5초는 기다리고 그 뒤로는 돌려보낸다 */
         if (i == secs * 5) __atomic_store_n(&stats.limit_pages, 0, __ATOMIC_RELAXED);
         if (i == secs * 5 + 15) __atomic_store_n(&stats.limit_pages, PAGES, __ATOMIC_RELAXED);
@@ -149,6 +151,6 @@ int main(int argc, char **argv)
     for (uint32_t i = 0; i < THREADS; i++) pthread_join(t[i], NULL);
     close(guest);
     pthread_join(h, NULL);
-    printf("writes=%lu reads=%lu bad=%lu held=%lu refused=%lu sent=%lu out_mb=%ld why=%s\n", writes, reads, bad, held, refused, (unsigned long)stats.sent, out / 1024, why ? why : "-");
+    printf("writes=%lu reads=%lu bad=%lu held=%lu refused=%lu sent=%lu held_mb=%lu out_mb=%ld why=%s\n", writes, reads, bad, held, refused, (unsigned long)stats.sent, (unsigned long)most / 256, out / 1024, why ? why : "-");
     return bad || why || !held || !refused;
 }

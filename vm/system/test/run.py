@@ -500,7 +500,7 @@ def stage_swap():
     for after in 0, 20:
         r = subprocess.run([f"{WORK}/host_test", "20", str(after)], capture_output=True, text=True)
         got = dict(re.findall(r"(\w+)=(\d+)", r.stdout))
-        check(f"swap/host-only-{after}ms", r.returncode == 0 and (int(got["out_mb"]) >= 32 or not after), r.stdout + r.stderr)
+        check(f"swap/host-only-{after}ms", r.returncode == 0 and (int(got["out_mb"]) >= 64 or not after), r.stdout + r.stderr)
         info(f"swap/host-only-{after}ms", r.stdout)
     d = disks("swap")
     vm, _ = through("swap", d, {}, BEGUN, 1800, swap=1024)
