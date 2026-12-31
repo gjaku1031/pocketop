@@ -12,6 +12,8 @@ KWin 의 입력기 자리(zwp_input_method_v1)에 앉아, Pocketop(안드로이�
                   글자가 없으면 넣는 것 없이 앞의 'P' 까지 처리한 뒤에 답한다
     'F\\n'       Pocketop 이 앱 메뉴의 검색칸에 포커스를 달라고 했다 (Ctrl+F): 그 칸이 생길 때까지 뒤의 'P'·'C' 를 쥔다.
                   입력란이 이미 있어도 조금 기다린다: 메뉴가 열리면서 검색칸에 잠깐 준 포커스면 곧 사라져 글자를 잃는다
+    'W\\n'       아래 두 표시를 이 연결에도 알려 달라 (표시 파일을 볼 수 없는 가상 머신 밖의 앱, docs/avf/PROTOCOL.md "세션의 데몬").
+                  지금 것을 바로 한 번, 그 뒤로 바뀔 때마다: 'a<번호>\\n' 입력란, 'm<번호>\\n' 앱 메뉴. 없어지면 번호 없이 'a\\n', 'm\\n'
 - 앱 메뉴 표시: $XDG_RUNTIME_DIR/pocketop-ime.menu (내용은 번호). 앱 메뉴가 열려 있다 (F-171).
   KWin 스크립트 pocketop-menu 가 세션 버스로 알린다. 버스가 없으면 이 표시만 없고 나머지는 같다
 - 입력란 포커스 표시: $XDG_RUNTIME_DIR/pocketop-ime.active (있으면 입력란에 포커스, 내용은 활성화 번호)
@@ -132,12 +134,26 @@ class Bus:
 
 
 marks = {FLAG: 0, MENU: 0}
+shown = {FLAG: False, MENU: False}
+watchers = []    # 'W' 를 보낸 제어 연결
+
+
+def tell(conn, path):
+    try:
+        conn.sendall(b"%c%s\n" % (b"am"[path == MENU], str(marks[path]).encode() if shown[path] else b""))
+    except OSError:
+        pass    # 끊긴 것은 읽는 쪽이 알고 치운다
 
 
 def set_mark(path, on):
+    if on:
+        marks[path] += 1
+    if on or shown[path]:
+        shown[path] = on
+        for conn in watchers:
+            tell(conn, path)
     try:
         if on:
-            marks[path] += 1
             with open(path + ".tmp", "w") as f:
                 f.write(str(marks[path]))
             os.replace(path + ".tmp", path)
@@ -215,6 +231,11 @@ def main():
         nonlocal hold_until
         if line == "F":
             hold_until = time.monotonic() + (FIELD_WAIT if current is None else FIELD_SETTLE)
+            return
+        if line == "W":
+            watchers.append(conn)
+            tell(conn, FLAG)
+            tell(conn, MENU)
             return
         if hold_until:
             held.append((line, conn))
@@ -311,6 +332,8 @@ def main():
                     data = b""
                 if not data:
                     clients.pop(s, None)
+                    if s in watchers:
+                        watchers.remove(s)
                     s.close()
                     continue
                 buf = clients[s] + data

@@ -1,6 +1,12 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_AXIS;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_BUTTON;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_KEY;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_MOVE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.relay.InputRecord;
@@ -18,6 +24,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @Timeout(30)
 class GuestInputTest {
@@ -60,18 +68,22 @@ class GuestInputTest {
             byte[] b = in.readNBytes(InputRecord.SIZE);
             assertEquals(InputRecord.SIZE, b.length);
             if (b[0] == InputRecord.SYN) return String.join(" | ", got);
+            if (b[0] == InputRecord.PING) {
+                s.getOutputStream().write(b);
+                continue;
+            }
             got.add(b[0] + " " + (b[2] & 255 | (b[3] & 255) << 8) + " " + le(b, 4) + " " + le(b, 8));
         }
     }
 
     private static int le(byte[] b, int at) { return b[at] & 255 | (b[at + 1] & 255) << 8 | (b[at + 2] & 255) << 16 | b[at + 3] << 24; }
 
-    /** 붙은 것은 보낸 스레드만 안다: 버리지 않을 때까지 같은 키를 되풀이한다 */
+    /** 붙은 것은 보내는 스레드만 안다: 버리지 않을 때까지 같은 키를 되풀이한다 */
     private Socket linked() throws IOException {
         Socket s = accept();
         s.setSoTimeout(20);
         for (int i = 0; i < 500; i++) {
-            input.key(1, 0);
+            input.input(T_KEY, 1, 0);
             try {
                 assertEquals("1 1 0 0", batch(s));
                 s.setSoTimeout(5000);
@@ -87,20 +99,18 @@ class GuestInputTest {
         input().machine(true);
         input.fit(new ScreenFit(1920, 1080, 1920, 1080));
         try (Socket s = linked()) {
-            input.move(0, 0);
-            input.button(0x110, 1);
-            input.button(0x110, 0);
-            input.axis(120, 0);
-            input.axis(-40, 240);
-            input.key(30, 1);
-            input.release();
+            input.input(T_MOVE, 0, 0);
+            input.input(T_BUTTON, 0x110, 1);
+            input.input(T_BUTTON, 0x110, 0);
+            input.input(T_AXIS, 120, 0);
+            input.input(T_AXIS, -40, 240);
+            input.input(T_KEY, 30, 1);
             assertEquals("2 0 17 30", batch(s));
             assertEquals("3 272 1 0", batch(s));
             assertEquals("3 272 0 0", batch(s));
             assertEquals("4 0 0 -120", batch(s));   // 앱은 아래가 +, 게스트는 위가 +
             assertEquals("4 0 240 40", batch(s));
             assertEquals("1 30 1 0", batch(s));
-            assertEquals("7 0 0 0", batch(s));
         }
     }
 
@@ -109,9 +119,9 @@ class GuestInputTest {
         input.fit(new ScreenFit(65536, 65536, 65536, 65536));
         try (Socket s = linked()) {
             synchronized (input) {   // 보내는 스레드가 가져가지 못하게
-                for (int i = 1; i <= 100; i++) input.move(i, i);
-                input.button(0x110, 1);
-                for (int i = 101; i <= 200; i++) input.move(i, i);
+                for (int i = 1; i <= 100; i++) input.input(T_MOVE, i, i);
+                input.input(T_BUTTON, 0x110, 1);
+                for (int i = 101; i <= 200; i++) input.input(T_MOVE, i, i);
             }
             assertEquals("2 0 100 100", batch(s));
             assertEquals("3 272 1 0", batch(s));
@@ -124,9 +134,9 @@ class GuestInputTest {
         input.fit(new ScreenFit(65536, 65536, 65536, 65536));
         try (Socket s = linked()) {
             synchronized (input) {
-                input.move(7, 8);
-                for (int i = 0; i < GuestInput.LIMIT; i++) input.key(30, 1);
-                input.key(31, 1);
+                input.input(T_MOVE, 7, 8);
+                for (int i = 0; i < GuestInput.LIMIT; i++) input.input(T_KEY, 30, 1);
+                input.input(T_KEY, 31, 1);
             }
             assertEquals("7 0 0 0", batch(s));
             assertEquals("2 0 7 8", batch(s));
@@ -138,27 +148,86 @@ class GuestInputTest {
     @Test void 붙기_전과_끊긴_동안의_입력은_버리고_다시_붙으면_마우스의_자리부터_알린다() throws IOException {
         input();
         input.fit(new ScreenFit(65536, 65536, 65536, 65536));
-        input.key(30, 1);
-        input.move(5, 6);
+        input.input(T_KEY, 30, 1);
+        input.input(T_MOVE, 5, 6);
         input.machine(true);
         Socket first = accept();
         first.setSoTimeout(5000);
         assertEquals("2 0 5 6", batch(first));
-        first.close();
-        Socket again = null;
-        guest.setSoTimeout(50);
-        for (int i = 0; i < 200 && again == null; i++) {   // 끊긴 것은 써 보아야 안다
-            input.key(30, 1);
-            try {
-                again = accept();
-            } catch (java.net.SocketTimeoutException e) {
-                // 아직 모른다
-            }
+        first.close();   // relay 만 다시 떴다. 앱은 보내는 것이 없어도 안다
+        try (Socket again = accept()) {
+            again.setSoTimeout(5000);
+            assertEquals("2 0 5 6", batch(again));
+            input.input(T_KEY, 30, 1);
+            assertEquals("1 30 1 0", batch(again), "다시 붙은 뒤의 첫 키가 사라졌다");
         }
-        assertTrue(again != null, "다시 걸지 않음");
-        again.setSoTimeout(5000);
-        assertEquals("2 0 5 6", batch(again));
-        again.close();
+    }
+
+    private static byte[] ping(Socket s) throws IOException {
+        byte[] b = s.getInputStream().readNBytes(InputRecord.SIZE);
+        assertEquals(InputRecord.PING, b[0]);
+        return b;
+    }
+
+    /** 물음의 답이 올 때까지 막힌다 */
+    private CountDownLatch passed(int ask) {
+        CountDownLatch done = new CountDownLatch(1);
+        Thread t = new Thread(() -> {
+            try { input.passed(ask); } catch (InterruptedException e) { throw new AssertionError(e); }
+            done.countDown();
+        });
+        t.setDaemon(true);
+        t.start();
+        return done;
+    }
+
+    @Test void 물음은_앞의_키_뒤에_가고_게스트가_답해야_지난_것이다() throws Exception {
+        input().machine(true);
+        try (Socket s = linked()) {
+            input.input(T_KEY, 30, 1);
+            CountDownLatch first = passed(input.ask()), second = passed(input.ask());
+            assertEquals("1 30 1 0", batch(s));
+            byte[] one = ping(s), two = ping(s);
+            assertFalse(first.await(200, TimeUnit.MILLISECONDS), "게스트가 키를 넣었다고 답하기 전에 지났다");
+            s.getOutputStream().write(one);
+            assertTrue(first.await(5, TimeUnit.SECONDS));
+            assertFalse(second.await(100, TimeUnit.MILLISECONDS));
+            s.getOutputStream().write(two);
+            assertTrue(second.await(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test void 이음이_끊기면_물음에_막히지_않고_다시_붙은_뒤의_물음은_다시_답을_기다린다() throws Exception {
+        input().machine(true);
+        CountDownLatch lost;
+        try (Socket s = linked()) {
+            lost = passed(input.ask());
+            ping(s);
+            assertFalse(lost.await(100, TimeUnit.MILLISECONDS));
+        }
+        assertTrue(lost.await(5, TimeUnit.SECONDS));
+        assertTrue(passed(input.ask()).await(5, TimeUnit.SECONDS), "붙어 있지 않으면 답할 쪽이 없다");
+        try (Socket s = linked()) {
+            CountDownLatch again = passed(input.ask());
+            byte[] b = ping(s);
+            assertFalse(again.await(100, TimeUnit.MILLISECONDS));
+            s.getOutputStream().write(b);
+            assertTrue(again.await(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test void 줄이_차서_버린_물음도_답을_받는다() throws Exception {
+        input().machine(true);
+        try (Socket s = linked()) {
+            CountDownLatch dropped;
+            synchronized (input) {
+                dropped = passed(input.ask());
+                for (int i = 0; i < GuestInput.LIMIT; i++) input.input(T_KEY, 30, 1);
+            }
+            assertEquals("7 0 0 0", batch(s));
+            s.getOutputStream().write(ping(s));
+            assertTrue(dropped.await(5, TimeUnit.SECONDS), "글자가 영영 막힌다");
+        }
     }
 
     @Test void 가상_머신이_꺼지면_놓고_켜지면_다시_붙는다() throws IOException {

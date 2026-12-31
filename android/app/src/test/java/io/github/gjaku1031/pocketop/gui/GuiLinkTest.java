@@ -138,6 +138,13 @@ class GuiLinkTest {
         FakeWire w2 = new FakeWire();
         link.connected(w2);
         assertEquals(List.of("audio auto", "clipboard 데스크탑 글"), w2.sent);
+        link.guestCopied(null);   // 비밀이나 그림을 복사했다: 쥔 글을 다시 넣으면 그것을 덮는다
+        link.disconnected();
+        FakeWire w3 = new FakeWire();
+        link.connected(w3);
+        assertEquals(List.of("audio auto"), w3.sent);
+        link.clipboard("새 글");
+        assertEquals("clipboard 새 글", w3.sent.get(1));
     }
 
     @Test

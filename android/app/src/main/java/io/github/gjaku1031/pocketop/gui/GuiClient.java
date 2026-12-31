@@ -50,7 +50,10 @@ public class GuiClient implements GuiCommands {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
             if (code == DesktopCodes.T_GUEST_CLIPBOARD) {
                 byte[] utf8 = data.createByteArray();
-                if (utf8 == null) return true;
+                if (utf8 == null) {
+                    main.post(() -> link.guestCopied(null));
+                    return true;
+                }
                 String text = new String(utf8, java.nio.charset.StandardCharsets.UTF_8);
                 boolean secret = data.readInt() != 0;
                 main.post(() -> {

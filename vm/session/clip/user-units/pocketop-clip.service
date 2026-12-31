@@ -1,0 +1,10 @@
+[Unit]
+Description=Pocketop: clipboard between the phone and the desktop
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service
+# KWin 이 다시 뜨는 동안 몇 번이고 다시 붙어 본다
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/run/pocketop/bin/pocketop-clip
+Restart=on-failure
+RestartSec=1

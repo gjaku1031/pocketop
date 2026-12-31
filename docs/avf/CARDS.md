@@ -9,7 +9,7 @@
 - 여럿이 만질 수밖에 없는 파일은 이렇게 피한다.
   - `EngineParts` 와 avf 의 빈 구현은 `avf-seam` 이 기능마다 파일 하나로 모두 만들어 둔다("아직 없음" 이라고 답한다). 뒤 카드는 자기 파일만 채운다. 명령도 카드마다 자기 파일에 선언한다.
   - `android/app/build.gradle` 은 `avf-seam` 만 고친다. 산출물 자리(`src/avf/assets/vm`, `src/avf/jniLibs`, `src/avf/cpp`)를 미리 이어 둔다.
-  - `GuiService` 의 소리, 클립보드, 글자 코드는 `avf-screen` 이 빈 클래스 `DesktopSound`, `DesktopClip`, `DesktopText` 로 넘긴다.
+  - `GuiService` 의 소리, 클립보드, 글자 코드는 `avf-screen` 이 빈 클래스 `DesktopSound`, `DesktopClip`, `DesktopText` 로 넘긴다. `DesktopText` 는 `avf-clip-ime` 이 `ImeLine`, `DesktopMarks`, `DesktopLayout` 으로 나눴다.
   - 화면 글은 `src/avf/res/values*/strings_<카드>.xml`. 게스트의 세션 쪽은 `vm/session/<기능>/` 폴더 하나씩이고, `avf-system` 이 있는 폴더를 모두 담는다.
   - 커널 설정은 `avf-kit` 이 뒤 카드의 것(9P, uinput, v4l2loopback, TUN, 컨테이너)까지 한 번에 켠다.
   - `docs/COMMANDS.md` 는 만드는 파일이라 머지할 때 다시 만든다. `docs/FEATURES.md`, `docs/third-party.md`, `NOTICE` 는 자기 줄만 더한다.
@@ -74,13 +74,12 @@
 |---|---|---|---|---|---|
 | `avf-setup` | 가이드가 권한부터 데스크탑까지 이끈다 | `setup/`, `src/avf` 의 `guest/`(`UbuntuSetup`), `screen/settings/UbuntuInfo.java`, 짝짓기 전에 우분투를 요구하는 두 곳(`setup/WirelessStep.java`, `screen/settings/SettingsPage.java`). adb 에도 기댄다 | 걸음의 차례를 단위 시험으로, 시험대에서 설치 | 새 폰에서 처음부터, 권한을 거둔 뒤 | 보통 · medium |
 | `avf-terminal` | 터미널, 명령, 주소 열기, 즐겨찾기 | `terminal/`, `command/`, `web/`, `favourite/` | 시험대: `nvim`, `tmux`, 크기 바꾸기, `pocketop …` 을 게스트에서 | 글자를 칠 때 늦음 | 보통 · medium |
-| `avf-clip-ime` | 폰과 우분투의 클립보드(그림도), 한글, 자판 배열 | `clip/`, `shellinput/`, `DesktopClip`, `DesktopText`, `vm/session/clip/`, `vm/session/ime/` | QEMU 의 KWin 에서 글자 넣기, 규약 시험 | Chrome 과 터미널에서 한글, 하드웨어 자판 | 보통 · high |
+| `avf-clip-ime` | 폰과 우분투의 클립보드(글), 한글, 자판 배열 | `clip/`, `shellinput/`, `DesktopClip`, `ImeLine`, `DesktopMarks`, `DesktopLayout`, `vm/session/clip/`, `vm/session/ime/` | QEMU 의 KWin 에서 글자 넣기, 규약 시험 | Chrome 과 터미널에서 한글, 하드웨어 자판 | 보통 · high |
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
 - `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
-- `avf-clip-ime`: 입력의 연결이 끊긴 것을 써 보아야 안다 (`gui/GuestInput`). relay 만 다시 떴으면 그 뒤 첫 키나 클릭이 사라진다. 읽는 쪽도 지켜보다 끊기면 바로 다시 붙게 한다.
 
 ## 물결 4: 옮겨 와서 하루를 난다
 
