@@ -1,5 +1,5 @@
 #!/bin/busybox sh
-# initrd 의 첫 프로그램. 디스크 둘을 살피고(빈 것이면 만들고), 우분투가 없으면 받아 깔고, 우리 것을 /run 에 놓은 뒤 systemd 로 넘어간다.
+# initrd 의 첫 프로그램. 디스크 둘을 살피고(앱이 새로 만든 것이면 포맷하고), 우분투가 없으면 받아 깔고, 우리 것을 /run 에 놓은 뒤 systemd 로 넘어간다.
 #   /dev/vda  우분투 (이름표 pocketop-system)      /dev/vdb  /home (pocketop-home)
 # 폰의 전원은 어느 줄에서든 끊긴다. 그래서 끝난 걸음은 디스크에 다 적힌 뒤에 표시하고, 다음에 켜면 표시가 없는 걸음부터 다시 한다.
 # 앱에 알리는 사건(boot, install)과 까닭의 이름은 README.md 에 있다.
@@ -60,72 +60,57 @@ stuck() {
 
 disk_bytes() { blockdev --getsize64 "$1"; }
 
-# zeros <장치> <KB 자리> <KB> : 그 자리가 모두 0 이면 0, 무엇이 있거나 읽지 못하면 1
-zeros() {
-    dd if="$1" of=/tmp/piece bs=1024 skip="$2" count="$3" 2> /dev/null || return 1
-    [ "$(stat -c %s /tmp/piece)" = $(($3 * 1024)) ] && [ "$(tr -d '\0' < /tmp/piece | wc -c)" = 0 ]
+# 앱은 디스크를 만들 때 마지막 4KB 에 이 글과 디스크의 크기를 적는다. 포맷하는 것은 이것이 있는 디스크뿐이고, 포맷이 다 끝나야 지운 뒤 처음으로 붙인다.
+# 그러니 이것이 있는 디스크에는 사람의 것이 든 적이 없다. 비어 보이는지로는 가르지 않는다: 다 읽지 않고는 비었다고 말할 수 없고,
+# 읽지 못한 것과 앞이 지워진 것도 비어 보인다. 크기가 다르면 만든 뒤에 늘거나 잘린 디스크라 새것이 아니다.
+NEW="pocketop: new disk"
+last_block() { echo $(($(disk_bytes "$1") / 4096 - 1)); }
+is_new() { [ "$(dd if="$1" bs=4096 skip="$(last_block "$1")" count=1 2> /dev/null | tr -d '\0')" = "$NEW $(disk_bytes "$1")" ]; }
+not_new() {
+    dd if=/dev/zero of="$1" bs=4096 seek="$(last_block "$1")" count=1 conv=notrunc,fsync 2> /dev/null &&
+        blockdev --flushbufs "$1" && ! is_new "$1"
 }
 
-# 빈 디스크인지. 앱이 막 만든 파일은 처음부터 끝까지 0 이다. 다 읽으면 오래 걸리므로 무엇이든 들었으면 반드시 차 있을 자리를 본다:
-# 처음 4MB, ext4 가 제 정보의 사본을 두는 자리(128MB 의 1, 3, 5, 7 의 거듭제곱 배), 고르게 고른 256곳, 끝.
-blank() {
-    local dev=$1 mb i at step
-    mb=$(($(disk_bytes "$dev") / MB))
-    [ "$mb" -ge 64 ] || return 1
-    zeros "$dev" 0 4096 && zeros "$dev" $(((mb - 1) * 1024)) 1024 || return 1
-    for at in 128 384 640 896 1152 3200 3456 6272 10368 15488 16000 31104; do
-        [ "$at" -ge "$mb" ] || zeros "$dev" $((at * 1024)) 64 || return 1
+# 이름표. 앞이 상한 디스크면 ext4 가 뒤에 둔 사본에서 읽는다
+label() {
+    e2label "$1" 2> /dev/null && return
+    local at
+    for at in 32768 98304 163840; do
+        debugfs -b 4096 -s $at -R 'stats -h' "$1" 2> /dev/null | sed -n 's/^Filesystem volume name: *//p' | grep . && return
     done
-    step=$((mb * 1024 / 256))
-    i=1
-    while [ $i -lt 256 ]; do zeros "$dev" $((i * step)) 8 || return 1; i=$((i + 1)); done
 }
 
-# 포맷하는 동안의 표시. 디스크의 마지막 4KB 에 적고, 파일 시스템은 그 앞의 1MB 를 남기고 만든다. 표시는 빈 것을 확인한 디스크에만 적고
-# 디스크를 처음 쓰기 전에 지우므로, 표시가 있는 디스크에는 사람의 것이 든 적이 없다.
-NOTE="pocketop: formatting"
-note() { dd if="$1" bs=4096 skip=$(($(disk_bytes "$1") / 4096 - 1)) count=1 2> /dev/null | tr -d '\0'; }
-write_note() {
-    { printf %s "$2"; dd if=/dev/zero bs=4096 count=1 2> /dev/null; } | dd of=/tmp/note bs=4096 count=1 iflag=fullblock 2> /dev/null
-    dd if=/tmp/note of="$1" bs=4096 seek=$(($(disk_bytes "$1") / 4096 - 1)) conv=notrunc,fsync 2> /dev/null &&
-        blockdev --flushbufs "$1" && [ "$(note "$1")" = "$2" ]
+# 포맷하던 디스크에 우리 이름표가 있을 때: 파일이 들었거나 흠이 없으면 포맷은 끝난 것이다. 끝나고 표시를 지우기 전에 끊겼다
+formatted() {
+    debugfs -R 'ls -p /' "$1" 2> /dev/null | awk -F/ '$6 != "" && $6 != "." && $6 != ".." && $6 != "lost+found" { found = 1 } END { exit !found }' ||
+        e2fsck -fn "$1" > /tmp/fsck 2>&1
 }
 
-label() { e2label "$1" 2> /dev/null; }
-
-# format <장치> <이름표> [mke2fs 의 -E 에 더할 것]
+# format <장치> <이름표> <이름>. 끝의 1MB 는 비워 둔다. 끊겨서 다시 해도 같은 자리에 같은 것을 쓰므로, 쓰지 않은 자리는 여전히 0 이다
 format() {
-    local dev=$1
-    say "formatting $dev as $2"
-    write_note "$dev" "$NOTE" &&
-        mke2fs -q -F -t ext4 -b 4096 -m 1 -L "$2" -J size=128 -E "lazy_itable_init=1,lazy_journal_init=1$3" \
-            "$dev" $((($(disk_bytes "$dev") - MB) / 4096)) > /tmp/mke2fs 2>&1 &&
-        sync && blockdev --flushbufs "$dev" && write_note "$dev" "" && return
-    stuck boot state=failed error=disk-write disk="$4" "detail=$(tail -1 /tmp/mke2fs)"
+    say "formatting $1 as $2"
+    mke2fs -q -F -t ext4 -b 4096 -m 1 -L "$2" -J size=128 -E lazy_itable_init=1,lazy_journal_init=1,assume_storage_prezeroed=1 \
+        "$1" $((($(disk_bytes "$1") - MB) / 4096)) > /tmp/mke2fs 2>&1 &&
+        sync && blockdev --flushbufs "$1" && not_new "$1" && return
+    stuck boot state=failed error=disk-write disk="$3" "detail=$(tail -1 /tmp/mke2fs)"
 }
-
-# 이름표가 맞는 파일 시스템인데 포맷하던 표시가 남아 있으면, 표시를 지우기 바로 앞에서 끊긴 것이다. 그때도 무엇이 들었으면 포맷하지 않는다
-holds_files() { debugfs -R 'ls -p /' "$1" 2> /dev/null | awk -F/ '$6 != "" && $6 != "." && $6 != ".." && $6 != "lost+found" { found = 1 } END { exit !found }'; }
 
 # ready <장치> <이름표> <이름> : 디스크를 붙일 수 있게 한다. 한 일을 $did 에 남긴다: new, clean, repaired
-# 포맷하는 것은 빈 디스크와, 빈 디스크를 포맷하다 끊긴 것뿐이다. 모르는 것이 든 디스크는 그대로 두고 앱에 말한다.
+# 모르는 디스크에는 한 글자도 쓰지 않고 앱에 말한다.
 ready() {
     local dev=$1 want=$2 name=$3 i=0 have r pid
     while [ ! -b "$dev" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
     [ -b "$dev" ] || stuck boot state=failed error=disk-missing disk="$name"
     did=clean
-    if [ "$(note "$dev")" = "$NOTE" ]; then
-        if [ "$(label "$dev")" = "$want" ] && holds_files "$dev"; then
-            write_note "$dev" "" || stuck boot state=failed error=disk-write disk="$name"
-        else
-            format "$dev" "$want" "" "$name"
-            did=new
-        fi
-    elif [ -z "$(label "$dev")" ] && blank "$dev"; then
-        format "$dev" "$want" ,assume_storage_prezeroed=1 "$name"
-        did=new
+    have=$(label "$dev")
+    if is_new "$dev" && { [ -z "$have" ] || [ "$have" = "$want" ]; }; then
+        if [ -z "$have" ] || ! formatted "$dev"; then format "$dev" "$want" "$name"; did=new; return; fi
+        not_new "$dev" || stuck boot state=failed error=disk-write disk="$name"
     fi
-    [ $did = new ] && return
+    if [ -z "$have" ]; then
+        dd if="$dev" of=/dev/null bs=$MB count=4 2> /dev/null || stuck boot state=failed error=disk-unreadable disk="$name"
+    fi
+    [ "$have" = "$want" ] || stuck boot state=failed error=disk-unknown disk="$name" "detail=label: ${have:-none}"
 
     # 갑자기 꺼진 디스크: 저널을 되감는다(-p, 바로 끝난다). 그것으로 안 되면 고친다. 고치면서 바꾼 것은 되돌릴 수 있게 우분투 쪽에 남긴다
     e2fsck -p "$dev" > /tmp/fsck 2>&1 &
@@ -152,8 +137,7 @@ ready() {
         did=repaired
     fi
     have=$(label "$dev")
-    [ $r -le 1 ] && [ -n "$have" ] || stuck boot state=failed error=disk-unreadable disk="$name" "detail=e2fsck $r: $(tail -1 /tmp/fsck)"
-    [ "$have" = "$want" ] || stuck boot state=failed error=disk-unknown disk="$name" "detail=labelled $have"
+    [ $r -le 1 ] && [ "$have" = "$want" ] || stuck boot state=failed error=disk-unreadable disk="$name" "detail=e2fsck $r: $(tail -1 /tmp/fsck)"
 }
 
 mount_disk() { mount -t ext4 -o "noatime,errors=remount-ro$3" "$1" "$2" || stuck boot state=failed error=disk-unreadable disk="$4" "detail=$(dmesg | tail -1)"; }

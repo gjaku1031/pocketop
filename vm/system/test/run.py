@@ -32,13 +32,28 @@ def info(name, detail):
 
 # ---- 디스크와 initrd ----
 
-def blank(name, gb):
+def blank(name, gb, new=True):
+    """앱이 만드는 꼴의 디스크: 드문 파일이고 마지막 4KB 에 새것이라는 글이 있다"""
     path = f"{WORK}/{name}"
     if os.path.exists(path):
         os.unlink(path)
     with open(path, "wb") as f:
         f.truncate(gb << 30)
+    if new:
+        mark_new(path)
     return path
+
+
+def mark_new(path, size=None):
+    """앱이 새 디스크에 적는 글. size 는 틀린 크기를 적어 볼 때"""
+    end = os.path.getsize(path)
+    write_at(path, end - 4096, f"pocketop: new disk {size or end}".encode())
+
+
+def is_new(path):
+    with open(path, "rb") as f:
+        f.seek(-4096, os.SEEK_END)
+        return f.read().strip(b"\0") == f"pocketop: new disk {os.path.getsize(path)}".encode()
 
 
 def disks(name, system=SYSTEM_GB, home=HOME_GB):
@@ -77,6 +92,11 @@ def make_fs(path, label, files):
         with open(f"{root}/{name}", "w") as f:
             f.write(text)
     subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", label, "-d", root, path], check=True)
+
+
+def fs_id(path):
+    """파일 시스템의 UUID. 다시 포맷하면 바뀐다"""
+    return subprocess.run(["dumpe2fs", "-h", path], capture_output=True, text=True).stdout.split("Filesystem UUID:")[1].split()[0]
 
 
 def read_file(path, name):
@@ -122,7 +142,7 @@ def settled(e):
 # ---- 단계 ----
 
 def stage_disks():
-    """포맷하는 것은 빈 디스크뿐이다. 시계를 주지 않아 모두 우분투를 받기 전에 멈춘다"""
+    """포맷하는 것은 앱이 새것이라고 적은 디스크뿐이다. 시계를 주지 않아 모두 우분투를 받기 전에 멈춘다"""
     def look(name, drives, **kw):
         vm = boot(name, drives, clock=False, **kw)
         e = vm.wait(settled, 240) or {}
@@ -135,6 +155,7 @@ def stage_disks():
     e, made, text = look("blank", d)
     check("disks/blank", e.get("what") == "clock" and made == ["/dev/vda", "/dev/vdb"], (e, made))
     info("disks/blank", f"막 만든 디스크가 폰에서 차지하는 자리: {[stored_mb(p) for p in d]}MB")
+    check("disks/mark-is-gone", not is_new(d[0]) and not is_new(d[1]))
     e, made, text = look("again", d)
     check("disks/made-once", e.get("what") == "clock" and not made, (e, made))
 
@@ -146,12 +167,23 @@ def stage_disks():
             vm.printed(f"formatting {target}", 240)
             time.sleep(delay)
             vm.cut()
+            # 포맷이 끝나기 전에는 새것이라는 글이 남아 있다: mke2fs 가 마지막 4KB 를 건드리지 않는다
+            p = d[target == "/dev/vdb"]
+            whole_fs = subprocess.run(["e2fsck", "-fn", p], capture_output=True).returncode == 0
+            check(f"disks/mark-stays-until-formatted-{name}-{delay}", is_new(p) or whole_fs, (is_new(p), whole_fs))
             e, made, text = look("cut-again", d)
             check(f"disks/cut-while-formatting-{name}-{delay}", e.get("what") == "clock", (e, made))
 
+    # 포맷이 끝나고 표시를 지우기 바로 앞에서 끊긴 디스크: 표시만 지우고 그대로 쓴다
+    ids = [fs_id(p) for p in d]
+    for p in d:
+        mark_new(p)
+    e, made, text = look("formatted-but-marked", d)
+    check("disks/formatted-but-marked", e.get("what") == "clock" and not made and ids == [fs_id(p) for p in d] and not any(map(is_new, d)), (e, made, ids))
+
     system = disks("kept")[0]
     make_fs(system, "pocketop-system", {"etc/x": "system"})
-    home = blank("home.img", 4)
+    home = blank("home.img", 4, new=False)
 
     def untouched(name, want, drives=None, same=True, **kw):
         before = digest(home)
@@ -159,12 +191,27 @@ def stage_disks():
         ok = e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and (not same or digest(home) == before)
         check(f"disks/{name}", ok, e)
 
-    write_at(home, 5 * MB, b"photos" * 1000)
-    untouched("home-holds-something-unknown", "disk-unreadable")
+    untouched("home-looks-empty", "disk-unknown")
+    # 새것이라고 적은 뒤에 늘거나 잘린 디스크
+    mark_new(home, 1 << 30)
+    untouched("home-marked-for-another-size", "disk-unknown")
     home = blank("home.img", 4)
+    os.truncate(home, 5 << 30)
+    untouched("home-grown-after-the-mark", "disk-unknown")
+    home = blank("home.img", 4)
+    os.truncate(home, 3 << 30)
+    untouched("home-cut-short-after-the-mark", "disk-unknown")
+    home = blank("home.img", 4, new=False)
+    write_at(home, 5 * MB, b"photos" * 1000)
+    untouched("home-holds-something-unknown", "disk-unknown")
+    home = blank("home.img", 4, new=False)
     make_fs(home, "photos", {"ubuntu/a": "mine"})
     untouched("home-of-someone-else", "disk-unknown")
-    home = blank("home.img", 4)
+    mark_new(home)
+    untouched("home-of-someone-else-marked-new", "disk-unknown")
+    write_at(home, 0, bytes(MB))
+    untouched("home-of-someone-else-lost-its-head", "disk-unknown")
+    home = blank("home.img", 4, new=False)
     make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
     untouched("disks-swapped", "disk-unknown", [home, system])
     untouched("no-home-disk", "disk-missing", [system])
@@ -182,9 +229,9 @@ def stage_disks():
     kept = subprocess.run(["debugfs", "-R", "ls -p /var/lib/pocketop", system], capture_output=True, text=True).stdout
     check("disks/repair-can-be-undone", "home-before-repair-" in kept, kept)
     # 표시가 남았지만 무엇이 든 홈
-    write_at(home, os.path.getsize(home) - 4096, b"pocketop: formatting")
-    e, made, text = look("home-noted-but-used", [system, home])
-    check("disks/home-noted-but-used", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+    mark_new(home)
+    e, made, text = look("home-marked-new-but-used", [system, home])
+    check("disks/home-marked-new-but-used", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
 
 
 def stage_source():

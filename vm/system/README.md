@@ -1,6 +1,6 @@
 # 우분투를 깔고 켜기
 
-앱의 `assets/vm/initrd` 하나에 든다. 가상 머신은 빈 디스크 둘과 이것만 있으면 우분투 26.04 와 KDE 를 스스로 받아 깔고, 다음부터는 바로 데스크탑으로 간다. 왜 이렇게 하는지는 [DESIGN.md](../../docs/avf/DESIGN.md) 의 "디스크" 와 "처음 깔 때".
+앱의 `assets/vm/initrd` 하나에 든다. 가상 머신은 새 디스크 둘과 이것만 있으면 우분투 26.04 와 KDE 를 스스로 받아 깔고, 다음부터는 바로 데스크탑으로 간다. 왜 이렇게 하는지는 [DESIGN.md](../../docs/avf/DESIGN.md) 의 "디스크" 와 "처음 깔 때".
 
 ```sh
 vm/system/build.sh      # out/initrd, out/system.json. 몇 초
@@ -27,7 +27,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 ## 지키는 것
 
-- **포맷하는 것은 빈 디스크뿐이다.** 빈 디스크와, 빈 것을 확인하고 포맷하다 끊긴 디스크(마지막 4KB 에 표시가 있고 파일이 없다)만. 모르는 것이 들었거나, 읽지 못했거나, 둘이 바뀐 디스크는 그대로 두고 `boot state=failed` 로 말한다.
+- **포맷하는 것은 앱이 새것이라고 적은 디스크뿐이다.** 비어 보인다고 포맷하지 않는다. 모르는 것이 들었거나, 읽지 못했거나, 둘이 바뀐 디스크에는 한 글자도 쓰지 않고 `boot state=failed` 로 말한다.
 - **어디서 끊겨도 이어진다.** 끝난 걸음은 디스크에 다 적은 뒤 표시한다. 끊긴 적이 있으면 깔린 파일을 꾸러미의 해시와 견주고, 다른 것은 다시 깐다.
 - **해시나 서명 없이 까는 길은 없다.** 처음 받는 우분투는 `SOURCE` 의 해시로 본다. 그 파일이 저장소에서 사라졌거나 다르면 우분투가 서명한 `SHA256SUMS` 에서 같은 26.04 의 가장 새 것을 고른다. 나머지는 apt 가 서명을 본다. 시계가 맞지 않으면 서명의 날짜를 볼 수 없으므로 앱의 `time` 을 기다린다.
 - **사람이 지운 꾸러미는 다시 깔지 않는다.** 한 번 깐 이름을 `/var/lib/pocketop/given-*` 에 적어 둔다. 앱이 갱신되며 목록에 더한 것만 새로 깐다.
@@ -37,9 +37,12 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 | 무엇 | 없거나 틀리면 |
 |---|---|
+| 새 디스크의 마지막 4096바이트에 `pocketop: new disk <디스크의 바이트 크기>`, 나머지는 0. 보기: `pocketop: new disk 68719476736` | 포맷하지 않는다. `disk-unknown` |
 | `time` 요청 | 처음 깔 때 기다린다. 1분 뒤 `error=clock` 을 알리고, 오면 이어 간다 |
 | 커널 인자 `pocketop.lang=ko_KR.UTF-8` | `en_US.UTF-8`. 처음 깔 때만 본다 |
 | 커널 인자 `pocketop.tz=Asia/Seoul` | UTC. 켤 때마다 본다 |
+
+새 디스크는 앱이 `O_EXCL` 로 새로 연 바로 그 fd 에서 길이를 늘리고, 글을 적고, `fsync` 한 뒤 `system.img`, `home.img` 로 이름을 바꾼다. 있는 파일에는 어떤 길로도 적지 않는다. 게스트는 포맷이 끝나면 처음 붙이기 전에 이 글을 지운다. 그 전에 끊기면 남아 있으므로 다음에 다시 포맷하고, 포맷이 이미 끝나 있으면 글만 지운다. 크기가 디스크와 다르면 만든 뒤에 늘거나 잘린 것이라 새것으로 치지 않는다.
 
 ## 앱에 알리는 것
 
@@ -51,7 +54,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 |---|---|
 | `ok` | `system`, `home` 이 `clean`, `repaired`, `new` 가운데 하나 |
 | `checking` `repairing` | 오래 걸리는 중. `disk` 가 `system` 이나 `home`. 끄지 않는다 |
-| `failed` | 켤 수 없다. `disk`, `detail`, `error`: `disk-missing`, `disk-unreadable`(읽지 못하거나 고치지 못함), `disk-unknown`(모르는 디스크), `disk-write`, `no-init` |
+| `failed` | 켤 수 없다. `disk`, `detail`, `error`: `disk-missing`, `disk-unreadable`(읽지 못하거나 고치지 못함), `disk-unknown`(새것이라는 표시도, 우리 이름표도 없음), `disk-write`, `no-init` |
 
 `install`: 까는 중. 다 깔린 뒤에도 켤 때마다 `done` 을 한 번 낸다
 
