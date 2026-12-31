@@ -15,6 +15,7 @@ note() { echo "$(date +%T) $*" >&4; echo "pocketop: $*" > /dev/console 2> /dev/n
 
 # ---- 앱에 알리기 (init 의 step, again, give_up 과 같은 칸) ----
 now=0 what=''
+[ -e /dev/fd/0 ] || { echo "pocketop-install: no /dev/fd" >&2; exit 1; }
 tell() {
     local s=$1; shift
     note "install $s $what $*"
@@ -56,11 +57,23 @@ wait_clock() {
     done
 }
 
-wanted() { sed 's/#.*//' "$ours/packages/$stage.list" | xargs -n1 | sort -u; }
-installed() { dpkg-query -W -f='${Package} ${db:Status-Status} ${db:Status-Eflag}\n' 2> /dev/null | awk '$2 == "installed" && $3 == "ok" { print $1 }' | sort -u; }
-
-# 목록에서 아직 준 적이 없는 것. 한 번 깐 것을 사람이 지웠으면 다시 깔지 않는다 (결정 104)
-todo() { comm -23 <(wanted) <(sort -u $state/given-$stage 2> /dev/null); }
+# 목록에서 아직 준 적이 없는 것을 list 에. 한 번 깐 것을 사람이 지웠으면 다시 깔지 않는다 (결정 104).
+# 셈은 파일로 한다: 가운데 하나가 실패하면 빈 목록이 "깔 것이 없음" 으로 보인다
+work=$(mktemp -d) || exit 1
+trap 'rm -f "$work"/*; rmdir "$work"' EXIT
+read_list() {
+    sed 's/#.*//' "$ours/packages/$stage.list" | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u > "$work/wanted"
+    [ -s "$work/wanted" ] || give_up packages "no package list"
+    cat $state/given-$stage > "$work/given" 2> /dev/null
+    grep -vxFf "$work/given" "$work/wanted" > "$work/list"
+    [ $? -le 1 ] || give_up packages "cannot compare the package list"
+    mapfile -t list < "$work/list"
+}
+# list 가운데 깔리지 않은 것. 장부를 읽지 못하면 모두
+not_installed() {
+    dpkg-query -W -f='${Package} ${db:Status-Status} ${db:Status-Eflag}\n' 2>&4 | awk '$2 == "installed" && $3 == "ok" { print $1 }' > "$work/installed"
+    grep -vxFf "$work/installed" "$work/list"
+}
 
 # 다른 언어의 번역은 우분투 base 의 excludes 가 뺀다. 고른 언어의 것은 데스크탑을 깔기 전에 남기게 해 둔다
 language() {
@@ -104,11 +117,11 @@ case $stage in
     desktop) at=(6 desktop) ;;
     *) echo "pocketop-install: $stage?" >&2; exit 2 ;;
 esac
-cut=''
+now=${at[0]} what=${at[1]} cut=''
 # 두 자리에 나눠 적는다: 여기서 꺼지면 다음에는 이어서 하는 것이다
 [ ! -e $state/doing-$stage ] || cut=1
 
-mapfile -t list < <(todo)
+read_list
 if [ ${#list[@]} = 0 ] && [ -e $state/$stage ]; then
     now=7 what='done'
     [ "$stage" != desktop ] || tell 'done' percent=100
@@ -155,7 +168,7 @@ while :; do
     fi
 
     # 다 깔렸는지: 장부가 모두 온전하고, 목록이 모두 깔렸고, 끊긴 적이 있으면 파일의 내용까지
-    bad=$(dpkg --audit 2>&1; comm -23 <(printf '%s\n' "${list[@]}") <(installed))
+    bad=$(dpkg --audit 2>&1; not_installed)
     if [ -z "$bad" ] && [ -n "$cut" ]; then
         step $((at[0] + 1)) "${at[1]}-check"
         mapfile -t redo < <(damaged)
@@ -173,7 +186,7 @@ done
 [ "$stage" != system ] || finish_system
 apt-get clean
 sync
-printf '%s\n' "${list[@]}" >> $state/given-$stage
+cat "$work/list" >> $state/given-$stage
 date -u +%FT%TZ > $state/$stage
 sync
 rm -f $state/doing-$stage

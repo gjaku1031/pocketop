@@ -15,6 +15,9 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs -o mode=755,nosuid dev /dev
 mkdir -p /dev/pts /dev/shm
+# systemd 가 뜨기 전이라 없다. bash 의 <( ) 가 이것으로 돈다
+ln -s /proc/self/fd /dev/fd
+for i in stdin:0 stdout:1 stderr:2; do ln -s "/proc/self/fd/${i#*:}" "/dev/${i%:*}"; done
 mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts
 mount -t tmpfs -o mode=755,nosuid,nodev run /run
 

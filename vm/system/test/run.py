@@ -18,6 +18,12 @@ WORK = f"{VM}/build/test-system"
 DONE = f"{WORK}/done"           # full 이 다 깐 디스크. desktop 이 쓴다
 SYSTEM_GB, HOME_GB = 32, 64     # docs/avf/DESIGN.md "디스크"
 results = []
+
+
+class Stop(Exception):
+    """이 단계는 더 할 것이 없다. 까닭은 앞의 FAIL 에 있다"""
+
+
 net = None
 
 
@@ -363,13 +369,18 @@ def through(name, drives, cuts, until, limit):
     for cut, when in cuts.items():
         e = vm.wait(lambda e: when(e) or until(e) or of("install", state="failed")(e), limit)
         if not check(f"{name}/reach-{cut}", e and when(e), e or vm.last or vm.text()[-1500:]):
-            continue
+            if e and until(e):
+                continue
+            vm.cut()
+            raise Stop
         time.sleep(when.after)
         began = time.time()
         vm.copy_disks(saved(cut))
         paused += time.time() - began
     e = vm.wait(lambda e: until(e) or of("install", state="failed")(e), limit)
-    check(f"{name}/finished", e and until(e), e or vm.last or vm.text()[-1500:])
+    if not check(f"{name}/finished", e and until(e), e or vm.last or vm.text()[-1500:]):
+        vm.cut()
+        raise Stop
     return vm, paused
 
 
@@ -377,7 +388,9 @@ def resume(cut, until, limit, **kw):
     """그 자리에서 전원이 끊긴 디스크로 다시 켜서 끝까지. 도는 디스크는 사본의 사본이 아니라 사본 그것이다"""
     vm = boot(f"after-{cut}", saved(cut), **kw)
     e = vm.wait(lambda e: until(e) or of("install", state="failed")(e), limit)
-    check(f"cut/{cut}/finished", e and until(e), e or vm.last or vm.text()[-1500:])
+    if not check(f"cut/{cut}/finished", e and until(e), e or vm.last or vm.text()[-1500:]):
+        vm.cut()
+        raise Stop
     formatted = re.findall(r"formatting (/dev/vd.)", vm.text())
     check(f"cut/{cut}/nothing-formatted-again", not formatted, formatted)
     return vm
@@ -633,7 +646,10 @@ def main():
     for s in stages:
         print(f"==== {s}", flush=True)
         began = time.time()
-        globals()[f"stage_{s}"]()
+        try:
+            globals()[f"stage_{s}"]()
+        except Stop:
+            pass
         info(f"{s}/took", f"{time.time() - began:.0f}초")
     bad = results.count(False)
     print(f"{'SYSTEM PASS' if not bad else 'SYSTEM FAIL'} {len(results) - bad}/{len(results)}")
