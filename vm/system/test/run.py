@@ -252,8 +252,8 @@ def stage_repair():
     home = blank("home.img", 4, new=False)
     make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
     write_at(home, 0, bytes(MB))
-    # 되돌리기를 적을 자리가 없으면 고치지 않는다. 적다가 모자라면 고치기 전으로 돌아간다
-    for name, free in (("no-room-to-undo", 0), ("room-runs-out", 600 << 10)):
+    # 고쳐 볼 사본이나 되돌리기를 적을 자리가 없으면 홈에 아무것도 쓰지 않는다
+    for name, free in (("no-room-to-practice", 0), ("room-runs-out-in-practice", 1 << 20), ("no-room-to-undo", 12 << 20)):
         full = f"{WORK}/full-system.img"
         with open(full, "wb") as f:
             f.truncate(64 * MB)
@@ -266,6 +266,8 @@ def stage_repair():
         e, made, text = look(name, [full, home])
         wrote = changed(before, home)
         check(f"disks/{name}", e.get("error") == "disk-unreadable" and not made and not wrote, (e, wrote[:9]))
+        if name == "no-room-to-undo":
+            check("disks/no-room-is-told", "no room to undo" in e.get("detail", ""), e)
     # 앞 1MB 를 잃은 홈: 사본으로 고친다
     e, made, text = look("home-lost-its-head", [system, home])
     check("disks/home-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
@@ -415,9 +417,9 @@ def system_ok(vm):
     code, out = vm.sh("id; echo $HOME; pwd; sudo -n id -u; ls -ld $HOME; ls -A $HOME; locale; date +%Z", user="ubuntu")
     want = ["uid=1000(ubuntu)", "/home/ubuntu", "\n0\n", ".bashrc", "LANG=ko_KR.UTF-8", "KST"]
     check("system/user", all(w in out for w in want) and "Cannot" not in out, out)
-    code, out = vm.sh("findmnt -no SOURCE,OPTIONS / /home; findmnt -no SOURCE,OPTIONS /home; awk -F: '$2 !~ /^[!*]/' /etc/shadow; cat /etc/machine-id")
+    code, out = vm.sh("findmnt -no SOURCE,OPTIONS /; findmnt -no SOURCE,OPTIONS /home; awk -F: '$2 !~ /^[!*]/' /etc/shadow; cat /etc/machine-id")
     check("system/disks", "/dev/vda" in out and "/dev/vdb" in out and re.search(r"(?m)^[0-9a-f]{32}$", out), out)
-    code, out = vm.sh("systemctl is-system-running --wait; systemctl --failed --no-legend --plain; resolvectl query archive.ubuntu.com | head -1", timeout=900)
+    code, out = vm.sh("timeout 300 systemctl is-system-running --wait; systemctl --failed --no-legend --plain; resolvectl query archive.ubuntu.com | head -1", timeout=900)
     check("system/running", "running" in out.split()[0] and "192.0.2.2" in out, out)
     code, out = vm.sh("cat /proc/swaps; ss -lnt 2>/dev/null || cat /proc/net/tcp")
     check("system/zram", "zram0" in out, out)

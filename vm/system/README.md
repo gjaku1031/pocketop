@@ -20,7 +20,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 ## 켤 때마다
 
-1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 그 파일을 만들지 못하거나 다 고치지 못하면 고치기 전으로 되돌리고 `disk-unreadable` 로 말한다.
+1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 먼저 메타데이터의 사본에서 고쳐 보고, 그것이 안 되거나 되돌리기를 적을 자리가 모자라면 홈에는 아무것도 쓰지 않고 `disk-unreadable` 로 말한다. `e2fsck -z` 는 자리가 모자라면 고친 것을 되돌리지 못하기 때문이다.
 2. 우분투가 없으면 깐다.
 3. 우리 것을 `/run` 에 놓고 systemd 로 넘어간다. `pocketop-install.service` 가 데스크탑의 덜 깔린 것을 마저 깐다. 다 깔려 있으면 바로 끝난다.
 4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다.
