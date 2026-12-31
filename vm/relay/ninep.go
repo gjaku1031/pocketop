@@ -56,6 +56,9 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 	if !inUbuntu() {
 		return nil, nil, failf("failed", "Ubuntu has not started yet")
 	}
+	// 앱이 기다리다 다시 부르면 앞의 것이 아직 붙이는 중일 수 있다. 연결을 집기 전에 잠가야 나중에 온 연결이 나중에 붙는다
+	r.folder.Lock()
+	defer r.folder.Unlock()
 	var s stream
 	select {
 	case s = <-r.phone:
@@ -72,8 +75,8 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 		return nil, nil, err
 	}
 	// 앱이 다시 떠서 거는 것이면 끊긴 옛 폴더가 남아 있다. closePhone 이 붙인 것은 밑에 남긴다
-	if m, err := mountAt(h.Path); err == nil && m == phoneMount {
-		syscall.Unmount(h.Path, syscall.MNT_DETACH)
+	if err := letGo(h.Path); err != nil {
+		return nil, nil, err
 	}
 	// 막아 둔 것이 붙어 있으면 폴더는 있다. 그 자리는 무엇을 물어도 오류라 있는지 볼 수 없다
 	if m, err := mountAt(h.Path); err != nil || m != noPhoneMount {
@@ -91,6 +94,18 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 
 // 붙어 있는 것을 source 로 가른다: 폰의 폴더와, 폰이 붙기 전에 막아 두는 것
 var phoneMount, noPhoneMount = mounted{"9p", "phone"}, mounted{"9p", "no-phone"}
+
+// letGo 는 path 의 맨 위에 폰의 폴더가 있는 동안 뗀다.
+func letGo(path string) error {
+	for {
+		if m, err := mountAt(path); err != nil || m != phoneMount {
+			return nil
+		}
+		if err := syscall.Unmount(path, syscall.MNT_DETACH); err != nil {
+			return err
+		}
+	}
+}
 
 func mount9p(source, path string, fd uintptr, options string) error {
 	opts := fmt.Sprintf("trans=fd,rfdno=%d,wfdno=%d,version=9p2000.L", fd, fd)
@@ -112,6 +127,12 @@ func closePhone(path string) error {
 	}
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return err
+	}
+	// 사람이 링크로 바꿔 두었으면 막지 않는다. 가리키는 폴더는 우리 것이 아니라 권한도 바꾸지 않는다
+	if i, err := os.Lstat(path); err != nil {
+		return err
+	} else if !i.IsDir() {
+		return fmt.Errorf("%s is a link", path)
 	}
 	// 다음에 켤 때 이 데몬이 뜨기 전까지는 이것이 보통 사용자를 막는다
 	if err := os.Chmod(path, 0); err != nil {
@@ -135,8 +156,10 @@ func socketPair() (*os.File, *os.File, error) {
 	return os.NewFile(uintptr(p[0]), "9p"), os.NewFile(uintptr(p[1]), "9p"), nil
 }
 
-// answerMount 는 9P 를 붙이는 커널의 세 물음(version, attach, getattr)에 '아무도 못 여는 빈 폴더' 라고 답한다. 다른 것을 물으면 그만둔다.
-func answerMount(c io.ReadWriter) {
+// answerMount 는 9P 를 붙이는 커널의 세 물음(version, attach, getattr)에 '아무도 못 여는 빈 폴더' 라고 답한다. 다른 것을 물으면 끊는다.
+// 끊지 않으면 붙이는 가운데 뜻밖의 것을 물은 커널이 답을 끝없이 기다리고, relay 는 포트를 열지 못한다.
+func answerMount(c io.ReadWriteCloser) {
+	defer c.Close()
 	le := binary.LittleEndian
 	qid := append([]byte{0x80}, make([]byte, 12)...)
 	for {
@@ -172,12 +195,14 @@ func (r *relay) unmountPhone(q *request) (map[string]any, after, error) {
 	if err := parse(q.line, &h); err != nil {
 		return nil, nil, err
 	}
+	r.folder.Lock()
+	defer r.folder.Unlock()
 	m, err := mountAt(h.Path)
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.kind != "9p" || m == noPhoneMount {
-		return nil, nil, failf("bad-request", "%s is %s, not 9p", h.Path, m.kind)
+	if m != phoneMount {
+		return nil, nil, failf("bad-request", "%s is %s, not the phone's files", h.Path, m.source)
 	}
-	return nil, nil, syscall.Unmount(h.Path, syscall.MNT_DETACH)
+	return nil, nil, letGo(h.Path)
 }

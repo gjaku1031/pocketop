@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -360,8 +361,24 @@ def backup(m):
     time.sleep(0.5)
     m.server.kill()
     kept("the server is dead", "Permission denied|Input/output error")
-    m.server = m.mount()
+    # 앱이 기다리다 그만두고 다시 부르면 앞의 것이 아직 붙이는 중이다. 앞의 서버를 재워 그때를 만든다
+    slow = Server()
+    slow.p.send_signal(signal.SIGSTOP)
+    m.c.say(id=2, do="mount", options=OPTIONS)
+    time.sleep(2)
+    m.server = Server()
+    m.c.say(id=3, do="mount", options=OPTIONS)
+    time.sleep(3)
+    slow.p.send_signal(signal.SIGCONT)
+    answers = []
+    while len(answers) < 2:
+        r = m.c.line()
+        if r.get("id") in (2, 3):  # 사건이 섞여 온다
+            answers.append(r)
+    check("two mounts at once both end well", [(a["id"], a["ok"]) for a in answers] == [(2, True), (3, True)], answers)
     good("and it comes back", "touch here && rm here", "")
+    good("one layer over the closed folder", "grep -c ' /mnt/phone ' /proc/self/mountinfo", "2", cwd="/")
+    slow.p.wait(30)
     m.ask(do="unmount")
     m.server.p.wait(30)
     kept("let go", "Permission denied|Input/output error")

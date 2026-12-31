@@ -36,6 +36,7 @@ type relay struct {
 	events *events
 	calls  *calls
 	phone  phoneFiles
+	folder sync.Mutex // 폰의 폴더를 붙이고 떼는 일은 하나씩
 	jobs   atomic.Int64
 
 	mu        sync.Mutex
