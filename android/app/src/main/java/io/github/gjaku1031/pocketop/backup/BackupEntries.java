@@ -8,6 +8,8 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
  * <li>{@code linuxfs/…}: 게스트 우분투 (filesDir/linuxfs, 홈의 ~/.ssh 키 포함)</li>
  * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴, 폰 화면의 배경 사진, 홈 타일의 아이콘 이미지)</li>
  * <li>{@link #PREFS}: 앱 설정 전부 ({@link BackupPrefs}), {@link #MANIFEST}: 형식 판·만든 앱</li>
+ * <li>{@link #GUEST_ABOUT}: 우분투의 판과 크기, {@link #GUEST_PACKAGES}: 사람이 직접 깐 패키지 ({@code guest.GuestNotes}). 새 우분투로 옮길 때 볼 쪽지라
+ * 이 앱의 가져오기는 읽지 않고, 0.7.1 까지의 앱처럼 모르는 이름으로 건너뛴다. 만들지 못했으면 없다</li>
  * </ul>
  * 백업 파일은 남이 만든 것일 수 있으므로, 거슬러 올라가는 이름이나 정해진 자리 밖 이름은 null (건너뜀).
  * 앱 파일은 '담는 목록'이다: filesDir 에는 우분투 복사본(linuxfs.backup-*, 시험 우분투 linuxfs.test.*)·받는 중인 rootfs·진단 기록처럼
@@ -16,6 +18,7 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
 public final class BackupEntries {
     public static final String GUEST_DIR = io.github.gjaku1031.pocketop.guest.LinuxRuntime.DIR, APP_FILES = "files/";
     public static final String PREFS = "pocketop/prefs.json", MANIFEST = "pocketop/manifest.json";
+    public static final String GUEST_ABOUT = "pocketop/guest.json", GUEST_PACKAGES = "pocketop/packages.txt";
 
     /**
      * filesDir 바로 아래에서 앱 파일로 담는 것 (폴더면 그 아래 전부). 확장을 없앤 뒤(ADR-0069) 옛 백업에 든 확장의 장부({@code extensions/})와

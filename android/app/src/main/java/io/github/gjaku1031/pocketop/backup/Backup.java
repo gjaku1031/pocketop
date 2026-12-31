@@ -35,6 +35,8 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestNotes;
+import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.ImportSwap;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.guest.OneGzip;
@@ -45,7 +47,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 /**
  * Pocketop 백업: 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
  * 서명 키·패키지 이름을 바꿀 때(새 앱에는 옛 앱의 데이터가 없다)·새 폰으로 옮길 때 쓴다. 안의 이름 규칙은 {@link BackupEntries}, 암호화는 {@link BackupCipher}.
- * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/… ] ) )</pre>
+ * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, pocketop/guest.json, pocketop/packages.txt, linuxfs/… ] ) )</pre>
  * 예전 우분투 백업(암호화 없는 tar.gz, linuxfs 만)도 그대로 가져온다. 예전 백업에 든 tailscale/(ADR-0017)은 규칙 밖이라 건너뛴다.
  * tar 는 직접 쓴다 (ustar + GNU 긴 이름 'L'/'K'). 정규 파일·폴더·심볼릭 링크만 (소켓·파이프는 건너뜀).
  * 이 폰의 저장소({@code settings.DeviceValues#STORES}, 앞 판의 업데이트 토큰 자리 pocketop-update 포함)는 담지 않는다.
@@ -225,7 +227,7 @@ public final class Backup {
             addAppFiles(w, files);
             File f = new File(files, BackupEntries.GUEST_DIR);
             // 우분투는 게스트 tar 로 (이름을 바이트 그대로, GuestTar)
-            if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
+            if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); addGuestNotes(w, f, now); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
             w.close();   // 마지막 암호 조각까지 쓰고 raw 도 닫는다
         } finally {
             beat.shutdownNow();
@@ -362,6 +364,28 @@ public final class Backup {
             File f = new File(files, k);
             if (f.exists() || Files.isSymbolicLink(f.toPath())) w.add(files, f);
         }
+    }
+
+    /** 쪽지 하나의 글을 만드는 일 */
+    private interface Note { String text() throws IOException; }
+
+    /** 우분투의 쪽지 둘 ({@link GuestNotes}). 게스트 tar 가 tar 끝 표시까지 쓰므로 그보다 먼저 담는다 */
+    static void addGuestNotes(Writer w, File root, long now) throws IOException {
+        note(w, BackupEntries.GUEST_ABOUT, now, () -> GuestNotes.about(root, GuestSize.measure(root, 0)));
+        note(w, BackupEntries.GUEST_PACKAGES, now, () -> GuestNotes.packages(root));
+    }
+
+    /** 글을 만들지 못하면 그 쪽지만 빼고 간다: 없어도 되돌릴 수 있는 백업이다. 담다가 난 실패는 백업의 실패다 */
+    private static void note(Writer w, String name, long now, Note n) throws IOException {
+        w.at(name);
+        byte[] data;
+        try {
+            data = n.text().getBytes(StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "만들지 못해 담지 않음: " + name, e);
+            return;
+        }
+        w.bytes(name, data, now);
     }
 
     /** lstat 의 쓰는 칸만 (모드·수정 시각 초·장치·inode) */

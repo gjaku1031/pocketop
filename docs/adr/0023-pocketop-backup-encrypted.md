@@ -7,12 +7,14 @@
 
 ## 결정
 - `allowBackup="false"`. 옮기는 길은 이 백업 하나다.
-- 파일은 `다운로드/Pocketop/pocketop-backup-<날짜>.pocketopbak` = `암호화(gzip(tar[pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/…]))` 이다. 앱 0.5.4 전의 백업은 0.5.5 부터 읽지 않는다. 화면에서는 사람이 시스템 파일 창(SAF)으로 자리를 고른다. 명령으로 만들면 늘 다운로드/Pocketop 이다 (#17).
+- 파일은 `다운로드/Pocketop/pocketop-backup-<날짜>.pocketopbak` = `암호화(gzip(tar[pocketop/manifest.json, pocketop/prefs.json, files/…, pocketop/guest.json, pocketop/packages.txt, linuxfs/…]))` 이다. 앱 0.5.4 전의 백업은 0.5.5 부터 읽지 않는다. 화면에서는 사람이 시스템 파일 창(SAF)으로 자리를 고른다. 명령으로 만들면 늘 다운로드/Pocketop 이다 (#17).
 - **늘 암호화한다.** PBKDF2-HMAC-SHA256 60만 번 → AES-256-GCM 을 1MiB 조각마다. 조각 번호와 마지막 표시를 nonce 에 넣어 순서 바꾸기와 잘라 내기를 거른다. ssh 키와 페어링 키가 늘 들어 있어 평문으로 둘 까닭이 없다. 비밀번호를 잊으면 열 수 없다.
 - 설정은 값의 종류와 함께 담고, 가져올 때 파일을 덮지 않고 Editor 로 넣는다.
 - 우분투는 게스트 GNU tar 의 출력을 그대로 담고, 풀 때는 시스템 tar 에 바이트 그대로 넘긴다. 이름이 UTF-8 이 아닌 파일이 있어 Java 로 돌면 빠진다 ([F-30](../FINDINGS.md#f-30)). 하드 링크는 앱 데이터 폴더에 만들 수 없어 보통 파일로 담는다.
+- `pocketop/guest.json`(우분투의 판과 푼 크기)과 `pocketop/packages.txt`(사람이 직접 깐 패키지, 한 줄에 "이름 판")는 0.7.2 부터 담는 쪽지다. 새 우분투로 옮길 때 쓰고 지금의 가져오기는 읽지 않는다.
+  옛 앱은 모르는 이름을 건너뛰므로 형식 판은 3 그대로다. 만들지 못하면 그것만 빼고 백업한다. 칸의 뜻은 `guest/GuestNotes`. 더한 저장소는 `linuxfs/etc/apt` 에 이미 들어 있다.
 - 가져오기는 끝까지 읽어 확인하고, 게스트 프로그램이 모두 끝난 뒤에만 바꾼다 (`GuestStop`). 정해진 자리 밖이나 거슬러 올라가는 이름은 버린다.
-  안 됐으면 풀던 것을 바로 치운다. 푼 크기는 백업에 적혀 있지 않으므로, 빈자리가 백업 파일보다도 적을 때만 시작 전에 막는다.
+  안 됐으면 풀던 것을 바로 치운다. 옛 백업에는 푼 크기가 없으므로, 빈자리가 백업 파일보다도 적을 때만 시작 전에 막는다.
 
 ## 담지 않는 것
 - 앱 파일은 **담는 목록**(`BackupEntries.APP_KEEP`)에 적은 것만 담는다. 새로 옮겨야 할 앱 파일이 생기면 여기에 더한다.
