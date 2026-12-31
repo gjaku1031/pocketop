@@ -37,7 +37,7 @@ public final class BackupCommands {
      * @param facts           허용 창에 보일 사실 (마지막 백업 때, 모니터가 열려 있는지)
      */
     public static void add(Commands cs, BackupRunner backups, Runnable restartPocketop, Jobs jobs, UbuntuFacts facts) {
-        cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
+        Command export = Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
                 .task()
@@ -61,7 +61,10 @@ public final class BackupCommands {
                             if (again != null) Arrays.fill(again, '\0');
                         }
                     }
-                }));
+                });
+        // 무엇이 닫히는지 따로 말할 것이 있는 판만 (src/avf 의 strings_import.xml)
+        if (!Texts.get(R.string.backup_export_warn).isEmpty()) export.warn(call -> Texts.get(R.string.backup_export_warn));
+        cs.add(export);
         cs.add(Command.of("backup_import", Texts.get(R.string.backup_import_title))
                 .desc(Texts.get(R.string.backup_import_desc))
                 .optPath("path", Texts.get(R.string.backup_import_arg))

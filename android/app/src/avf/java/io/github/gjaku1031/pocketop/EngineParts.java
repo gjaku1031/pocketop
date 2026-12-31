@@ -7,9 +7,11 @@ import android.os.Looper;
 import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
 import io.github.gjaku1031.pocketop.backup.GuestBackup;
 import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
+import io.github.gjaku1031.pocketop.backup.ImportResults;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.command.PortCommands;
 import io.github.gjaku1031.pocketop.command.OnlyCommands;
+import io.github.gjaku1031.pocketop.command.ImportCommands;
 import io.github.gjaku1031.pocketop.command.VmCommands;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
@@ -47,6 +49,7 @@ final class EngineParts {
         UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app));
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
+        ImportCommands.use(() -> new ImportResults(app));
         AppAdb.plugIn();
         Capabilities.use(VmFacts.ability(app));
         VmCommands.use(vm);
@@ -96,5 +99,5 @@ final class EngineParts {
      *
      * @param app 앱
      */
-    static void resumed(Context app) { }
+    static void resumed(Context app) { ImportResultActivity.showUnseen(app); }
 }

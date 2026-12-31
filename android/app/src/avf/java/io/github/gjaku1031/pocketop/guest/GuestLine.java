@@ -61,6 +61,8 @@ final class GuestLine implements RelayDialer {
     /** 아직 듣지 못했으면 null */
     private VmClient.State state;
     private VmClient.Ubuntu ubuntu = VmClient.Ubuntu.ABSENT;
+    /** 떠 있던 우분투가 없어졌다는 것만 들었다. 꺼졌다는 상태가 바로 뒤에 온다 */
+    private boolean leaving;
     /** 켜진 것을 본 횟수 */
     private int boots;
     /** 마지막으로 켜지 못한 까닭 */
@@ -108,9 +110,16 @@ final class GuestLine implements RelayDialer {
             if (listening) return;
             listening = true;
         }
-        // 우분투의 것을 먼저 듣는다: 보통의 부팅에서 둘이 같이 와도 살피는 중으로 비치지 않게
-        machine.listenUbuntu(now -> heard(() -> ubuntu = now));
-        machine.listen((now, why) -> heard(() -> state = now));
+        // 한 상태가 둘로 나뉘어 온다. 우분투의 것을 먼저 듣는다: 보통의 부팅에서 살피는 중으로 비치지 않게
+        machine.listenUbuntu(now -> heard(() -> {
+            // 한 번 켠 동안 우분투는 뒤로 가지 않는다. 그러니 살피는 중으로 돌아간 것이 아니라 꺼진 것이다
+            if (isUp() && now == VmClient.Ubuntu.ABSENT) leaving = true;
+            ubuntu = now;
+        }));
+        machine.listen((now, why) -> heard(() -> {
+            state = now;
+            leaving = false;
+        }));
     }
 
     private void heard(Runnable news) {
@@ -131,7 +140,7 @@ final class GuestLine implements RelayDialer {
     private synchronized boolean isUp() { return state == VmClient.State.UP && ubuntu != VmClient.Ubuntu.ABSENT; }
 
     /** @return 가상 머신은 켜졌는데 아직 디스크의 우분투가 아니다: 디스크를 살피거나 고치는 중이다 */
-    synchronized boolean checking() { return state == VmClient.State.UP && ubuntu == VmClient.Ubuntu.ABSENT; }
+    synchronized boolean checking() { return state == VmClient.State.UP && ubuntu == VmClient.Ubuntu.ABSENT && !leaving; }
 
     /** @return 켜져 있고 디스크의 우분투가 답했다. 처음에는 가상 머신의 서비스가 답할 때까지 기다린다: 뒷 스레드에서 */
     boolean up() {

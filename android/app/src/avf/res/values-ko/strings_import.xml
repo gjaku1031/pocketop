@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 백업에서 옮겨 오기와 이 판의 백업. 앞의 일곱은 src/main 의 글을 이 판에 맞게 덮는다: 우분투를 통째로 담거나 바꾸지 않는다 -->
+    <string name="backup_export_desc">설정·앱 파일(게임 스트리밍 페어링 키 등)과 우분투의 홈, 직접 설치한 패키지의 목록, apt 저장소를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다. 우분투의 나머지는 담지 않는다: 새로 설치하면 같다. 우분투에서 실행 중인 프로그램이 이 터미널까지 모두 닫힌다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
+    <string name="backup_export_warn">닫힘: 우분투 데스크톱과 우분투에서 실행 중인 모든 프로그램. 터미널에서 실행 중인 작업도 중단됨
+
+저장하지 않은 내용은 사라짐. 백업하는 동안 우분투의 홈에 쓸 수 없음</string>
+    <string name="backup_import_desc">Pocketop 백업 파일(.pocketopbak)에서 설정·앱 파일·우분투의 홈을 가져온다. 쓰던 홈은 새 홈의 recovered-home 폴더에 남고, 직접 설치한 패키지는 뒤에 pocketop backup packages로 설치한다. 우분투에서 실행 중인 프로그램이 모두 닫히고 Pocketop이 다시 뜬다. 다 옮긴 뒤에야 바꾸므로 그 전에 실패하면 지금 것이 그대로 남고, 같은 파일로 다시 부르면 이어서 한다. 그 뒤에 실패하면 홈이 바뀐 것과 쓰던 홈의 자리를 말한다. 백업 파일은 지우지 않는다. 비밀번호는 폰의 Pocketop에 뜬 입력 창으로 받는다.</string>
+    <string name="backup_import_warn">가져올 백업: %1$s
+
+교체: 우분투의 홈과 앱 설정. 쓰던 홈은 새 홈의 recovered-home 폴더에 남음
+닫힘: 우분투에서 실행 중인 모든 프로그램
+마지막 백업: %2$s
+
+다 옮긴 뒤에 바꿈. 백업 파일은 지우지 않음</string>
+    <string name="settings_ubuntu_backup_sub">우분투의 홈과 앱 설정, 설치한 패키지 목록을 암호화한 파일 하나. 그동안 우분투의 프로그램이 모두 닫힘</string>
+    <string name="settings_ubuntu_restore_sub">홈과 설정을 백업의 것으로 교체</string>
+    <string name="guide_restore_text">Pocketop 백업의 홈과 설정, 설치한 패키지를 이 우분투로 가져오기 가능</string>
+    <string name="import_looking">백업 확인 중: 항목 %1$,d개 · %2$s</string>
+    <string name="import_moving">옮기는 중: %1$d%% · 항목 %2$,d개</string>
+    <string name="import_swapping">홈을 바꾸는 중…</string>
+    <string name="import_basics">%1$s 설치 중…</string>
+    <string name="export_adding_home">우분투의 홈 담는 중…</string>
+    <string name="import_home_full">우분투 저장 공간 부족: %1$d MB 이상 필요, %2$d MB 남음</string>
+    <string name="import_disk_full">우분투 저장 공간 부족</string>
+    <string name="import_busy">우분투의 홈을 쓰는 프로그램을 닫을 수 없습니다</string>
+    <string name="import_running">앞에서 시작한 백업 작업이 우분투에서 아직 끝나지 않았습니다</string>
+    <string name="import_swap_cut">홈을 바꾸는 중 우분투와 연결이 끊겼습니다. 홈이 바뀌었으면 우분투를 다시 켜면 쓰던 홈이 새 홈의 recovered-home 폴더에 있습니다</string>
+    <string name="import_app_failed">홈은 백업의 것으로 바뀌었지만 앱 설정을 가져올 수 없습니다. %1$s</string>
+    <string name="import_app_failed_kept">홈은 백업의 것으로 바뀌었고 쓰던 홈은 %1$s에 있습니다. 앱 설정은 가져올 수 없습니다. %2$s</string>
+    <string name="import_no_network">패키지를 받을 수 없습니다. 인터넷 연결 확인 필요</string>
+    <string name="import_packages_failed">패키지를 설치할 수 없습니다</string>
+    <string name="import_ubuntu_failed">우분투에서 백업 작업을 할 수 없습니다</string>
+    <string name="import_nothing">가져온 백업에 설치할 패키지 없음</string>
+    <string name="import_no_such_source">가져온 백업에 없는 저장소: %1$s</string>
+    <string name="import_see_result">결과와 할 일은 pocketop backup result</string>
+    <string name="import_step_sources">패키지 목록 받는 중…</string>
+    <string name="import_step_download">패키지 받는 중: %1$d%%</string>
+    <string name="import_step_install">패키지 설치 중: %1$d%%</string>
+    <string name="cmd_import_result_title">백업에서 가져온 결과</string>
+    <string name="cmd_import_result_desc">마지막으로 백업에서 가져온 결과를 보인다: 옮긴 것, 옮기지 않은 것, 할 일. 같은 글이 가져온 홈의 from-old-ubuntu/README.txt에 있다.</string>
+    <string name="cmd_import_packages_title">백업의 패키지 설치</string>
+    <string name="cmd_import_packages_desc">가져온 백업에 적힌 패키지를 이 우분투에 설치하고, 백업에 있던 apt 저장소와 그 키를 추가한다. 저장소의 패키지는 관리자 권한으로 설치된다: 폰의 허용 창에 주소가 모두 보인다. 이미 설치된 것은 지나가므로 실패한 뒤 다시 불러도 된다.</string>
+    <string name="cmd_import_packages_skip">추가하지 않을 저장소의 주소 (여럿이면 빈칸으로 나눠 따옴표로 묶음)</string>
+    <string name="import_packages_warn">설치할 패키지 %1$d개: %2$s</string>
+    <string name="import_sources_warn">추가할 저장소. 여기서 받는 패키지는 관리자 권한으로 설치되고, 뒤의 업데이트도 여기서 받음
+%1$s</string>
+    <string name="import_install">패키지 설치</string>
+    <string name="import_installing">설치 중…</string>
+    <string name="import_sources_title">추가할 저장소</string>
+    <string name="import_sources_sub">여기서 받는 패키지는 관리자 권한으로 설치됨. 뺀 저장소의 패키지는 설치되지 않음</string>
+    <string name="import_r_moved">옮긴 것</string>
+    <string name="import_r_not">옮기지 않은 것</string>
+    <string name="import_r_todo">할 일</string>
+    <string name="import_r_home">홈의 파일과 설정: 항목 %1$,d개, %2$s</string>
+    <string name="import_r_kept">이 우분투에서 쓰던 홈: %1$s</string>
+    <string name="import_r_outside">홈 밖에서 추가하거나 바꾼 파일 %1$d개. 제자리에 넣지 않고 %2$s에 모음: %3$s</string>
+    <string name="import_r_prefs">Pocketop 설정</string>
+    <string name="import_r_installed">설치한 패키지 %1$d개</string>
+    <string name="import_r_system">우분투의 시스템 파일과 /var의 데이터(데이터베이스 등). 이전 우분투의 Wine과 그래픽 드라이버도 이 우분투에서는 쓰지 않음. 우분투가 스스로 만드는 /etc의 파일(계정, 암호, 언어, 로그인 방식)은 고친 내용도 옮기지 않음. /etc의 링크도 옮기지 않음</string>
+    <string name="import_r_system_again">우분투의 시스템 파일과 /var의 데이터(데이터베이스 등). 우분투가 스스로 만드는 /etc의 파일(계정, 암호, 언어, 로그인 방식)은 고친 내용도 옮기지 않음. /etc의 링크는 함께 옮긴 파일을 가리키는 것만 옮김</string>
+    <string name="import_r_app_left">Pocketop 설정과 앱 파일</string>
+    <string name="import_r_keyless">서명 키를 믿을 수 없어 뺀 저장소: %1$s</string>
+    <string name="import_r_missing">저장소에 없는 패키지: %1$s</string>
+    <string name="import_r_conflict">이 우분투의 패키지와 함께 설치할 수 없는 것: %1$s</string>
+    <string name="import_r_bad_sources">열리지 않거나 서명이 맞지 않아 뺀 저장소: %1$s</string>
+    <string name="import_r_links">대상이 백업에 없는 하드 링크 %1$d개</string>
+    <string name="import_r_install">패키지 %1$d개 설치 (pocketop backup packages): %2$s</string>
+    <string name="import_r_no_list">설치한 패키지의 목록이 없는 백업 (Pocketop 0.7.1 이하). 이전 앱을 0.7.2로 업데이트해 새로 백업하면 목록이 들어감</string>
+    <string name="import_r_bundled">이전 데스크톱에 함께 있던 프로그램이 필요하면: %1$s</string>
+    <string name="import_r_wine">Windows 프로그램과 AppImage는 파일만 옮김. 이 우분투에서는 아직 열리지 않음</string>
+    <string name="import_r_no_sandbox">--no-sandbox로 실행하는 항목. 이 우분투에서는 그 인자가 필요 없고, 지우는 편이 안전함: %1$s</string>
+    <string name="import_r_old_paths">이전 앱의 폴더가 적힌 파일 %1$d개. 프로그램이 폴더를 찾지 못하면 수정 필요: %2$s</string>
+    <string name="import_r_phone">무선 디버깅 페어링과 안드로이드 권한은 이 앱에서 다시 설정</string>
+    <string name="import_r_more">%1$s 외 %2$d개</string>
+</resources>

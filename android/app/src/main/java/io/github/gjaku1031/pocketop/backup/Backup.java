@@ -62,6 +62,8 @@ public final class Backup {
     static final String STAGE = "import";
     /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (앱 이름을 바꾸며, 2 도 읽는다) */
     static final int FORMAT = 3;
+    /** 가상 머신 판의 백업: 우분투를 통째로 담지 않고 홈과 목록만 담는다. 지금 판이 이것을 받아 설정만 넣고 됐다고 하지 않게 판을 올렸다 */
+    static final int VM_FORMAT = 4;
     /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
     private static final int MAX_MANIFEST = 64 << 10, MAX_PREFS = 8 << 20;
 
@@ -326,7 +328,7 @@ public final class Backup {
     private static String manifest(Context c) throws IOException {
         try {
             org.json.JSONObject m = new org.json.JSONObject();
-            m.put("format", FORMAT);
+            m.put("format", GuestBackup.of(c).format());
             m.put("package", c.getPackageName());
             m.put("versionCode", io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE);
             m.put("versionName", io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME);
@@ -648,6 +650,14 @@ public final class Backup {
         File stage = new File(files, STAGE);
         // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
         Trees.removeTree(stage);
+        GuestBackup.Importer own = guest.importer();
+        if (own != null) {
+            try {
+                return orClear(stage, List::of, () -> own.run(archive(c, src, password, p), p, swap, keepLocked));
+            } finally {
+                if (password != null) java.util.Arrays.fill(password, '\0');
+            }
+        }
         needRoom(c, src, guest);
         return orClear(stage, guest::trash, () -> unpackAndSwap(c, src, password, p, swap, keepLocked, guest, move, stage));
     }
@@ -667,23 +677,8 @@ public final class Backup {
                         u.count, mb(u.bytes), u.current));
             } catch (Throwable t) { Log.w(TAG, "진행 줄 실패", t); }
         }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-        try (InputStream raw = c.getContentResolver().openInputStream(src)) {
-            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
-            BufferedInputStream peek = new BufferedInputStream(raw, 1 << 20);
-            peek.mark(16);
-            byte[] head = new byte[BackupCipher.MAGIC.length];
-            int got = readUpTo(peek, head);
-            peek.reset();
-            if (BackupCipher.isBeforeRename(java.util.Arrays.copyOf(head, got))) throw new ShownFailure(() -> Texts.get(R.string.backup_before_rename));
-            InputStream plain;
-            if (BackupCipher.isEncrypted(java.util.Arrays.copyOf(head, got))) {
-                if (password == null) throw new NeedsPassword();
-                p.on(Texts.get(R.string.backup_checking_password));
-                plain = BackupCipher.decrypt(peek, password);
-            } else {
-                plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
-            }
-            unzip(plain, in -> unpack(in, stage, ubuntu.sink(stage), p, u, move));
+        try {
+            read(c, src, password, p, in -> unpack(in, stage, ubuntu.sink(stage), p, u, move));
         } finally {
             beat.shutdownNow();
             if (password != null) java.util.Arrays.fill(password, '\0');
@@ -727,6 +722,59 @@ public final class Backup {
         return note;
     }
 
+    /** 백업 파일을 열어 암호와 압축을 벗긴 tar 를 끝까지 읽는다. 비밀번호는 지우지 않는다: 부른 쪽이 다시 읽을 수 있다 */
+    private static void read(Context c, Uri src, char[] password, Progress p, Unzipped to) throws IOException {
+        try (InputStream raw = c.getContentResolver().openInputStream(src)) {
+            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
+            BufferedInputStream peek = new BufferedInputStream(raw, 1 << 20);
+            peek.mark(16);
+            byte[] head = new byte[BackupCipher.MAGIC.length];
+            int got = readUpTo(peek, head);
+            peek.reset();
+            if (BackupCipher.isBeforeRename(java.util.Arrays.copyOf(head, got))) throw new ShownFailure(() -> Texts.get(R.string.backup_before_rename));
+            InputStream plain;
+            if (BackupCipher.isEncrypted(java.util.Arrays.copyOf(head, got))) {
+                if (password == null) throw new NeedsPassword();
+                p.on(Texts.get(R.string.backup_checking_password));
+                plain = BackupCipher.decrypt(peek, password);
+            } else {
+                plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
+            }
+            unzip(plain, to);
+        }
+    }
+
+    /** 여러 번 읽을 수 있는 백업 파일 ({@link GuestBackup.Importer}) */
+    interface Archive {
+        /** 비밀번호로 잠근 백업인가: 아니면 그 뒤에 누가 고쳤을 수 있다 */
+        boolean sealed() throws IOException;
+        /** 같은 파일인지 알아보는 이름: 끊긴 가져오기를 이을 때 */
+        String id() throws IOException;
+        /** 처음부터 끝까지 읽는다. 파일이 온전한지는 돌아온 뒤에야 안다 */
+        void read(Unzipped to) throws IOException;
+    }
+
+    private static Archive archive(Context c, Uri src, char[] password, Progress p) {
+        return new Archive() {
+            @Override public boolean sealed() throws IOException { return encrypted(c, src); }
+            @Override public void read(Unzipped to) throws IOException { Backup.read(c, src, password, p, to); }
+            @Override public String id() throws IOException {
+                // 머리에 백업마다 다른 소금이 있다. 같은 비밀번호로 같은 것을 다시 담아도 다르다
+                byte[] head = new byte[64];
+                try (InputStream in = c.getContentResolver().openInputStream(src); android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(src, "r")) {
+                    if (in == null || f == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
+                    readUpTo(in, head);
+                    java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256");
+                    d.update(head);
+                    d.update((f.getStatSize() + " " + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE).getBytes(StandardCharsets.UTF_8));
+                    return new java.math.BigInteger(1, d.digest()).toString(16);
+                } catch (java.security.NoSuchAlgorithmException e) {
+                    throw new IllegalStateException(e);   // 안드로이드에 늘 있다
+                }
+            }
+        };
+    }
+
     /** 가져오기의 일 하나 */
     interface Import { java.util.function.Supplier<String> run() throws IOException; }
 
@@ -762,7 +810,8 @@ public final class Backup {
     static void needRoom(Context c, Uri src) throws ShownFailure { needRoom(c, src, GuestBackup.of(c)); }
 
     private static void needRoom(Context c, Uri src, GuestBackup guest) throws ShownFailure {
-        if (guest.leftovers()) return;
+        // 홈만 골라 옮기는 판은 백업의 크기로 알 수 없다: 읽어 본 뒤에 스스로 본다
+        if (guest.importer() != null || guest.leftovers()) return;
         long size = -1;
         try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(src, "r")) {
             if (f != null) size = f.getStatSize();
@@ -942,32 +991,9 @@ public final class Backup {
                     else u.prefsJson = text;
                     continue;
                 }
-                // 앱 파일: 폴더·정규 파일만 (링크는 담지 않는다)
-                File f = new File(stage, BackupEntries.APP_FILES + e.path);
-                if (type == '5') {
-                    if (!dirs.safe(f)) { Log.w(TAG, "심볼릭 링크 아래라 건너뜀: " + name); continue; }
-                    f.mkdirs();
-                    try { Os.chmod(f.getPath(), mode == 0 ? 0755 : mode); } catch (Exception ignored) { }
-                } else if (type == '0' || type == 0) {
-                    if (!dirs.safe(f.getParentFile())) { Log.w(TAG, "심볼릭 링크 아래라 건너뜀: " + name); skip(in, size + pad(size)); continue; }
-                    f.getParentFile().mkdirs();
-                    if (Files.isSymbolicLink(f.toPath())) Files.delete(f.toPath());
-                    try (OutputStream out = new FileOutputStream(f)) {
-                        long left = size;
-                        while (left > 0) {
-                            int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                            if (n < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
-                            out.write(buf, 0, n);
-                            left -= n;
-                        }
-                    }
-                    skip(in, pad(size));
-                    try { Os.chmod(f.getPath(), mode); } catch (Exception ignored) { }
-                    u.bytes += size;
-                } else {
-                    skip(in, size + pad(size));
-                    continue;
-                }
+                if (!unpackAppFile(in, type, size, mode, e.path, stage, dirs, buf)) { skip(in, size + pad(size)); continue; }
+                skip(in, pad(size));
+                if (type != '5') u.bytes += size;
                 u.appFiles = true;
                 u.count++;
             }
@@ -984,6 +1010,38 @@ public final class Backup {
         u.now("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
         for (byte[][] l : hardLinks) copyHardLink(stage, dirs, l[0], l[1], u);
         if (!hardLinks.isEmpty()) Log.i(TAG, "하드 링크 " + u.linksCopied + "개를 복사로 채움, 못 채움 " + u.linksSkipped);
+    }
+
+    /**
+     * 앱 파일 하나를 stage 에 푼다: 폴더와 정규 파일만 (링크는 담지 않는다).
+     *
+     * @param in   그 파일의 내용이 이어지는 흐름. size 만큼만 읽는다
+     * @param path filesDir 기준의 이름 ({@link BackupEntries#appFile} 을 지난 것)
+     * @return 풀었나. 거짓이면 내용을 읽지 않았다
+     */
+    static boolean unpackAppFile(InputStream in, char type, long size, int mode, String path, File stage, SafeDirs dirs, byte[] buf) throws IOException {
+        File f = new File(stage, BackupEntries.APP_FILES + path);
+        boolean dir = type == '5';
+        if (!dir && type != '0' && type != 0) return false;
+        if (!dirs.safe(dir ? f : f.getParentFile())) { Log.w(TAG, "심볼릭 링크 아래라 건너뜀: " + path); return false; }
+        if (dir) {
+            f.mkdirs();
+            try { Os.chmod(f.getPath(), mode == 0 ? 0755 : mode); } catch (Exception ignored) { }
+            return true;
+        }
+        f.getParentFile().mkdirs();
+        if (Files.isSymbolicLink(f.toPath())) Files.delete(f.toPath());
+        try (OutputStream out = new FileOutputStream(f)) {
+            long left = size;
+            while (left > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, left));
+                if (n < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
+                out.write(buf, 0, n);
+                left -= n;
+            }
+        }
+        try { Os.chmod(f.getPath(), mode); } catch (Exception ignored) { }
+        return true;
     }
 
     /**
@@ -1087,7 +1145,7 @@ public final class Backup {
     }
 
     /** 앱 파일: 풀어 둔 것을 filesDir 의 같은 자리로 하나씩 옮긴다 (있으면 덮는다) */
-    private static void moveInto(File from, File to) throws IOException {
+    static void moveInto(File from, File to) throws IOException {
         String[] kids = from.list();
         if (kids == null) return;
         for (String k : kids) {
@@ -1108,7 +1166,7 @@ public final class Backup {
      * 설정 파일마다 다시 넣는다. clear 면 있던 값을 지우고, 아니면 얹는다 (commit: 앱을 곧 다시 띄우므로 디스크에 쓰인 뒤에 돌아온다)
      * @return 명령으로 시작한 복원이라 꺼진 채 둔 열쇠들 ({@link io.github.gjaku1031.pocketop.settings.AskToTurnOn})
      */
-    private static List<String> applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear, boolean keepLocked) throws IOException {
+    static List<String> applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear, boolean keepLocked) throws IOException {
         List<String> keptOff = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> f : prefs.entrySet()) {
             if (!BackupPrefs.included(f.getKey())) continue;
