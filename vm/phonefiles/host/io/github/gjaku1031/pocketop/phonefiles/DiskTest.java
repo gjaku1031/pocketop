@@ -6,6 +6,7 @@ import io.github.gjaku1031.pocketop.ninep.Tree;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -269,13 +270,15 @@ public final class DiskTest {
     }
 
     /** 폰의 자리보다 큰 것을 쓴다. 닫을 때의 오류는 우분투의 프로그램에 닿지 않으므로, 쓰기가 말하지 않은 것은 잃은 것이다 */
-    private static void full(Path small) throws IOException {
-        for (int size : new int[] {100_000, 32_744, 131_072, 777}) {
-            byte[] piece = new byte[size];
-            new Random(size).nextBytes(piece);
-            long at = 0;
-            int errno = 0, closed;
-            try (NineClient c = open(small)) {
+    private static void full(Path small) throws IOException, InterruptedException {
+        FileStore store = Files.getFileStore(small);
+        long room = store.getUnallocatedSpace();
+        try (NineClient c = open(small)) {
+            for (int size : new int[] {100_000, 32_744, 131_072, 777}) {
+                byte[] piece = new byte[size];
+                new Random(size).nextBytes(piece);
+                long at = 0;
+                int errno = 0, closed;
                 c.walk(1);
                 c.ask(14, 1, "big", 0101, 0644, 0);
                 while (at < 100_000_000) {
@@ -290,13 +293,18 @@ public final class DiskTest {
                     }
                 }
                 closed = c.ask(120, 1).errno();
+                byte[] got = Files.readAllBytes(small.resolve("big"));
+                boolean whole = got.length >= at;
+                for (int i = 0; i < at && whole; i++) whole = got[i] == piece[i % size];
+                check("a full phone is an error of the write itself, " + size + " at a time", errno == ENOSPC && closed == 0 && at > 10_000_000, errno + " after " + at + ", close " + closed);
+                check("and what was said to be written is there", whole, got.length);
+                Files.delete(small.resolve("big"));
+                // FUSE 는 닫고 지웠다는 말을 데몬에 나중에 전해, 자리는 지운 뒤 몇 ms 있다 돌아온다. 서버가 이어진 채 본다: 닫은 파일을 쥐고 있으면 돌아오지 않는다
+                long end = System.nanoTime() + 10_000_000_000L, left;
+                while ((left = room - store.getUnallocatedSpace()) > 0 && System.nanoTime() < end) Thread.sleep(1);
+                check("and the room comes back once it is deleted", left <= 0, left <= 0 ? null : left + " bytes still taken");
+                if (left > 0) return;
             }
-            byte[] got = Files.readAllBytes(small.resolve("big"));
-            boolean whole = got.length >= at;
-            for (int i = 0; i < at && whole; i++) whole = got[i] == piece[i % size];
-            check("a full phone is an error of the write itself, " + size + " at a time", errno == ENOSPC && closed == 0 && at > 10_000_000, errno + " after " + at + ", close " + closed);
-            check("and what was said to be written is there", whole, got.length);
-            Files.delete(small.resolve("big"));
         }
     }
 
