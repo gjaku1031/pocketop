@@ -16,6 +16,8 @@ struct Library {
     decltype(&pocketop_venus_latched) latched = nullptr;
     decltype(&pocketop_venus_vsync) vsync = nullptr;
     decltype(&pocketop_venus_get_stats) stats = nullptr;
+    decltype(&pocketop_venus_describe) describe = nullptr;
+    decltype(&pocketop_venus_set_spare) spare = nullptr;
     std::string problem;
 };
 
@@ -29,7 +31,8 @@ const Library& library() {
         }
         const auto find = [h](auto& f, const char* name) { return (f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(dlsym(h, name))) != nullptr; };
         if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
-              find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats")))
+              find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats") &&
+              find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare")))
             l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
         return l;
     }();
@@ -40,7 +43,7 @@ const Library& library() {
 
 const std::string& Venus::problem() { return library().problem; }
 
-std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
+std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOutside, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
     late = false;
     const Library& l = library();
     if (!l.problem.empty()) {
@@ -62,6 +65,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display d
     pocketop_venus_config c{};
     c.window = window;
     c.window_size = size;
+    c.outside_max = mostOutside;
     c.fd = fd;
     c.log = [](void* self, const char* line) {
         auto* v = static_cast<Venus*>(self);
@@ -91,6 +95,14 @@ pocketop_venus_stats Venus::stats() {
     pocketop_venus_stats s{};
     library().stats(venus_, &s);
     return s;
+}
+
+void Venus::spare(uint64_t bytes) { library().spare(venus_, bytes); }
+
+std::string Venus::describe() {
+    char text[4096];
+    library().describe(venus_, text, sizeof(text));
+    return text;
 }
 
 }  // namespace pocketop

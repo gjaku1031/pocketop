@@ -27,7 +27,7 @@ public final class MonitorNotice {
         NO_UBUNTU,
         /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
         NO_DESKTOP,
-        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
+        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나, 잇달아 끝나거나, 우분투가 꺼짐. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
         FAILED,
         /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 */
         BROWSER
@@ -43,10 +43,14 @@ public final class MonitorNotice {
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
         public boolean desktopUp;
-        /** 컴포지터가 다시 띄우기를 그만뒀다 (잇달아 끝남) */
+        /** 컴포지터가 띄우기를 그만뒀다. 아래의 셋이 아니면 잇달아 끝난 것이다 */
         public boolean gaveUp;
         /** 그만둔 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이다 */
         public boolean otherApp;
+        /** 그만둔 까닭이 누가 우분투를 끈 것이다 */
+        public boolean ubuntuOff;
+        /** 되풀이해 죽은 것이 아니라 띄우지 못했다 */
+        public boolean failed;
         /** 떠 있던 데스크탑이 스스로 끝났다: 열려 있던 프로그램이 닫혔다 */
         public boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
@@ -87,8 +91,9 @@ public final class MonitorNotice {
         if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && s.otherApp)
             return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_other_app), Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app));
+        if (!s.desktopUp && s.ubuntuOff) return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ubuntu_off), Texts.get(QUIT_HINT));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
-            return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp ? R.string.notice_stopped : R.string.notice_failed),
+            return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp && !s.failed ? R.string.notice_stopped : R.string.notice_failed),
                     (s.lost ? Texts.get(LOST_HINT) + "\n" : "") + Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT),
                     Texts.get(R.string.notice_stopped_phone));
         if (!s.desktopUp && s.lost)

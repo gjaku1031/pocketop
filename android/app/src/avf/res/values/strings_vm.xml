@@ -53,6 +53,7 @@
     <string name="vm_why_disk_older">This version can’t use the old Ubuntu. Reinstall it in Settings › Ubuntu</string>
     <string name="vm_why_other_app">Another Pocketop app is on. Quit it, then start again</string>
     <string name="vm_why_crashing">It stopped unexpectedly several times in %1$s minutes, so it wasn’t started. Start it once more to try again</string>
+    <string name="vm_why_restarting">Ubuntu restarted several times in %1$s minutes, so it was left off. Start it to use it again</string>
     <string name="vm_why_updating">Pocketop is being updated. Finish or cancel the install first</string>
     <string name="vm_why_start">Android couldn’t start it</string>
     <string name="vm_why_no_answer">Ubuntu didn’t respond within %1$s minutes</string>

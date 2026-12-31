@@ -27,6 +27,8 @@ public final class DesktopCodes {
     public static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
     /** 지금 판의 Pocketop 이 이 폰에서 켜져 있어 띄우지 않았다 (avf 판만 보낸다) */
     public static final int DESKTOP_OTHER_APP = 3;
+    /** 우분투가 꺼져 있다: 누가 껐고 죽은 것이 아니다 / 우분투를 켜지 못했거나 화면을 잇지 못했다: 되풀이해 죽은 것은 아니다 (둘 다 avf 판만 보낸다) */
+    public static final int DESKTOP_UBUNTU_OFF = 4, DESKTOP_FAILED = 5;
 
     private DesktopCodes() { }
 }

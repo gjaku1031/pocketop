@@ -30,6 +30,8 @@ struct pv_stats {
 	atomic64_t missed_idle, missed_fence, missed_app;
 	/* mm_lock: 창에서 잡힌 양, 그 꼭대기, 여태 건드린 데까지, 자리가 없어 못 준 횟수 */
 	u64 window_used, window_peak, window_reach, alloc_fails;
+	/* mm_lock: 창 밖에 앱이 잡아 준 양, 그 꼭대기, 한도를 넘어 창으로 돌린 횟수 */
+	u64 outside_used, outside_peak, outside_fails;
 };
 
 /* 화면 하나. 뜻은 display.c 의 머리에. */
@@ -77,6 +79,7 @@ struct pv_dev {
 	struct pv_ctrl *ctrl;
 	struct pv_ctx_slot *slots;
 	struct pv_disp *disp;
+	u64 outside_max; /* 앱이 창 밖에 잡아 줄 가장 큰 총량. 이을 때 정해진다 */
 	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때 정해진다 */
 
 	/* 앱과의 이음. up, gen, sock 은 ring_lock 아래에서 바뀐다. */
@@ -111,9 +114,17 @@ struct pv_dev {
 	struct pv_stats stats;
 };
 
-/* 창의 한 조각. GEM 객체가 없어진 뒤에도 앱이 놓을 때까지 남는다. */
+/*
+ * 자원의 메모리. 창의 한 조각이거나, 앱이 창 밖에 잡아 준 것(outside: node 를 쓰지 않는다). GEM 객체가 없어진 뒤에도 앱이
+ * 놓을 때까지 남는다.
+ */
 struct pv_mem {
 	struct drm_mm_node node;
+	u64 size;
+	bool outside;
+	/* 잡은 프로그램. 무엇이 얼마를 쓰는지 보이는 데만 쓴다 */
+	pid_t owner;
+	char comm[TASK_COMM_LEN];
 	u32 res_id;
 	u32 gen;
 	bool dying;
@@ -159,7 +170,7 @@ static inline struct pv_bo *to_bo(struct drm_gem_object *obj)
 /* gpu.c */
 int pv_send(struct pv_dev *pv, u32 gen, struct pv_req *req, const void *body);
 void pv_arm(struct pv_dev *pv);
-struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout);
+struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside);
 struct pv_fence *pv_to_fence(struct pv_dev *pv, struct dma_fence *f);
 
 /* display.c */

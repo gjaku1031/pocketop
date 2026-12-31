@@ -8,17 +8,25 @@ package io.github.gjaku1031.pocketop.gui;
  * 컴포지터 프로세스째 죽어도 같다 (그쪽의 기억은 함께 사라진다). 시각은 부르는 쪽이 준다 (단위 시험)
  */
 final class DesktopLife {
-    private boolean up, gaveUp, lost, otherApp;
+    private boolean up, gaveUp, lost;
+    /** 그만 띄운 까닭 ({@code DesktopCodes.DESKTOP_*}). {@link #gaveUp} 일 때만 뜻이 있다 */
+    private int how;
     /** 띄우기 시작한 때 (ms). 띄우는 중이 아니면 -1 */
     private long since = -1;
 
     boolean up() { return up; }
 
-    /** 잇달아 끝나 컴포지터가 그만 띄웠다 ({@link DesktopRestarts}) */
+    /** 컴포지터가 그만 띄웠다: 잇달아 끝났거나 ({@link DesktopRestarts}) 아래의 셋 가운데 하나다 */
     boolean gaveUp() { return gaveUp; }
 
     /** 그만 띄운 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이다 */
-    boolean otherApp() { return gaveUp && otherApp; }
+    boolean otherApp() { return gaveUp && how == DesktopCodes.DESKTOP_OTHER_APP; }
+
+    /** 그만 띄운 까닭이 누가 우분투를 끈 것이다 */
+    boolean ubuntuOff() { return gaveUp && how == DesktopCodes.DESKTOP_UBUNTU_OFF; }
+
+    /** 되풀이해 죽은 것이 아니라 띄우지 못했다 */
+    boolean failed() { return gaveUp && how == DesktopCodes.DESKTOP_FAILED; }
 
     /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다: 열려 있던 프로그램이 닫혔다 */
     boolean lost() { return lost; }
@@ -51,11 +59,12 @@ final class DesktopLife {
         since = -1;
     }
 
-    /** @param other 다른 Pocketop 이 켜져 있어 띄우지 않았다 */
-    void stopped(boolean other) {
+    /** @param how 까닭: {@code DesktopCodes.DESKTOP_GAVE_UP}·{@code DESKTOP_OTHER_APP}·{@code DESKTOP_UBUNTU_OFF}·{@code DESKTOP_FAILED} */
+    void stopped(int how) {
         ended();
         gaveUp = true;
-        otherApp = other;
+        this.how = how;
+        if (ubuntuOff()) lost = false;   // 끈 것은 죽은 것이 아니다 (quit 과 같다)
         since = -1;
     }
 

@@ -44,4 +44,7 @@
     <string name="port_shut_title">다른 기기에 SSH 닫힘</string>
     <string name="port_shut_allow">%1$d 다시 열기</string>
     <string name="port_notice_close">닫기</string>
+    <string name="port_way_vpn">우분투에서 나가는 연결: 이 폰의 VPN을 거침 (ping은 막힘)</string>
+    <string name="port_way_blocked">우분투에서 나가는 연결: 막힘. 이 폰이 Pocketop의 네트워크를 막고 있음 (VPN 외의 연결 차단이나 데이터 절약 모드)</string>
+    <string name="port_way_direct">우분투에서 나가는 연결: 바로 연결. Pocketop에 적용된 VPN 없음</string>
 </resources>

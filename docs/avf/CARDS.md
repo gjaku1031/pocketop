@@ -79,7 +79,7 @@
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
-- `avf-net`: 포트와 `ssh` 는 [DESIGN](DESIGN.md#들어오는-것)에 있다. 원격 통로(`pocketop remote`)는 지금 판의 프로그램을 그대로 쓰고, 앱이 켤 때마다 놓는다(`vm/session/net`). 폰의 VPN 을 우분투에 거는 것은 둘째 PR 이다.
+- `avf-net`: 포트와 `ssh` 는 [DESIGN](DESIGN.md#들어오는-것)에 있다. 원격 통로(`pocketop remote`)는 지금 판의 프로그램을 그대로 쓰고, 앱이 켤 때마다 놓는다(`vm/session/net`). 폰의 VPN 이 켜진 동안은 앱이 대신 연다([DESIGN](DESIGN.md#폰의-vpn)).
 - `avf-net`: 폰의 앱이 늘 쓰는 번호를 그 앱이 꺼진 동안 우분투가 먼저 차지할 수 있다. 지금 판도 같다. 문제가 되면 열지 않을 번호를 설정으로 둔다.
 - `avf-net`: 처음 까는 동안 `nftables` 가 깔리기 전에는 우분투의 주소로 들어오는 것을 막지 못한다. 그때는 바깥 문도 열리지 않는다. `avf-setup` 이 `nftables` 를 가장 먼저 깔면 짧아진다.
 - `avf-terminal`: 프로그램 돌리기, 터미널, 부름, 파일을 `guest/RelayGuest` 가 채운다. 켤 때마다 놓는 스크립트는 `vm/session/terminal/`. 하지 않은 것: AppImage 열기, 문제 보고가 우분투에서 읽는 것을 폰에서 보는 일.

@@ -658,6 +658,7 @@
     <string name="notice_held_hint">끝나면 데스크톱 다시 시작</string>
     <string name="notice_other_app">다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음</string>
     <string name="notice_other_app_hint">그 앱에서 ‘종료’를 누른 뒤 우분투 데스크톱 타일로 다시 시작</string>
+    <string name="notice_ubuntu_off">우분투 꺼짐</string>
     <string name="notice_quit">데스크톱 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>

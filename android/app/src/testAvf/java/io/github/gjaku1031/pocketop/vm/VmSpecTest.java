@@ -82,10 +82,11 @@ class VmSpecTest {
         assertEquals(1500, SwapPlan.allowMb(4096, 1000, 0, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
         assertEquals(1000, SwapPlan.allowMb(4096, 1000, 0, 1700, 2048, none), "모자라면 지금에서 멈춘다");
         assertEquals(4096, SwapPlan.allowMb(4096, 0, 0, 20_000, 2048, none));
-        assertEquals(1126, SwapPlan.allowMb(4096, 0, 0, 20_000, 2048, SwapPlan.APP_MB));
-        assertEquals(1126, SwapPlan.allowMb(4096, 3000, 0, 20_000, 2048, SwapPlan.APP_MB));
-        assertEquals(1126 + 1000, SwapPlan.allowMb(4096, 1500, 1000, 20_000, 2048, SwapPlan.APP_MB), "zram 에 나간 것은 그 한도에 들지 않는다");
-        assertEquals(1126 + 3686, SwapPlan.allowMb(6784, 6000, 6000, 20_000, 2048, SwapPlan.APP_MB), "zram 의 몫에도 한도가 있다");
+        assertEquals(102, SwapPlan.allowMb(4096, 0, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102, SwapPlan.allowMb(4096, 3000, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102 + 1000, SwapPlan.allowMb(4096, 1500, 1000, 20_000, 2048, SwapPlan.APP_MB), "zram 에 나간 것은 그 한도에 들지 않는다");
+        assertEquals(102 + 3686, SwapPlan.allowMb(6784, 6000, 6000, 20_000, 2048, SwapPlan.APP_MB), "zram 의 몫에도 한도가 있다");
+        assertTrue(2048 + 512 + GpuRoom.MOST_MB + 102 <= SwapPlan.APP_MB * 90 / 100, "그림을 가득 써도 앱의 한도 안이다");
         assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
     }
 
@@ -103,6 +104,12 @@ class VmSpecTest {
 
     private static List<String> guest(String lang, String zone) {
         return new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, lang, zone).offline().params().stream().filter(p -> p.startsWith("pocketop.")).toList();
+    }
+
+    @Test void 네트워크를_단_우분투는_앱이_길을_정해_줄_때까지_나가지_않는다() {
+        VmSpec s = new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, "", "");
+        assertEquals(1, s.params().stream().filter("pocketop.net=held"::equals).count());
+        assertEquals(0, s.offline().params().stream().filter(p -> p.startsWith("pocketop.net")).count());
     }
 
     @Test void 언어와_시간대를_커널_인자로_넘기고_끼어들_수_있는_값은_버린다() {
