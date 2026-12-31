@@ -29,3 +29,4 @@ for ko in "$work/gpu/pocketop_gpu.ko" "$work/v4l2loopback/v4l2loopback.ko"; do
     echo "${ko##*/}: $(modinfo -F license "$out/${ko##*/}"), $(modinfo -F vermagic "$out/${ko##*/}")"
 done
 echo "통로 판 $(modinfo -F pocketop_venus_proto "$out/pocketop_gpu.ko")"
+(cd "$out" && sha256sum -- *)

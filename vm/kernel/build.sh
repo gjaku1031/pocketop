@@ -66,7 +66,7 @@ kernel() {
     tar -C "$h" --sort=name --owner=0 --group=0 --numeric-owner -cf - linux | zstd -q -10 -o "$out/headers.tar.zst"
     rm -rf "$h"
     python3 -I "$here/check.py" "$out"
-    ls -l "$out"
+    (cd "$out" && sha256sum -- *)
 }
 
 case ${1:-all} in

@@ -88,9 +88,9 @@ EOF
         { tail -30 "$b.log"; exit 1; }
     ninja -C "$b" -j"$jobs" --quiet src/libvirglrenderer.a src/mesa/libmesa.a
     # 16KB 쪽을 쓰는 기기에서도 열리게 맞춘다
-    LINK_LIBS="-llog -lnativewindow -lm -ldl" "$here/host/link.sh" "$src" "$b" "$out" "$work/android-cc" \
-        -DVK_USE_PLATFORM_ANDROID_KHR -DNDEBUG -resource-dir "$rt" -isystem "$(clang -print-resource-dir)/include" \
-        -fuse-ld=lld --rtlib=compiler-rt --unwindlib=none -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1
+    # 링크할 때의 compiler-rt 는 안드로이드용인 NDK 의 것을, 컴파일할 때의 머리 파일은 컴파일러와 짝인 우분투의 것을 쓴다
+    LINK_ARGS="-resource-dir $rt -fuse-ld=lld --rtlib=compiler-rt --unwindlib=none -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1 -llog -lnativewindow -lm -ldl" \
+        "$here/host/link.sh" "$src" "$b" "$out" "$work/android-cc" -DVK_USE_PLATFORM_ANDROID_KHR -DNDEBUG
     lib=$out/libpocketop_venus.so
     # 기호가 든 것은 폰에서 죽은 자리를 풀 때 쓴다. 앱에는 넣지 않는다
     mv "$lib" "$out/libpocketop_venus.debug.so"
@@ -154,3 +154,4 @@ case ${1:-all} in
     android|linux|mesa|tests|initrd|fetch) "$1" ;;
     *) sed -n '2,11p' "$0"; exit 2 ;;
 esac
+[ ! -d "$here/out" ] || (cd "$here/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs -r sha256sum)
