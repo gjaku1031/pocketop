@@ -158,7 +158,7 @@ final class OnlyMode {
     /** 일꾼 상주가 떴다: 못 한 것을 이어서 한다 */
     void shell() {
         nextTry = 0;
-        if (phase == Phase.ON) poll(turn);
+        if (phase == Phase.ON) poll(++turn);   // 앞의 되풀이를 끝내고 묻는다: 다시 닿을 때마다 한 줄씩 늘지 않게
         step();
     }
 

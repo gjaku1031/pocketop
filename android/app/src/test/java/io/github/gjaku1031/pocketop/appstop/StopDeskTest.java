@@ -193,4 +193,13 @@ class StopDeskTest {
         spinUntil("다른 앱은 끔", () -> phone.count("cmd activity stop-app --user 0 " + GAME) > 0);
         assertEquals(0, phone.count("cmd activity stop-app --user 0 " + CHAT));
     }
+
+    @Test void 기록이_없어졌으면_앱의_사본으로_풀고_풀지_못한_것은_기록에_남는다() {
+        phone.ops.put(GAME, "ignore");
+        phone.fails.add("cmd appops set");
+        assertFalse(desk.restore(List.of(GAME)).ok());
+        phone.fails.clear();
+        assertTrue(desk.restore(List.of()).ok());
+        assertEquals("allow", phone.ops.get(GAME));
+    }
 }

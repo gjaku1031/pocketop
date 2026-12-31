@@ -337,4 +337,14 @@ class OnlyModeTest {
         assertTrue(stopping);
         assertNull(phone.mode.view().problem());
     }
+
+    @Test void 상주에_다시_닿을_때마다_묻기가_겹쳐_늘지_않는다() {
+        phone.desktop();
+        phone.run(OnlyMode.TICK_MS);
+        for (int i = 0; i < 10; i++) phone.mode.shell();
+        int before = (int) phone.asked.stream().filter(v -> v == WorkerVerb.APPS_STATE).count();
+        phone.run(600_000);
+        long asked = phone.asked.stream().filter(v -> v == WorkerVerb.APPS_STATE).count() - before;
+        assertEquals(600_000 / OnlyMode.TICK_MS, asked, "10분에 묻는 횟수");
+    }
 }
