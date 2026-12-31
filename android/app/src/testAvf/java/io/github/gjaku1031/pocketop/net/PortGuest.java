@@ -21,8 +21,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 시험에서 relay 와 그 뒤의 서버들 노릇을 한다. 서버의 포트는 이름뿐이라 폰 노릇을 하는 이 기계의 포트와 부딪히지 않는다 */
 final class PortGuest implements RelayDialer, AutoCloseable {
@@ -36,9 +38,12 @@ final class PortGuest implements RelayDialer, AutoCloseable {
     final Map<Integer, Server> servers = new ConcurrentHashMap<>();
     /** 서버에 보인 상대의 주소들. 없으면 "-" */
     final List<String> seen = new CopyOnWriteArrayList<>();
-    /** {@code ssh} 가 찍을 것과 끝 코드 */
-    volatile String said = "ubuntu@localhost: Permission denied (publickey).\r\n";
-    volatile int code = 255;
+    /** {@code pocketop-ssh-look} 이 찍을 낱말 */
+    volatile String login = "KEY";
+    /** 그것을 부른 수 */
+    final AtomicInteger looks = new AtomicInteger();
+    /** {@code ::1} 에서만 듣는 서버들 */
+    final Set<Integer> six = ConcurrentHashMap.newKeySet();
     private final ServerSocket relay = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
 
     PortGuest() throws IOException {
@@ -79,12 +84,13 @@ final class PortGuest implements RelayDialer, AutoCloseable {
         JSONObject head = new JSONObject(line.toString(StandardCharsets.UTF_8));
         if (head.getString("open").equals("run")) {
             say(out, "{\"ok\":true,\"pid\":1}");
-            frame(out, STDOUT, said.getBytes(StandardCharsets.UTF_8));
-            frame(out, EXIT, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(code).array());
+            looks.incrementAndGet();
+            frame(out, STDOUT, (login + "\n").getBytes(StandardCharsets.UTF_8));
+            frame(out, EXIT, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(0).array());
             return;
         }
         Server server = servers.get(head.getInt("port"));
-        if (server == null) {
+        if (server == null || six.contains(head.getInt("port")) != head.optString("host").equals("::1") && head.has("host")) {
             say(out, "{\"ok\":false,\"error\":\"refused\"}");
             return;
         }

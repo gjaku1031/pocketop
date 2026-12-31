@@ -20,6 +20,9 @@
     <string name="port_state_checking">closed, checking the server</string>
     <string name="port_state_taken">closed, the number is in use on this phone</string>
     <string name="port_state_refused">closed, not a server that can be opened</string>
+    <string name="port_state_changed">closed, now accepts passwords: open it again to allow that</string>
+    <string name="port_state_anyone">closed, lets anyone in without a password or key</string>
+    <string name="port_state_no_firewall">closed, the firewall in Ubuntu is off</string>
     <string name="port_state_hidden">closed, notifications are off</string>
     <string name="port_bad_number">Ports are 1 to 65535 in Ubuntu and %1$d to 65535 on the phone</string>
     <string name="port_nothing">Nothing listens on port %1$d in Ubuntu</string>
@@ -27,7 +30,8 @@
     <string name="port_cannot_show">Notifications are off, so the phone can’t show that the port is open. Turn on Pocketop notifications (Open ports)</string>
     <string name="port_not_ssh">Port %1$d in Ubuntu isn’t an SSH server. Reach it through ssh -L</string>
     <string name="port_no_login">Port %1$d in Ubuntu lets anyone in without a password or key, so it can’t be opened</string>
-    <string name="port_unknown_login">Couldn’t find out how the server on port %1$d checks who signs in. Check that openssh-client is installed in Ubuntu</string>
+    <string name="port_unknown_login">Couldn’t find out how the server on port %1$d checks who signs in. Only the OpenSSH server installed in Ubuntu can be opened, and openssh-client must be installed</string>
+    <string name="port_no_firewall">The firewall in Ubuntu is off, so ports can’t be opened to other devices. Check that nftables is installed in Ubuntu</string>
     <string name="port_now_password">The server on port %1$d now accepts passwords. Open it again to allow that</string>
     <string name="port_open_warn">Devices on the same Wi-Fi, hotspot or VPN can connect to port %1$d of this phone and sign in to Ubuntu (SSH port %2$d). Stays open until closed, also after a restart.\nWhoever signs in controls all of Ubuntu.</string>
     <string name="port_password">This server accepts passwords: any device that can connect can try to guess one</string>
@@ -37,5 +41,7 @@
     <string name="port_notice_title">SSH open to other devices</string>
     <string name="port_notice_text">Port %1$s on Wi-Fi, hotspot and VPN</string>
     <string name="port_notice_password">Port %1$s on Wi-Fi, hotspot and VPN. Accepts passwords</string>
+    <string name="port_shut_title">SSH closed to other devices</string>
+    <string name="port_shut_allow">Open %1$d again</string>
     <string name="port_notice_close">Close</string>
 </resources>

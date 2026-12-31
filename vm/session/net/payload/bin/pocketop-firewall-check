@@ -1,0 +1,12 @@
+#!/bin/sh
+# 우분투의 방화벽(../net/firewall.nft)이 서 있는지 보고, 없으면 다시 세운다. 우분투의 nftables.service 처럼 규칙을 모두 비우는 것이 돌면
+# pocketop-firewall.service 는 켜진 채로 규칙만 사라진다.
+# usage: pocketop-firewall-check     root 로. 서 있으면 0. 아직 nftables 가 깔리지 않았거나 세우지 못하면 1. 아무것도 찍지 않는다
+set -eu
+up() {
+    for chain in input forward; do
+        nft list chain inet pocketop "$chain" 2> /dev/null | grep -q "jump from_outside" || return 1
+    done
+    nft list chain inet pocketop from_outside 2> /dev/null | grep -qx "[[:space:]]*drop"
+}
+up || { nft -f "$(dirname "$0")/../net/firewall.nft" 2> /dev/null && up; }

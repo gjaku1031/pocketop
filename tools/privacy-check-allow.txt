@@ -35,6 +35,8 @@ tailnet \bfd7a:115c:a1e0::(?![0-9a-fA-F])
 # 문서용 주소 (RFC 5737, RFC 3849)와 이름 (RFC 2606)
 ipv4 \b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+\b
 ipv6 \b2001:db8:[0-9a-fA-F:]*
+# 링크 로컬에는 문서용 주소가 없다. 시험이 지어낸 한 글자짜리만: 진짜는 뒤가 64비트의 무작위 값이나 MAC 에서 온다
+ipv6 \bfe80::[abc](?![0-9a-fA-F:])
 email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 
 # 주소가 아니라 HEVC 규격의 절 번호. 상류의 주석이고, 우리 patch 가 그 줄을 지우느라 그대로 들어 있다 (video-decode-build/patches/mesa.patch)

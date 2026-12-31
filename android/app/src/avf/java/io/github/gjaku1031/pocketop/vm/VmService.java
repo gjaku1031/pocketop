@@ -52,6 +52,7 @@ public final class VmService extends Service {
     static final int STOPPED = 0x7e41;
     /** 포트를 지켜보라는 말의 답 (ms) */
     private static final int PORTS_MS = 10_000;
+    private static final int PORTS_TRIES = 10;
     private static final String MEMORY = "memory";
     private static final String PERMIT = "permit";
     /** 가상 머신이 꺼진 뒤 더 깨워 두는 동안 (ms) */
@@ -146,10 +147,14 @@ public final class VmService extends Service {
     private static void watchPorts(RelayControl wire) {
         if (!wire.inUbuntu()) return;
         new Thread(() -> {
-            try {
-                wire.ask("ports", new JSONObject(Map.of("watch", true)), PORTS_MS);
-            } catch (IOException e) {
-                Log.w(TAG, "우분투의 포트를 지켜보지 못함", e);
+            for (int left = PORTS_TRIES; left > 0; left--) {
+                try {
+                    wire.ask("ports", new JSONObject(Map.of("watch", true)), PORTS_MS);
+                    return;
+                } catch (IOException e) {   // 끊긴 것이면 남은 차례도 바로 실패하고, 다시 이어지면 새로 시킨다
+                    Log.w(TAG, "우분투의 포트를 지켜보지 못함: " + e);
+                }
+                android.os.SystemClock.sleep(PORTS_MS);
             }
         }, "vm-ports").start();
     }

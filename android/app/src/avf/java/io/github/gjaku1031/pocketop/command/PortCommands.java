@@ -48,7 +48,7 @@ public final class PortCommands {
                     int guest = call.integer("port", 0), phone = phonePort(call);
                     if (!PhonePorts.valid(guest, phone)) return Texts.get(R.string.port_bad_number, PhonePorts.LOWEST);
                     try {
-                        call.keep(ports.look(guest, phone));   // 비밀번호 로그인을 받는지: 허용 창이 말하고, 허용한 것과 달라지면 열지 않는다
+                        call.keep(ports.look(guest, phone));   // 비밀번호 로그인을 받는지: 허용 창이 말하고, 허용한 것보다 약해지면 열지 않는다. 연 뒤에도 그렇다
                         return null;
                     } catch (ShownFailure e) {
                         return e.text();
@@ -96,6 +96,9 @@ public final class PortCommands {
                 case CHECKING -> R.string.port_state_checking;
                 case TAKEN -> R.string.port_state_taken;
                 case REFUSED -> R.string.port_state_refused;
+                case CHANGED -> R.string.port_state_changed;
+                case ANYONE -> R.string.port_state_anyone;
+                case NO_FIREWALL -> R.string.port_state_no_firewall;
                 case HIDDEN -> R.string.port_state_hidden;
             })));
             if (o.state() == PhonePorts.State.OPEN) l.addAll(howTo(o.phone()));

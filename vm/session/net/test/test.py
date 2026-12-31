@@ -67,9 +67,9 @@ class App:
         return re.search(rf"\b{port}\b", self.say("status").split("]")[0])
 
 
-def sshd(port, *options):
+def sshd(port, *options, config="/dev/null"):
     args = [x for o in options for x in ("-o", o)]
-    p = start("/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", str(port), "-h", "/tmp/host", "-o", "PidFile=none", "-o", "AuthorizedKeysFile=/tmp/authorized",
+    p = start("/usr/sbin/sshd", "-D", "-e", "-f", config, "-p", str(port), "-h", "/tmp/host", "-o", "PidFile=none", "-o", "AuthorizedKeysFile=/tmp/authorized",
               "-o", "StrictModes=no", "-o", "UsePAM=yes", "-o", "Subsystem=sftp internal-sftp", *args, ns="guest", log="/tmp/sshd.log")
     until(f"sshd {port}", lambda: listens(port))
     return p
@@ -227,6 +227,175 @@ def test_again(app):
     stop(daemon)
 
 
+KEY_ONLY = ("PasswordAuthentication=no", "KbdInteractiveAuthentication=no")
+
+
+def anyone(port, user="ubuntu", ns="laptop", host=WIFI):
+    """아무 자격 없이 로그인해 본다. (들어갔는지, ssh 의 말)"""
+    p = run("ssh", *SSH, "-o", "IdentityFile=none", "-o", "PreferredAuthentications=none", "-p", str(port), f"{user}@{host}", "echo in", ns=ns, check=False)
+    return p.stdout == "in\n", p.stderr.strip()
+
+
+def test_mobile_v6(app):
+    """핫스팟을 켜면 안드로이드는 모바일의 IPv6 를 핫스팟 쪽과 나눠 쓴다. 그 주소로 인터넷에서 들어오지 못한다"""
+    run("ip", "link", "add", "swlan0", "type", "dummy", ns="phone")
+    run("ip", "link", "set", "swlan0", "up", ns="phone")
+    for ns, dev, address in (("phone", "rmnet_data0", "2001:db8:1::1/128"), ("phone", "swlan0", "2001:db8:1::77/64"), ("phone", "rmnet_data0", "fe80::a/64"),
+                             ("mobile", "eth0", "2001:db8:9::9/64"), ("phone", "wlan0", "2001:db8:2::1/64"), ("laptop", "br0", "2001:db8:2::2/64"),
+                             ("phone", "wlan0", "fe80::b/64"), ("phone", "tun0", "2001:db8:3::1/64"), ("laptop", "tun0", "2001:db8:3::2/64")):
+        run("sysctl", "-qw", f"net.ipv6.conf.{dev}.disable_ipv6=0", ns=ns, check=False)
+        run("ip", "-6", "addr", "add", address, "dev", dev, "nodad", ns=ns)
+    run("ip", "-6", "route", "add", "2001:db8:1::/64", "via", "fe80::a", "dev", "eth0", ns="mobile")
+    run("ip", "-6", "route", "add", "2001:db8:9::/64", "dev", "rmnet_data0", ns="phone")
+    daemon = sshd(22, *KEY_ONLY)
+    until("22", lambda: app.say("open 22 8022") == "ok")
+    for host in ("2001:db8:1::1", "2001:db8:1::77", "fe80::a%eth0"):
+        assert knock("mobile", host, 8022) == "b''", f"인터넷에서 {host} 로"
+    assert knock("laptop", "2001:db8:2::1", 8022) == "b''", "와이파이의 IPv6 도 공유기가 막지 않으면 인터넷에서 닿는다"
+    ssh("true", host="fe80::b%br0")
+    ssh("true", host="2001:db8:3::1")
+    app.say("close")
+    stop(daemon)
+
+
+def test_changed_login(app):
+    """키만 받는 서버로 허용한 뒤 비밀번호를 받거나 그냥 들이게 바뀌면 다시 허용하기 전에는 들이지 않는다"""
+    run("sh", "-c", "echo ubuntu:not-a-secret | chpasswd")
+    slow, quick = lambda: until("닫힘", lambda: not app.has(2022)), lambda: None
+    for name, wait in (("포트가 닫힌 것이 보임", slow), ("보이지 않을 만큼 빨리 다시 뜸. ssh.socket 이 포트를 쥔 우분투에서는 늘 이렇다", quick)):
+        daemon = sshd(2022, *KEY_ONLY)
+        until("2022", lambda: app.say("open 2022 8022") == "ok")
+        ssh("true")
+        daemon.kill()
+        daemon.wait()
+        wait()
+        daemon = sshd(2022, "PasswordAuthentication=yes")
+        until("앱이 새 서버를 앎", lambda: app.has(2022) or "OPEN" in app.say("status"))
+        time.sleep(2)
+        for _ in range(3):
+            entered, said = anyone(8022)
+            assert "password" not in said and not entered, f"{name}: {said}"
+        assert "CHANGED" in app.say("status")
+        assert app.say("open 2022 8022") == "port_now_password"
+        assert app.say("open 2022 8022 password") == "ok"
+        assert "password" in anyone(8022)[1], "다시 허용하면 연다"
+        app.say("close")
+        stop(daemon)
+    # 들어와 있던 것도 끊는다
+    daemon = sshd(2022, *KEY_ONLY)
+    until("2022", lambda: app.say("open 2022 8022") == "ok")
+    shell = subprocess.Popen(["ip", "netns", "exec", "laptop", "ssh", *SSH, "-p", "8022", f"ubuntu@{WIFI}", "echo in; cat"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert shell.stdout.readline() == "in\n"
+    daemon.kill()
+    daemon.wait()
+    run("passwd", "-d", "ubuntu")
+    daemon = sshd(2022, "PasswordAuthentication=yes", "PermitEmptyPasswords=yes")
+    assert not anyone(8022)[0]
+    until("닫힘", lambda: "ANYONE" in app.say("status"))
+    assert knock("laptop", WIFI, 8022) is None
+    until("들어와 있던 셸이 끊김", lambda: shell.poll() is not None, 5)
+    run("sh", "-c", "echo ubuntu:not-a-secret | chpasswd")
+    stop(daemon)
+    daemon = sshd(2022, *KEY_ONLY)
+    until("키만 받게 돌아오면 묻지 않고 다시 연다", lambda: "OPEN" in app.say("status"), 30)
+    ssh("true")
+    app.say("close")
+    stop(daemon)
+
+
+def test_other_server(app):
+    """앱이 확인하는 서버와 잇는 서버가 같다. 다른 사용자의 빈 비밀번호도 본다"""
+    run("passwd", "-d", "ubuntu")
+    free = ("PasswordAuthentication=yes", "PermitEmptyPasswords=yes")
+    good, bad = sshd(2300, *KEY_ONLY, "ListenAddress=::1"), sshd(2300, *free, "ListenAddress=127.0.0.1")
+    time.sleep(3)
+    said = app.say("open 2300 2300")
+    assert said == "port_no_login" and not anyone(2300)[0], said
+    stop(good)
+    stop(bad)
+    run("sh", "-c", "echo ubuntu:not-a-secret | chpasswd; useradd -m guest1; passwd -d guest1")
+    with open("/tmp/match", "w") as f:
+        f.write("PasswordAuthentication no\nKbdInteractiveAuthentication no\nMatch User guest1\n PasswordAuthentication yes\n PermitEmptyPasswords yes\n")
+    daemon = sshd(2400, config="/tmp/match")
+    time.sleep(3)
+    said = app.say("open 2400 2400")
+    assert said == "port_no_login" and not anyone(2400, "guest1")[0], said
+    stop(daemon)
+    run("userdel", "-r", "guest1", check=False)
+
+
+def test_revoked(app):
+    """알림을 끄면 들어와 있던 셸도 끊긴다. 한 기계가 자리를 다 쥐지 못한다"""
+    daemon = sshd(22, *KEY_ONLY, "MaxStartups=500:1:500")
+    until("22", lambda: app.say("open 22 8022") == "ok")
+    greedy = start("python3", "-c", f"import socket, time\nall = [socket.create_connection(({WIFI!r}, 8022)) for _ in range(80)]\ntime.sleep(600)", ns="mobile2", log="/tmp/hold.log")
+    time.sleep(3)
+    ssh("true")
+    stop(greedy)
+    until("놓음. sshd 도 인사만 하고 끊은 기계를 16초 막는다", lambda: ssh("true", ns="mobile2", check=False).returncode == 0, 40)
+    shell = subprocess.Popen(["ip", "netns", "exec", "laptop", "ssh", *SSH, "-p", "8022", f"ubuntu@{WIFI}", "echo in; cat"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert shell.stdout.readline() == "in\n"
+    app.say("notices off")
+    until("문이 닫힘", lambda: knock("laptop", WIFI, 8022) is None)
+    until("들어와 있던 셸이 끊김", lambda: shell.poll() is not None, 5)
+    app.say("notices on")
+    until("다시 열림", lambda: ssh("true", check=False).returncode == 0)
+    app.say("close")
+    stop(daemon)
+
+
+def test_adbd(app):
+    """우분투의 프로그램이 폰의 무선 디버깅인 척해도 앱이 붙지 않는다"""
+    code = """
+import socket, struct, sys
+s = socket.create_server(('127.0.0.1', int(sys.argv[1])))
+v = struct.unpack('<I', b'STLS')[0]
+while True:
+    c, _ = s.accept()
+    c.recv(100)
+    c.sendall(struct.pack('<6I', v, 0x01000000, 0, 0, 0, v ^ 0xffffffff))
+    c.close()
+"""
+    real = start("python3", "-c", code, "44444", ns="phone", log="/tmp/adbd.log")
+    fake = start("python3", "-c", code, "45555", ns="guest", log="/tmp/adbd.log")
+    until("우분투의 45555", lambda: app.has(45555))
+    said = app.say("adbd")
+    assert said == "[44444]", said
+    stop(fake)
+    until("닫힘", lambda: not app.has(45555))
+    late = start("python3", "-c", code, "45555", ns="phone", log="/tmp/adbd.log")
+    assert app.say("adbd") == "[44444]", "막 닫은 번호는 한동안 믿지 않는다"
+    stop(late)
+    # 폰의 adbd 가 쓰던 번호를 우분투가 이어받지 못한다
+    stop(real)
+    heir = start("python3", "-c", code, "44444", ns="guest", log="/tmp/adbd.log")
+    time.sleep(4)
+    assert not app.has(44444) and knock("phone", "127.0.0.1", 44444) is None and app.say("adbd") == "[]"
+    stop(heir)
+
+
+def test_no_firewall(app):
+    """우분투의 방화벽이 없으면 바깥에 열지 않고, 있던 것이 사라졌으면 다시 세운다"""
+    daemon = sshd(22, *KEY_ONLY)
+    until("22", lambda: app.has(22) or listens(22))
+    time.sleep(3)
+    table = lambda: "chain input" in run("nft", "list", "table", "inet", "pocketop", ns="guest", check=False).stdout
+    run("nft", "flush", "ruleset", ns="guest")
+    assert app.say("open 22 8022") == "ok" and table(), "다시 세운다"
+    run("nft", "flush", "ruleset", ns="guest")
+    ssh("true")
+    assert table(), "밖에서 올 때도 본다"
+    os.rename("/usr/sbin/nft", "/usr/sbin/nft.away")
+    try:
+        assert ssh("true", check=False).returncode, "방화벽을 볼 수 없다"
+        until("문이 닫힘", lambda: knock("laptop", WIFI, 8022) is None)
+        app.say("close")
+        assert app.say("open 22 8022") == "port_no_firewall"
+    finally:
+        os.rename("/usr/sbin/nft.away", "/usr/sbin/nft")
+    stop(daemon)
+
+
 def test_firewall(app):
     """폰의 다른 앱이 우분투의 주소로 바로 붙지 못한다. 우분투가 밖으로 거는 것은 그대로다"""
     ip = "198.51.100.66"
@@ -286,6 +455,9 @@ def test_new_network(app):
 
 
 def setup():
+    os.makedirs("/run/pocketop", exist_ok=True)
+    for name in ("bin", "net"):
+        os.symlink(f"{HERE}/payload/{name}", f"/run/pocketop/{name}")
     for ns in ("guest", "phone", "laptop", "mobile", "mobile2"):
         run("ip", "netns", "add", ns)
         run("ip", "link", "set", "lo", "up", ns=ns)

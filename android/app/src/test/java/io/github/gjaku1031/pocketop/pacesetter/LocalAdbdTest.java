@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** 127.0.0.1 에서 무선 디버깅의 adbd 알아보기 (#101): 진짜 소켓에 가짜 adbd 와 다른 프로그램을 띄운다 */
@@ -45,7 +46,12 @@ class LocalAdbdTest {
         return l.getLocalPort();
     }
 
-    @AfterEach void close() throws IOException { for (ServerSocket s : servers) s.close(); }
+    @BeforeEach void forget() { OwnPorts.INSTANCE.forget(); }
+
+    @AfterEach void close() throws IOException {
+        for (ServerSocket s : servers) s.close();
+        OwnPorts.INSTANCE.forget();
+    }
 
     private static int closedPort() throws IOException {
         try (ServerSocket s = new ServerSocket(0)) { return s.getLocalPort(); }
@@ -57,6 +63,13 @@ class LocalAdbdTest {
         assertTrue(LocalAdbd.answers(port));
         assertEquals("CNXN", new String(got[0], 0, 4));
         assertArrayEquals("host::\0".getBytes(), Arrays.copyOfRange(got[0], 24, 31));
+    }
+
+    @Test void 우분투_대신_연_포트는_adbd_답게_답해도_아니다() throws IOException {
+        int port = serve((s, hello) -> s.getOutputStream().write(STLS));
+        assertTrue(OwnPorts.INSTANCE.open(port));
+        assertFalse(LocalAdbd.answers(port));
+        assertEquals(List.of(), LocalAdbd.scan(new LocalAdbd.Range(port, port)));
     }
 
     @Test void 답이_쪼개져_와도_읽는다() throws IOException {

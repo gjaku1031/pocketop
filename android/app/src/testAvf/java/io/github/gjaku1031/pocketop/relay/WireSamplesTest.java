@@ -66,7 +66,7 @@ class WireSamplesTest {
                 "pty", r -> r.start(new RelayCommand("bash", "-l").terminal(120, 40, 1920, 1080)),
                 "socket", r -> r.socket("/run/user/1000/pipewire-0", null),
                 "tcp", r -> r.tcp(3000),
-                "tcp from", r -> r.tcpFramed(22, "127.4.5.6"),
+                "tcp from", r -> r.tcpFramed(22, null, "127.4.5.6"),
                 "get", r -> r.files().read("~/a.txt", null, 10, 5),
                 "put framed", r -> r.files().write("~/b", null, null, false),
                 "stat", r -> r.files().stat("/", null),
