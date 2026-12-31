@@ -1,5 +1,5 @@
 // Pocketop: ubuntu 의 암호는 잠겨 있어 암호 창에 넣을 답이 없다. 암호 없는 sudo 와 같은 권한을 준다 (/etc/sudoers.d/90-pocketop).
-// 데스크탑 앞에 있는 ubuntu 한 사람에게만: 다른 사용자와, 데스크탑이 꺼져 화면의 세션이 없을 때는 원래 규칙이 답한다
+// 화면의 세션에서 도는 ubuntu 의 프로그램에만: 다른 사용자, 터미널, 데스크탑이 꺼진 때는 원래 규칙이 답한다 (터미널에는 sudo 가 있다)
 polkit.addRule(function (action, subject) {
     if (subject.user == "ubuntu" && subject.local && subject.active) return polkit.Result.YES;
 });
