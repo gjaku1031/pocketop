@@ -22,6 +22,8 @@ public final class GitHubReleases {
     static final String REPO = API + "repos/" + NAME;
     /** 개발판: 최근 릴리스 목록에서 가장 큰 번호 (prerelease 도 든다, 초안은 보이지 않는다) */
     static final String LIST = REPO + "/releases?per_page=30";
+    /** avf 판: 같은 목록을 끝까지. 지금 판의 릴리스가 쌓여도 마지막 avf 판이 밀려나지 않는다 */
+    static final String LONG_LIST = REPO + "/releases?per_page=100";
     /** 안정판: GitHub 의 latest. 개발판은 prerelease 라 여기 오지 않는다 (tools/ci/release.sh) */
     static final String LATEST = REPO + "/releases/latest";
 
@@ -41,14 +43,20 @@ public final class GitHubReleases {
      * 그 채널이 묻는 주소. 인증 없이 읽히는 공개 REST 주소다.
      *
      * @param channel 채널
-     * @return 안정판이면 {@link #LATEST}, 개발판이면 {@link #LIST}
+     * @return 안정판이면 {@link #LATEST}, 개발판이면 {@link #LIST}, avf 판이면 {@link #LONG_LIST}
      */
-    static String url(Channel channel) { return channel == Channel.STABLE ? LATEST : LIST; }
+    static String url(Channel channel) {
+        return switch (channel) {
+            case STABLE -> LATEST;
+            case DEV -> LIST;
+            case AVF -> LONG_LIST;
+        };
+    }
 
     /**
      * 그 채널의 최신 릴리스를 묻는다. 망을 쓴다: 뒷 스레드에서. REST 요청은 한 번이다.
      *
-     * @param channel 안정판이면 GitHub 의 latest, 개발판이면 최근 목록의 가장 큰 번호
+     * @param channel 안정판이면 GitHub 의 latest, 그 밖에는 최근 목록의 가장 큰 번호
      * @return 최신 릴리스 (null 아님)
      * @throws UpdateFailure 묻지 못했거나 릴리스가 없다 (까닭은 {@link UpdateFailure#reason})
      */
@@ -61,7 +69,7 @@ public final class GitHubReleases {
             if (code == 404) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스가 없음 (404)").on(channel);
             if (code != 200) throw UpdateFailure.fromHttp(code, c.getHeaderField("x-ratelimit-remaining"));
             String body = readAll(c.getInputStream());
-            if (channel == Channel.DEV) return Release.pick(body);
+            if (channel != Channel.STABLE) return Release.pick(body, channel);
             // 안정판이 아직 없던 때의 개발판이 latest 로 남아 있을 수 있다
             try { return Release.parse(body, channel); } catch (UpdateFailure f) { throw f.on(channel); }
         } catch (IOException e) {

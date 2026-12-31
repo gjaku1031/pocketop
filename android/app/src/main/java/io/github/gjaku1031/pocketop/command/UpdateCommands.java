@@ -25,6 +25,8 @@ public final class UpdateCommands {
         int percent();
         /** @return 새 버전의 판 번호 (versionCode), 모르면 0 */
         int newVersion();
+        /** @return 새 버전을 깔면 지금 우분투를 쓰지 못하는지. 그런 판은 폰의 허용 창에서만 고른다 */
+        boolean strands();
         /** 새 버전 받기를 시작한다 */
         void download();
         /** @return 끊으면 안 되는 긴 일(우분투 설치·백업)이 돌면 그 이름 (부른 스레드의 언어), 없으면 null. 설치하면 앱이 내려가 그 일이 끊긴다 */
@@ -42,6 +44,8 @@ public final class UpdateCommands {
     }
 
     private UpdateCommands() { }
+
+    private static String stranded() { return Texts.get(R.string.update_strands) + "\n" + Texts.get(R.string.update_strands_phone); }
 
     /**
      * 업데이트 명령을 넣는다.
@@ -67,6 +71,7 @@ public final class UpdateCommands {
                     String ph = port.phase();
                     if (ph.equals("ready")) return Reply.ok(Texts.get(R.string.update_already, port.newVersion()));
                     if (!ph.equals("available")) return Reply.fail(Texts.get(R.string.update_none, port.status()));
+                    if (port.strands()) return Reply.fail(stranded());
                     port.download();
                     int last = -1;
                     for (int i = 0; i < 3600; i++) {
@@ -84,6 +89,7 @@ public final class UpdateCommands {
                 .scheduled()
                 .body(call -> {
                     if (!port.phase().equals("ready")) return Reply.fail(Texts.get(R.string.update_not_ready, port.status()));
+                    if (port.strands()) return Reply.fail(stranded());
                     String work = port.longWork();
                     if (work != null) return Reply.fail(Texts.get(R.string.update_after_work, work));
                     int version = port.newVersion();

@@ -36,12 +36,19 @@ vm/kit.sh test       # QEMU 시험 15분쯤. /dev/vhost-vsock 과 /dev/udmabuf �
 - 커널에 적히는 때와 기계는 `kernel/SOURCE` 의 `KERNEL_DATE` 와 정해 둔 이름이다.
 - 묶음(cpio, tar)은 이름 순서로 담고 시각과 주인을 지운다.
 
+avf 판의 Release 에 붙는 소스 묶음에는 상류의 소스가 `vm/dl/` 에 들어 있어, 받지 않고 짓는다. `VM_OFFLINE=1` 이면 짓는 컨테이너의 망을 끊는다. Release 를 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 길로 지어 `kit.json` 을 견준다.
+
+```sh
+vm/venus/build.sh ndk && VM_OFFLINE=1 vm/kit.sh build
+```
+
 ## 판 올리기
 
 | 무엇 | 고칠 곳 | 같이 할 일 |
 |---|---|---|
 | 커널 | `kernel/SOURCE` | `kernel/build.sh config` 로 `config` 를 다시 만들어 함께 커밋. 줄기를 올리면 `kernel/README.md` 의 "폰에서 겪은 것" 부터 읽는다 |
 | 커널 설정 | `kernel/pocketop.fragment` | 위와 같음 |
+| `Dockerfile` 의 이미지나 snapshot 날짜, initrd 에 담는 우분투 프로그램 | `Dockerfile`, `system/build.sh` | `system/sources.sh update` 로 소스 꾸러미의 목록 `system/sources.txt` 를 다시 만들어 함께 커밋. `docs/third-party.md` 의 줄, 새 프로그램이면 `licenses/initrd.txt` 도 |
 | Mesa, virglrenderer, NDK | `venus/SOURCE` | `docs/third-party.md` 의 줄. NDK 는 앱의 `ndkVersion` 과 같은 판 |
 | v4l2loopback | `module/SOURCE` | `docs/third-party.md` 의 줄 |
 | 처음 받는 우분투 | `system/SOURCE` | `vm/system/test.sh full` 로 받을 양과 자리를 다시 잰다 |

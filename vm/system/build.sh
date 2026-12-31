@@ -21,14 +21,20 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     exit
 fi
 
+# 켜질 때 쓰는 우분투의 것. busybox 는 정적이고 나머지는 기대는 라이브러리와 함께 담는다
+tools=(/usr/bin/gpgv /usr/sbin/{e2fsck,e2undo,e2image,mke2fs,e2label,debugfs})
+mapfile -t libs < <(ldd "${tools[@]}" | grep -oE '/[^ ]+\.so[^ ]*' | sort -u)
+packed=(/usr/bin/busybox "${tools[@]}" "${libs[@]}" /etc/mke2fs.conf /usr/share/keyrings/ubuntu-archive-keyring.gpg)
+[ "${1:-}" != files ] || { printf '%s\n' "${packed[@]}"; exit; }
+# 배포할 때 이것들의 소스를 함께 낸다. 판이 하나라도 다르면 여기서 멈춘다
+"$here/sources.sh" check "${packed[@]}"
+
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 mkdir -p "$root"/{bin,usr/bin,usr/sbin,etc/pocketop,payload/{mesa,modules,packages},units,user-units,network,udev,disk,conf}
 
-# 켜질 때 쓰는 도구. busybox 는 정적이고 나머지는 기대는 라이브러리와 함께 담는다
 cp /usr/bin/busybox "$root/bin/"
-tools=(/usr/bin/gpgv /usr/sbin/{e2fsck,e2undo,e2image,mke2fs,e2label,debugfs})
 cp "${tools[@]}" "$root/usr/sbin/"
-ldd "${tools[@]}" | grep -oE '/[^ ]+\.so[^ ]*' | sort -u | while read -r so; do install -D "$so" "$root$so"; done
+for so in "${libs[@]}"; do install -D "$so" "$root$so"; done
 cp /etc/mke2fs.conf "$root/etc/"
 cp /usr/share/keyrings/ubuntu-archive-keyring.gpg "$root/etc/pocketop/ubuntu.gpg"
 install -m 755 "$here/init" "$root/init"

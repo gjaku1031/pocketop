@@ -16,6 +16,9 @@ import java.util.function.Supplier;
  * Context 는 들지 않는다 (Updater 가 static 싱글턴이라).
  */
 final class GitHubSource implements ReleaseSource {
+    /** 이어 쓸 수 있는 가장 옛 디스크의 꼴. avf 판의 매니페스트에만 있다 */
+    static final String OLDEST_DISK = "io.github.gjaku1031.pocketop.OLDEST_DISK";
+
     private final Supplier<Channel> channel;
     private final PackageManager pm;
     private final String pkg;
@@ -55,13 +58,18 @@ final class GitHubSource implements ReleaseSource {
     @Override public boolean hasApk(Release r) { return apks.file(r).isFile(); }
     @Override public void clearApks() { apks.clear(); }
 
-    /** 받은 APK 가 이 앱의 그 번호이고 같은 키로 서명됐는지. 서명이 다르면 설치해도 실패하므로 미리 알린다 */
+    /**
+     * 받은 APK 가 이 앱의 그 번호이고 같은 키로 서명됐는지. 서명이 다르면 설치해도 실패하므로 미리 알린다.
+     * 이어 쓸 수 있는 디스크의 꼴도 릴리스에 적힌 것과 같아야 한다: 적힌 것으로 사람에게 물었다
+     */
     private void verify(File f, Release r) throws UpdateFailure {
-        PackageInfo got = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
+        PackageInfo got = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_META_DATA);
         if (got == null) throw new UpdateFailure(UpdateFailure.Reason.INSTALL_FAILED, "받은 APK 를 읽지 못함");
         if (!pkg.equals(got.packageName)) throw new UpdateFailure(UpdateFailure.Reason.INSTALL_FAILED, "다른 앱의 APK: " + got.packageName);
         if (got.getLongVersionCode() != r.versionCode)
             throw new UpdateFailure(UpdateFailure.Reason.INSTALL_FAILED, "APK 번호 " + got.getLongVersionCode() + " ≠ 릴리스 " + r.versionCode);
+        int disk = got.applicationInfo == null || got.applicationInfo.metaData == null ? 0 : got.applicationInfo.metaData.getInt(OLDEST_DISK);
+        if (disk != r.oldestDisk) throw new UpdateFailure(UpdateFailure.Reason.INSTALL_FAILED, "APK 가 이어 쓰는 디스크의 꼴 " + disk + " ≠ 릴리스 " + r.oldestDisk);
         try {
             PackageInfo me = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
             if (got.signingInfo == null || !signers(got).equals(signers(me)))

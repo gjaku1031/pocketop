@@ -38,6 +38,10 @@ record VmWhy(Kind kind, String... args) {
         DISK_UNSURE(R.string.vm_why_disk_unsure),
         /** 새 디스크를 만들지 못했다 */
         DISK_NEW(R.string.vm_why_disk_new),
+        /** 더 새 앱이 쓰던 디스크다: 앱을 옛것으로 되돌렸다 */
+        DISK_NEWER(R.string.vm_why_disk_newer),
+        /** 이 앱이 더는 읽지 못하는 옛 디스크다 */
+        DISK_OLDER(R.string.vm_why_disk_older),
         /** 지금 판의 Pocketop 이 이 폰에서 켜져 있다: 둘이 모니터와 키보드를 다툰다 */
         OTHER_APP(R.string.vm_why_other_app),
         /** 짧은 동안 되풀이해 갑자기 꺼졌다. 이번 한 번만 켜지 않는다 */

@@ -117,12 +117,15 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
   Ubuntu 26.04 programs in the initrd (vm/system), not modified: busybox
                       (GPL-2.0), e2fsprogs (GPL-2.0, LGPL-2.0), gpgv
                       (GPL-3.0-or-later), glibc, libgcrypt, libgpg-error
-                      (LGPL-2.1-or-later), zlib, bzip2, util-linux libraries
+                      (LGPL-2.1-or-later; glibc also linked statically into
+                      busybox), zlib, bzip2, util-linux libraries
                       (BSD, LGPL-2.1-or-later), and the Ubuntu archive keyring
                       (licenses/initrd.txt, licenses/GPL-2.0.txt,
                       licenses/LGPL-2.1.txt)
   They run as separate programs in the virtual machine, except virglrenderer,
-  which is linked into libpocketop_venus.so of the app.
+  which is linked into libpocketop_venus.so of the app. The complete
+  corresponding source of all of them is in the file
+  pocketop-avf-<number>-source.tar.gz of the same release (vm/ and vm/dl/).
 
 scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified
   Copyright (C) 2018 Genymobile

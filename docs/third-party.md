@@ -83,13 +83,13 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `.../pocketop/input/KeyboardGlyphs.java` | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) 2.46 의 배열 34개에서 자리마다 찍히는 글자만 뽑은 표. `tools/dev/keyboard-glyphs.py` 가 우분투 패키지 `xkb-data` 2.46-2 를 libxkbcommon 으로 풀어 만든다 (도구와 라이브러리는 앱에 들어가지 않는다) | 파일마다 MIT·X11 계열의 허용 라이선스 (`licenses/xkeyboard-config.txt`: 상류 `xkeyboard-config-2.46` 태그의 `COPYING` 과 바이트가 같다) | 그대로 |
 | OpenSSL 3.5.10 (`.../moonlight-core/openssl/build.sh`) | 저장소에는 없다. 빌드할 때 [공식 릴리스](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10)의 소스를 받아 sha256 을 확인하고 libcrypto 만 짓는다. 서명도 확인했다 (2026-12-12) | Apache-2.0 (`LICENSE.txt`) | 그대로 |
 | adb 37.0.1 (`tools/adb-build/build.sh`, avf 판만) | 저장소에는 없다. 지을 때 [nmeum/android-tools](https://github.com/nmeum/android-tools) `37.0.1` (AOSP `android-17.0.0_r2` 의 adb 와 BoringSSL `825a42ab`, {fmt} 12)와 Protocol Buffers 3.21.12, Brotli 1.2.0, LZ4 1.10.0, Zstandard 1.5.7 의 공식 소스를 받아 sha256 을 확인하고 한 파일로 짓는다. 우리 고침은 `patches/android-host.patch` 와 USB 를 뺀 `stubs.cpp` ([ADR-0086](adr/0086-adb-inside-the-app.md)) | Apache-2.0 (adb, BoringSSL. `licenses/Apache-2.0.txt`), BSD-3-Clause·BSD-2-Clause(AOSP 의 `libcutils/sockets.cpp` 와 xxHash 도)·MIT (`licenses/adb.txt`) | 고침 |
-| 리눅스 커널 6.12.124 (`vm/kernel/`, avf 판만) | 저장소에는 패치와 설정만 있다. 지을 때 [kernel.org](https://cdn.kernel.org/pub/linux/kernel/v6.x/) 의 소스를 받아 sha256 과 서명을 확인한다. 고침은 `patches/` 의 셋: 우리 것 둘 (공유 창, 장치에 쓰는 0) 과 상류의 커밋 `e21d451a82f3` 을 그대로 옮긴 것 하나 (9P 의 버퍼). 커널과 앱은 따로 도는 프로그램이고 앱은 이 파일을 가상 머신에 넘길 뿐이다. 배포할 때 대응하는 소스(`vm/kit.sh fetch` 가 받은 것과 `vm/`)를 함께 낸다 | GPL-2.0-only WITH Linux-syscall-note (`licenses/GPL-2.0.txt`) | 고침 |
+| 리눅스 커널 6.12.124 (`vm/kernel/`, avf 판만) | 저장소에는 패치와 설정만 있다. 지을 때 [kernel.org](https://cdn.kernel.org/pub/linux/kernel/v6.x/) 의 소스를 받아 sha256 과 서명을 확인한다. 고침은 `patches/` 의 셋: 우리 것 둘 (공유 창, 장치에 쓰는 0) 과 상류의 커밋 `e21d451a82f3` 을 그대로 옮긴 것 하나 (9P 의 버퍼). 커널과 앱은 따로 도는 프로그램이고 앱은 이 파일을 가상 머신에 넘길 뿐이다. 대응하는 소스는 소스 묶음에 있다 (아래 "대응 소스") | GPL-2.0-only WITH Linux-syscall-note (`licenses/GPL-2.0.txt`) | 고침 |
 | 모듈 `pocketop_swap.ko` (`vm/module/swap.c`, avf 판만) | 우리 코드. 앱의 GPL-3.0 코드를 넣지 않는다. 앱과 함께 쓰는 머리 파일은 `GPL-2.0-only OR MIT`, 앱 쪽 `vm/swap/swap_host.c` 는 MIT 다 | GPL-2.0-only | 우리 것 |
 | 모듈 `pocketop_gpu.ko` (`vm/module/`, avf 판만) | 우리 코드. ioctl 의 뜻은 리눅스의 `drivers/gpu/drm/virtio` 를 따랐다. 앱의 GPL-3.0 코드를 넣지 않는다 | GPL-2.0-only | 우리 것 |
-| v4l2loopback 0.15.4 (`vm/module/SOURCE`, avf 판만) | 저장소에는 없다. 지을 때 [umlaeute/v4l2loopback](https://github.com/umlaeute/v4l2loopback) `v0.15.4` 의 소스를 받아 sha256 을 확인하고 고치지 않고 짓는다. 대응하는 소스는 커널과 함께 낸다 | GPL-2.0-or-later (`licenses/GPL-2.0.txt`) | 그대로 |
+| v4l2loopback 0.15.4 (`vm/module/SOURCE`, avf 판만) | 저장소에는 없다. 지을 때 [umlaeute/v4l2loopback](https://github.com/umlaeute/v4l2loopback) `v0.15.4` 의 소스를 받아 sha256 을 확인하고 고치지 않고 짓는다. 대응하는 소스는 소스 묶음에 있다 | GPL-2.0-or-later (`licenses/GPL-2.0.txt`) | 그대로 |
 | virglrenderer `605ec0aa`, venus-protocol `ca19b635` (`vm/venus/`, avf 판만) | 저장소에는 패치 일곱만 있다. 지을 때 [virgl/virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) 와 [virgl/venus-protocol](https://gitlab.freedesktop.org/virgl/venus-protocol) 의 그 커밋을 받아 `libpocketop_venus.so` 에 묶는다 | MIT, 안에 든 xxHash 는 BSD-2-Clause, C11 스레드 흉내는 BSL-1.0 (`licenses/virglrenderer.txt`) | 고침 |
 | Mesa 26.2.8 의 Venus 드라이버 (`vm/venus/SOURCE`, avf 판만) | 저장소에는 없다. 지을 때 [archive.mesa3d.org](https://archive.mesa3d.org/) 의 소스를 받아 sha256 을 확인하고 고치지 않고 짓는다. 게스트에서 돈다 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
-| initrd 의 우분투 프로그램: busybox 1.37.0, e2fsprogs 1.47.2, gpgv 2.4.8, glibc 2.43, libgcrypt 1.12.0, libgpg-error 1.58, zlib 1.3.1, bzip2 1.0.8, util-linux 2.41.3 의 libblkid·libuuid, ubuntu-keyring (`vm/system/build.sh`, avf 판만) | 저장소에는 없다. 지을 때 `vm/Dockerfile` 의 우분투 26.04 이미지(digest 와 snapshot 날짜로 고정)에서 꺼내 고치지 않고 담는다. 게스트에서 돈다. 배포할 때 우분투의 소스 꾸러미를 함께 내야 하고, 아직 `tools/ci/source-bundle.txt` 에 없다 | GPL-2.0, GPL-3.0-or-later, LGPL-2.1-or-later, BSD 등 (`licenses/initrd.txt`, `licenses/LGPL-2.1.txt`) | 그대로 |
+| initrd 의 우분투 프로그램: busybox 1.37.0, e2fsprogs 1.47.2, gpgv 2.4.8, glibc 2.43 (정적으로 묶인 busybox 안의 것은 2.42), libgcrypt 1.12.0, libgpg-error 1.58, zlib 1.3.1, bzip2 1.0.8, util-linux 2.41.3 의 libblkid·libuuid, ubuntu-keyring (`vm/system/build.sh`, avf 판만) | 저장소에는 없다. 지을 때 `vm/Dockerfile` 의 우분투 26.04 이미지(digest 와 snapshot 날짜로 고정)에서 꺼내 고치지 않고 담는다. 게스트에서 돈다. 우분투의 소스 꾸러미는 `vm/system/sources.txt` 에 있고 소스 묶음에 든다. 담는 것과 목록이 다르면 `build.sh` 가 멈춘다 | GPL-2.0, GPL-3.0-or-later, LGPL-2.1-or-later, BSD 등 (`licenses/initrd.txt`, `licenses/LGPL-2.1.txt`) | 그대로 |
 | OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
 | AndroidHiddenApiBypass 6.1 (avf 판만) | Maven `org.lsposed.hiddenapibypass:hiddenapibypass`, [LSPosed/AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass). 가상 머신의 숨은 API 를 부르게 한다 (`vm/AvfHypervisor.java`) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | Bouncy Castle 1.87 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
@@ -178,6 +178,13 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 Release 마다 APK 옆에 `pocketop-<번호>-source.tar.gz` 를 붙인다. 그 APK 를 만든 커밋의 저장소에, 저장소에는 미리 빌드한 것만 있거나 빌드할 때 받는 것의 소스를 더한 것이다: OpenSSL, Opus, Ghostty 와 그 Zig 의존성, 게스트 훅(DroidDeck), Wayland, libffi, Mesa(Turnip), Java 라이브러리. 셰이더의 원본은 저장소에 있다.
 만드는 것은 `tools/ci/source-bundle.sh`, 목록은 `tools/ci/source-bundle.txt` 다. 앱에 묶는 것의 판을 바꾸면 목록도 고친다.
+
+avf 판의 묶음 `pocketop-avf-<번호>-source.tar.gz` 는 다르다. 훅 쪽의 것(DroidDeck 의 훅, Wayland, libffi, Turnip)이 앱에 없으므로 빼고, 다음을 더한다.
+
+- `tools/ci/source-bundle-avf.txt` 의 것: adb 와 거기 묶는 라이브러리, AndroidHiddenApiBypass
+- 묶음 안의 `vm/dl/`: 리눅스 커널, v4l2loopback, virglrenderer, venus-protocol, Mesa, initrd 에 담는 우분투 프로그램의 소스 꾸러미. 패치와 설정과 짓는 스크립트는 저장소의 `vm/` 에 있다
+
+짓는 도구(컴파일러가 든 우분투 이미지, NDK, Go)는 넣지 않는다. 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 묶음만으로 커널, 모듈, 렌더러, initrd 를 다시 지어 APK 에 담은 것과 바이트가 같은지 본다. 다르면 내지 않는다.
 
 libffi 는 판이 추정이다 (위 "확인 필요").
 

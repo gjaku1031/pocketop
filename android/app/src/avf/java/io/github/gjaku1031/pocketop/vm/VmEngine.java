@@ -453,6 +453,7 @@ final class VmEngine {
         State end;
         VmWhy because;
         try {
+            if (w.permit == null) files.fits();   // 설치는 무엇을 새로 만드는지 아는 renew 가 본다
             Run r = launch(prepare(w.memMb), w);
             if (r == null) {
                 end = State.OFF;

@@ -5,6 +5,7 @@
 ```sh
 vm/system/build.sh      # out/initrd, out/system.json. 몇 초
 vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
+vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸러미. 쓰는 법은 파일 머리에
 ```
 
 | 자리 | 무엇 |
