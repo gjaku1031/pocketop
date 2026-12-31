@@ -7,12 +7,12 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
-import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCalls;
 import io.github.gjaku1031.pocketop.vm.VmClient;
@@ -140,7 +140,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
 
     /** 13 전에는 경로의 종류를 묻는 길이 없다. 막힌 쪽이면 거는 것이 바로 실패하므로 늦어질 뿐이다 */
     private static boolean open(RouteInfo r) {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || r.getType() == RouteInfo.RTN_UNICAST;
+        return !Api.android13() || r.getType() == RouteInfo.RTN_UNICAST;
     }
 
     private void again() {
