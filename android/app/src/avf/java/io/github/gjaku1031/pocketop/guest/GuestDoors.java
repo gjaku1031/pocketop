@@ -41,6 +41,8 @@ final class GuestDoors {
     private final Map<String, RelayCalls> doors = new LinkedHashMap<>();
     private final Map<String, byte[]> secrets = new LinkedHashMap<>(), unsent = new LinkedHashMap<>();
     private boolean watching, open;
+    /** 연 것을 기록에 적은 문의 수 */
+    private int told;
     /** unsent 를 채운 때의 {@link GuestLine#boots} */
     private int boot;
 
@@ -79,6 +81,7 @@ final class GuestDoors {
         if (!line.up()) {
             if (open) for (RelayCalls c : doors.values()) c.stop();
             open = false;
+            told = 0;
             return;
         }
         if (boot != line.boots()) {
@@ -95,7 +98,8 @@ final class GuestDoors {
             keeper.schedule(this::look, AGAIN_MS, TimeUnit.MILLISECONDS);
             return;
         }
-        if (!open) Log.i(TAG, "게스트의 부름을 받음: " + doors.keySet());
+        if (told != doors.size()) Log.i(TAG, "게스트의 부름을 받음: " + doors.keySet());
+        told = doors.size();
         open = true;
         for (RelayCalls c : doors.values()) c.start();   // 이미 연 것은 그대로다
     }
