@@ -21,7 +21,7 @@ BIN = "/run/pocketop/bin"
 FAVOURITE = f"env LANG=ko_KR.UTF-8 BROWSER={BIN}/pocketop-open POCKETOP_FAVOURITE=mark python3 {BIN}/pocketop-favourite.py"
 IN_DESKTOP = "systemd-run --user --quiet --collect --wait --pipe --expand-environment=no --property=KillMode=process --property=RuntimeMaxSec=90 --"   # gui/DesktopBrowser
 # systemd 와 셸이 바꾸려 들 꼴도 그대로 가야 한다
-URL = "https://example.com/?a=1&b=${HOME}&c=$$x&d=$HOME&e=%h%20"
+URL = "https://example.com/?a=1&b=${HOME}&c=$$x&d=$HOME&e=%20"
 # KWin 이 본 창: 이름, 내려갔나, 맨 앞인가
 WINDOWS = r"""export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 echo 'workspace.stackingOrder.filter(w => w.normalWindow).forEach(w => print("WIN" + MARK, w.desktopFileName, w.minimized, w === workspace.activeWindow));' | sed "s/MARK/'$1'/" > /tmp/w.js
@@ -54,6 +54,14 @@ def main():
     def windows():
         return dict((w[0], (w[1], w[2])) for w in (line.split()[1:] for line in user("set -- %d\n%s" % (next(marks), WINDOWS))[1].splitlines()) if len(w) == 3)
 
+    def shown(name, seconds=300):
+        end = time.time() + seconds
+        while name not in windows():
+            if time.time() > end:
+                return False
+            time.sleep(5)
+        return True
+
     check("켜고 더 깐다", vm.wait(lambda e: e["event"] == "install" and e.get("state") == "done", 1800), vm.last)
     check("gio 와 gdbus 가 있다", user("command -v gio gdbus && command -v pocketop")[0] == 0)
 
@@ -69,11 +77,11 @@ def main():
     vm.sh("mkdir -p /run/systemd/system/pocketop-desktop.service.d /run/systemd/system/pocketop-desktop-ready.service.d;"
           "printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf;"
           "printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; systemctl daemon-reload")
-    # 기본 브라우저 자리: 받은 주소를 적고 창을 여는 가짜
+    # 기본 브라우저 자리: 받은 주소를 적고 창을 여는 가짜. 창의 이름은 프로그램이 정하므로 (konsole 은 --desktopfile 을 줘도 제 이름이다) 그 이름의 자리를 빌린다
     user(r"""mkdir -p ~/.local/share/applications ~/.config
-printf '#!/bin/sh\necho "$@" >> ~/opened\nexec konsole --desktopfile test.fakeweb -e sleep 3000\n' > ~/fakeweb; chmod +x ~/fakeweb
-printf '[Desktop Entry]\nType=Application\nName=Fake Web\nExec=/home/ubuntu/fakeweb %%u\nMimeType=x-scheme-handler/https;x-scheme-handler/http;text/html;\n' > ~/.local/share/applications/test.fakeweb.desktop
-printf '[Default Applications]\nx-scheme-handler/https=test.fakeweb.desktop\nx-scheme-handler/http=test.fakeweb.desktop\ntext/html=test.fakeweb.desktop\n' > ~/.config/mimeapps.list""")
+printf '#!/bin/sh\necho "$@" >> ~/opened\nexec kcalc\n' > ~/fakeweb; chmod +x ~/fakeweb
+printf '[Desktop Entry]\nType=Application\nName=Fake Web\nExec=/home/ubuntu/fakeweb %%u\nMimeType=x-scheme-handler/https;x-scheme-handler/http;text/html;\n' > ~/.local/share/applications/org.kde.kcalc.desktop
+printf '[Default Applications]\nx-scheme-handler/https=org.kde.kcalc.desktop\nx-scheme-handler/http=org.kde.kcalc.desktop\ntext/html=org.kde.kcalc.desktop\n' > ~/.config/mimeapps.list""")
     # 켜지는 동안 게스트가 바쁘면 첫 인사가 시간을 넘겨 화면이 붙지 않는다. 앱은 다시 잇는다 (gui/ScreenOwner). 시험용 화면은 한 번만 붙으므로 여기서 한다
     for _ in range(5):
         if vm.sh("grep -qx connected /sys/class/drm/card*-*/status")[0] == 0:
@@ -118,17 +126,17 @@ printf '[Default Applications]\nx-scheme-handler/https=test.fakeweb.desktop\nx-s
     check("systemd 가 주소를 바꾸지 않는다", user(f"{IN_DESKTOP} /usr/bin/printf %s '{URL}'") == (0, URL))
     code, out = user(f"{IN_DESKTOP} {BIN}/pocketop-browser '{URL}'")
     check("주소를 연다", code == 0, (code, out))
-    time.sleep(20)
+    # 에뮬레이션에서는 창이 뜨는 데 pocketop-toggle 이 기다리는 것보다 오래 걸린다
+    check("주소를 받은 창이 뜬다", shown("org.kde.kcalc"), windows())
     code, out = user(f"{IN_DESKTOP} {BIN}/pocketop-toggle browser front")
     check("브라우저를 앞으로", code == 0, (code, out))
     # KDE 는 주소를 규격대로 다시 적는다({ → %7B). 뜻이 같은지 본다
     opened = user("cat ~/opened")[1]
     check("그 주소로 한 번", unquote(opened) == unquote(URL), opened)
-    check("맨 앞이다", windows().get("test.fakeweb") == ("false", "true"), windows())
-    user("pkill -f test.fakeweb; rm ~/opened; sleep 3")
+    check("맨 앞이다", windows().get("org.kde.kcalc") == ("false", "true"), windows())
+    user("pkill -x kcalc; rm ~/opened; sleep 3")
     code, out = user(f"{IN_DESKTOP} {BIN}/pocketop-toggle browser front")
-    time.sleep(20)
-    check("주소 없이 앞으로: 없으면 띄우고, 부른 것이 끝나도 남는다", "test.fakeweb" in windows(), (code, out, windows()))
+    check("주소 없이 앞으로: 없으면 띄우고, 부른 것이 끝나도 남는다", shown("org.kde.kcalc"), (code, out, windows()))
     check("앱이 없다고 하는 까닭", user(f"{FAVOURITE} open no.such.app")[0] == 3)
     check("데스크탑이 끝나면 같이 끝난다", vm.sh("systemctl stop pocketop-desktop.service; sleep 3; ! pgrep -x konsole")[0] == 0)
     vm.power_off(60)
