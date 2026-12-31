@@ -310,6 +310,7 @@ def stage_source():
     base = re.search(r"(?m)^BASE_FILE=(.*)$", open(f"{VM}/system/SOURCE").read())[1]
     failed = of("install", state="failed")
 
+    net.asked.clear()  # 앞 단계도 우분투를 받는다
     vm = boot("no-clock", disks("source"), clock=False)
     e = vm.wait(failed, 400) or {}
     check("source/no-clock", e.get("error") == "clock" and base not in str(net.asked), e)
