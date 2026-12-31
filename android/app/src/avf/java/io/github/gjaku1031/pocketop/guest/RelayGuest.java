@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
@@ -35,8 +34,6 @@ class RelayGuest extends NoGuest {
     private static final int DESKTOP_MS = 2_000;
     /** 스스로 답을 읽는 짧은 일의 한도 (초). {@link #endMarked} 는 스스로 5초 안에 끝난다 */
     private static final int SHORT_SECONDS = 15;
-    /** 카메라는 게스트에서 앱을 부르지 않는다 (docs/avf/CARDS.md 의 avf-meet) */
-    private static final Set<String> NOT_HERE = Set.of("camera");
 
     private final GuestLine line;
     final Relay relay;
@@ -146,7 +143,7 @@ class RelayGuest extends NoGuest {
 
     // ================= 받기 =================
     @Override public void listen(String tag, String name, GuestStream.Handler handler) {
-        if (!NOT_HERE.contains(name)) doors.listen(tag, name, handler);
+        doors.listen(tag, name, handler);
     }
 
     @Override public void secret(String name, byte[] data) { doors.secret(name, data); }

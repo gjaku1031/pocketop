@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -28,6 +29,8 @@ final class GuestDoors {
     /** 비밀을 두지 못했을 때 다시 해 보는 틈 (ms). 설치 중에는 게스트의 relay 가 한 번 새로 뜬다 */
     private static final long AGAIN_MS = 1000;
     private static final int PUT_SECONDS = 10;
+    /** 틀에 싸지 않는 이름: 카메라의 장은 네이티브가 소켓에 바로 쓴다 ({@link GuestStream#duplicate}). 한쪽만 끝내는 일은 없다 */
+    private static final Set<String> BARE = Set.of("camera");
     /** 우리 프로그램을 돌리는 사용자만 읽는다. 읽는 쪽이 반만 쓴 것을 보지 않게 다 쓴 뒤 이름을 바꾼다 */
     private static final String PUT = "umask 077; cat > \"$1.new\" && chown 1000:1000 \"$1.new\" && mv -f \"$1.new\" \"$1\"";
 
@@ -56,7 +59,7 @@ final class GuestDoors {
             } catch (IOException e) {
                 Log.i(tag, "연결 끝", e);
             }
-        }), SPARE, MOST, true);
+        }), SPARE, MOST, !BARE.contains(name));
         keeper.execute(() -> {
             doors.put(name, calls);
             look();

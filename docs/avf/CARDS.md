@@ -79,7 +79,7 @@
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
-- `avf-terminal`: 프로그램 돌리기, 터미널, 부름, 파일을 `guest/RelayGuest` 가 채운다. 켤 때마다 놓는 스크립트는 `vm/session/terminal/`. 하지 않은 것: AppImage 열기, 카메라(`camera` 라는 이름은 받지 않는다. `avf-meet`), 원격 통로와 문제 보고가 우분투에서 읽는 것을 폰에서 보는 일.
+- `avf-terminal`: 프로그램 돌리기, 터미널, 부름, 파일을 `guest/RelayGuest` 가 채운다. 켤 때마다 놓는 스크립트는 `vm/session/terminal/`. 하지 않은 것: AppImage 열기, 원격 통로와 문제 보고가 우분투에서 읽는 것을 폰에서 보는 일.
 
 ## 물결 4: 옮겨 와서 하루를 난다
 
@@ -91,6 +91,7 @@
 | `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 앱을 끄면 5120MB 보다 큰 VM 이 켜지는지, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
 
+- `avf-meet`: 카메라는 데몬 `pocketop-camera`([vm/session/camera](../../vm/session/camera/README.md))가 앱을 부르고 `camera/` 가 답한다. 화면 공유는 우분투의 것 그대로다. 앱의 카메라부터 Chrome 까지 한 번에 이은 것은 폰에서 처음 본다.
 - `avf-import`: 가이드의 "백업에서 가져오기" 는 할 수 있게 되면 다시 보인다 (`GuideActivity.ubuntu` 가 가상 머신 판에서 숨긴다).
 - `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
 - `avf-setup`: 기준 폰이 Halla 면 리눅스 터미널 같은 다른 가상 머신을 같이 켜지 말라고 가이드에서 말한다. 자리를 함께 써서 앱이 한도를 지켜도 폰이 멎을 수 있다.
