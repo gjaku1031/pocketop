@@ -39,6 +39,10 @@ import java.util.concurrent.TimeUnit;
 final class PhoneDisk implements Tree {
     /** 붙잡기만 하고 내용은 열지 않는다. {@link OsConstants} 에 없다. arm64 와 x86 이 같은 값이다 */
     private static final int O_PATH = 010000000;
+    /** 읽고 쓰는 것을 모아 두지 않는다. {@link OsConstants} 에 없다. arm64 의 값이고 x86 은 다르다 (이 판은 arm64 만 있다) */
+    private static final int O_DIRECT = 0200000;
+    /** 파일 시스템이 자리를 나눠 주는 크기 */
+    private static final int BLOCK = 4096;
     private static final String ANDROID = "Android", MEDIA = "media";
 
     /** 폴더가 있는 자리 */
@@ -132,12 +136,18 @@ final class PhoneDisk implements Tree {
     }
 
     /** 맨 위 폴더 안의 {@code Android} 인가. 이름이 아니라 같은 폴더인지로 본다 */
-    private boolean isAndroid(StructStat s) {
+    private boolean isAndroid(StructStat s) throws NineError {
+        StructStat a = find(at(top.fd) + "/" + ANDROID);
+        return a != null && a.st_ino == s.st_ino && a.st_dev == s.st_dev;
+    }
+
+    /** @return 그 이름의 모습, 없으면 null. <b>볼 수 없는 것은 던진다</b>: 없는 것으로 치면 백업하는 프로그램이 지워진 줄 안다 */
+    private static StructStat find(String path) throws NineError {
         try {
-            StructStat a = Os.lstat(at(top.fd) + "/" + ANDROID);
-            return a.st_ino == s.st_ino && a.st_dev == s.st_dev;
+            return Os.lstat(path);
         } catch (ErrnoException e) {
-            return false;   // 없다
+            if (e.errno == OsConstants.ENOENT) return null;
+            throw error(e);
         }
     }
 
@@ -171,11 +181,8 @@ final class PhoneDisk implements Tree {
             if (place == Place.ANDROID) throw new NineError(NineError.EACCES);
             if (place != Place.TOP) return;
             if (name.equalsIgnoreCase(ANDROID)) throw new NineError(NineError.EACCES);
-            try {
-                if (isAndroid(Os.lstat(in(name)))) throw new NineError(NineError.EACCES);
-            } catch (ErrnoException e) {
-                // 아직 없는 이름이다
-            }
+            StructStat now = find(in(name));
+            if (now != null && isAndroid(now)) throw new NineError(NineError.EACCES);
         }
 
         @Override public Kind kind() { return kind; }
@@ -209,12 +216,10 @@ final class PhoneDisk implements Tree {
             }
         }
 
-        @Override public Attr look(String name) {
-            try {
-                return PhoneDisk.attr(Os.lstat(in(name)));
-            } catch (ErrnoException e) {
-                return null;
-            }
+        @Override public Attr look(String name) throws IOException {
+            gate.check();
+            StructStat s = find(in(name));
+            return s == null ? null : PhoneDisk.attr(s);
         }
 
         @Override public List<String> names(int most) throws IOException {
@@ -341,6 +346,9 @@ final class PhoneDisk implements Tree {
         return t == null ? null : FileTime.from(java.time.Instant.ofEpochSecond(t.sec(), t.nsec()));
     }
 
+    /** 쓴 것을 저장소로 바로 보내는 길: 아직 안 썼다, {@link #O_DIRECT}, 쓸 때마다 비우기 */
+    private enum Way { UNSET, DIRECT, FLUSH }
+
     private static FileDescriptor openAt(String path, int flags) throws NineError {
         try {
             return Os.open(path, flags | OsConstants.O_CLOEXEC, 0660);
@@ -349,9 +357,17 @@ final class PhoneDisk implements Tree {
         }
     }
 
-    /** 연 파일 */
+    /**
+     * 연 파일. <b>쓴 것은 답하기 전에 저장소로 보낸다.</b> 안드로이드의 저장소(FUSE)는 쓴 것을 모아 두었다가 닫을 때에야 자리가 없다고 말하는데, 리눅스의 9P 는
+     * 닫을 때의 오류를 프로그램에 전하지 않는다. 그러면 {@code cp} 가 된 것으로 끝나고 {@code mv} 는 원본을 지운다.
+     * <p>
+     * 처음 쓸 때 {@link #O_DIRECT} 를 켠다. 열 때 주지 않는 까닭: 받지 않는 파일 시스템에서는 빈 파일을 만들어 놓고 실패하고, 안드로이드가 밑의 파일까지 그렇게 열어
+     * 크기가 맞지 않는 쓰기를 거절할 수 있다. 켤 수 없거나 거절하면 {@link #BLOCK} 씩 쓰고 그때마다 fd 를 하나 더 만들어 닫는다: 모아 둔 것이 저장소로 가고 그 오류가 돌아온다.
+     * 한 칸씩인 까닭: 모아 둔 것을 보낼 때 앞부분만 들어가면 FUSE 의 커널은 그것을 된 것으로 친다. 한 칸은 다 들어가거나 하나도 안 들어간다.
+     */
     private final class Opened implements Open, Closeable {
         private final FileDescriptor fd;
+        private volatile Way way = Way.UNSET;
 
         Opened(FileDescriptor fd) { this.fd = fd; }
 
@@ -360,7 +376,13 @@ final class PhoneDisk implements Tree {
             int got = 0;
             try {
                 while (got < len) {
-                    int n = Os.pread(fd, b, off + got, len - got, at + got);
+                    int n;
+                    try {
+                        n = Os.pread(fd, b, off + got, len - got, at + got);
+                    } catch (ErrnoException e) {
+                        if (!refusedDirect(e)) throw e;
+                        continue;
+                    }
                     if (n == 0) break;
                     got += n;
                 }
@@ -372,14 +394,46 @@ final class PhoneDisk implements Tree {
 
         @Override public int write(byte[] b, int off, int len, long at) throws IOException {
             gate.check();
+            if (way == Way.UNSET) way = direct(true) ? Way.DIRECT : Way.FLUSH;
             int put = 0;
-            try {
-                while (put < len) put += Os.pwrite(fd, b, off + put, len - put, at + put);
-            } catch (ErrnoException e) {
-                if (put == 0) throw error(e);
+            boolean blocks = false;
+            while (put < len) {
+                try {
+                    int n = Os.pwrite(fd, b, off + put, blocks || way == Way.FLUSH ? Math.min(len - put, BLOCK - (int) ((at + put) % BLOCK)) : len - put, at + put);
+                    if (way == Way.FLUSH) flush();
+                    put += n;
+                } catch (ErrnoException e) {
+                    if (refusedDirect(e)) continue;
+                    if (e.errno == OsConstants.EIO && way == Way.DIRECT && !blocks) {
+                        // 앞부분만 들어갔을 때도 커널은 5 라고만 한다. 한 칸씩 다시 쓰면 들어갈 만큼 들어가고 진짜 까닭(대개 자리 없음)이 나온다
+                        blocks = true;
+                        continue;
+                    }
+                    if (put == 0) throw error(e);
+                    break;   // 들어간 만큼만 답한다. 우분투가 나머지를 다시 보내면 그때 까닭을 듣는다
+                }
             }
             return put;
         }
+
+        private boolean direct(boolean on) {
+            try {
+                int now = Os.fcntlInt(fd, OsConstants.F_GETFL, 0);
+                Os.fcntlInt(fd, OsConstants.F_SETFL, on ? now | O_DIRECT : now & ~O_DIRECT);
+                return true;
+            } catch (ErrnoException e) {
+                return false;
+            }
+        }
+
+        /** @return 곧바로 쓰고 읽기를 파일 시스템이 거절한 것이라 다른 길로 바꿨는지 */
+        private boolean refusedDirect(ErrnoException e) {
+            if (e.errno != OsConstants.EINVAL || way != Way.DIRECT || !direct(false)) return false;
+            way = Way.FLUSH;
+            return true;
+        }
+
+        private void flush() throws ErrnoException { Os.close(Os.dup(fd)); }
 
         @Override public Attr attr() throws IOException {
             gate.check();

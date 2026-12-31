@@ -14,7 +14,7 @@ import java.util.List;
 
 /** 폰의 파일을 볼 수 없을 때 보이는 폴더. 볼 수 있을 때는 vm/phonefiles/test.sh 가 본다 */
 class PhoneFolderTest {
-    private final PhoneFolder folder = new PhoneFolder("/none", () -> false, () -> "꺼짐", () -> "못 엶");
+    private final PhoneFolder folder = new PhoneFolder("/none", () -> false, () -> "꺼짐", () -> "못 엶", e -> { });
 
     @Test void saysWhyInsteadOfLookingEmpty() throws IOException {
         Tree.Node top = folder.root();
@@ -38,4 +38,8 @@ class PhoneFolderTest {
         }
     }
 
+    /** 폴더의 이름을 모은 뒤에 껐다. 없다고 답하면 목록이 거기서 끝난 줄 안다 */
+    @Test void aNameFromBeforeTheSwitchIsNotGone() {
+        assertEquals(NineError.EIO, assertThrows(NineError.class, () -> folder.root().look("IMG_1.jpg")).errno);
+    }
 }

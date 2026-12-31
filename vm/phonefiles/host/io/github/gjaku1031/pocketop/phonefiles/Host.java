@@ -14,7 +14,7 @@ import java.nio.file.Path;
 /** {@code FilesService} 노릇: 물려받은 소켓 하나에 폴더를 낸다. {@code Host <폴더> <fd 번호> <있으면 켜진 것인 파일>} */
 public final class Host {
     public static void main(String[] a) throws Exception {
-        PhoneFolder folder = new PhoneFolder(a[0], () -> Files.exists(Path.of(a[2])), () -> "off\n", () -> "broken\n");
+        PhoneFolder folder = new PhoneFolder(a[0], () -> Files.exists(Path.of(a[2])), () -> "off\n", () -> "broken\n", Throwable::printStackTrace);
         FdLink link = new FdLink(ParcelFileDescriptor.adoptFd(Integer.parseInt(a[1])));
         int[] kinds = new int[256];
         new NineServer(folder, counting(link.input(), kinds), link.output(), (line, e) -> {

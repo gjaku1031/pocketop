@@ -8,7 +8,7 @@
   programs  git, rsync, tar, zip, sqlite, vim 이 그대로 되는지
   save      임시로 쓰고 이름 바꾸기: 폰에서 보면 늘 옛것 아니면 새것인지
   switch    끄고 켜기
-  full      폰의 자리가 없을 때
+  full      폰의 자리가 없을 때. 쓴 것을 모아 두었다가 닫을 때에야 말하는 저장소(폰의 FUSE 가 그렇다)에서도
   kill      서버가 죽었을 때와 다시 붙은 뒤
   speed     사진 폴더와 큰 파일에 드는 요청의 수와 시간. 에뮬레이션이라 시간은 서로 견주는 데만 쓴다
   poweroff  끄는 데 걸리는 시간: 붙은 채, 서버가 죽은 채, 붙이지 않은 채
@@ -28,7 +28,7 @@ import unicodedata
 
 CID = 50000 + os.getpid() % 10000 + int(time.time()) % 5000
 CONTROL, OPEN, PHONE = 7000, 7003, 7005
-WORK, SHARED, SMALL, ON = "/work", "/phone", "/small", "/work/on"
+WORK, SHARED, SMALL, LAZY, ON = "/work", "/phone", "/small", "/tmp/lazy", "/work/on"
 OPTIONS = re.search(r'OPTIONS = "([^"]+)"', open("/PhoneMount.java").read())[1]   # 앱이 쓰는 그 값
 failed = 0
 
@@ -351,12 +351,29 @@ def switch(m):
 
 
 def full(m):
-    s = m.mount(Server(SMALL), path="/mnt/small")
-    code, out = sh("head -c 40000000 /dev/zero > ~/40; cp ~/40 /mnt/small/x; echo $?; dd if=~/40 of=/mnt/small/y bs=1M; echo $?; rm ~/40 /mnt/small/*", cwd="/")
-    check("a copy that does not fit fails", out.count("No space left on device") == 2 and code == 0, out)
-    m.ask(do="unmount", path="/mnt/small")
-    s.p.wait(30)
-    check("the server ends when Ubuntu lets go", s.p.returncode == 0)
+    subprocess.run(["mount-lazy", SMALL, LAZY], check=True)
+    for kind, folder in (("plain", SMALL), ("lazy", LAZY)):
+        s = m.mount(Server(folder), path="/mnt/small")
+        code, out = sh("""cd /mnt/small; head -c 40000000 /dev/urandom > ~/40; cp ~/40 ~/keep
+cp ~/40 x; echo "cp $?"; rm -f x
+dd if=~/40 of=y bs=1M; echo "dd $?"; rm -f y
+mv ~/40 z; echo "mv $?"; cmp ~/40 ~/keep && echo "the original stays"; rm -f z
+head -c 18000000 ~/keep > most; mkdir many ~/few; for i in $(seq 200); do head -c 20000 /dev/urandom > ~/few/$i; done
+cp ~/few/* many; echo "cp many $?"; rm many/*
+for i in $(seq 200); do cp ~/few/$i many/ 2> /dev/null && echo $i; done > ~/copied; for i in $(cat ~/copied); do cmp ~/few/$i many/$i; done; echo "compared $(wc -l < ~/copied)"; rm -r many most
+head -c 5000000 ~/keep > ~/5; cp ~/5 fits; echo "fits $?"; mv ~/5 moved; echo "moved $?"; rm -r ~/keep ~/few""", cwd="/")
+        check(f"{kind} storage: a copy that does not fit fails, and says why", all(f"{w} 1\n" in out for w in ("cp", "dd", "mv", "cp many")) and out.count("No space left on device") >= 4, out[-1500:])
+        check(f"{kind} storage: mv keeps the original", "the original stays" in out)
+        done = int(re.search(r"compared (\d+)", out)[1])
+        check(f"{kind} storage: every small file that cp called copied is whole", 100 < done < 200 and "differ:" not in out and "EOF on" not in out, f"{done} of 200")
+        check(f"{kind} storage: and what fits is there", "fits 0\nmoved 0" in out and code == 0
+              and sha(open(f"{SMALL}/fits", "rb").read()) == sha(open(f"{SMALL}/moved", "rb").read()) and os.path.getsize(f"{SMALL}/fits") == 5000000)
+        os.remove(f"{SMALL}/fits")
+        os.remove(f"{SMALL}/moved")
+        m.ask(do="unmount", path="/mnt/small")
+        s.p.wait(30)
+        check("the server ends when Ubuntu lets go", s.p.returncode == 0)
+    subprocess.run(["fusermount3", "-u", LAZY], check=True)
 
 
 def stuck():

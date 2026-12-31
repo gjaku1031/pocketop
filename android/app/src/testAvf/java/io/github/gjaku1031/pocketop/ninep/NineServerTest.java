@@ -100,6 +100,51 @@ class NineServerTest {
         assertEquals(NineError.EOPNOTSUPP, c.ask(70, 0, 0, "링크").errno());
     }
 
+    /** 볼 수 없는 것을 빼고 끝이라고 하면 rsync --delete 가 백업에서 지운다 */
+    @Test void aFolderThatCannotBeReadToTheEndIsAnError() throws IOException {
+        for (int i = 0; i < 300; i++) tree.top.put(String.format("IMG_%03d", i), Kind.FILE);
+        tree.sick = "IMG_150";
+        c.walk(1);
+        c.ask(12, 1, 0);
+        int seen = 0;
+        long at = 0;
+        Reply r;
+        while ((r = c.ask(40, 1, at, 4096)).errno() == 0) {
+            assertTrue(r.body().getInt() > 0, "끝이라고 답했다");
+            for (; r.body().hasRemaining(); seen++) {
+                r.body().position(r.body().position() + 13);
+                at = r.body().getLong();
+                r.body().get();
+                r.body().position(r.body().position() + 2 + r.body().getShort(r.body().position()));
+            }
+        }
+        assertEquals(NineError.EIO, r.errno());
+        assertEquals(152, seen, "볼 수 있는 데까지는 준다");
+        tree.sick = null;
+        assertTrue(c.ask(40, 1, at, 4096).body().getInt() > 0, "나으면 그 자리부터 이어진다");
+    }
+
+    /** 우분투의 커널은 이 표시를 전하기만 하고 fsync 를 보내지 않는다 */
+    @Test void aFileOpenedToSyncIsSyncedByEveryWrite() throws IOException {
+        for (int flag : new int[] {010000, 04010000}) {
+            tree.synced.set(0);
+            c.walk(1, "글.txt");
+            c.ask(12, 1, 1 | flag);
+            c.ask(118, 1, 0L, 1, new byte[1]);
+            c.ask(118, 1, 1L, 1, new byte[1]);
+            c.ask(120, 1);
+            c.walk(1);
+            c.ask(14, 1, "새것", 0101 | flag, 0644, 0);
+            c.ask(118, 1, 0L, 1, new byte[1]);
+            c.ask(120, 1);
+            assertEquals(3, tree.synced.get());
+        }
+        c.walk(1, "글.txt");
+        c.ask(12, 1, 1);
+        c.ask(118, 1, 0L, 1, new byte[1]);
+        assertEquals(3, tree.synced.get());
+    }
+
     /** 폴더를 나눠 읽어도 빠지거나 겹치는 것이 없다 */
     @Test void listsABigFolderInPieces() throws IOException {
         for (int i = 0; i < 3000; i++) tree.top.put("사진 " + i, Kind.FILE);

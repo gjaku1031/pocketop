@@ -35,6 +35,9 @@ public final class Os {
             READ = of("read", L, I, P, L), WRITE = of("write", L, I, P, L), PREAD = of("pread", L, I, P, L, L), PWRITE = of("pwrite", L, I, P, L, L),
             FTRUNCATE = of("ftruncate", I, I, L), FSYNC = of("fsync", I, I), FDATASYNC = of("fdatasync", I, I),
             MKDIR = of("mkdir", I, P, I), REMOVE = of("remove", I, P), RENAME = of("rename", I, P, P), POLL = of("poll", I, P, L, I), PIPE = of("pipe2", I, P, I);
+    private static final int O_DIRECT = 0200000;
+    /** 'refused': 곧바로 쓰기를 켤 수 없는 저장소 노릇. 'later': 켜지지만 쓸 때 거절하는 것 노릇 */
+    private static final String DIRECT = System.getProperty("host.direct", "");
     private static final Constructor<FileDescriptor> NEW_FD;
     private static final Field FD;
 
@@ -96,6 +99,7 @@ public final class Os {
     }
 
     public static int fcntlInt(FileDescriptor fd, int cmd, int arg) throws ErrnoException {
+        if (DIRECT.equals("refused") && cmd == OsConstants.F_SETFL && (arg & O_DIRECT) != 0) throw new ErrnoException("fcntl", OsConstants.EINVAL);
         int r;
         try { r = (int) FCNTL.invokeExact(errno(), number(fd), cmd, arg); } catch (Throwable t) { throw broken(t); }
         return (int) check("fcntl", r);
@@ -161,7 +165,12 @@ public final class Os {
     public static int read(FileDescriptor fd, byte[] b, int off, int len) throws ErrnoException { return in(READ, fd, b, off, len, -1); }
     public static int write(FileDescriptor fd, byte[] b, int off, int len) throws ErrnoException { return out(WRITE, fd, b, off, len, -1); }
     public static int pread(FileDescriptor fd, byte[] b, int off, int len, long at) throws ErrnoException { return in(PREAD, fd, b, off, len, at); }
-    public static int pwrite(FileDescriptor fd, byte[] b, int off, int len, long at) throws ErrnoException { return out(PWRITE, fd, b, off, len, at); }
+    public static int pwrite(FileDescriptor fd, byte[] b, int off, int len, long at) throws ErrnoException {
+        if (DIRECT.equals("later") && (fcntlInt(fd, OsConstants.F_GETFL, 0) & O_DIRECT) != 0) throw new ErrnoException("write", OsConstants.EINVAL);
+        return out(PWRITE, fd, b, off, len, at);
+    }
+
+    public static FileDescriptor dup(FileDescriptor fd) throws ErrnoException { return wrap(fcntlInt(fd, 0, 0)); }
 
     public static void ftruncate(FileDescriptor fd, long size) throws ErrnoException {
         int r;

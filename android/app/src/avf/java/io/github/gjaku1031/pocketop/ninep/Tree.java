@@ -104,9 +104,10 @@ public interface Tree {
          * 붙잡지 않고 모습만 본다. 링크를 따라가지 않는다.
          *
          * @param name 이름 하나
-         * @return 모습, 그 사이 없어졌거나 볼 수 없으면 null
+         * @return 모습, 그 사이 없어졌으면 null
+         * @throws IOException 있는지 없는지 볼 수 없다. null 로 답하면 폴더에서 지워진 것으로 안다
          */
-        Attr look(String name);
+        Attr look(String name) throws IOException;
 
         /**
          * 이 폴더 안의 이름들. {@code .} 과 {@code ..} 은 뺀다.
@@ -222,7 +223,7 @@ public interface Tree {
          * @param off 쓸 것의 자리
          * @param len 바이트
          * @param at  파일의 자리
-         * @return 쓴 바이트. 모자라면 까닭은 다음 번에 던진다
+         * @return 쓴 바이트. 모자라면 까닭은 다음 번에 던진다. <b>여기 든 것은 저장소가 받은 것이다</b>: 닫을 때에야 나오는 오류는 우분투의 프로그램에 닿지 않는다
          * @throws IOException 한 바이트도 쓰지 못했다
          */
         int write(byte[] b, int off, int len, long at) throws IOException;

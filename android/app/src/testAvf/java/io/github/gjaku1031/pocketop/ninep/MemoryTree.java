@@ -17,6 +17,10 @@ final class MemoryTree implements Tree {
     volatile CountDownLatch slow;
     /** 기다리는 읽기의 수 */
     final AtomicInteger waiting = new AtomicInteger();
+    /** 있으면 이 이름의 모습은 볼 수 없다 */
+    volatile String sick;
+    /** 저장 장치에 적으라고 한 수 */
+    final AtomicInteger synced = new AtomicInteger();
     private long ids;
 
     final class Item {
@@ -69,8 +73,9 @@ final class MemoryTree implements Tree {
             }
         }
 
-        @Override public Attr look(String name) {
+        @Override public Attr look(String name) throws IOException {
             synchronized (MemoryTree.this) {
+                if (name.equals(sick)) throw new NineError(NineError.EIO);
                 Item i = item.in.get(name);
                 return i == null ? null : i.attr();
             }
@@ -179,7 +184,7 @@ final class MemoryTree implements Tree {
 
         @Override public void resize(long size) { item.data = java.util.Arrays.copyOf(item.data, (int) Math.min(size, MOST)); }
 
-        @Override public void sync(boolean dataOnly) { }
+        @Override public void sync(boolean dataOnly) { synced.incrementAndGet(); }
 
         @Override public void close() {
             if (closed) throw new IllegalStateException("두 번 닫았다");

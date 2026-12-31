@@ -33,7 +33,7 @@ class PhoneMountTest {
     private final PhoneMount mount = new PhoneMount(new PhoneMount.Binding() {
         @Override public void bind(PhoneMount to) { seen.add("bind"); }
         @Override public void unbind() { seen.add("unbind"); }
-    });
+    }, 20);
     private final PhoneMount.Guest guest = port -> {
         seen.add("connect " + port);
         return null;
@@ -111,15 +111,36 @@ class PhoneMountTest {
         await(() -> mounts() == 2);
     }
 
-    @Test void aRefusalIsTriedAgainOnTheNextConnection() throws Exception {
+    @Test void aRefusalIsTriedAgain() throws Exception {
         refuses = true;
         mount.on(guest, wire);
         server();
-        await(() -> mounts() == 1);
+        await(() -> mounts() == 2);
+        refuses = false;
+        await(() -> mounts() == 3);
+        Thread.sleep(300);
+        assertEquals(3, mounts(), "붙은 뒤에는 그만둔다");
+        // 다시 이어지면 새로 한다. 끝내 안 되면 멈춘다
+        refuses = true;
+        mount.on(guest, wire);
+        await(() -> mounts() == 3 + 6);
+        Thread.sleep(1000);
+        assertEquals(9, mounts());
         refuses = false;
         mount.on(guest, wire);
-        await(() -> mounts() == 2);
+        await(() -> mounts() == 10);
         assertEquals(1, seen.stream().filter("bind"::equals).count());
+    }
+
+    /** 여기서 던지면 가상 머신을 쥔 프로세스가 죽는다 */
+    @Test void theUnexpectedIsJustAFailure() throws Exception {
+        mount.on(port -> {
+            seen.add("connect");
+            if (seen.stream().filter("connect"::equals).count() == 1) throw new IllegalStateException("뜻밖");
+            return null;
+        }, wire);
+        server();
+        await(() -> mounts() == 1);
     }
 
     /** 까는 중의 initrd 는 제 파일을 모두 지우며 우분투로 넘어간다. 폰의 사진이 거기 붙어 있으면 안 된다 */

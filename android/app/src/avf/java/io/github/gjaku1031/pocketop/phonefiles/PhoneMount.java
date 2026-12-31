@@ -29,6 +29,8 @@ public final class PhoneMount {
     private static final String TAG = "PocketopPhoneFiles";
     /** 붙이라는 말의 답 (ms). 우분투는 연결을 5초까지 기다리고, 붙이는 동안 우리에게 몇 번 물어본다 */
     private static final int ANSWER_MS = 15_000;
+    /** 붙이지 못했을 때 다시 해 보는 수. 기다리는 틈은 배로 는다: 1초에서 16초까지. 그 뒤로는 새로 이어지거나 {@code :files} 가 새로 뜰 때 한다 */
+    private static final int TRIES = 5;
     /**
      * 커널의 9P 에 주는 말 (docs/avf/FILES.md 에 까닭과 잰 값).
      * {@code msize=32768}: 커널 6.12 는 읽고 쓸 때마다 이만큼을 이어진 메모리로 잡는다. 32KB 를 넘으면 메모리가 조각난 우분투에서 잡지 못해
@@ -82,15 +84,19 @@ public final class PhoneMount {
     /** 붙일 일이 생길 때마다 하나씩 는다 */
     private int wanted;
     private boolean working;
+    private final long firstPauseMs;
 
-    PhoneMount(Binding binding) { this.binding = binding; }
+    PhoneMount(Binding binding, long firstPauseMs) {
+        this.binding = binding;
+        this.firstPauseMs = firstPauseMs;
+    }
 
     /**
      * 폰에서 쓰는 것을 만든다. 우분투가 이어질 때까지 아무 일도 하지 않는다.
      *
      * @param c 아무 Context
      */
-    public PhoneMount(Context c) { this(new ServiceBinding(c.getApplicationContext())); }
+    public PhoneMount(Context c) { this(new ServiceBinding(c.getApplicationContext()), 1000); }
 
     /**
      * 게스트의 제어가 이어졌다. 바로 돌아온다. <b>우분투가 아니면 아무것도 붙이지 않는다</b>: 까는 중의 initrd 는 제 파일을 모두 지우며 우분투로 넘어간다.
@@ -120,6 +126,7 @@ public final class PhoneMount {
             guest = null;
             wire = null;
             server = null;
+            notifyAll();
             if (!bound) return;
             bound = false;
         }
@@ -139,22 +146,26 @@ public final class PhoneMount {
     /** 잠금을 쥐고 부른다 */
     private void again() {
         wanted++;
+        notifyAll();
         if (working || server == null || wire == null) return;
         working = true;
         new Thread(this::work, "phone-mount").start();
     }
 
     private void work() {
-        int doing = -1;
+        int doing = -1, failed = 0;
         while (true) {
             Guest g;
             RelayControl w;
             Server s;
             synchronized (this) {
-                if (doing == wanted || server == null || wire == null) {
+                // 떠나는 것과 working 을 내리는 것이 한 잠금 안이라, 그 사이에 온 일을 놓치지 않는다
+                if (failed > 0 && doing == wanted && failed <= TRIES) pause(firstPauseMs << failed - 1);
+                if (doing == wanted && (failed == 0 || failed > TRIES) || server == null || wire == null) {
                     working = false;
                     return;
                 }
+                if (doing != wanted) failed = 0;
                 doing = wanted;
                 g = guest;
                 w = wire;
@@ -166,10 +177,23 @@ public final class PhoneMount {
                 }
                 w.ask("mount", new JSONObject(Map.of("options", OPTIONS)), ANSWER_MS);
                 Log.i(TAG, "우분투의 /mnt/phone 에 붙임");
-            } catch (IOException e) {
-                // 끊긴 것이면 다시 이어질 때 또 온다
+                failed = 0;
+            } catch (IOException | RuntimeException e) {
+                // 이 프로세스가 죽으면 우분투도 끊긴다. 뜻밖의 것도 여기서 멎는다
                 Log.w(TAG, "우분투에 폰의 파일을 붙이지 못함", e);
+                failed++;
             }
+        }
+    }
+
+    /** 잠금을 쥐고 부른다. 새 일이 생기거나 꺼지면 바로 깬다 */
+    private void pause(long ms) {
+        long by = System.nanoTime() + ms * 1_000_000;
+        int now = wanted;
+        try {
+            for (long left; now == wanted && server != null && wire != null && (left = (by - System.nanoTime()) / 1_000_000) > 0; ) wait(left);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

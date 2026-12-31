@@ -42,11 +42,17 @@ class VmEngineTest {
     private final List<State> seen = new CopyOnWriteArrayList<>();
     private final ExecutorService main = Executors.newSingleThreadExecutor();
     private VmEngine engine;
+    private volatile boolean linksThrow;
     /** 붙이는 쪽이 들은 것 */
     private final List<String> links = new CopyOnWriteArrayList<>();
     private final VmEngine.Linked linked = new VmEngine.Linked() {
-        @Override public void on(Hypervisor.Machine machine, RelayControl wire) { links.add(machine == vm.now ? "on" : "딴 것"); }
-        @Override public void off() { links.add("off"); }
+        @Override public void on(Hypervisor.Machine machine, RelayControl wire) { add(machine == vm.now ? "on" : "딴 것"); }
+        @Override public void off() { add("off"); }
+
+        private void add(String what) {
+            links.add(what);
+            if (linksThrow) throw new IllegalStateException("뜻밖");
+        }
     };
 
     private static final class Phone implements VmPhone {
@@ -160,6 +166,19 @@ class VmEngineTest {
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
         assertTrue(log().contains("started: 2048 MB, 6 cores, network on"), log());
+    }
+
+    @Test void 붙이는_쪽이_던져도_우분투는_돈다() throws Exception {
+        linksThrow = true;
+        on();
+        await("붙이기", () -> links.equals(List.of("on")));
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state());
+        assertEquals(0, vm.kills);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(0, vm.kills);
+        assertEquals(List.of("on", "off"), links);
     }
 
     @Test void 정상으로_끄면_우분투에_말하고_끊지_않는다() throws Exception {

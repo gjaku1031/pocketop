@@ -33,7 +33,8 @@ public final class FilesService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         folder = new PhoneFolder(PhoneStorage.SHARED, () -> PhoneFiles.on(this),
-                () -> note(R.string.phone_files_note_off), () -> note(R.string.phone_files_note_broken));
+                () -> note(R.string.phone_files_note_off), () -> note(R.string.phone_files_note_broken),
+                e -> Log.w(TAG, "폰의 저장소를 열지 못함", e));
     }
 
     /** 폰의 언어로, 터미널에서도 읽히게 영어로 한 번 더 */

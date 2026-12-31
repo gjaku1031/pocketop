@@ -49,6 +49,8 @@ public final class NineServer {
     private static final int NO_TAG = 0xffff;
     /** 리눅스의 열기 표시. 이 넷은 아키텍처와 상관없이 같다 */
     private static final int O_ACCMODE = 3, O_WRONLY = 1, O_RDWR = 2, O_EXCL = 0200, O_TRUNC = 01000;
+    /** 규약의 O_DSYNC 와 O_SYNC. 리눅스의 O_SYNC 는 O_DSYNC 의 자리를 품고 있어, 어느 쪽으로 열어도 둘 다 온다 */
+    private static final int SYNCS = 010000 | 04000000;
     private static final int AT_REMOVEDIR = 0x200;
     private static final int S_IFLNK = 0120000, S_IFREG = 0100000, S_IFDIR = 0040000, S_IFIFO = 0010000;
     private static final int SET_SIZE = 8, SET_ATIME = 0x10, SET_MTIME = 0x20, SET_ATIME_TO = 0x80, SET_MTIME_TO = 0x100;
@@ -77,6 +79,8 @@ public final class NineServer {
         final Node node;
         Tree.Open open;
         boolean writable;
+        /** 쓸 때마다 저장 장치에 적기로 하고 열었다. 우분투의 커널은 이 말을 전하기만 하고 스스로 fsync 를 보내지 않는다 */
+        boolean syncs;
         /** 폴더로 열었다 */
         boolean listing;
         /** 읽는 중인 폴더의 이름들 */
@@ -316,18 +320,23 @@ public final class NineServer {
             if (f.users > 0) return;   // 마지막으로 쓴 요청이 닫는다
         }
         try {
-            if (f.open != null) f.open.close();   // 쓴 것을 적지 못했다는 말이 여기서 처음 나올 수 있다. 우분투의 close 가 그것을 받는다
+            // 여기서 난 오류는 우분투의 프로그램에 닿지 않는다: 9P 의 커널은 이 답을 close 에 전하지 않는다. 그래서 쓴 것의 오류는 write 가 다 말해야 한다
+            if (f.open != null) f.open.close();
+        } catch (IOException e) {
+            log.accept("close failed", e);
+            throw e;
         } finally {
             quietly(f.node);
         }
     }
 
     /** 연 것을 자리에 단다. 그 사이 다른 요청이 열었거나 닫았으면 버린다 */
-    private void opened(Fid f, Tree.Open open, boolean writable) throws NineError {
+    private void opened(Fid f, Tree.Open open, boolean writable, boolean syncs) throws NineError {
         synchronized (state) {
             if (!f.gone && f.open == null && !f.listing) {
                 f.open = open;
                 f.writable = writable;
+                f.syncs = syncs;
                 f.listing = open == null;
                 return;
             }
@@ -550,9 +559,9 @@ public final class NineServer {
             switch (f.node.kind()) {
                 case DIR -> {
                     if (write) throw new NineError(NineError.EISDIR);
-                    opened(f, null, false);
+                    opened(f, null, false, false);
                 }
-                case FILE -> opened(f, f.node.open(reads(flags), write, (flags & O_TRUNC) != 0), write);
+                case FILE -> opened(f, f.node.open(reads(flags), write, (flags & O_TRUNC) != 0), write, (flags & SYNCS) != 0);
                 default -> throw new NineError(NineError.EACCES);
             }
             Attr at = f.node.attr();
@@ -570,6 +579,7 @@ public final class NineServer {
             Fid now = new Fid(made.node());
             now.open = made.open();
             now.writable = writes(flags);
+            now.syncs = (flags & SYNCS) != 0;
             Attr at;
             try {
                 at = made.open().attr();
@@ -612,7 +622,10 @@ public final class NineServer {
             long at = q.i64(), n = q.u32();
             int data = q.data(n);
             if (at < 0) throw new NineError(NineError.EINVAL);
-            a.i32(file(f).write(q.bytes, data, (int) n, at));
+            Tree.Open open = file(f);
+            int put = open.write(q.bytes, data, (int) n, at);
+            if (f.syncs && put > 0) open.sync(false);
+            a.i32(put);
         });
     }
 
@@ -633,7 +646,13 @@ public final class NineServer {
                     if (at == start) throw new NineError(NineError.EINVAL);   // 하나도 담을 수 없는데 0 을 답하면 폴더의 끝으로 안다
                     break;
                 }
-                Attr look = i < 2 ? f.node.attr() : f.node.look(name);
+                Attr look;
+                try {
+                    look = i < 2 ? f.node.attr() : f.node.look(name);
+                } catch (IOException e) {
+                    if (at == start) throw e;
+                    break;   // 담은 것까지만 답한다. 커널이 여기서부터 다시 물으면 그때 오류를 답한다. 건너뛰면 지워진 것으로 안다
+                }
                 if (look == null) continue;   // 그 사이 지워졌다
                 qid(a, look.kind(), look.id());
                 a.i64(i + 1).u8(switch (look.kind()) {

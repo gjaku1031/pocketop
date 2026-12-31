@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.stream.Stream;
 /**
  * 진짜 파일로 보는 것: 폴더 밖으로 나가는 길, 다른 앱의 자료, 스위치, 자리 없음, 그리고 서버만의 빠르기. 커널은 끼지 않는다.
  * {@code DiskTest <빈 폴더> <작은 tmpfs>}. 빈 폴더의 {@code phone/mounted} 에는 다른 파일 시스템이 얹혀 있어야 한다.
+ * {@code DiskTest <빈 폴더> <작은 폴더> lazy} 는 자리 없음과 작은 파일의 빠르기만: 작은 폴더가 쓴 것을 모아 두는 저장소(폰의 FUSE 처럼)일 때 쓴다.
  */
 public final class DiskTest {
     private static final int EACCES = 13, ENOTDIR = 20, ENOSPC = 28, ELOOP = 40;
@@ -34,7 +36,7 @@ public final class DiskTest {
     private static final Map<Path, PhoneFolder> FOLDERS = new HashMap<>();
 
     private static NineClient open(Path dir) throws IOException {
-        return new NineClient(FOLDERS.computeIfAbsent(dir, d -> new PhoneFolder(d.toString(), () -> on, () -> "off", () -> "broken"))).hello();
+        return new NineClient(FOLDERS.computeIfAbsent(dir, d -> new PhoneFolder(d.toString(), () -> on, () -> "off", () -> "broken", e -> System.out.println("     not opened: " + e.getMessage())))).hello();
     }
 
     private static byte[] read(NineClient c, int fid) throws IOException {
@@ -74,6 +76,11 @@ public final class DiskTest {
 
     public static void main(String[] a) throws Exception {
         Path work = Path.of(a[0]), phone = work.resolve("phone"), outside = Files.createDirectories(work.resolve("outside")), small = Path.of(a[1]);
+        if (a.length > 2) {
+            full(small);
+            copies(small);
+            System.exit(failed == 0 ? 0 : 1);
+        }
         Files.writeString(outside.resolve("f"), "SECRET");
         for (String d : new String[] {"Android/data/com.example.app", "Android/obb", "Android/media", "사진", "real"}) Files.createDirectories(phone.resolve(d));
         Files.writeString(phone.resolve("Android/data/com.example.app/f"), "SECRET");
@@ -95,6 +102,7 @@ public final class DiskTest {
             race(c, phone, outside);
             deleted(c, phone);
             theSwitch(c);
+            unreadable(c, phone);
         }
         full(small);
         broken(phone);
@@ -205,16 +213,117 @@ public final class DiskTest {
         c.ask(120, 1);
     }
 
-    private static void full(Path small) throws IOException {
-        try (NineClient c = open(small)) {
-            c.walk(1);
-            c.ask(14, 1, "big", 0101, 0644, 0);
-            byte[] piece = new byte[100_000];
-            int errno = 0;
-            for (long at = 0; at < 100_000_000 && errno == 0; at += piece.length) errno = c.ask(118, 1, at, piece.length, piece).errno();
-            check("a full phone is an error of the write itself", errno == ENOSPC, errno);
+    /** 모습을 볼 수 없는 것은 지워진 것이 아니다: 빼고 끝이라고 하면 {@code rsync --delete} 가 백업에서 지운다 */
+    private static void unreadable(NineClient c, Path phone) throws Exception {
+        Path many = Files.createDirectories(phone.resolve("sick"));
+        for (int i = 0; i < 2000; i++) Files.writeString(many.resolve("IMG_" + i), "x");
+        check("a folder whose files cannot be seen is an error, not empty", cut(c, true, () -> {
+            Files.setPosixFilePermissions(many, PosixFilePermissions.fromString("r--r--r--"));
+        }, "sick") == EACCES, null);
+        Files.setPosixFilePermissions(many, PosixFilePermissions.fromString("rwx------"));
+        check("so is one that breaks in the middle", cut(c, false, () -> {
+            Files.setPosixFilePermissions(many, PosixFilePermissions.fromString("r--r--r--"));
+        }, "sick") == EACCES, null);
+        Files.setPosixFilePermissions(many, PosixFilePermissions.fromString("rwx------"));
+        for (int i = 0; i < 2000; i++) Files.move(many.resolve("IMG_" + i), phone.resolve("IMG_" + i));
+        int off = cut(c, false, () -> {
+            on = false;
+            Thread.sleep(400);
+        });
+        check("so is the top folder when the switch goes off in the middle", off == 5, off);
+        on = true;
+        Thread.sleep(400);
+        for (int i = 0; i < 2000; i++) Files.delete(phone.resolve("IMG_" + i));
+        Files.delete(many);
+    }
+
+    private interface Harm {
+        void now() throws Exception;
+    }
+
+    /** 폴더를 읽다가(또는 읽기 전에) 망가뜨린다. @return 그 오류, 오류 없이 끝났으면 0 */
+    private static int cut(NineClient c, boolean first, Harm harm, String... path) throws Exception {
+        c.walk(50, path);
+        c.ask(12, 50, 0);
+        try {
+            if (first) harm.now();
+            for (long at = 0; ; ) {
+                Reply r = c.ask(40, 50, at, 30_000);
+                if (r.errno() != 0) return r.errno();
+                if (r.body().getInt() == 0) return 0;
+                while (r.body().hasRemaining()) {
+                    r.body().position(r.body().position() + 13);
+                    at = r.body().getLong();
+                    r.body().get();
+                    r.body().position(r.body().position() + 2 + r.body().getShort(r.body().position()));
+                }
+                if (!first) harm.now();
+                first = true;
+            }
+        } finally {
+            c.ask(120, 50);
         }
-        Files.delete(small.resolve("big"));
+    }
+
+    /** 폰의 자리보다 큰 것을 쓴다. 닫을 때의 오류는 우분투의 프로그램에 닿지 않으므로, 쓰기가 말하지 않은 것은 잃은 것이다 */
+    private static void full(Path small) throws IOException {
+        for (int size : new int[] {100_000, 32_744, 131_072, 777}) {
+            byte[] piece = new byte[size];
+            new Random(size).nextBytes(piece);
+            long at = 0;
+            int errno = 0, closed;
+            try (NineClient c = open(small)) {
+                c.walk(1);
+                c.ask(14, 1, "big", 0101, 0644, 0);
+                while (at < 100_000_000) {
+                    Reply r = c.ask(118, 1, at, size, piece);
+                    errno = r.errno();
+                    if (errno != 0) break;
+                    int put = r.body().getInt();
+                    at += put;
+                    if (put < size) {   // 커널처럼 나머지를 다시 보낸다
+                        errno = c.ask(118, 1, at, size - put, java.util.Arrays.copyOfRange(piece, put, size)).errno();
+                        break;
+                    }
+                }
+                closed = c.ask(120, 1).errno();
+            }
+            byte[] got = Files.readAllBytes(small.resolve("big"));
+            boolean whole = got.length >= at;
+            for (int i = 0; i < at && whole; i++) whole = got[i] == piece[i % size];
+            check("a full phone is an error of the write itself, " + size + " at a time", errno == ENOSPC && closed == 0 && at > 10_000_000, errno + " after " + at + ", close " + closed);
+            check("and what was said to be written is there", whole, got.length);
+            Files.delete(small.resolve("big"));
+        }
+    }
+
+    /** {@code cp} 가 작은 파일마다 하는 차례. 쓴 것을 바로 보내는 값이 여기서 가장 크다 */
+    private static void copies(Path small) throws IOException {
+        int count = 2000;
+        byte[] one = new byte[3000];
+        try (NineClient c = open(small)) {
+            for (int round = 0; round < 3; round++) {
+                long t = System.nanoTime();
+                for (int i = 0; i < count; i++) {
+                    c.walk(1);
+                    c.ask(14, 1, "f" + i, 0101, 0644, 0);
+                    c.ask(118, 1, 0L, one.length, one);
+                    c.ask(120, 1);
+                }
+                System.out.printf("speed  %d files of 3 KB: %d ms%n", count, (System.nanoTime() - t) / 1_000_000);
+                for (int i = 0; i < count; i++) c.ask(76, 0, "f" + i, 0);
+            }
+            byte[] piece = new byte[32_744];
+            for (int round = 0; round < 3; round++) {
+                long t = System.nanoTime();
+                c.walk(1);
+                c.ask(14, 1, "f", 0101, 0644, 0);
+                for (long at = 0; at < 15_000_000; at += piece.length) c.ask(118, 1, at, piece.length, piece);
+                c.ask(120, 1);
+                System.out.printf("speed  15 MB, 32 KB at a time: %d ms%n", (System.nanoTime() - t) / 1_000_000);
+                c.ask(76, 0, "f", 0);
+            }
+        }
     }
 
     private static void broken(Path phone) throws IOException {

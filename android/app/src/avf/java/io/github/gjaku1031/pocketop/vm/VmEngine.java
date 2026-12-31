@@ -59,7 +59,7 @@ final class VmEngine {
          */
         void on(Hypervisor.Machine machine, RelayControl wire);
 
-        /** 다 꺼졌다. 켜지 못했을 때도 온다 */
+        /** 다 꺼졌다. 켜지 못했을 때도 온다. 둘 다 던져도 우분투는 그대로 돈다 */
         void off();
     }
 
@@ -309,7 +309,7 @@ final class VmEngine {
         }
         log.say("off" + (because == null ? "" : ": " + because));
         log.close();
-        linked.off();
+        link(linked::off);
         synchronized (this) {
             run = null;
             int next = again;
@@ -516,7 +516,16 @@ final class VmEngine {
         synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
         }
-        if (c.wire.sameProtocol()) linked.on(r.machine, c.wire);
+        if (c.wire.sameProtocol()) link(() -> linked.on(r.machine, c.wire));
+    }
+
+    /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
+    private static void link(Runnable job) {
+        try {
+            job.run();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "켜진 우분투에 붙이는 일이 잘못됨", e);
+        }
     }
 
     /**

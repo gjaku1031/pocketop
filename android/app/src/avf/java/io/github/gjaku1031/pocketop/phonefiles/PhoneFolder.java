@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -24,6 +25,9 @@ final class PhoneFolder implements Tree {
     private final String dir;
     private final BooleanSupplier on;
     private final Supplier<String> off, broken;
+    private final Consumer<IOException> log;
+    /** 마지막으로 적은 까닭. 요청마다 다시 적지 않는다 */
+    private String logged;
     /** 한 번 열면 계속 쓴다 */
     private PhoneDisk disk;
     private boolean open;
@@ -37,12 +41,14 @@ final class PhoneFolder implements Tree {
      * @param on     지금 켜져 있는지
      * @param off    꺼져 있을 때 적을 글
      * @param broken 켜져 있는데 열지 못할 때 적을 글
+     * @param log    열지 못한 까닭을 알릴 곳
      */
-    PhoneFolder(String dir, BooleanSupplier on, Supplier<String> off, Supplier<String> broken) {
+    PhoneFolder(String dir, BooleanSupplier on, Supplier<String> off, Supplier<String> broken, Consumer<IOException> log) {
         this.dir = dir;
         this.on = on;
         this.off = off;
         this.broken = broken;
+        this.log = log;
         looked = System.nanoTime() - LOOK_NS;
     }
 
@@ -66,6 +72,8 @@ final class PhoneFolder implements Tree {
             if (disk == null) disk = new PhoneDisk(dir, this::check);
             return disk;
         } catch (IOException e) {
+            if (!e.getMessage().equals(logged)) log.accept(e);
+            logged = e.getMessage();
             return null;
         }
     }
@@ -100,12 +108,11 @@ final class PhoneFolder implements Tree {
 
         @Override public Node child(String name) throws IOException { return now(n -> n.child(name)); }
 
-        @Override public Attr look(String name) {
-            try {
-                return now(n -> n.look(name));
-            } catch (IOException e) {
-                return null;
-            }
+        /** 이름을 모은 뒤 스위치가 바뀌었으면 던진다. 없다고 답하면 폴더가 비거나 줄어든 줄 안다 */
+        @Override public Attr look(String name) throws IOException {
+            Attr a = now(n -> n.look(name));
+            if (a == null && (name.equals(NOTE) || disk() == null)) throw new NineError(NineError.EIO);
+            return a;
         }
 
         @Override public List<String> names(int most) throws IOException { return now(n -> n.names(most)); }
