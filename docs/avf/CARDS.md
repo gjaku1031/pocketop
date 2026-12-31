@@ -44,6 +44,9 @@
 | `avf-bench` | 폰 없는 시험대 | 새 폴더 `tools/avf-bench/`, 자기 워크플로 파일 하나 | seam, relay | 그 자체 | 없음 | 보통 · medium |
 
 - `avf-screen` 은 `avf-vm` 을 기다리지 않고 시제품의 VM 코드로 시작하고, 끝에 `VmService` 로 바꾼다.
+- `avf-vm`: 제어의 사건을 듣는 곳(`listener.event`)에서 `RelayControl.ask` 를 부르지 않는다. 답을 읽을 스레드가 그 스레드라 한도까지 멎는다. Javadoc 에도 적는다.
+- `avf-system`: 부팅 스크립트가 `pocketop-relay event` 에 걸리지 않게 `vm/relay/local.go` 의 accept 를 되풀이하고 `event` 에 기다리는 한도를 둔다. 사건 이름 64개가 차면 새 이름이 막히는 것과, 스크립트가 `ports` 를 덮어쓸 수 있는 것도 막는다.
+- `avf-screen`: 입력에 묶음의 끝(`op` 0)이 오지 않아도 쌓이는 데 끝을 둔다 (`vm/relay/uinput.go`).
 - `avf-bench` 는 보통 우분투 이미지에 relay 만 얹어 시작하고, `avf-system` 이 되면 그 이미지로 바꾼다.
 
 ## 물결 3: 써 보기 시작
@@ -59,6 +62,8 @@
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
+- `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다.
+
 ## 물결 4: 옮겨 와서 하루를 난다
 
 | 카드 | 목표 | 고치는 곳 | 기대는 카드 | 폰 없이 시험 | S26 에서 볼 것 | 크기 · effort |
@@ -68,6 +73,8 @@
 | `avf-keep` | 화면을 꺼도, 8시간, 갑자기 꺼진 뒤에도 | `session/`, `src/avf` 의 `vm/`(`avf-vm` 뒤에 넘겨받음) | vm, screen | 표시 파일, 재부팅 세기, 시계 맞추기의 단위 시험 | 화면 끄고 1시간, 하루, 강제로 끄기, 배터리 | 보통 · high |
 | `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 되는 가장 큰 메모리, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
+
+- `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
 
 게임 스트리밍은 우분투와 상관없는 앱 쪽 기능이라 카드가 없다. `avf-screen` 뒤에 S26 에서 한 번 본다.
 

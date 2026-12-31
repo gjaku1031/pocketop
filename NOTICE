@@ -117,6 +117,11 @@ Java libraries packed in the app
   Bouncy Castle       MIT-style (licenses/bouncycastle.txt)
   JCodec              BSD-2-Clause (licenses/jcodec.txt)
 
+Linked into pocketop-relay, the daemon the AVF edition runs in Ubuntu (vm/relay)
+  Go runtime and standard library
+                      Copyright 2009 The Go Authors, BSD-3-Clause
+                      (licenses/go.txt)
+
 Downloaded by the phone during setup, not part of this repository or the app
   Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
   Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package

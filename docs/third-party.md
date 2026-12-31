@@ -118,6 +118,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | `guest/assets/linux/pocketop-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/share/pocketop/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
+| `pocketop-relay` (`vm/relay/`, AVF 판) | 우리 것. 실행 파일에 [Go](https://go.dev) 1.27.5 의 런타임과 표준 라이브러리가 들어간다 | GPL-3.0, Go 는 BSD-3-Clause (`licenses/go.txt`) | 그대로 |
 
 ## 폰이 설치할 때 받는 것
 

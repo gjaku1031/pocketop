@@ -1,0 +1,55 @@
+{
+  "about": "docs/avf/PROTOCOL.md 의 바이트 본보기. Go(relay)와 자바(앱)의 시험이 같은 것을 읽는다. 틀의 hex 는 종류 1바이트, 길이 4바이트(리틀 엔디언), 내용.",
+  "frames": [
+    {"name": "stdin", "kind": 0, "body": "6869", "hex": "00020000006869"},
+    {"name": "stdout", "kind": 1, "body": "eab0800a", "hex": "0104000000eab0800a"},
+    {"name": "stderr", "kind": 2, "body": "21", "hex": "020100000021"},
+    {"name": "size 120x40 1920x1080", "kind": 3, "body": "7800280080073804", "hex": "03080000007800280080073804"},
+    {"name": "signal INT to the front group", "kind": 4, "body": "02", "hex": "040100000002"},
+    {"name": "signal KILL to the started program", "kind": 4, "body": "0901", "hex": "04020000000901"},
+    {"name": "exit 3", "kind": 5, "body": "0300000000", "hex": "05050000000300000000"},
+    {"name": "exit by signal 15", "kind": 5, "body": "8f0000000f", "hex": "05050000008f0000000f"},
+    {"name": "end", "kind": 6, "body": "", "hex": "0600000000"},
+    {"name": "window 65536", "kind": 7, "body": "00000100", "hex": "070400000000000100"}
+  ],
+  "input": [
+    {"name": "syn", "op": 0, "slot": 0, "code": 0, "x": 0, "y": 0, "hex": "000000000000000000000000"},
+    {"name": "KEY_A down", "op": 1, "slot": 0, "code": 30, "x": 1, "y": 0, "hex": "01001e000100000000000000"},
+    {"name": "move to the bottom right", "op": 2, "slot": 0, "code": 0, "x": 65535, "y": 65535, "hex": "02000000ffff0000ffff0000"},
+    {"name": "left button up", "op": 3, "slot": 0, "code": 272, "x": 0, "y": 0, "hex": "030010010000000000000000"},
+    {"name": "wheel one step down", "op": 4, "slot": 0, "code": 0, "x": 0, "y": -120, "hex": "040000000000000088ffffff"},
+    {"name": "second finger", "op": 5, "slot": 1, "code": 0, "x": 100, "y": 200, "hex": "0501000064000000c8000000"},
+    {"name": "second finger up", "op": 6, "slot": 1, "code": 0, "x": 0, "y": 0, "hex": "060100000000000000000000"},
+    {"name": "reset", "op": 7, "slot": 0, "code": 0, "x": 0, "y": 0, "hex": "070000000000000000000000"},
+    {"name": "hello (format 1)", "op": 8, "slot": 0, "code": 1, "x": 0, "y": 0, "hex": "080001000000000000000000"}
+  ],
+  "heads": [
+    {"name": "run", "line": {"open": "run", "argv": ["ls", "-l"], "user": "root", "cwd": "/", "env": {"A": "가"}}},
+    {"name": "run merged", "line": {"open": "run", "argv": ["ls"], "merge": true}},
+    {"name": "pty", "line": {"open": "pty", "argv": ["bash", "-l"], "size": [120, 40, 1920, 1080]}},
+    {"name": "socket", "line": {"open": "socket", "path": "/run/user/1000/pipewire-0"}},
+    {"name": "socket framed", "line": {"open": "socket", "path": "/run/x.sock", "user": "root", "framed": true}},
+    {"name": "tcp", "line": {"open": "tcp", "port": 3000}},
+    {"name": "get", "line": {"open": "file", "do": "get", "path": "~/a.txt", "offset": 10, "length": 5}},
+    {"name": "put", "line": {"open": "file", "do": "put", "path": "/etc/x", "user": "root", "size": 3, "mode": "0600", "parents": true}},
+    {"name": "put framed", "line": {"open": "file", "do": "put", "path": "~/b"}},
+    {"name": "stat", "line": {"open": "file", "do": "stat", "path": "/"}},
+    {"name": "list", "line": {"open": "file", "do": "list", "path": "/home"}},
+    {"name": "serve", "line": {"serve": ["command", "open"]}},
+    {"name": "serve framed", "line": {"serve": ["command"], "framed": true}}
+  ],
+  "replies": [
+    {"name": "ok", "line": {"ok": true}},
+    {"name": "started", "line": {"ok": true, "pid": 812}},
+    {"name": "failure", "line": {"ok": false, "error": "not-found", "message": "nope: command not found"}},
+    {"name": "call", "line": {"name": "command", "uid": 1000, "pid": 4321}}
+  ],
+  "control": {
+    "relay_hello": {"hello": {"proto": 1, "relay": "abc1234", "kernel": "6.12.0", "boot": "00000000-0000-0000-0000-000000000000"}},
+    "app_hello": {"hello": {"proto": 1, "app": "0.8.0"}},
+    "request": {"id": 7, "do": "time", "ms": 1798700000000},
+    "reply": {"id": 7, "ok": true, "offset_ms": -1200, "set": true},
+    "failure": {"id": 8, "ok": false, "error": "unknown", "message": "do \"dance\""},
+    "event": {"event": "install", "step": 3, "of": 9}
+  }
+}

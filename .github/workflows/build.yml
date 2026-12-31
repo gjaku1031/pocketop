@@ -62,6 +62,7 @@ jobs:
       tests: ${{ steps.tag.outputs.tests || 'true' }}
       full: ${{ steps.plan.outputs.full }}
       native: ${{ steps.plan.outputs.native }}
+      relay: ${{ steps.plan.outputs.relay }}
     steps:
       # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
       # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201·0.5.4). 값은 비었는지만 본다. 키를 푸는 것은 apk job
@@ -114,6 +115,10 @@ jobs:
             grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
           done
           printf '%s\n' "$plan" | tee -a "$GITHUB_OUTPUT"
+          # relay job 은 PR 에서 그 폴더나 이 파일을 고쳤을 때만. 바뀐 파일을 못 세면 돈다
+          relay=true
+          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only "$BASE...$HEAD" -- vm/relay .github/workflows/build.yml) && [ -z "$files" ]; then relay=false; fi
+          echo "relay=$relay" | tee -a "$GITHUB_OUTPUT"
 
   shellcheck:
     needs: preflight
@@ -332,6 +337,28 @@ jobs:
       # 그 뒤는 시험만. 빠른 층(PR)에서도 돈다: 이 job 은 android job 보다 짧아 PR 의 시간을 늘리지 않는다
       - name: Wine 스크립트 시험 (tools/rootfs/wine-script-test.sh)
         run: bash tools/rootfs/wine-script-test.sh
+
+  # 가상 머신 안 우분투의 데몬 (vm/relay, docs/avf/PROTOCOL.md): Go 시험(TCP 로)과 두 아키텍처로 짓기, 1분 안팎.
+  # root·진짜 커널·진짜 자바로 하는 시험은 손으로 (vm/relay/test.sh 의 머리). AVF 판은 아직 내지 않으므로 publish 는 이 job 을 기다리지 않는다
+  relay:
+    needs: preflight
+    if: needs.preflight.outputs.relay != 'false' && needs.preflight.outputs.tests != 'false'
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # 판을 고정한다: 실행 파일에 Go 의 런타임이 들어간다. 올리면 docs/third-party.md 의 줄도 고친다
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false # 바깥 모듈이 없다
+
+      - name: shellcheck (vm/relay)
+        run: shellcheck vm/relay/*.sh && shellcheck -s dash vm/relay/qemu/init
+
+      - name: relay 시험
+        run: vm/relay/test.sh
 
   # KWin 이 죽은 데스크탑(#114, F-61): 저장소의 pocketop-desktop·pocketop-kwin 을 진짜 Plasma 로 띄우고 KWin 을 죽여, 앱이 지켜보는 프로세스가 끝나는지 본다.
   # 컨테이너는 Wine 스크립트 시험과 같은 길(사용자 네임스페이스 + chroot)이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분.
