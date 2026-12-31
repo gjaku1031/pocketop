@@ -4,9 +4,12 @@
 #include "swap_host.h"
 
 #include <errno.h>
+#include <stdbool.h>
 #include <poll.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/eventfd.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <time.h>
@@ -43,8 +46,14 @@ static void relax(void)
 #define FULL_HIGH (8 * PS_SLOTS) /* 이만큼(8MB) 되면 다시 받는다 */
 #define KEEP 8192u /* 비었지만 놓지 않는 칸: 32MB. 게스트가 버린 것을 모아 보내는 사이(10ms)에 쓰는 것보다 넉넉해야 한다 */
 
+#define CHUNK 256u /* 폰의 zram 으로 한 번에 보내는 칸: 1MB */
+#ifndef MADV_PAGEOUT
+#define MADV_PAGEOUT 21
+#endif
+
 struct store {
     char *mem;
+    uint32_t *since; /* 1MB 덩어리마다: 지난번 보낸 뒤 처음 만진 때(ms). 0 이면 보낼 것이 없다 */
     uint32_t *frame; /* 자리 → 칸 */
     uint32_t *warm, warms; /* 비었고 메모리가 있는 칸 */
     uint32_t *cold, colds; /* 놓은 칸 */
@@ -52,6 +61,51 @@ struct store {
 };
 
 static char *frame_at(const struct store *b, uint32_t f) { return b->mem + (size_t)f * PS_PAGE; }
+
+/*
+ * 담은 것을 폰의 zram 으로 보낸다. 게스트의 커널이 식었다고 고른 것이라 곧 다시 볼 일이 적고, 압축되면 폰의 부담이 줄어든다.
+ *
+ * 내용은 여기서 건드리지 않는다: MADV_PAGEOUT 은 쪽을 내보낼 뿐이고, 그 사이에 부탁을 하는 스레드가 읽거나 쓰거나 놓으면 폰의 커널이
+ * 여느 스왑처럼 맞춘다. 그래서 잠그지 않는다. 틀릴 수 있는 것은 since 뿐이고, 그때는 한 덩어리가 다음에 만질 때까지 램에 남을 뿐이다.
+ * 때는 마지막이 아니라 처음 만진 것으로 센다: 드문드문 읽히는 덩어리도 때가 되면 나간다.
+ */
+struct sender {
+    struct store *store;
+    struct ps_stats *stats;
+    uint32_t chunks;
+    int quit; /* eventfd */
+};
+
+static uint32_t now_ms(uint64_t ns) { return (uint32_t)(ns / 1000000u) | 1u; }
+
+static void touched(struct store *b, uint32_t f, uint64_t ns)
+{
+    uint32_t *at = &b->since[f / CHUNK];
+    if (!__atomic_load_n(at, __ATOMIC_RELAXED)) __atomic_store_n(at, now_ms(ns), __ATOMIC_RELEASE);
+}
+
+static void *send_out(void *arg)
+{
+    struct sender *s = arg;
+    struct pollfd quit = { .fd = s->quit, .events = POLLIN };
+    int nap_ms = 100;
+    while (poll(&quit, 1, nap_ms) == 0) {
+        const uint64_t after = __atomic_load_n(&s->stats->send_after_ms, __ATOMIC_RELAXED);
+        bool left = false;
+        for (uint32_t i = 0; after && i < s->chunks; i++) {
+            uint32_t *at = &s->store->since[i];
+            const uint32_t since = __atomic_load_n(at, __ATOMIC_ACQUIRE);
+            if (!since) continue;
+            if ((int32_t)(now_ms(now_ns()) - since) < (int32_t)after) { left = true; continue; }
+            __atomic_store_n(at, 0, __ATOMIC_SEQ_CST); /* 먼저 지운다: 보내는 사이에 만진 것은 다음에 다시 보낸다 */
+            if (madvise(frame_at(s->store, i * CHUNK), CHUNK * PS_PAGE, MADV_PAGEOUT) && errno == EINVAL) return NULL; /* 이 커널에는 없다 */
+            count_up(&s->stats->sent, 1);
+            if (poll(&quit, 1, 0)) return NULL;
+        }
+        nap_ms = left ? 50 : 500;
+    }
+    return NULL;
+}
 
 /* 자리마다 칸이 하나뿐이고 칸의 수가 자리의 수와 같아서 모자랄 수 없다 */
 static uint32_t frame_get(struct store *b, uint64_t *resident)
@@ -78,18 +132,22 @@ static void discard(struct store *b, uint32_t page, uint32_t count, uint64_t *re
     count_up(resident, (uint64_t)b->fresh - b->colds - __atomic_load_n(resident, __ATOMIC_RELAXED));
 }
 
-/* 메모리를 limit_pages 넘게 새로 쓰지 않도록 게스트에 말한다 */
-static void tell_full(struct ps_area *area, const struct store *b, struct ps_stats *stats)
+/* 메모리를 limit_pages 넘게 새로 쓰지 않도록 게스트에 말한다. 처음에는 기다리게 하고, wait_ms 가 지나면 돌려보내게 한다 */
+static void tell_full(struct ps_area *area, const struct store *b, struct ps_stats *stats, int wait_ms, uint64_t *since)
 {
     const uint64_t limit = __atomic_load_n(&stats->limit_pages, __ATOMIC_RELAXED);
     const uint64_t room = b->warms + (limit > stats->touched_pages ? limit - stats->touched_pages : 0);
-    const uint32_t full = !limit || room < (stats->full ? FULL_HIGH : FULL_LOW);
+    uint32_t full = 0;
+    if (!limit || room < (stats->full ? FULL_HIGH : FULL_LOW)) {
+        if (!stats->full) *since = now_ns();
+        full = stats->full == PS_REFUSE || now_ns() - *since >= (uint64_t)wait_ms * 1000000u ? PS_REFUSE : PS_HOLD;
+    }
     if (full == stats->full) return;
     __atomic_store_n(&stats->full, full, __ATOMIC_RELAXED);
     __atomic_store_n(&area->host_full, full, __ATOMIC_RELEASE);
 }
 
-const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int delay_ns, struct ps_stats *stats)
+const char *ps_host_run(int fd, void *map, uint32_t pages, const struct ps_opts *opts, struct ps_stats *stats)
 {
     struct ps_area *area = map;
     /* 쪽이 더 크면 MADV_DONTNEED 가 버린 칸의 옆까지 지운다. 인사 전이라 게스트는 스왑 없이 돈다 */
@@ -100,9 +158,13 @@ const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int dela
     struct store b = {
         .mem = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0),
         .frame = malloc((size_t)pages * 4), .warm = malloc(KEEP * 4), .cold = malloc((size_t)pages * 4),
+        .since = calloc((size_t)pages / CHUNK + 1, 4),
     };
+    struct sender sender = { &b, stats, pages / CHUNK, eventfd(0, EFD_CLOEXEC) }; /* 끝의 1MB 가 안 되는 것은 보내지 않는다 */
+    pthread_t thread;
+    bool sending = false;
     if (b.frame) memset(b.frame, 0xff, (size_t)pages * 4);
-    if (b.mem == MAP_FAILED || !b.frame || !b.warm || !b.cold) { why = "메모리를 잡지 못함"; goto out; }
+    if (b.mem == MAP_FAILED || !b.frame || !b.warm || !b.cold || !b.since || sender.quit < 0) { why = "메모리를 잡지 못함"; goto out; }
 
     struct ps_hello hello = { PS_MAGIC, pages }, reply = { 0, 0 };
     struct pollfd answer = { .fd = fd, .events = POLLIN };
@@ -112,13 +174,14 @@ const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int dela
         goto out;
     }
     __atomic_store_n(&stats->joined, 1, __ATOMIC_RELAXED);
-    uint64_t last = now_ns();
+    sending = !pthread_create(&thread, NULL, send_out, &sender); /* 못 만들면 보내지 않을 뿐이다 */
+    uint64_t last = now_ns(), full_since = 0;
     int nap_ms = 1;
     for (uint32_t t = 0;;) {
         struct ps_slot *s = &area->slot[t % PS_SLOTS];
-        tell_full(area, &b, stats);
+        tell_full(area, &b, stats, opts->full_wait_ms, &full_since);
         if (__atomic_load_n(&s->seq, __ATOMIC_ACQUIRE) != t + 1) {
-            if (now_ns() - last < (uint64_t)spin_us * 1000) { relax(); continue; }
+            if (now_ns() - last < (uint64_t)opts->spin_us * 1000) { relax(); continue; }
             __atomic_store_n(&area->host_waiting, 1, __ATOMIC_SEQ_CST);
             __atomic_thread_fence(__ATOMIC_SEQ_CST);
             if (__atomic_load_n(&s->seq, __ATOMIC_ACQUIRE) != t + 1) {
@@ -140,7 +203,7 @@ const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int dela
         const uint32_t count = op == PS_DISCARD ? __atomic_load_n(&s->count, __ATOMIC_RELAXED) : 1;
         char *data = (char *)map + PS_DATA + (size_t)(t % PS_SLOTS) * PS_PAGE;
         if (count > pages || page > pages - count) { why = "스왑 밖의 자리"; goto out; }
-        if (delay_ns) for (uint64_t end = now_ns() + (uint64_t)delay_ns; now_ns() < end;) relax();
+        if (opts->delay_ns) for (uint64_t end = now_ns() + (uint64_t)opts->delay_ns; now_ns() < end;) relax();
         uint32_t done = t + PS_SLOTS;
         switch (op) {
         case PS_WRITE:
@@ -163,10 +226,17 @@ const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int dela
         __atomic_store_n(&s->seq, done, __ATOMIC_RELEASE);
         t++;
         last = now_ns();
+        if (op != PS_DISCARD && b.frame[page] != NONE) touched(&b, b.frame[page], last);
         nap_ms = 1;
     }
 out:
+    if (sending) {
+        const uint64_t one = 1;
+        while (write(sender.quit, &one, sizeof one) < 0 && errno == EINTR) { }
+        pthread_join(thread, NULL);
+    }
+    if (sender.quit >= 0) close(sender.quit);
     if (b.mem != MAP_FAILED) munmap(b.mem, bytes);
-    free(b.frame); free(b.warm); free(b.cold);
+    free(b.frame); free(b.warm); free(b.cold); free(b.since);
     return why;
 }

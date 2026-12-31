@@ -29,15 +29,17 @@ final class PhoneSwap implements SwapHost {
             synchronized (this) {
                 h = handle;
             }
-            return nativeServe(h, guest.getFd(), SwapPlan.SPIN_US);   // 닫는 것은 이 스레드가 돌아온 뒤다
+            return nativeServe(h, guest.getFd(), SwapPlan.SPIN_US, SwapPlan.FULL_WAIT_MS);   // 닫는 것은 이 스레드가 돌아온 뒤다
         }
 
         @Override public synchronized void limit(int mb) { if (handle != 0) nativeLimit(handle, mb); }
 
+        @Override public synchronized void send(int afterMs) { if (handle != 0) nativeSend(handle, afterMs); }
+
         @Override public synchronized Look look() {
-            int[] v = new int[3];
+            int[] v = new int[4];
             if (handle != 0) nativeLook(handle, v);
-            return new Look(v[0], v[1] != 0, v[2] != 0);
+            return new Look(v[0], v[3], v[1] != 0, v[2] != 0);
         }
 
         @Override public synchronized void close() {
@@ -47,8 +49,9 @@ final class PhoneSwap implements SwapHost {
     }
 
     private static native long nativeOpen(int window, long at, int mb);
-    private static native String nativeServe(long handle, int guest, int spinUs);
+    private static native String nativeServe(long handle, int guest, int spinUs, int fullWaitMs);
     private static native void nativeLimit(long handle, int mb);
+    private static native void nativeSend(long handle, int afterMs);
     private static native void nativeLook(long handle, int[] out);
     private static native void nativeClose(long handle);
 }

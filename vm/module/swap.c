@@ -56,7 +56,7 @@ static int free_armed;
 static atomic64_t read_us_log2[16]; /* 0: 1us 까지, n: 2^n us 까지 */
 static atomic64_t n_read, n_write, n_discard, n_kick, n_full, n_slept, read_ns;
 static atomic64_t n_freed, n_free_ops, n_reused; /* 놓은 쪽, 그 부탁, 놓기 전에 다시 쓰인 쪽 */
-static atomic64_t n_refused; /* 앱이 더 담지 않아 돌려보낸 쓰기 */
+static atomic64_t n_refused, n_held; /* 앱이 더 담지 않아 돌려보낸 쓰기, 기다린 쓰기 */
 
 static void *slot_data(u32 t)
 {
@@ -186,6 +186,24 @@ static void ps_slot_free_notify(struct block_device *bdev, unsigned long page)
 		queue_delayed_work(system_unbound_wq, &free_work, msecs_to_jiffies(READ_ONCE(free_delay_ms)));
 }
 
+/*
+ * 앱이 더 담지 않으면 풀릴 때까지 기다린다. 얼마나 기다릴지는 앱이 정한다(PS_HOLD 를 PS_REFUSE 로 바꾼다). 앱이 끊겨도 끝난다.
+ * 바로 돌려보내면 커널은 다른 쪽을 또 보내고, 돌려보낸 쪽마다 자리를 쥐어 몇 초 만에 스왑의 자리가 바닥난다.
+ * 읽기는 다른 프로그램이 하므로 그동안에도 된다.
+ */
+static bool may_write(void)
+{
+	u32 full = READ_ONCE(area->host_full);
+
+	if (full == PS_HOLD)
+		atomic64_inc(&n_held);
+	while (full == PS_HOLD && !READ_ONCE(broken)) {
+		usleep_range(1000, 2000);
+		full = READ_ONCE(area->host_full);
+	}
+	return !full || READ_ONCE(broken);
+}
+
 static int do_page(struct bio_vec *bv, u32 page, bool write)
 {
 	struct ps_slot *s;
@@ -196,7 +214,7 @@ static int do_page(struct bio_vec *bv, u32 page, bool write)
 
 	if (write) {
 		/* 커널은 쓰지 못한 쪽을 램에 두고 나중에 다시 쓴다. 자리의 표시(stale)는 그대로라 옛 내용은 따로 버려진다 */
-		if (READ_ONCE(area->host_full)) {
+		if (!may_write()) {
 			atomic64_inc(&n_refused);
 			return -ENOSPC;
 		}
@@ -258,9 +276,9 @@ static ssize_t stat_show(struct device *dev, struct device_attribute *attr, char
 	u64 r = atomic64_read(&n_read);
 	int i, len;
 
-	len = sysfs_emit(buf, "reads=%llu writes=%lld discards=%lld freed=%lld free_ops=%lld reused=%lld refused=%lld read_avg_ns=%llu kicks=%lld full=%lld slept=%lld read_us_log2=",
+	len = sysfs_emit(buf, "reads=%llu writes=%lld discards=%lld freed=%lld free_ops=%lld reused=%lld refused=%lld held=%lld read_avg_ns=%llu kicks=%lld full=%lld slept=%lld read_us_log2=",
 			  r, atomic64_read(&n_write), atomic64_read(&n_discard),
-			  atomic64_read(&n_freed), atomic64_read(&n_free_ops), atomic64_read(&n_reused), atomic64_read(&n_refused),
+			  atomic64_read(&n_freed), atomic64_read(&n_free_ops), atomic64_read(&n_reused), atomic64_read(&n_refused), atomic64_read(&n_held),
 			  r ? div64_u64(atomic64_read(&read_ns), r) : 0, atomic64_read(&n_kick),
 			  atomic64_read(&n_full), atomic64_read(&n_slept));
 	for (i = 0; i < 16; i++)

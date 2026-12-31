@@ -8,11 +8,22 @@ final class SwapPlan {
     static final int WINDOW_MB = 640;
     /** 창의 끝에서 스왑이 쓰는 자리 (MB). 규약은 1MB 남짓을 쓰고, 창은 2MB 단위다 */
     static final int AREA_MB = 2;
-    /** 스왑의 크기 (MB). 폰의 메모리는 우분투가 맡긴 만큼만 든다 */
-    static final int SWAP_MB = 4096;
+    /** 스왑의 크기 (MB). 우분투가 보는 램 1408MB 와 더해 8GB 가 된다. 폰의 메모리는 우분투가 맡긴 만큼만 들고, 폰이 그것을 압축해 둔다 */
+    static final int SWAP_MB = 6784;
 
     /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
     static final int STOP_MB = 2048;
+    /** 그때 우분투의 쓰기를 이만큼까지 세워 두고 (ms), 그래도 자리가 나지 않으면 돌려보낸다. 바로 돌려보내면 몇 초 만에 스왑의 자리가 바닥나 프로그램이 죽었다 */
+    static final int FULL_WAIT_MS = 5000;
+
+    /** 담은 지 이만큼 지난 것을 폰의 zram 으로 보낸다 (ms). 금방 되찾거나 버리는 것은 보내지 않으려는 틈이다 */
+    static final int SEND_MS = 2000;
+    /** 폰에 남은 메모리가 {@link #HURRY_MB} 아래면 이만큼 (ms) */
+    static final int SEND_HURRY_MS = 100;
+    /** S26 은 1초에 1.1GB 를 보낸다. {@link #STOP_MB} 까지 1GB 를 남기고 서두른다 (MB) */
+    static final int HURRY_MB = STOP_MB + 1024;
+    /** 폰의 zram 에 자리가 이만큼 (MB) 남지 않으면 보내지 않는다: 폰의 다른 앱이 쓸 것이다 */
+    static final int ZRAM_LEFT_MB = 1024;
     /**
      * 켠 뒤로 폰이 붙잡은 메모리가 가상 머신의 메모리와 공유 창을 더한 것보다 이만큼 넘게 는 채로 있으면 끈다 (MB). 창은 두 번 세어진다: 게스트의
      * 메모리로 한 번, 폰의 GPU 가 가져다 쓸 때 또 한 번. 그래서 창을 가득 써도 여기에는 닿지 않는다.
@@ -30,6 +41,8 @@ final class SwapPlan {
     static final int APP_MB = 4096;
     /** 그 한도의 이만큼까지만 쓴다 (%): 90 부터 안드로이드가 앱을 늦춘다 */
     private static final int APP_PERCENT = 90;
+    /** 그 한도와 따로 세는, 앱이 zram 에 둘 수 있는 양 (MB). 같은 폰의 값이다 */
+    private static final int APP_ZRAM_MB = 4096;
     /** 그 한도에 드는 앱의 나머지: 가상 머신을 돌리는 프로세스의 몫과 앱의 화면, 렌더러 (MB) */
     private static final int APP_OWN_MB = 512;
 
@@ -70,14 +83,15 @@ final class SwapPlan {
      *
      * @param swapMb      스왑의 크기
      * @param heldMb      지금 담은 것. {@code availableMb} 보다 먼저 읽은 것이라야 한다
+     * @param outMb       그 가운데 폰의 zram 에 나가 있는 것
      * @param availableMb 폰에 남은 메모리
      * @param memMb       가상 머신의 메모리
      * @param appMb       안드로이드가 앱에 건 한도. 없으면 {@link Integer#MAX_VALUE}
      * @return 한도 (MB)
      */
-    static int allowMb(int swapMb, int heldMb, long availableMb, int memMb, int appMb) {
+    static int allowMb(int swapMb, int heldMb, int outMb, long availableMb, int memMb, int appMb) {
         long phone = heldMb + Math.max(0, availableMb - STOP_MB);
-        long app = appMb == Integer.MAX_VALUE ? appMb : Math.max(0, (long) appMb * APP_PERCENT / 100 - memMb - APP_OWN_MB);
+        long app = appMb == Integer.MAX_VALUE ? appMb : Math.max(0, (long) appMb * APP_PERCENT / 100 - memMb - APP_OWN_MB) + Math.min(outMb, APP_ZRAM_MB * APP_PERCENT / 100);
         return (int) Math.min(swapMb, Math.min(phone, app));
     }
 }

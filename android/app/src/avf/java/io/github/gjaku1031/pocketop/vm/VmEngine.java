@@ -58,6 +58,8 @@ final class VmEngine {
     private static final int SERVICE_DIED = -1;
     /** 붙잡힌 메모리가 이만큼 더 늘 때마다 기록에 적는다 (MB) */
     private static final int PINNED_SAY_MB = 128;
+    /** 폰의 zram 으로 보낸 것이 이만큼 (MB) 늘 때마다 적는다 */
+    private static final int OUT_SAY_MB = 512;
 
     /** 켜진 우분투에 무엇을 붙이는 쪽 */
     interface Linked {
@@ -207,6 +209,9 @@ final class VmEngine {
         boolean swapFailed;
         /** 폰의 메모리가 모자라 더 담지 않는다고 적어 두었다 */
         boolean swapFull;
+        /** 폰의 zram 으로 보내는 빠르기, 지금 정한 값, 적어 둔 가장 많은 양. vm-guard 만 만진다 */
+        final SwapSender sender = new SwapSender();
+        int sendAfter = -1, outPeak;
         /** 담아 둔 것을 잃었다 */
         boolean swapLost;
         /** 켜기 바로 전에 폰이 붙잡고 있던 메모리 ({@link VmPhone#pinnedMb}), 모르면 -1. 그리고 선을 넘었을 때의 늘어난 양 */
@@ -794,9 +799,9 @@ final class VmEngine {
 
     /** 얼마까지 담을지 정한다. 담은 것을 먼저 읽는다: 남은 메모리를 먼저 읽으면 그 사이에 맡긴 만큼 한도가 부푼다 */
     private long allow(Run r, SwapHost.Held h) {
-        int held = h.look().mb();
+        SwapHost.Look l = h.look();
         long available = phone.availableMb();
-        h.limit(SwapPlan.allowMb(r.spec.swapMb(), held, available, r.spec.memMb(), phone.appLimitMb()));
+        h.limit(SwapPlan.allowMb(r.spec.swapMb(), l.mb(), l.outMb(), available, r.spec.memMb(), phone.appLimitMb()));
         return available;
     }
 
@@ -809,13 +814,28 @@ final class VmEngine {
         if (h != null) {
             long available = allow(r, h);
             SwapHost.Look l = h.look();
+            send(r, h, l, available);
             synchronized (this) {
                 if (l.full() != r.swapFull) {
                     r.swapFull = l.full();
-                    log.say((l.full() ? "holding no more memory for Ubuntu: " : "holding memory for Ubuntu again: ") + l.mb() + " MB held, " + available + " MB left on the phone");
+                    log.say((l.full() ? "holding no more memory for Ubuntu: " : "holding memory for Ubuntu again: ") + l.mb() + " MB held, " + l.outMb() + " MB of it compressed by the phone, " + available + " MB left on the phone");
                     changed.run();
                 }
             }
+        }
+    }
+
+    /** 담은 것을 폰의 zram 으로 보내는 빠르기를 정한다 */
+    private void send(Run r, SwapHost.Held h, SwapHost.Look l, long available) {
+        long left = phone.zramFreeMb();
+        int after = r.sender.afterMs(l.mb(), l.outMb(), available, left, now());
+        h.send(after);
+        if ((after == SwapSender.OFF) != (r.sendAfter == SwapSender.OFF) && (r.sendAfter >= 0 || after == SwapSender.OFF))
+            log.say(after == SwapSender.OFF ? "not asking the phone to compress more: " + l.outMb() + " MB compressed, " + left + " MB of swap space and " + available + " MB of memory left on the phone" : "asking the phone to compress again");
+        r.sendAfter = after;
+        if (l.outMb() >= r.outPeak + OUT_SAY_MB) {
+            r.outPeak = l.outMb();
+            log.say("compressed by the phone: " + l.outMb() + " MB of the " + l.mb() + " MB held, " + available + " MB left on the phone");
         }
     }
 

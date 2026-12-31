@@ -66,12 +66,14 @@ class VmEngineTest {
         volatile long clock = 1000;
         volatile Net net = Net.FREE;
         volatile int appLimit = Integer.MAX_VALUE;
+        volatile long zramFree = 9000;
         volatile long pinned = -1;
         volatile int page = 4096;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
         @Override public int appLimitMb() { return appLimit; }
+        @Override public long zramFreeMb() { return zramFree; }
         @Override public long pinnedMb() { return pinned; }
         @Override public int pageBytes() { return page; }
         @Override public int cores() { return 8; }
@@ -1023,16 +1025,17 @@ class VmEngineTest {
     @Test void 메모리를_적게_줄_수_있는_폰에서는_폰의_램을_스왑으로_준다() throws Exception {
         TestTexts.use("en");
         phone.limit = 2048;
-        assertTrue(desk().status().contains("Phone memory as swap: up to 4096 MB when on"), desk().status());
+        assertTrue(desk().status().contains("Phone memory as swap: up to 6784 MB when on"), desk().status());
         onWithSwap();
         assertEquals(2048, memory());
-        assertEquals(4096, vm.started.get(0).swapMb());
+        assertEquals(SwapPlan.SWAP_MB, vm.started.get(0).swapMb());
         assertEquals(638L << 20, swaps.at);
-        assertEquals(4096, swaps.size);
-        await("한도", () -> swaps.limit == 4096);
+        assertEquals(SwapPlan.SWAP_MB, swaps.size);
+        await("한도", () -> swaps.limit == SwapPlan.SWAP_MB);
         phone.available = 3000;
         swaps.held = 700;
         await("남은 것만큼", () -> swaps.limit == 700 + 3000 - SwapPlan.STOP_MB);
+        assertEquals(SwapPlan.SEND_HURRY_MS, swaps.sendAfter, "폰의 메모리가 줄면 담은 것을 서둘러 압축하게 한다");
         engine.stop(false);
         until(State.OFF);
         assertNull(why(), "우분투가 꺼지며 끊은 것은 잃은 것이 아니다");
@@ -1050,11 +1053,17 @@ class VmEngineTest {
         phone.available = 1800;
         await("멈춤", () -> swap() == VmStatus.Swap.Now.FULL);
         assertEquals(900, swaps.limit);
-        assertTrue(desk.status().contains("up to 4096 MB, 900 MB now. Not growing because the phone is low on memory"), desk.status());
+        assertTrue(desk.status().contains("up to 6784 MB, 900 MB now. Not growing because the phone is low on memory"), desk.status());
         assertEquals(State.UP, engine.status().state());
-        await("기록", () -> { try { return log().contains("holding no more memory for Ubuntu: 900 MB held, 1800 MB left"); } catch (IOException e) { return false; } });
+        await("기록", () -> { try { return log().contains("holding no more memory for Ubuntu: 900 MB held, 0 MB of it compressed by the phone, 1800 MB left"); } catch (IOException e) { return false; } });
         phone.available = 6000;
         await("다시", () -> swap() == VmStatus.Swap.Now.ON);
+        assertEquals(SwapPlan.SEND_MS, swaps.sendAfter);
+        phone.zramFree = 500;
+        await("폰의 스왑이 차 감", () -> swaps.sendAfter == SwapSender.OFF);
+        swaps.out = 600;
+        await("보낸 양의 기록", () -> { try { return log().contains("compressed by the phone: 600 MB of the 900 MB held") && log().contains("not asking the phone to compress more"); } catch (IOException e) { return false; } });
+        swaps.out = 0;
         phone.appLimit = SwapPlan.APP_MB;
         await("앱의 한도", () -> swaps.limit == 1126);
     }

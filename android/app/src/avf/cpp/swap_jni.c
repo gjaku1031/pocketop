@@ -1,6 +1,7 @@
 // vm.PhoneSwap 의 짝: 우분투의 스왑을 이 프로세스의 메모리에 담는다. 하는 일은 vm/swap/swap_host.c 에 있다.
 #include <errno.h>
 #include <jni.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -35,10 +36,11 @@ JNIEXPORT jlong JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeOpen)(JNIEnv* env, jclas
 }
 
 // 게스트가 끊을 때까지 돈다. 답은 스스로 그만둔 까닭, 게스트가 끊었으면 null
-JNIEXPORT jstring JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeServe)(JNIEnv* env, jclass c, jlong handle, jint fd, jint spin_us) {
+JNIEXPORT jstring JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeServe)(JNIEnv* env, jclass c, jlong handle, jint fd, jint spin_us, jint full_wait_ms) {
     (void)c;
     struct held* h = (struct held*)(intptr_t)handle;
-    const char* why = ps_host_run(fd, h->area, h->pages, spin_us, 0, &h->stats);
+    const struct ps_opts opts = {.spin_us = spin_us, .full_wait_ms = full_wait_ms};
+    const char* why = ps_host_run(fd, h->area, h->pages, &opts, &h->stats);
     return why ? (*env)->NewStringUTF(env, why) : NULL;
 }
 
@@ -47,12 +49,29 @@ JNIEXPORT void JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeLimit)(JNIEnv* env, jclas
     __atomic_store_n(&((struct held*)(intptr_t)handle)->stats.limit_pages, (uint64_t)mb * MB_PAGES, __ATOMIC_RELAXED);
 }
 
-// {쓰는 메모리(MB), 붙었는지, 더 담지 않는지}
+// 담은 지 after_ms 가 지난 것을 폰의 zram 으로 보낸다. 0 이면 보내지 않는다
+JNIEXPORT void JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeSend)(JNIEnv* env, jclass c, jlong handle, jint after_ms) {
+    (void)env; (void)c;
+    __atomic_store_n(&((struct held*)(intptr_t)handle)->stats.send_after_ms, (uint64_t)after_ms, __ATOMIC_RELAXED);
+}
+
+// 이 프로세스가 폰의 zram 에 둔 것 (MB)
+static jint out_mb(void) {
+    char line[128];
+    long kb = 0;
+    FILE* f = fopen("/proc/self/status", "re");
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f) && sscanf(line, "VmSwap: %ld", &kb) != 1) { }
+    fclose(f);
+    return (jint)(kb / 1024);
+}
+
+// {담은 것(MB), 붙었는지, 더 담지 않는지, zram 에 나가 있는 것(MB)}
 JNIEXPORT void JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeLook)(JNIEnv* env, jclass c, jlong handle, jintArray out) {
     (void)c;
     const struct ps_stats* s = &((struct held*)(intptr_t)handle)->stats;
-    const jint v[3] = {(jint)((get(&s->touched_pages) + MB_PAGES - 1) / MB_PAGES), (jint)get(&s->joined), (jint)get(&s->full)};
-    (*env)->SetIntArrayRegion(env, out, 0, 3, v);
+    const jint v[4] = {(jint)((get(&s->touched_pages) + MB_PAGES - 1) / MB_PAGES), (jint)get(&s->joined), (jint)get(&s->full), out_mb()};
+    (*env)->SetIntArrayRegion(env, out, 0, 4, v);
 }
 
 JNIEXPORT void JNICALL POCKETOP_JNI(vm_PhoneSwap_nativeClose)(JNIEnv* env, jclass c, jlong handle) {
