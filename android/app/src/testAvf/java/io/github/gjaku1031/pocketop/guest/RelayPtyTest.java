@@ -160,6 +160,55 @@ class RelayPtyTest {
         assertEquals(2, machine.starts.get());
     }
 
+    /** 디스크를 오래 살피는 부팅에서는 initrd 가 먼저 답한다. 거기에 붙지 않고, 우분투가 뜨면 키 없이 붙는다 */
+    @Test void theInitrdIsNotUbuntu() throws Exception {
+        GuestLine line = machine(VmClient.State.OFF);
+        machine.slow = true;
+        open(line);
+        pty.resize(100, 30, 0, 0);
+        waitSaid(R.string.terminal_checking);
+        assertFalse(line.up());
+        assertThrows(ShownFailure.class, () -> line.dial(7003));
+        assertEquals(0, line.boots());
+        machine.turn(VmClient.State.UP);
+        accept(machine.guest.next());
+        assertEquals(1, line.boots());
+        assertEquals(1, machine.starts.get());
+    }
+
+    /** 다른 길로 켜져 살피는 중이면 꺼졌다고 하지 않는다 */
+    @Test void aCheckStartedElsewhereIsJoined() throws Exception {
+        GuestLine line = machine(VmClient.State.UP);
+        line.up();
+        machine.turn(VmClient.State.OFF);
+        machine.slow = true;
+        open(line);
+        waitSaid(R.string.terminal_off);
+        machine.turnInitrd();
+        waitSaid(R.string.terminal_checking);
+        machine.turn(VmClient.State.UP);
+        accept(machine.guest.next());
+    }
+
+    /** 살피다 꺼지면 오래 기다리지 않는다 */
+    @Test void aMachineThatDiesWhileCheckingIsToldAtOnce() throws Exception {
+        GuestLine line = machine(VmClient.State.OFF);
+        machine.slow = true;
+        open(line);
+        pty.resize(100, 30, 0, 0);
+        waitSaid(R.string.terminal_checking);
+        machine.turn(VmClient.State.DIED);
+        waitText("press any key to try again");
+    }
+
+    @Test void aRefusalSaysWhy() throws Exception {
+        open(machine(VmClient.State.UP));
+        RelayLink g = machine.guest.next();
+        FakeGuest.line(g);
+        FakeGuest.say(g, "ok", false, "error", "no-user", "message", "ubuntu");
+        waitSaid(R.string.relay_no_user);
+    }
+
     @Test void aTerminalClosedWhileWaitingEnds() throws Exception {
         GuestLine line = machine(VmClient.State.UP);
         line.up();

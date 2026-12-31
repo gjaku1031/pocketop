@@ -55,8 +55,10 @@ final class RelayPty extends PtyProcess {
     private byte[] said = {};
     /** 키를 기다리는 중 */
     private boolean asking;
-    /** 기다리던 키를 눌렀거나 가상 머신이 켜졌다 */
+    /** 기다리던 키를 눌렀거나 가상 머신이 다른 길로 켜졌다 */
     private boolean answered;
+    /** 켜지기를 기다리는 중 */
+    private boolean starting;
     private RelayProcess program;
     private boolean gone;
 
@@ -100,15 +102,14 @@ final class RelayPty extends PtyProcess {
         while (true) {
             if (closed()) return null;
             boolean up = line.up();
-            if (!up && !asked) {
+            if (!up && !asked && !line.checking()) {
                 if (!ask(Texts.get(R.string.terminal_off), line.boots() == 0)) return null;
                 asked = true;
                 up = line.up();
             }
             try {
                 if (!up) {
-                    say(Texts.get(R.string.terminal_starting));
-                    line.turnOn();
+                    turnOn();
                 }
                 RelayProcess p = connect();
                 say("");
@@ -119,6 +120,19 @@ final class RelayPty extends PtyProcess {
                 if (!ask(Texts.get(R.string.terminal_failed, FailureText.text(e)), false)) return null;
                 asked = true;
             }
+        }
+    }
+
+    /** 켜지는 동안 무엇을 하는 중인지 보인다. 바뀌는 것은 {@link #lineChanged} 가 듣는다 */
+    private void turnOn() throws IOException {
+        synchronized (this) {
+            starting = true;
+            say(Texts.get(line.checking() ? R.string.terminal_checking : R.string.terminal_starting));
+        }
+        try {
+            line.turnOn();
+        } finally {
+            synchronized (this) { starting = false; }
         }
     }
 
@@ -163,8 +177,13 @@ final class RelayPty extends PtyProcess {
 
     /** 메인 스레드 */
     private void lineChanged() {
-        if (!line.up()) return;
+        boolean checking = line.checking();
+        if (!checking && !line.up()) return;
         synchronized (this) {
+            if (starting && checking) Texts.inTerminal(() -> {
+                say(Texts.get(R.string.terminal_checking));
+                return null;
+            });
             answered = true;
             notifyAll();
         }

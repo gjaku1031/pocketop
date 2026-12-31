@@ -228,7 +228,7 @@ def open_app(want, front):
         return 0
     # 세션의 프로그램으로 띄운다. gio 는 실행 항목의 Exec 과 DBusActivatable 을 풀어 준다
     # systemd 가 있으면 세션의 묶음(scope)에 넣는다: 앱과의 연결이 끊겨도 돌고, 데스크탑을 끄면 같이 끝난다
-    scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice"] if VM else []
+    scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=app.slice"] if VM else []
     started = subprocess.run([*scope, "gio", "launch", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, check=False)
     if started.returncode != 0:
         return NOT_STARTED

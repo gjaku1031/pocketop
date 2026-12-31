@@ -15,6 +15,9 @@ final class FakeMachine implements GuestLine.Machine, AutoCloseable {
     volatile IOException broken;
     private VmClient.State now;
     private VmClient.Listener listener;
+    private java.util.function.Consumer<VmClient.Ubuntu> ubuntu;
+    /** 켜면 먼저 initrd 가 답한다. 디스크의 우분투는 {@link #turn} 으로 */
+    volatile boolean slow;
 
     FakeMachine(VmClient.State now) throws IOException { this.now = now; }
 
@@ -23,15 +26,27 @@ final class FakeMachine implements GuestLine.Machine, AutoCloseable {
         l.vm(now, null);
     }
 
-    synchronized void turn(VmClient.State to) {
+    @Override public synchronized void listenUbuntu(java.util.function.Consumer<VmClient.Ubuntu> l) {
+        ubuntu = l;
+        l.accept(now == VmClient.State.UP ? VmClient.Ubuntu.RUNNING : VmClient.Ubuntu.ABSENT);
+    }
+
+    /** 폰에서처럼 우분투의 것이 먼저 간다 */
+    synchronized void turn(VmClient.State to) { turn(to, to == VmClient.State.UP); }
+
+    /** initrd 가 답한다 */
+    synchronized void turnInitrd() { turn(VmClient.State.UP, false); }
+
+    private void turn(VmClient.State to, boolean inUbuntu) {
         now = to;
+        if (ubuntu != null) ubuntu.accept(inUbuntu ? VmClient.Ubuntu.RUNNING : VmClient.Ubuntu.ABSENT);
         if (listener != null) listener.vm(to, null);
     }
 
     @Override public void turnOn() throws IOException {
         starts.incrementAndGet();
         if (broken != null) throw broken;
-        turn(VmClient.State.UP);
+        if (slow) turnInitrd(); else turn(VmClient.State.UP);
     }
 
     @Override public RelayLink dial(int port) throws IOException { return guest.dial(port); }

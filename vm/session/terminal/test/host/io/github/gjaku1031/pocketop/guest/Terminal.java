@@ -42,6 +42,7 @@ public final class Terminal {
         Machine(RelayDialer to) { this.to = to; }
 
         @Override public void listen(VmClient.Listener l) { l.vm(VmClient.State.UP, null); }
+        @Override public void listenUbuntu(java.util.function.Consumer<VmClient.Ubuntu> l) { l.accept(VmClient.Ubuntu.INSTALLED); }
         @Override public void turnOn() { throw new IllegalStateException("켜져 있다"); }
 
         @Override public RelayLink dial(int port) throws IOException {
