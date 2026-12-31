@@ -1,0 +1,204 @@
+package io.github.gjaku1031.pocketop.phonefiles;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.relay.RelayControl;
+
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.Map;
+
+/**
+ * 폰의 파일을 우분투의 {@code /mnt/phone} 에 붙인다. 가상 머신을 쥔 프로세스에서 돌고, 폰의 파일은 여기서 하나도 열지 않는다({@link FilesService}).
+ * <p>
+ * 붙이는 때는 둘이다: 우분투의 제어가 이어질 때마다, 그리고 {@code :files} 가 새로 떴을 때. 이미 붙어 있는지 따지지 않고 새로 붙인다. 까는 동안에는 답하던
+ * 우분투가 바뀌면서 붙인 것이 없어지고, 새로 붙여도 옛 폴더에서 열어 둔 파일은 옛 연결로 계속 쓰인다.
+ */
+public final class PhoneMount {
+    private static final String TAG = "PocketopPhoneFiles";
+    /** 붙이라는 말의 답 (ms). 우분투는 연결을 5초까지 기다리고, 붙이는 동안 우리에게 몇 번 물어본다 */
+    private static final int ANSWER_MS = 15_000;
+    /**
+     * 커널의 9P 에 주는 말 (docs/avf/FILES.md 에 까닭과 잰 값).
+     * {@code cache=readahead}: 쓰기는 곧바로 폰에 가고 읽기만 미리 한다. 쓰기까지 모아 두면 폰의 자리가 모자라도 복사가 된 것으로 끝난다.
+     * {@code access=any}: 권한은 우분투의 커널이 파일의 모습으로 본다. {@code noxattr}: 폰의 저장소에 없는 것을 파일마다 묻지 않게.
+     */
+    static final String OPTIONS = "msize=131096,cache=readahead,access=any,noxattr";
+
+    /** 게스트의 포트에 붙는 길 */
+    public interface Guest {
+        /**
+         * 붙는다.
+         *
+         * @param port 게스트의 포트
+         * @return 날 소켓. 받은 쪽이 닫는다
+         * @throws IOException 꺼졌거나 듣지 않는다
+         */
+        ParcelFileDescriptor socket(int port) throws IOException;
+    }
+
+    /** 폰의 파일을 내는 쪽 */
+    interface Server {
+        /**
+         * 연결을 넘긴다. 받은 쪽은 제 것을 따로 쥔다.
+         *
+         * @param guest 게스트와의 연결
+         * @throws IOException 죽었다
+         */
+        void serve(ParcelFileDescriptor guest) throws IOException;
+    }
+
+    /** {@code :files} 를 붙잡고 놓는 길 */
+    interface Binding {
+        /**
+         * 띄우고 붙잡는다. 죽으면 다시 뜨는 대로 {@link #server} 가 불린다.
+         *
+         * @param to 알릴 곳
+         */
+        void bind(PhoneMount to);
+
+        /** 놓는다 */
+        void unbind();
+    }
+
+    private final Binding binding;
+    private Guest guest;
+    private RelayControl wire;
+    private Server server;
+    private boolean bound;
+    /** 붙일 일이 생길 때마다 하나씩 는다 */
+    private int wanted;
+    private boolean working;
+
+    PhoneMount(Binding binding) { this.binding = binding; }
+
+    /**
+     * 폰에서 쓰는 것을 만든다. 우분투가 이어질 때까지 아무 일도 하지 않는다.
+     *
+     * @param c 아무 Context
+     */
+    public PhoneMount(Context c) { this(new ServiceBinding(c.getApplicationContext())); }
+
+    /**
+     * 우분투의 제어가 이어졌다. 바로 돌아온다.
+     *
+     * @param guest 게스트의 포트에 붙는 길
+     * @param wire  제어 연결
+     */
+    public void on(Guest guest, RelayControl wire) {
+        synchronized (this) {
+            this.guest = guest;
+            this.wire = wire;
+            if (bound) {
+                again();
+                return;
+            }
+            bound = true;
+        }
+        binding.bind(this);
+    }
+
+    /** 가상 머신이 꺼졌다 */
+    public void off() {
+        synchronized (this) {
+            guest = null;
+            wire = null;
+            server = null;
+            if (!bound) return;
+            bound = false;
+        }
+        binding.unbind();
+    }
+
+    /**
+     * 내는 쪽이 떴거나 죽었다.
+     *
+     * @param now 뜬 것, 죽었으면 null
+     */
+    synchronized void server(Server now) {
+        server = bound ? now : null;
+        again();
+    }
+
+    /** 잠금을 쥐고 부른다 */
+    private void again() {
+        wanted++;
+        if (working || server == null || wire == null) return;
+        working = true;
+        new Thread(this::work, "phone-mount").start();
+    }
+
+    private void work() {
+        int doing = -1;
+        while (true) {
+            Guest g;
+            RelayControl w;
+            Server s;
+            synchronized (this) {
+                if (doing == wanted || server == null || wire == null) {
+                    working = false;
+                    return;
+                }
+                doing = wanted;
+                g = guest;
+                w = wire;
+                s = server;
+            }
+            try {
+                try (ParcelFileDescriptor fd = g.socket(Relay.PHONE_FILES)) {
+                    s.serve(fd);
+                }
+                w.ask("mount", new JSONObject(Map.of("options", OPTIONS)), ANSWER_MS);
+                Log.i(TAG, "우분투의 /mnt/phone 에 붙임");
+            } catch (IOException e) {
+                // 끊긴 것이면 다시 이어질 때 또 온다. 까는 중의 우분투는 붙이지 못한다고 답할 수 있다
+                Log.w(TAG, "우분투에 폰의 파일을 붙이지 못함", e);
+            }
+        }
+    }
+
+    /** 안드로이드의 서비스 묶기 */
+    private static final class ServiceBinding implements Binding, ServiceConnection {
+        private final Context app;
+        private volatile PhoneMount to;
+
+        ServiceBinding(Context app) { this.app = app; }
+
+        @Override public void bind(PhoneMount to) {
+            this.to = to;
+            app.bindService(new Intent(app, FilesService.class), Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT, Runnable::run, this);
+        }
+
+        @Override public void unbind() { app.unbindService(this); }
+
+        @Override public void onServiceConnected(ComponentName name, IBinder b) {
+            to.server(guest -> {
+                Parcel data = Parcel.obtain();
+                try {
+                    data.writeTypedObject(guest, 0);
+                    b.transact(FilesService.SERVE, data, null, IBinder.FLAG_ONEWAY);
+                } catch (RemoteException e) {
+                    throw new IOException(e);
+                } finally {
+                    data.recycle();
+                }
+            });
+        }
+
+        /** 안드로이드가 스스로 다시 띄우고 다시 묶는다 */
+        @Override public void onServiceDisconnected(ComponentName name) {
+            Log.w(TAG, "폰의 파일을 내던 프로세스가 죽음");
+            to.server(null);
+        }
+    }
+}
