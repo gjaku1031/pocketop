@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시험에만 쓰는 VPN 앱 (build.sh). 다른 앱에 VPN 이 걸리는지 볼 뿐이라 바깥 서버에 붙지 않는다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.vpntest">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 뺄 앱의 이름을 확인하려고 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <application android:label="VPN test" android:hasCode="true" android:allowBackup="false">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".Vpn" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
