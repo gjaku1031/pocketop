@@ -353,17 +353,25 @@ gl_long() {
     stat_line "$name"
 }
 
-# 장면마다 정해진 자리의 색을 견주는 glmark2 의 검사
+# 장면마다 정해진 자리의 색을 견주는 glmark2 의 검사. 모두 도는 데 QEMU 에서 40~50초이고 기계가 바쁘면 더 든다. 그래서 전체의
+# 시간이 아니라 한 장면이 60초 넘게 끝나지 않는 것을 멈춘 것으로 본다(가장 긴 refract 가 13초다).
 gl_validate() {
-    local name=$1 v watch ret said
-    timeout -k 5 60 stdbuf -oL glmark2-es2-wayland -s 800x600 --validate > /tmp/validate 2>&1 & v=$!
-    ( sleep 50; [ "$name" = gl-ubuntu ] || hang_report glmark2-es2-way weston ) & watch=$!
+    local name=$1 v ret said seen=0 slow=0 t0=$SECONDS last=$SECONDS
+    stdbuf -oL glmark2-es2-wayland -s 800x600 --validate > /tmp/validate 2>&1 & v=$!
+    while kill -0 $v 2>/dev/null; do
+        sleep 1
+        [ $((SECONDS - last)) -le $slow ] || slow=$((SECONDS - last))
+        [ "$(wc -l < /tmp/validate)" = $seen ] || { seen=$(wc -l < /tmp/validate); last=$SECONDS; }
+        [ $((SECONDS - last)) -ge 60 ] || continue
+        [ "$name" = gl-ubuntu ] || hang_report glmark2-es2-way weston
+        # TERM 을 받으면 glmark2 는 아직 그리지 않은 장면까지 검사해 "틀림" 으로 적고 끝난다
+        kill -KILL $v; break
+    done
     wait $v; ret=$?
-    kill $watch 2>/dev/null
-    said="$(grep -c 'Validation: Success' /tmp/validate)개 장면이 맞음, 틀림 $(grep -c 'Validation: Failure' /tmp/validate), 색을 정해 두지 않은 장면 $(grep -c 'Validation: Unknown' /tmp/validate)"
+    said="$(grep -c 'Validation: Success' /tmp/validate)개 장면이 맞음, 틀림 $(grep -c 'Validation: Failure' /tmp/validate), 색을 정해 두지 않은 장면 $(grep -c 'Validation: Unknown' /tmp/validate), $((SECONDS - t0))초(가장 긴 장면 ${slow}초)"
     if [ $ret = 0 ] && ! grep -q 'Validation: Failure' /tmp/validate && grep -q 'Validation: Success' /tmp/validate; then
         say "$name-validate" PASS "$said"
-    elif { [ $ret = 124 ] || [ $ret = 137 ]; } && [ "$name" = gl-ubuntu ]; then
+    elif [ $ret = 137 ] && [ "$name" = gl-ubuntu ]; then
         # 우분투의 26.2.4 는 큰 명령에서 스스로 멈춘다(상류 26.2.6 에서 고침). 우분투가 판을 올리면 PASS 로 바뀐다.
         say "$name-validate" INFO "알려진 Mesa 결함으로 멈춤: $said, 멈춘 자리 $(grep Validation /tmp/validate | tail -1)"
     else
