@@ -33,7 +33,7 @@ public enum WirelessStep {
      * @param possible  능력표의 무선 디버깅이 '안 됨' 이 아니다
      * @param use       설정 '무선 디버깅 쓰기'
      * @param paired    이미 페어링했다
-     * @param ubuntu    우분투 1단계가 끝났다
+     * @param ubuntu    우분투 1단계가 끝났다. adb 가 앱의 것인 판이면 늘 참이다
      * @param notices   앱의 알림이 켜져 있다
      * @param developer 폰의 개발자 옵션을 아는 만큼
      * @param pacer     모니터 맞추개의 지금 상태 (adb 까는 중·페어링 코드 기다림 등)

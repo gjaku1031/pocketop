@@ -1,8 +1,9 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
+#   stall 은 앱이 죽지 않고 멎었을 때 커널이 이음을 끊는지, kms-off 는 화면을 끄고 켜는 커밋이 바로 끝나는지 본다.
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
 #   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
@@ -10,8 +11,8 @@
 #   것이 없는지 본다. 한 번은 복사 걸기를 열 번에 한 번 실패시킨다.
 #   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
-# 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SECONDS 로 GL 을 도는 초를 바꾼다(기본 120:
-# glmark2 의 메모리는 셰이더를 다 번역할 때까지 45초쯤 늘다가 멈춘다. 더 짧으면 그것을 새는 것으로 본다).
+# 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SCENES 는 GL 의 메모리가 더
+# 늘지 않는 것을 보는 장면의 수다(기본 20. 장면 하나는 150장).
 # PT_DRIVER, PT_ARGS 는 커널 인자(test/phone-tests.sh. 나머지 단계는 pt.module=<모듈 인자,…>), PV_* 는 렌더러의 설정(host/venus-host.c).
 # 화면: 앱의 AHardwareBuffer 대신 보통 Vulkan 그림에 옮긴다(host/fake-screen.c). SCREEN 으로 크기와 박자를 바꾼다.
 # 에뮬레이션이라 빠르기는 뜻이 없다. 깨우기와 베낀 바이트를 대신 센다.
@@ -22,7 +23,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
+all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -40,7 +41,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 3g \
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
-        --env GL_SECONDS="${GL_SECONDS:-120}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
+        --env GL_SCENES="${GL_SCENES:-20}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
         --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
         -- venus/test-qemu.sh "$@"
     exit
@@ -152,7 +153,7 @@ disk_boot() {
     install -m 755 "$here/test/guest-init.sh" "$work/disk/init"
     rm -f "$work/pt.ext4"
     mke2fs -q -t ext4 -d "$work/disk" "$work/pt.ext4" 64M
-    boot "$prefix" "root=/dev/vda ro pt.stages=$(IFS=,; echo "$*") pt.seconds=$GL_SECONDS ${PT_ARGS:-} \
+    boot "$prefix" "root=/dev/vda ro pt.stages=$(IFS=,; echo "$*") pt.scenes=$GL_SCENES ${PT_ARGS:-} \
 init=/bin/sh -- -c \"mount /dev/vdb /pt && exec /pt/init\"" \
         -drive "file=$rootfs,format=raw,if=none,id=root,snapshot=on" -device virtio-blk-pci,drive=root \
         -drive "file=$work/pt.ext4,format=raw,if=none,id=pt,snapshot=on" -device virtio-blk-pci,drive=pt

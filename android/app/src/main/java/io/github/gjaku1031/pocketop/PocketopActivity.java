@@ -389,6 +389,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 처음이면 설치 가이드, 마쳤는데 권한이 빠졌으면 권한 화면을 위에 띄운다
         if (b == null && !openGuide() && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
             startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(this));
+        // 설치가 가상 머신의 권한을 받는 순간 안드로이드가 앱을 내렸다 띄우는데, 맨 위에 있던 가이드는 되살리지 않는다
+        if (b != null && !GuideActivity.opened && io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).inVm()) openGuide();
         io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).setGuestUsers(guestUsers);
     }
 

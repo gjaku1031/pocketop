@@ -35,7 +35,7 @@ class SettingsPageTest {
     private static final SettingsUbuntu.Ubuntu VIDEO = video(true, null);
 
     private static SettingsUbuntu.Ubuntu video(boolean can, String note) {
-        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note == null ? null : new io.github.gjaku1031.pocketop.guest.UbuntuSetup.Note(note, note.equals("확인")));
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note == null ? null : new io.github.gjaku1031.pocketop.guest.UbuntuSetup.Note(note, note.equals("확인")), false);
     }
 
     @Test void 영상_해독은_확인한_폰에서만_스위치이고_못_쓰는_동안_그렇다고_보인다() {

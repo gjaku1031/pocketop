@@ -1,0 +1,689 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * 나쁜 프로그램 하나가 다른 프로그램의 화면까지 끄지 못하는지 본다. VM 없이 창 하나와 소켓 하나로 게스트의 커널 모듈인 척하며
+ * 렌더러에 요청을 보낸다. 진짜 Mesa 는 이런 것을 보내지 않으므로 QEMU 시험(test-qemu.sh)으로는 닿지 않는다.
+ *
+ *   bad-guest <이름>       하나를 돌고 PT|<이름>|PASS·FAIL|… 한 줄을 낸다. 렌더러가 죽거나 멎을 수 있어 하나마다 새로 띄운다
+ *   bad-guest --list       이름들
+ *
+ * test-host.sh 가 ASan 을 켠 렌더러로 모두 돌린다.
+ */
+#include "vn_ring.h"
+
+#include "vn_protocol_driver.h"
+
+#include <dlfcn.h>
+#include <errno.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "pocketop_venus.h"
+#include "pocketop_venus_proto.h"
+
+#define WINDOW (64u << 20)
+
+static const char *step;
+static uint8_t *win;
+static struct pv_ctrl *ctrl;
+static struct pv_ctx_slot *slots;
+static int sock[2];
+static uint32_t tail;
+static uint64_t fence_id;
+static struct pocketop_venus *venus;
+
+static double now(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+__attribute__((format(printf, 2, 3), noreturn)) static void result(bool ok, const char *fmt, ...)
+{
+	va_list ap;
+
+	printf("PT|%s|%s|", step, ok ? "PASS" : "FAIL");
+	va_start(ap, fmt);
+	vprintf(fmt, ap);
+	va_end(ap);
+	putchar('\n');
+	fflush(stdout);
+	_exit(!ok);
+}
+
+/* ---- 배차 스레드가 스레드와 메모리를 얻지 못하게 ---- */
+
+static atomic_bool no_threads, no_memory;
+
+static bool in_dispatch(void)
+{
+	char name[16] = "";
+
+	pthread_getname_np(pthread_self(), name, sizeof(name));
+	return !strcmp(name, "pv-dispatch");
+}
+
+int pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *arg)
+{
+	static int (*real)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
+
+	if (atomic_load(&no_threads) && in_dispatch())
+		return EAGAIN;
+	if (!real)
+		real = (int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *))dlsym(RTLD_NEXT, "pthread_create");
+	return real(thread, attr, start, arg);
+}
+
+#ifdef __SANITIZE_ADDRESS__
+#define real_calloc __interceptor_calloc
+#else
+#define real_calloc __libc_calloc
+#endif
+void *real_calloc(size_t count, size_t size);
+
+void *calloc(size_t count, size_t size)
+{
+	if (atomic_load(&no_memory) && in_dispatch()) {
+		errno = ENOMEM;
+		return NULL;
+	}
+	return real_calloc(count, size);
+}
+
+/* ---- 게스트의 커널 모듈 흉내 (vm/venus/PROTOCOL.md) ---- */
+
+static void on_log(void *user, const char *line)
+{
+	(void)user;
+	fprintf(stderr, "[venus] %s\n", line);
+}
+
+static void on_stopped(void *user, const char *reason)
+{
+	(void)user;
+	result(false, "렌더러가 통째로 멈춤: %s", reason);
+}
+
+static void ring_write(uint32_t at, const void *data, uint32_t len)
+{
+	for (uint32_t i = 0; i < len; i++)
+		win[PV_OFF_REQ + ((at + i) & (PV_REQ_SIZE - 1))] = ((const uint8_t *)data)[i];
+}
+
+static void request(struct pv_req req, const void *body)
+{
+	const uint32_t total = (sizeof(req) + req.body_len + 7) & ~7u;
+
+	req.size = total;
+	while (PV_REQ_SIZE - (tail - __atomic_load_n(&ctrl->req_head, __ATOMIC_ACQUIRE)) < total)
+		usleep(50);
+	ring_write(tail, &req, sizeof(req));
+	ring_write(tail + sizeof(req), body, req.body_len);
+	tail += total;
+	__atomic_store_n(&ctrl->req_tail, tail, __ATOMIC_SEQ_CST);
+	if (__atomic_exchange_n(&ctrl->host_waiting, 0, __ATOMIC_SEQ_CST))
+		(void)!send(sock[1], "x", 1, MSG_DONTWAIT | MSG_NOSIGNAL);
+}
+
+/* 게스트가 인사에 어떻게 답하나 */
+static enum { ACCEPT, SILENT, HANG_UP, REFUSE } answer = ACCEPT;
+
+static void *say_hello(void *arg)
+{
+	const struct pv_hello_reply reply = { .magic = PV_MAGIC, .version = PV_VERSION, .error = answer == REFUSE ? EINVAL : 0 };
+	uint8_t capset[PV_CAPSET_MAX];
+	struct pv_hello hello;
+
+	(void)!recv(sock[1], &hello, sizeof(hello), MSG_WAITALL);
+	(void)!recv(sock[1], capset, hello.capset_size, MSG_WAITALL);
+	memset(win, 0, PV_OFF_DATA);
+	if (answer == HANG_UP)
+		shutdown(sock[1], SHUT_RDWR);
+	else if (answer != SILENT)
+		(void)!send(sock[1], &reply, sizeof(reply), 0);
+	return arg;
+}
+
+/* 시작해 본다. 0 이거나 errno */
+static int start(void)
+{
+	pthread_t hello;
+	int error;
+
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, sock))
+		result(false, "준비: %s", strerror(errno));
+	pthread_create(&hello, NULL, say_hello, NULL);
+	errno = 0;
+	venus = pocketop_venus_start(&(struct pocketop_venus_config){
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped });
+	error = venus ? 0 : errno ? errno : -1;
+	pthread_join(hello, NULL);
+	return error;
+}
+
+static void begin(void)
+{
+	const int fd = memfd_create("window", MFD_CLOEXEC);
+
+	if (fd < 0 || ftruncate(fd, WINDOW))
+		result(false, "준비: %s", strerror(errno));
+	win = mmap(NULL, WINDOW, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	ctrl = (struct pv_ctrl *)win;
+	slots = (struct pv_ctx_slot *)(win + PV_OFF_CTX);
+	if (answer == ACCEPT && start())
+		result(false, "렌더러를 시작하지 못함");
+}
+
+static void never_returned(int sig)
+{
+	static const char said[] = "|FAIL|pocketop_venus_stop 이 10초가 지나도 돌아오지 않음\n";
+
+	(void)sig;
+	(void)!write(1, "PT|", 3);
+	(void)!write(1, step, strlen(step));
+	(void)!write(1, said, sizeof(said) - 1);
+	_exit(1);
+}
+
+static bool stop(double *took)
+{
+	const double began = now();
+
+	signal(SIGALRM, never_returned);
+	alarm(10);
+	const bool stopped = pocketop_venus_stop(venus);
+	alarm(0);
+	*took = now() - began;
+	return stopped;
+}
+
+static void context_create(uint32_t id)
+{
+	slots[id].state = PV_CTX_OK;
+	memset(slots[id].done, 0, sizeof(slots[id].done));
+	request((struct pv_req){ .type = PV_REQ_CTX_CREATE, .ctx_id = id, .arg0 = PV_CAPSET_VENUS, .body_len = 3 }, "bad");
+}
+
+/* 없애 달라고 하고 답을 기다린다 */
+static bool context_destroy(uint32_t id, double secs)
+{
+	const uint32_t was = __atomic_load_n(&slots[id].destroyed, __ATOMIC_ACQUIRE);
+	const double until = now() + secs;
+
+	request((struct pv_req){ .type = PV_REQ_CTX_DESTROY, .ctx_id = id }, NULL);
+	while (__atomic_load_n(&slots[id].destroyed, __ATOMIC_ACQUIRE) == was) {
+		if (now() > until)
+			return false;
+		usleep(500);
+	}
+	return true;
+}
+
+static bool wait_dead(uint32_t id)
+{
+	for (int i = 0; i < 10000; i++) {
+		if (__atomic_load_n(&slots[id].state, __ATOMIC_ACQUIRE) == PV_CTX_DEAD)
+			return true;
+		usleep(500);
+	}
+	return false;
+}
+
+static void resource_create(uint32_t id, uint32_t offset, uint32_t size)
+{
+	request((struct pv_req){ .type = PV_REQ_RES_CREATE, .res_id = id, .arg0 = PV_OFF_DATA + offset, .arg1 = size }, NULL);
+}
+
+static void attach(uint32_t ctx, uint32_t res)
+{
+	request((struct pv_req){ .type = PV_REQ_RES_ATTACH, .ctx_id = ctx, .res_id = res }, NULL);
+}
+
+static void detach(uint32_t ctx, uint32_t res)
+{
+	request((struct pv_req){ .type = PV_REQ_RES_DETACH, .ctx_id = ctx, .res_id = res }, NULL);
+}
+
+/* ---- Venus 명령 ---- */
+
+#define ENCODER(name)                                                                                                          \
+	uint8_t name##_data[65536];                                                                                            \
+	struct vn_cs_encoder name = { name##_data, name##_data, name##_data + sizeof(name##_data) }
+
+/* 손잡이마다 서로 다른 번호 하나 */
+#define HANDLE(type, name)                                                                                                     \
+	static uint64_t name##_id = __COUNTER__ + 100;                                                                         \
+	static type name = (type)&name##_id
+
+HANDLE(VkInstance, instance);
+HANDLE(VkPhysicalDevice, physical);
+HANDLE(VkDevice, device);
+HANDLE(VkQueue, queue);
+HANDLE(VkSemaphore, semaphore);
+HANDLE(VkCommandPool, pool);
+HANDLE(VkCommandBuffer, command);
+
+static void submit(uint32_t ctx, const struct vn_cs_encoder *enc)
+{
+	request((struct pv_req){ .type = PV_REQ_SUBMIT, .ctx_id = ctx, .body_len = (uint32_t)vn_cs_encoder_get_len(enc) }, enc->base);
+}
+
+/* 여기까지 GPU 가 하기를 기다린다. 죽은 컨텍스트면 거짓 */
+static bool finish(uint32_t ctx)
+{
+	const uint64_t fence = ++fence_id;
+
+	request((struct pv_req){ .type = PV_REQ_SUBMIT, .flags = PV_REQ_F_FENCE, .ctx_id = ctx, .arg0 = fence, .arg1 = 1 }, NULL);
+	for (int i = 0; i < 20000; i++) {
+		if (__atomic_load_n(&slots[ctx].done[1], __ATOMIC_ACQUIRE) >= fence)
+			return slots[ctx].state == PV_CTX_OK;
+		usleep(500);
+	}
+	return false;
+}
+
+/* 컨텍스트를 만들고 큐 하나까지 연다 */
+static bool open_device(uint32_t ctx)
+{
+	const VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_3 };
+	const VkInstanceCreateInfo instance_info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app };
+	const float priority = 1;
+	const VkDeviceQueueCreateInfo queue_info = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueCount = 1, .pQueuePriorities = &priority,
+	};
+	const VkPhysicalDeviceTimelineSemaphoreFeatures timeline = {
+		.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES, .timelineSemaphore = VK_TRUE,
+	};
+	const VkDeviceCreateInfo device_info = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &timeline, .queueCreateInfoCount = 1,
+		.pQueueCreateInfos = &queue_info,
+	};
+	const VkDeviceQueueTimelineInfoMESA ring = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_TIMELINE_INFO_MESA, .ringIdx = 1,
+	};
+	const VkDeviceQueueInfo2 get_queue = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_INFO_2, .pNext = &ring };
+	uint32_t one = 1;
+	ENCODER(enc);
+
+	context_create(ctx);
+	vn_encode_vkCreateInstance(&enc, 0, &instance_info, NULL, &instance);
+	vn_encode_vkEnumeratePhysicalDevices(&enc, 0, instance, &one, &physical);
+	vn_encode_vkCreateDevice(&enc, 0, physical, &device_info, NULL, &device);
+	vn_encode_vkGetDeviceQueue2(&enc, 0, device, &get_queue, &queue);
+	submit(ctx, &enc);
+	return finish(ctx);
+}
+
+/* 자원의 앞 128KB 에 놓은 Venus 링. 번호는 7 */
+#define RING_ID 7
+#define RING_DATA 65536u
+static uint8_t *ring;
+static uint32_t ring_tail;
+
+static void ring_create(uint32_t ctx, uint32_t res, uint32_t offset)
+{
+	const VkRingMonitorInfoMESA monitor = {
+		.sType = VK_STRUCTURE_TYPE_RING_MONITOR_INFO_MESA, .maxReportingPeriodMicroseconds = 3000000,
+	};
+	const VkRingCreateInfoMESA info = {
+		.sType = VK_STRUCTURE_TYPE_RING_CREATE_INFO_MESA, .pNext = &monitor, .resourceId = res, .size = 2 * RING_DATA,
+		.idleTimeout = 1000000, .headOffset = 0, .tailOffset = 64, .statusOffset = 128, .bufferOffset = RING_DATA,
+		.bufferSize = RING_DATA, .extraOffset = 192, .extraSize = 4,
+	};
+	ENCODER(enc);
+
+	ring = win + PV_OFF_DATA + offset;
+	ring_tail = 0;
+	memset(ring, 0, 256);
+	vn_encode_vkCreateRingMESA(&enc, 0, RING_ID, &info);
+	submit(ctx, &enc);
+}
+
+/* 링에 명령을 넣는다. 링이 멈췄으면 거짓 */
+static bool ring_put(const struct vn_cs_encoder *enc)
+{
+	const uint32_t len = (uint32_t)vn_cs_encoder_get_len(enc);
+
+	while (RING_DATA - (ring_tail - __atomic_load_n((uint32_t *)ring, __ATOMIC_ACQUIRE)) < len) {
+		if (__atomic_load_n((uint32_t *)(ring + 128), __ATOMIC_ACQUIRE) & VK_RING_STATUS_FATAL_BIT_MESA)
+			return false;
+		usleep(20);
+	}
+	for (uint32_t i = 0; i < len; i++)
+		ring[RING_DATA + ((ring_tail + i) & (RING_DATA - 1))] = enc->base[i];
+	ring_tail += len;
+	__atomic_store_n((uint32_t *)(ring + 64), ring_tail, __ATOMIC_RELEASE);
+	return true;
+}
+
+/* ---- 시험 ---- */
+
+/* 나쁜 짓 뒤에 다른 프로그램이 새로 떠서 끝까지 돌 수 있고, 렌더러가 제때 멈추면 통과 */
+__attribute__((noreturn)) static void others_live(const char *what)
+{
+	double took;
+
+	if (!open_device(20))
+		result(false, "%s. 그 뒤에 뜬 프로그램이 돌지 못함", what);
+	if (!context_destroy(20, 10))
+		result(false, "%s. 그 뒤에 뜬 프로그램을 없애지 못함", what);
+	if (!stop(&took))
+		result(false, "%s. 렌더러가 멈추지 못함 (%.1f초)", what, took);
+	result(true, "%s, 다른 프로그램은 돌고 렌더러는 %.2f초에 멈춤", what, took);
+}
+
+static void base(void)
+{
+	begin();
+	if (!open_device(1) || !context_destroy(1, 10))
+		result(false, "보통 프로그램이 돌지 못함");
+	others_live("보통 프로그램");
+}
+
+/* 앱은 게스트가 늦는 것이면 기다리고 거절이면 그만둔다. 그 둘이 갈려야 하고, 뒤에 다시 시작할 수 있어야 한다 */
+static void start_errors(void)
+{
+	int late, hung_up, refused;
+
+	answer = SILENT;
+	begin();
+	late = start();
+	answer = HANG_UP;
+	hung_up = start();
+	answer = REFUSE;
+	refused = start();
+	if (late != ETIMEDOUT || hung_up != ECONNREFUSED || refused != ECONNREFUSED)
+		result(false, "시작이 안 된 까닭: 답이 없음 %d, 끊음 %d, 거절 %d", late, hung_up, refused);
+	answer = ACCEPT;
+	if (start())
+		result(false, "안 된 뒤에 다시 시작하지 못함");
+	others_live("늦는 게스트와 거절하는 게스트를 가림");
+}
+
+/* 그 프로그램만 죽어야 한다 */
+static void only_it_dies(uint32_t ctx, const char *what)
+{
+	if (!wait_dead(ctx))
+		result(false, "%s: 5초가 지나도 그 프로그램을 멈추지 않음", what);
+	if (!context_destroy(ctx, 10))
+		result(false, "%s: 멈춘 프로그램을 없애지 못함", what);
+}
+
+/* 없는(0번) 명령 버퍼. 드라이버는 이것을 읽다 죽는다 */
+static void null_submit(void)
+{
+	const VkCommandBuffer none = VK_NULL_HANDLE;
+	const VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &none };
+	ENCODER(enc);
+
+	begin();
+	open_device(1);
+	vn_encode_vkQueueSubmit(&enc, 0, queue, 1, &info, VK_NULL_HANDLE);
+	submit(1, &enc);
+	only_it_dies(1, "vkQueueSubmit 에 0번 명령 버퍼");
+	others_live("vkQueueSubmit 에 0번 명령 버퍼");
+}
+
+static void null_submit2(void)
+{
+	const VkCommandBufferSubmitInfo none = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO };
+	const VkSubmitInfo2 info = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .commandBufferInfoCount = 1, .pCommandBufferInfos = &none,
+	};
+	ENCODER(enc);
+
+	begin();
+	open_device(1);
+	vn_encode_vkQueueSubmit2(&enc, 0, queue, 1, &info, VK_NULL_HANDLE);
+	submit(1, &enc);
+	only_it_dies(1, "vkQueueSubmit2 에 0번 명령 버퍼");
+	others_live("vkQueueSubmit2 에 0번 명령 버퍼");
+}
+
+static void null_execute(void)
+{
+	const VkCommandPoolCreateInfo pool_info = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
+	const VkCommandBufferAllocateInfo allocate = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = pool, .commandBufferCount = 1,
+	};
+	const VkCommandBufferBeginInfo start = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+	const VkCommandBuffer none = VK_NULL_HANDLE;
+	ENCODER(enc);
+
+	begin();
+	open_device(1);
+	vn_encode_vkCreateCommandPool(&enc, 0, device, &pool_info, NULL, &pool);
+	vn_encode_vkAllocateCommandBuffers(&enc, 0, device, &allocate, &command);
+	vn_encode_vkBeginCommandBuffer(&enc, 0, command, &start);
+	submit(1, &enc);
+	if (!finish(1))
+		result(false, "명령 버퍼를 만들지 못함");
+	enc.cur = enc.base;
+	vn_encode_vkCmdExecuteCommands(&enc, 0, command, 1, &none);
+	submit(1, &enc);
+	only_it_dies(1, "vkCmdExecuteCommands 에 0번 명령 버퍼");
+	others_live("vkCmdExecuteCommands 에 0번 명령 버퍼");
+}
+
+/* 링은 컨텍스트를, 컨텍스트는 링을 기다리게 해 놓고 끝난다 */
+static void wait_for_each_other(void)
+{
+	ENCODER(on_ring);
+	ENCODER(on_ctx);
+	double began;
+
+	begin();
+	resource_create(1, 0, 1 << 20);
+	context_create(1);
+	attach(1, 1);
+	ring_create(1, 1, 0);
+	vn_encode_vkWaitVirtqueueSeqnoMESA(&on_ring, 0, 99);
+	ring_put(&on_ring);
+	vn_encode_vkWaitRingSeqnoMESA(&on_ctx, 0, RING_ID, ring_tail);
+	submit(1, &on_ctx);
+	usleep(200 * 1000);
+	began = now();
+	if (!context_destroy(1, 10))
+		result(false, "서로 기다리는 프로그램을 10초가 지나도 없애지 못함");
+	fprintf(stderr, "없애기 %.2f초\n", now() - began);
+	others_live("서로 기다리는 프로그램을 없앰");
+}
+
+/* 링의 스레드만 막아 놓고 끝난다 */
+static void ring_only(void)
+{
+	ENCODER(on_ring);
+
+	begin();
+	resource_create(1, 0, 1 << 20);
+	context_create(1);
+	attach(1, 1);
+	ring_create(1, 1, 0);
+	vn_encode_vkWaitVirtqueueSeqnoMESA(&on_ring, 0, 99);
+	ring_put(&on_ring);
+	usleep(200 * 1000);
+	if (!context_destroy(1, 10))
+		result(false, "링만 막힌 프로그램을 10초가 지나도 없애지 못함");
+	others_live("링만 막힌 프로그램을 없앰");
+}
+
+/* 오지 않을 신호를 기다리는 일을 GPU 에 걸어 놓고 끝난다. 드라이버가 그 일을 버려 없앨 수 있으면 false */
+static bool stuck_forever(void)
+{
+	const VkSemaphoreTypeCreateInfo type = {
+		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
+	};
+	const VkSemaphoreCreateInfo info = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &type };
+	const uint64_t value = 1;
+	const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+	const VkTimelineSemaphoreSubmitInfo values = {
+		.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = 1,
+		.pWaitSemaphoreValues = &value,
+	};
+	const VkSubmitInfo work = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &values, .waitSemaphoreCount = 1, .pWaitSemaphores = &semaphore,
+		.pWaitDstStageMask = &stage,
+	};
+	ENCODER(enc);
+
+	begin();
+	if (!open_device(1))
+		result(false, "장치를 열지 못함");
+	vn_encode_vkCreateSemaphore(&enc, 0, device, &info, NULL, &semaphore);
+	vn_encode_vkQueueSubmit(&enc, 0, queue, 1, &work, VK_NULL_HANDLE);
+	submit(1, &enc);
+	usleep(200 * 1000);
+	return !context_destroy(1, 4);
+}
+
+/* 드라이버가 돌아오지 않으면 없앨 수 없다: 드러내고, 앱은 붙잡지 않는다 */
+static void never_signaled(void)
+{
+	struct pocketop_venus_stats stats;
+	double took;
+	char byte;
+
+	if (!stuck_forever())
+		others_live("이 드라이버는 오지 않을 신호를 기다리는 일도 버림");
+
+	pocketop_venus_get_stats(venus, &stats);
+	if (stats.stuck_contexts != 1)
+		result(false, "없애지 못한 컨텍스트가 상태에 보이지 않음 (%u)", stats.stuck_contexts);
+	if (!open_device(20) || !context_destroy(20, 10))
+		result(false, "막힌 프로그램 때문에 다른 프로그램이 돌지 못함");
+	if (stop(&took))
+		result(false, "막힌 채로 다 멈췄다고 답함");
+	/* 렌더러가 못 멈춰도 게스트는 끊긴 것을 안다. 그 앞의 깨우기 바이트는 지나친다 */
+	ssize_t got;
+	while ((got = recv(sock[1], &byte, 1, MSG_DONTWAIT)) > 0)
+		;
+	result(took < 3.5 && !got, "없애지 못한 것을 드러내고, 다른 프로그램은 돌고, 멈추기는 %.2f초에 못 멈췄다고 답함%s", took,
+	       got ? ". 게스트와의 이음을 끊지 않음" : "");
+}
+
+/* 못 멈췄다고 답한 뒤에는 프로세스를 끝내는 길뿐이다: 다시 시작하기와 멈추기도 죽거나 붙잡지 않고 같은 답을 한다 */
+static void after_false(void)
+{
+	struct pocketop_venus *again;
+	double took;
+	int error;
+
+	if (!stuck_forever())
+		others_live("이 드라이버는 오지 않을 신호를 기다리는 일도 버림");
+	if (stop(&took))
+		result(false, "막힌 채로 다 멈췄다고 답함");
+	again = pocketop_venus_start(&(struct pocketop_venus_config){
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped });
+	error = errno;
+	if (again || error != EBUSY)
+		result(false, "못 멈춘 렌더러 위에 다시 시작한 답이 EBUSY 가 아님 (%s)", again ? "시작함" : strerror(error));
+	if (stop(&took))
+		result(false, "다시 물으니 다 멈췄다고 답함");
+	result(took < 3.5, "다시 시작은 EBUSY, 다시 멈추기는 %.2f초에 또 못 멈췄다고 답함", took);
+}
+
+/* 링 스레드가 자원을 찾아 쓰는 동안 그 자원을 뗀다 */
+static void detach_while_used(void)
+{
+	const double until = now() + 15;
+	const VkCommandStreamDescriptionMESA stream = { .resourceId = 2, .size = 4096 };
+	ENCODER(enc);
+	uint32_t rounds = 0;
+
+	begin();
+	resource_create(1, 0, 1 << 20);
+	resource_create(2, 1 << 20, 1 << 20);
+	for (int i = 0; i < 200; i++)
+		vn_encode_vkSetReplyCommandStreamMESA(&enc, 0, &stream);
+	for (; now() < until; rounds++) {
+		context_create(1);
+		attach(1, 1);
+		attach(1, 2);
+		ring_create(1, 1, 0);
+		for (int i = 0; i < 50 && ring_put(&enc); i++) {
+			for (int j = 0; j < 8; j++) {
+				detach(1, 2);
+				attach(1, 2);
+			}
+		}
+		if (!context_destroy(1, 20))
+			result(false, "%u번째에 없애지 못함", rounds);
+	}
+	fprintf(stderr, "%u번\n", rounds);
+	others_live("쓰는 자원을 떼는 프로그램");
+}
+
+/* 스레드나 메모리가 모자라 그 프로그램만 못 뜬다 */
+static void no_room(void)
+{
+	static uint8_t zero[1024];
+
+	begin();
+	resource_create(1, 0, 1 << 20);
+	for (uint32_t id = 1; id <= 4; id++)
+		context_create(id);
+	atomic_store(&no_threads, true);
+	context_create(5);
+	if (!wait_dead(5))
+		result(false, "스레드를 얻지 못한 프로그램에 알리지 않음");
+	/* 게스트는 아직 모르고 보낼 수 있다 */
+	attach(5, 1);
+	request((struct pv_req){ .type = PV_REQ_SUBMIT, .ctx_id = 5, .body_len = sizeof(zero) }, zero);
+	atomic_store(&no_threads, false);
+
+	atomic_store(&no_memory, true);
+	context_create(6);
+	request((struct pv_req){ .type = PV_REQ_SUBMIT, .ctx_id = 1, .body_len = sizeof(zero) }, zero);
+	attach(2, 1);
+	detach(3, 1);
+	if (!wait_dead(6) || !wait_dead(1) || !wait_dead(2) || !wait_dead(3))
+		result(false, "메모리를 얻지 못한 프로그램에 알리지 않음");
+	/* 메모리가 모자라도 없앨 수는 있어야 한다 */
+	for (uint32_t id = 1; id <= 6; id++)
+		if (!context_destroy(id, 10))
+			result(false, "%u번 컨텍스트를 없애지 못함", id);
+	atomic_store(&no_memory, false);
+	if (!open_device(5))
+		result(false, "못 띄웠던 번호를 다시 쓰지 못함");
+	others_live("스레드와 메모리가 모자람");
+}
+
+static const struct {
+	const char *name;
+	void (*run)(void);
+} tests[] = {
+	{ "base", base },
+	{ "start-errors", start_errors },
+	{ "null-submit", null_submit },
+	{ "null-submit2", null_submit2 },
+	{ "null-execute", null_execute },
+	{ "wait-for-each-other", wait_for_each_other },
+	{ "ring-only", ring_only },
+	{ "never-signaled", never_signaled },
+	{ "after-false", after_false },
+	{ "detach-while-used", detach_while_used },
+	{ "no-room", no_room },
+};
+
+int main(int argc, char **argv)
+{
+	const char *what = argc > 1 ? argv[1] : "--list";
+
+	for (size_t i = 0; i < sizeof(tests) / sizeof(*tests); i++) {
+		if (!strcmp(what, "--list")) {
+			puts(tests[i].name);
+		} else if (!strcmp(what, tests[i].name)) {
+			step = tests[i].name;
+			tests[i].run();
+		}
+	}
+	return strcmp(what, "--list") ? 2 : 0;
+}

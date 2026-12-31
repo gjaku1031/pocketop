@@ -19,16 +19,11 @@ import java.util.List;
 
 /**
  * 가상 머신이 쓰는 파일. 커널과 initrd 는 앱에 들어 있고(assets {@code vm/}), 하이퍼바이저가 파일의 fd 를 받으므로 앱 폴더에 풀어 둔다.
- * 디스크는 설치가 만든다. 켜져 있다는 표시도 여기 남긴다: 다음에 떴을 때 남아 있으면 갑자기 꺼진 것이다.
+ * 디스크는 {@link VmDisks} 다. 켜져 있다는 표시도 여기 남긴다: 다음에 떴을 때 남아 있으면 갑자기 꺼진 것이다.
  */
 final class VmFiles {
     private static final String TAG = "PocketopVm";
-    private static final String KERNEL = "Image", INITRD = "initrd", SYSTEM = "system.img", HOME = "home.img";
-    /**
-     * 설치가 덜 끝났다는 표시. 설치가 디스크를 만들기 전에 두고 데스크탑까지 다 깔면 지운다. 설치도 가상 머신을 켜서 하므로 켜기({@link #missing})는
-     * 이것을 보지 않는다
-     */
-    static final String INSTALLING = "installing";
+    private static final String KERNEL = "Image", INITRD = "initrd";
     /** ARM64 Image 의 56 번째 바이트에 있는 표시 */
     private static final byte[] ARM64_MAGIC = {'A', 'R', 'M', 0x64};
     private static final int ARM64_MAGIC_AT = 56;
@@ -46,6 +41,7 @@ final class VmFiles {
     }
 
     private final File dir;
+    private final VmDisks disks;
     private final Packed packed;
     private final String build;
 
@@ -53,11 +49,13 @@ final class VmFiles {
      * 아무것도 만들지 않는다.
      *
      * @param dir    {@code files/vm}
+     * @param disks  그 안의 디스크
      * @param packed 앱에 든 파일
      * @param build  이 앱의 이름표. 바뀌면 커널을 다시 푼다
      */
-    VmFiles(File dir, Packed packed, String build) {
+    VmFiles(File dir, VmDisks disks, Packed packed, String build) {
         this.dir = dir;
+        this.disks = disks;
         this.packed = packed;
         this.build = build;
     }
@@ -65,15 +63,19 @@ final class VmFiles {
     File dir() { return dir; }
 
     /** @return 디스크. {@code /dev/vda} 부터의 차례 */
-    List<File> disks() { return disks(dir); }
+    List<File> disks() { return disks.all(); }
 
-    private static List<File> disks(File dir) { return List.of(new File(dir, SYSTEM), new File(dir, HOME)); }
+    /** 설치가 허락받은 디스크를 만든다 ({@link VmDisks#renew}) */
+    void renewDisks(VmDisks.Permit p) throws IOException { disks.renew(p); }
+
+    /** @return 우분투가 다 깔려 있으면 true ({@link VmDisks#installed}) */
+    boolean installed() { return disks.installed(); }
 
     File kernel() { return new File(dir, KERNEL); }
 
     File initrd() { return new File(dir, INITRD); }
 
-    /** @return 켜는 데 없는 파일의 이름들. 다 있으면 빈 목록 */
+    /** @return 켜는 데 없는 파일의 이름들. 다 있으면 빈 목록. 디스크는 {@link #installed} 가 본다 */
     List<String> missing() {
         List<String> gone = new ArrayList<>();
         for (String name : new String[] {KERNEL, INITRD}) {
@@ -83,19 +85,8 @@ final class VmFiles {
                 gone.add(name);
             }
         }
-        for (File disk : disks()) if (!holds(disk)) gone.add(disk.getName());
         return gone;
     }
-
-    private static boolean holds(File disk) { return disk.isFile() && disk.length() > 0; }
-
-    /**
-     * 우분투가 다 깔렸는지. 디스크 폴더만 본다.
-     *
-     * @param dir {@code files/vm}
-     * @return 디스크가 다 있고 설치가 덜 끝났다는 표시가 없으면 true
-     */
-    static boolean installed(File dir) { return disks(dir).stream().allMatch(VmFiles::holds) && !new File(dir, INSTALLING).exists(); }
 
     /**
      * 커널과 initrd 를 푼다. 이 앱의 것이 이미 풀려 있으면 그대로 둔다.

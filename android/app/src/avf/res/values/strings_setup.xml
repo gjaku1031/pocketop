@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 우분투를 까는 글. 뒤의 묶음은 두 판이 쓰는 글(src/main)을 avf 판에서 바꾼 것이다: 여기서는 우분투와 데스크탑이 한 번에 깔리고 무선 디버깅이 먼저다.
+     글 안의 700 MB 는 vm/system/SOURCE 의 DOWNLOAD_MB 와 같이 고친다 -->
+<resources>
+    <string name="setup_preparing">Getting ready</string>
+    <string name="setup_granting">Getting permission to start virtual machines</string>
+    <string name="setup_check">Checking the disk after a sudden stop</string>
+    <string name="setup_clock">Setting the clock</string>
+    <string name="setup_ubuntu">Downloading Ubuntu</string>
+    <string name="setup_unpack">Unpacking Ubuntu</string>
+    <string name="setup_system">Downloading base packages</string>
+    <string name="setup_system_setup">Installing base packages</string>
+    <string name="setup_desktop">Downloading the desktop</string>
+    <string name="setup_desktop_setup">Installing the desktop</string>
+    <string name="setup_files_check">Checking installed files</string>
+    <string name="setup_retry">trying again in %1$d s</string>
+    <string name="setup_wait_clock">waiting for the time</string>
+    <string name="setup_wait_network">no network</string>
+    <string name="setup_wait_signature">the download doesn’t match the original</string>
+    <string name="setup_failed_clock">The clock in Ubuntu couldn’t be set. Continue the install to try again</string>
+    <string name="setup_failed_network">No network. Check the connection, then continue the install</string>
+    <string name="setup_failed_signature">The download doesn’t match the original. Continue the install on another network</string>
+    <string name="setup_failed_space">Not enough storage. Free up space, then continue the install</string>
+    <string name="setup_failed_write">Couldn’t write to the disk. Check the phone’s storage, then continue the install</string>
+    <string name="setup_failed_packages">Ubuntu packages couldn’t be installed. Continue the install, or reinstall in Settings › Ubuntu if it fails again</string>
+    <string name="setup_failed_disk">The Ubuntu disk can’t be used (%1$s). Reinstall in Settings › Ubuntu</string>
+    <string name="setup_failed_other">Ubuntu stopped the install (%1$s). Continue the install to try again</string>
+    <string name="setup_failed_quiet">Ubuntu started but didn’t report anything. Continue the install to try again</string>
+    <string name="setup_vm_off">The virtual machine stopped: %1$s</string>
+    <string name="setup_space">Not enough storage. %1$d MB more needed</string>
+    <string name="setup_metered">Stopped before using mobile data. Continue the install to allow it</string>
+    <string name="setup_wipe_again">Reinstalling was cut off. Continue installing keeps your home. To erase it too, choose Reinstall Ubuntu again</string>
+    <string name="setup_still_on">Can’t turn off the virtual machine. Ubuntu may still be downloading, so restart the phone</string>
+    <string name="setup_pair_first">Pair wireless debugging first: Android gives permission to start virtual machines only that way</string>
+    <string name="setup_grant_failed">Couldn’t get permission to start virtual machines. %1$s</string>
+    <string name="setup_grant_later">Try again in a minute</string>
+    <string name="setup_alone">Don’t run other virtual machines, such as the Linux terminal, along with Pocketop: this phone can freeze</string>
+    <string name="setup_already">Ubuntu is already installed</string>
+    <string name="setup_not_here">Not available here: Ubuntu runs in a virtual machine</string>
+    <string name="setup_installed">installed</string>
+
+    <string name="guide_intro">Pocketop runs Ubuntu in a virtual machine on your phone so you can use a monitor like a computer. This guide covers permissions, wireless debugging and Ubuntu.</string>
+    <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and installs it with the desktop (KDE Plasma) in a virtual machine.</string>
+    <string name="guide_ubuntu_ready">Ubuntu is ready. Connect a monitor and tap the Ubuntu desktop tile on the home screen</string>
+    <string name="guide_ubuntu_cut">The install was interrupted. Only the rest will run</string>
+    <string name="guide_wireless_intro">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too.</string>
+    <string name="guide_wireless_intro_developer">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too.</string>
+    <string name="guide_wireless_skip_text">Without this you can’t install Ubuntu. Game streaming still works.</string>
+    <string name="guide_wireless_skip_text_developer">Without this you can’t install Ubuntu. Game streaming still works.</string>
+    <string name="ubuntu_status_desc">Whether Ubuntu is installed in the virtual machine, and any install running now with its progress.</string>
+    <string name="ubuntu_desktop_desc">Install what is missing from Ubuntu and its desktop (KDE Plasma): continues an interrupted install. Installs from the start if there is no Ubuntu (downloads about 700 MB).</string>
+    <string name="ubuntu_desktop_old">The desktop is part of Ubuntu here and can’t be removed on its own</string>
+    <string name="ubuntu_replace_desc">Install Ubuntu again on a new system disk (downloads about 700 MB, desktop included). With keep_home=true the home disk (files, ssh keys, program settings) is left as it is, and installed packages and system settings are lost. keep_home=false also makes a new home disk: everything is erased. The virtual machine is shut down first, so this session ends too.</string>
+    <string name="ubuntu_replace_warn_none">Downloads about 700 MB and installs Ubuntu with the desktop. Nothing is erased</string>
+    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu install and shut down the virtual machine. Continue it later with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_replace_stopping">Stopping. The install can be continued later</string>
+    <string name="settings_ubuntu_stop_sub">Can be continued later</string>
+    <string name="settings_ubuntu_desktop_sub">About 700 MB in all</string>
+    <string name="settings_ubuntu_install_sub">About 700 MB, desktop included</string>
+</resources>

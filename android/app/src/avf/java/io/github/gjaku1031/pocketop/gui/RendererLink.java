@@ -52,8 +52,9 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     @Override public void start() throws IOException {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
-            byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd());
-            if (why != null) throw new ScreenOwner.Refused(text(why));
+            boolean[] late = new boolean[1];
+            byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd(), late);
+            if (why != null) throw late[0] ? new IOException(text(why)) : new ScreenOwner.Refused(text(why));
         }
         running = true;
         watcher = new Thread(this::watch, "pocketop-link");
@@ -87,7 +88,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
     synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
 
-    @Override public void close() {
+    @Override public boolean close() {
         if (watcher != null) {
             nativeLeave(handle);
             boolean interrupted = false;
@@ -106,18 +107,18 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
             h = handle;
             handle = 0;
         }
-        nativeClose(h);
+        return nativeClose(h);
     }
 
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
 
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
-    private static native byte[] nativeStart(long handle, int windowFd, long size, int socket);
+    private static native byte[] nativeStart(long handle, int windowFd, long size, int socket, boolean[] outLate);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native void nativeRefresh(long handle, float hz);
     private static native int nativeNext(long handle);
     private static native byte[] nativeStopped(long handle);
     private static native void nativeLeave(long handle);
     private static native byte[] nativeStats(long handle);
-    private static native void nativeClose(long handle);
+    private static native boolean nativeClose(long handle);
 }

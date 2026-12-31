@@ -1,8 +1,11 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.IBinder;
+import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Surface;
 
@@ -33,8 +36,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
 
     private final VmClient machine;
     private final MainReports reports = new MainReports();
-    private final ScreenOwner<Surface> screen = new ScreenOwner<>(this);
-    private final Thread screenThread = new Thread(screen, "pocketop-screen");
+    private final ScreenOwner<Surface> screen;
+    private final Thread screenThread;
     private final GuestInput input;
     private final DesktopSound sound = new DesktopSound();
     private final DesktopClip clip;
@@ -50,11 +53,24 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void image(File f) { reports.image(f.getPath()); }
         });
         text = new DesktopText(machine, input, new File(c.getFilesDir(), ".wayland-rt"));
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
+        screenThread = new Thread(screen, "pocketop-screen");
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
             screen.machine(now);
         });
+    }
+
+    /** 폰이 켜진 번째와 앱을 깐 때 ({@link LinkEnds}) */
+    private static String era(Context c) {
+        long installed = 0;
+        try {
+            installed = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w(DesktopCodes.TAG, "앱을 깐 때를 모름", e);
+        }
+        return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0) + "/" + installed;
     }
 
     /** 폰에서 보는 것 (dumpsys, docs/DEBUGGING.md) */
@@ -117,12 +133,13 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             } catch (InterruptedException ignored) {
                 // 어차피 아래에서 프로세스째 끝낸다
             }
-            android.os.Process.killProcess(android.os.Process.myPid());
+            die();
         }, "pocketop-quit").start();
     }
 
     // ================= 화면의 주인이 시키는 것 =================
     @Override public void startMachine() { machine.start(); }
+    @Override public void die() { Process.killProcess(Process.myPid()); }
 
     @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(machine, screen, w, h, hz); }
 
