@@ -31,10 +31,12 @@ public final class PhoneMount {
     private static final int ANSWER_MS = 15_000;
     /**
      * 커널의 9P 에 주는 말 (docs/avf/FILES.md 에 까닭과 잰 값).
+     * {@code msize=32768}: 커널 6.12 는 읽고 쓸 때마다 이만큼을 이어진 메모리로 잡는다. 32KB 를 넘으면 메모리가 조각난 우분투에서 잡지 못해
+     * 저장이 실패할 수 있다.
      * {@code cache=readahead}: 쓰기는 곧바로 폰에 가고 읽기만 미리 한다. 쓰기까지 모아 두면 폰의 자리가 모자라도 복사가 된 것으로 끝난다.
      * {@code access=any}: 권한은 우분투의 커널이 파일의 모습으로 본다. {@code noxattr}: 폰의 저장소에 없는 것을 파일마다 묻지 않게.
      */
-    static final String OPTIONS = "msize=131096,cache=readahead,access=any,noxattr";
+    static final String OPTIONS = "msize=32768,cache=readahead,access=any,noxattr";
 
     /** 게스트의 포트에 붙는 길 */
     public interface Guest {

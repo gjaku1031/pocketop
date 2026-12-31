@@ -415,9 +415,9 @@ def speed(m):
     timed = """t() { sync; echo 3 > /proc/sys/vm/drop_caches; a=$(date +%s%N); "$@" > /dev/null; b=$(date +%s%N); echo $(((b-a)/1000000)); }; t """
     kinds = {8: "statfs", 12: "open", 14: "create", 24: "getattr", 40: "readdir", 110: "walk", 116: "read", 118: "write", 120: "clunk"}
 
-    def run(what, script, msize=131096):
+    def run(what, script, msize=None):
         """따로 붙여서 돌린다: 끊은 서버가 받은 요청의 수를 적고 끝난다"""
-        s = m.mount(options=OPTIONS.replace("131096", str(msize)))
+        s = m.mount(options=re.sub(r"msize=\d+", f"msize={msize}", OPTIONS) if msize else OPTIONS)
         code, ms = sh(timed + script, "root")
         m.ask(do="unmount")
         s.p.wait(60)
@@ -431,7 +431,7 @@ def speed(m):
     run(f"names of {n}", "ls -f many")
     run(f"ls -l of {n}", "ls -l many")
     run(f"read {n} files of 3 KB", "sh -c 'cat many/*'")
-    for msize in (131096, 262168, 524312):
+    for msize in (28696, 32768, 131096, 524312):
         run(f"read 64 MB, msize {msize}", "dd if=big of=/dev/null bs=1M status=none", msize)
         run(f"write 64 MB, msize {msize}", "dd if=/dev/zero of=w bs=1M count=64 status=none", msize)
     m.server = m.mount()
