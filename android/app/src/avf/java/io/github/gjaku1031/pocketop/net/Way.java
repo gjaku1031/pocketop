@@ -16,6 +16,9 @@ record Way(String via, boolean v4, boolean v6) {
     static final Way NONE = new Way("none", false, false);
     private static final String APP = "app";
 
+    /** VPN 이 막 켜졌다. 어느 쪽으로 나갈 수 있는지 알기 전: 못 나가는 쪽은 앱이 걸다가 바로 실패한다 */
+    static final Way SOON = new Way(APP, true, true);
+
     /** @return 앱이 대신 여는 길인지 */
     boolean byApp() { return via.equals(APP); }
 

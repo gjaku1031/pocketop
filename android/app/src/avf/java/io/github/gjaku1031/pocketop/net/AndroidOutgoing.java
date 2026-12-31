@@ -10,6 +10,7 @@ import android.net.RouteInfo;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Process;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
@@ -69,7 +70,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
         networks = app.getSystemService(ConnectivityManager.class);
         relay = new Relay(machine::dial);
         calls = new RelayCalls(machine::dial, Map.of(Outgoing.NAME, outgoing), SPARE, MOST, true);
-        HandlerThread t = new HandlerThread("pocketop-way");
+        HandlerThread t = new HandlerThread("pocketop-way", Process.THREAD_PRIORITY_FOREGROUND);
         t.start();
         h = new Handler(t.getLooper());
         machine.listenAnswers(yes -> h.post(() -> answers(yes)));
@@ -84,6 +85,11 @@ final class AndroidOutgoing implements Outgoing.Phone {
 
             @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) {
                 can = c;
+                // 나머지를 듣고 밑의 네트워크들을 묻는 사이에 바로 나가지 않게 먼저 돌려 둔다
+                if (vpn() && (way == null || way.equals(Way.DIRECT))) {
+                    way = Way.SOON;
+                    again();
+                }
                 look();
             }
 
@@ -110,9 +116,11 @@ final class AndroidOutgoing implements Outgoing.Phone {
         else calls.stop();
     }
 
+    private boolean vpn() { return can.hasTransport(NetworkCapabilities.TRANSPORT_VPN); }
+
     private void look() {
         if (can == null || link == null || blocked == null) return;
-        boolean vpn = can.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        boolean vpn = vpn();
         List<Way.Route> routes = new ArrayList<>();
         if (vpn) {
             add(routes, link, true);
@@ -152,11 +160,11 @@ final class AndroidOutgoing implements Outgoing.Phone {
     /** 길이 바뀌었으면 우분투에 전한다. 되지 않으면 될 때까지: 그동안 우분투는 앞의 길에 있다 */
     private void push() {
         if (!answers || way == null || way.equals(told)) return;
-        if (way.byApp()) calls.start();
         try {
             relay.outgoing(way.via(), way.v4(), way.v6());
             told = way;
-            if (!way.byApp()) calls.stop();
+            if (way.byApp()) calls.start();   // 막는 것이 먼저다. 그사이의 연결은 relay 가 5초까지 붙잡아 둔다
+            else calls.stop();
             Log.i(PhonePorts.TAG, "우분투가 밖으로 거는 길: " + way);
         } catch (IOException e) {
             told = null;

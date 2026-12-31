@@ -679,6 +679,16 @@ except OSError as e:
     assert talk(FAR) and talk("192.0.2.2")
     assert leaked() == 0
     held.kill()
+    # 켜졌다는 것만 듣고 앱이 아직 받을 채비를 하지 못했다: 그사이에 건 것은 새지도 실패하지도 않고 기다린다
+    assert app.say("way direct -") == "ok" and app.say("gone") == "ok"
+    leaked()
+    assert app.say("soon") == "ok"
+    early = [start("curl", "-sSf", "-m", "10", "-o", "/dev/null", f"http://{to}/big", ns="guest", log="/tmp/early.log") for to in (f"{FAR}:3200", "192.0.2.2:3201", "vpn.example.com:3200")]
+    time.sleep(1)
+    assert [p.poll() for p in early] == [None] * 3
+    assert app.say("way app 4") == "ok"
+    assert [p.wait(9) for p in early] == [0] * 3
+    assert leaked() == 0
     assert app.say("way direct -") == "ok"
     stop(daemon)
     stop(echo)
