@@ -46,6 +46,8 @@ record VmWhy(Kind kind, String... args) {
         OTHER_APP(R.string.vm_why_other_app),
         /** 짧은 동안 되풀이해 갑자기 꺼졌다. 이번 한 번만 켜지 않는다 */
         CRASHING(R.string.vm_why_crashing),
+        /** 우분투가 짧은 동안 되풀이해 다시 시작했다. 스스로는 다시 켜지 않고, 누가 켜면 켜진다 (분) */
+        RESTARTING(R.string.vm_why_restarting),
         /** 앱을 업데이트하는 중이다: 설치하는 순간 앱의 프로세스가 모두 내려간다 */
         UPDATING(R.string.vm_why_updating),
         /** 안드로이드가 켜지 못했다 */
