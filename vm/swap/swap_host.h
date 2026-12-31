@@ -9,7 +9,7 @@ struct ps_stats {
     uint64_t reads, writes, discards, sleeps, touched_pages;
     uint64_t joined; /* 1 이면 게스트가 인사에 답했다: 그 뒤로는 스왑에 든 것을 잃으면 안 된다 */
     uint64_t full;   /* 1 이면 더 담지 않는다고 게스트에 말해 두었다 */
-    /* 남이 도는 중에 적는다: 메모리를 이만큼(4KB 쪽)까지만 쓴다. 이미 담은 것은 버리지 않는다. 부르기 전에 적어 둔다 */
+    /* 남이 도는 중에 적는다: 메모리를 이만큼(4KB 쪽)까지만 쓴다. 이미 담은 것은 버리지 않는다. 0 이면 하나도 더 받지 않는다. 부르기 전에 적어 둔다 */
     uint64_t limit_pages;
 };
 

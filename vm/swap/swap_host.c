@@ -82,7 +82,7 @@ static void tell_full(struct ps_area *area, const struct store *b, struct ps_sta
 {
     const uint64_t limit = __atomic_load_n(&stats->limit_pages, __ATOMIC_RELAXED);
     const uint64_t room = b->warms + (limit > stats->touched_pages ? limit - stats->touched_pages : 0);
-    const uint32_t full = room < (stats->full ? FULL_HIGH : FULL_LOW);
+    const uint32_t full = !limit || room < (stats->full ? FULL_HIGH : FULL_LOW);
     if (full == stats->full) return;
     __atomic_store_n(&stats->full, full, __ATOMIC_RELAXED);
     __atomic_store_n(&area->host_full, full, __ATOMIC_RELEASE);

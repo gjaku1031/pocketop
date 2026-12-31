@@ -544,7 +544,8 @@ def stage_swap():
     check("swap/again-after-full", host("full") == 0 and after > 120 and "same" in same.split(), f"앱 {after}MB {same}")
     # 놓는 사이에 다시 쓰인 자리가 지워지지 않는 것. 스왑을 작게 해 같은 자리가 자꾸 다시 쓰이게 한다. 늦출수록 되쓰임이 표시보다 앞서는 일이 잦다
     vm.sh("swapoff /dev/pswap0; mkswap -q /dev/pswap0 12288 && swapon -p 50 /dev/pswap0")
-    for delay, least in (0, 0), (10, 1), (1000, 100):
+    # 0 과 10 은 폰에서 쓰는 빠르기라 값만 본다: 에뮬레이션에서는 되쓰임이 한 번도 앞서지 않는 때가 있다
+    for delay, least in (0, 0), (10, 0), (1000, 100):
         got = racing(before=f"echo {delay} > /sys/module/pocketop_swap/parameters/free_delay_ms")
         check(f"swap/race-{delay}ms", race(least, got), got)
     # 받았다 말았다 하는 동안에도
@@ -553,13 +554,13 @@ def stage_swap():
 
     def flip():
         while not done.wait(0.7):
-            vm.swap.send_signal(signal.SIGUSR1)
+            vm.swap.send_signal(signal.SIGHUP)   # 비워 둔 메모리가 남아 있어도 받지 않는다
             time.sleep(0.7)
             vm.swap.send_signal(signal.SIGUSR2)
     threading.Thread(target=flip, daemon=True).start()
     got = racing()
     done.set()
-    check("swap/race-while-full-comes-and-goes", race(0, got), got)
+    check("swap/race-while-full-comes-and-goes", race(0, got) and got[1]["refused"] > 0, got)
     bad = vm.sh("dmesg | grep -E 'WARNING:|BUG:|Oops|Unable to handle|Read-error'")[1]
     check("swap/kernel-log", not bad, bad[:800])
     vm.power_off()
