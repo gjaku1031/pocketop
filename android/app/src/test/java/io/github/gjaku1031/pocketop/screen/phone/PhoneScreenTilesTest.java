@@ -172,6 +172,12 @@ class PhoneScreenTilesTest {
         }
     }
 
+    @Test void 우분투를_켤_수_없는_폰에서는_데스크탑_타일이_깔라고_하지_않는다() {
+        TileGrid.Tile t = tiles(noGuest(PhoneHeadline.Guest.IMPOSSIBLE)).home().get(1);
+        assertEquals("이 폰에서는 사용할 수 없음", t.sub);
+        assertTrue(t.dim);
+    }
+
     @Test void 우분투는_있고_데스크탑이_없으면_데스크탑_타일만_흐림() {
         List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
         assertEquals(null, hs.get(0).sub);

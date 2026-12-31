@@ -57,6 +57,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             input.machine(now == VmClient.State.UP);
             screen.machine(now);
         });
+        machine.listenUbuntu(screen::ubuntu);
     }
 
     /** 폰이 켜진 번째와 앱을 깐 때 ({@link LinkEnds}) */

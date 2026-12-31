@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -181,7 +182,8 @@ public final class PhoneScreenTiles {
         // 모니터 없이 폰 화면에서 쓰는 로컬 셸 (데스크탑이 깨졌을 때 고치는 곳)
         TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
-        if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
+        if (s.headline.guest == PhoneHeadline.Guest.IMPOSSIBLE) { t.sub = Texts.get(R.string.home_desktop_impossible); t.dim = true; }
+        else if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         // Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기): 도는 동안 데스크탑은 끝날 때까지 기다린다. 진행은 상시 알림에
         else if (s.wine == PhoneScreenGather.Wine.PREPARING) t.sub = Texts.get(R.string.notice_wine_preparing);

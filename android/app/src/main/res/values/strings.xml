@@ -7,6 +7,7 @@
     <!-- 폰 화면 홈 타일 (PhoneScreenTiles) -->
     <string name="home_phone_terminal">Phone terminal</string>
     <string name="home_desktop">Ubuntu desktop</string>
+    <string name="home_desktop_impossible">Not available on this phone</string>
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
     <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
