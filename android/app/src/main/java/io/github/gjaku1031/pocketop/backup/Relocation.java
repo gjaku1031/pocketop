@@ -52,9 +52,14 @@ final class Relocation {
 
     /** 머리표의 패키지 이름. null 이면 모른다 (머리표가 없던 예전 백업) */
     void from(String pkg) throws IOException {
-        if (pkg != null && !PACKAGE.matcher(pkg).matches()) throw new IOException("백업의 패키지 이름이 이상함");
-        from = pkg;
+        from = name(pkg);
         finder = moved() ? new Finder(("/" + pkg + "/files").getBytes(StandardCharsets.US_ASCII)) : null;
+    }
+
+    /** 머리표의 패키지 이름이 앱의 이름인지 본다 (남이 쓴 값이고, 경로에 붙인다) */
+    static String name(String pkg) throws IOException {
+        if (pkg != null && !PACKAGE.matcher(pkg).matches()) throw new IOException("백업의 패키지 이름이 이상함");
+        return pkg;
     }
 
     /** 다른 앱이 만든 백업인가 */

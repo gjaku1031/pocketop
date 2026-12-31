@@ -28,6 +28,35 @@ public interface GuestBackup {
      */
     static GuestBackup of(Context c) { return GuestBackupParts.parts.apply(c); }
 
+    /** 백업을 제 차례로 가져오는 판의 일 ({@link #importer}) */
+    interface Importer {
+        /**
+         * 가져온다. 안 됐으면 던지고, 그때 쓰던 것은 그대로다.
+         *
+         * @param from       백업 파일. 여러 번 읽을 수 있다
+         * @param p          진행 글을 받을 곳
+         * @param swap       거짓이면 읽어 보기만 하고 아무것도 바꾸지 않는다
+         * @param keepLocked 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다
+         * @return 사용자가 볼 남은 일을 읽는 쪽의 언어로 꺼내는 것. 없으면 null
+         * @throws IOException 읽거나 옮기지 못했다
+         */
+        java.util.function.Supplier<String> run(Backup.Archive from, Backup.Progress p, boolean swap, boolean keepLocked) throws IOException;
+    }
+
+    /**
+     * 이 판이 만드는 백업의 형식.
+     *
+     * @return 머리표에 적는 수
+     */
+    default int format() { return Backup.FORMAT; }
+
+    /**
+     * 우분투를 통째로 바꾸지 않는 판의 가져오기. 있으면 {@link #sink} 부터 {@link #trash} 까지는 불리지 않는다.
+     *
+     * @return 가져오는 일. 통째로 바꾸는 판이면 null
+     */
+    default Importer importer() { return null; }
+
     /**
      * 우분투를 담는다. 백업의 마지막 차례라 tar 의 끝까지 써도 된다. 깔린 우분투가 없으면 아무것도 하지 않는다.
      *
