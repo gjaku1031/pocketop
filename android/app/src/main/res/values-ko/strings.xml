@@ -806,7 +806,7 @@
     <string name="setup_install_why">새 Pocketop 버전 설치에 사용</string>
     <string name="setup_media">카메라·마이크</string>
     <string name="setup_media_why">우분투 데스크톱의 화상회의가 폰 카메라·마이크를 웹캠으로 쓸 때 사용. 게스트 앱이 쓰는 동안만 켜짐</string>
-    <string name="setup_phone_files_why">우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 나중에 이 권한을 끄면 우분투도 꺼짐</string>
+    <string name="setup_phone_files_why">우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 끌 때는 Pocketop 설정에서 끄기. 안드로이드 설정에서 끄면 우분투도 꺼짐</string>
     <string name="setup_local_network">로컬 네트워크 (근처 기기)</string>
     <string name="setup_local_network_why">무선 디버깅 페어링과 집 안 PC의 게임 스트리밍에 사용. 기본으로 켜져 있음 (폰 설정 &gt; 앱 정보 &gt; 권한 &gt; 근처 기기)</string>
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>

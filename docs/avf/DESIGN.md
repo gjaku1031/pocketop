@@ -45,7 +45,7 @@ flowchart LR
 GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다. 공유 창과 vsock 연결은 fd 라서 Binder 로 넘어간다. 시제품은 한 프로세스라, 가른 뒤에도 같은 빠르기인지는 `avf-screen` 이 본다 [추론].
 
 `:files` 를 가른 까닭: 안드로이드는 저장소를 떼기 전에 그 안의 파일을 연 프로세스를 모두 죽인다(AOSP `system/vold` 의 `EmulatedVolume::doUnmount` → `KillProcessesUsingPath`). 저장소 서비스가 다시 뜰 때도 그렇다. 폰의 파일을 `:vm` 이 열면 그때 VM 의 전원이 끊긴다. 프로세스 하나를 더 두는 값이 그보다 싸다. 폰 파일의 나머지는 [FILES.md](FILES.md).
-저장소 권한은 다르다: 안드로이드 설정에서 **거두면** 앱의 uid 를 통째로 죽인다(AOSP `frameworks/base` 의 `PermissionService.kt` `onStateMutated` → `killUid`). 가르는 것으로 막을 수 없어, 끄는 스위치를 앱에 두고 그 글에 적는다. **주는 것**은 죽이지 않는다: 저장소 권한에 gid 가 붙어 있지 않다(`data/etc/platform.xml`). 소스로 본 것이고 폰에서는 아직 [추론].
+저장소 권한은 다르다: 안드로이드 설정에서 **거두면** 앱의 uid 를 통째로 죽인다(AOSP `frameworks/base` 의 `PermissionService.kt` `onStateMutated` → `killUid`). 가르는 것으로 막을 수 없어, 끄는 스위치를 앱에 두고 그 글에 적는다. **주는 것**은 죽이지 않는다: 저장소 권한에 gid 가 붙어 있지 않다(`data/etc/platform.xml`). 소스로 본 것이고 폰에서는 아직 [추론]. 그래도 가이드는 우분투를 켜기 전인 "권한" 단계에서 묻는다(`Guide.steps`): 거두면 끊긴다는 것을 고르기 전에 알린다.
 
 `:vm` 이 다른 프로세스에 주는 것은 넷이다: `start(크기)`, `stop()`, `dial(포트)` → fd, `window()` → fd. 상태는 사건으로 알린다.
 

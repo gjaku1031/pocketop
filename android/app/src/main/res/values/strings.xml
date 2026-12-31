@@ -806,7 +806,7 @@
     <string name="setup_install_why">For installing new versions of Pocketop</string>
     <string name="setup_media">Camera and microphone</string>
     <string name="setup_media_why">Lets video calls on the Ubuntu desktop use the phone’s camera and microphone, only while in use</string>
-    <string name="setup_phone_files_why">Every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). Turning this permission off later also shuts down Ubuntu</string>
+    <string name="setup_phone_files_why">Every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). To turn it off, use Pocketop settings: turning it off in Android settings also shuts down Ubuntu</string>
     <string name="setup_local_network">Local network (Nearby devices)</string>
     <string name="setup_local_network_why">For wireless debugging pairing and game streaming at home. On by default (app info &gt; Permissions &gt; Nearby devices)</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
