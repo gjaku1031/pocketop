@@ -9,6 +9,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Surface;
 
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCommand;
 import io.github.gjaku1031.pocketop.relay.RelayProcess;
@@ -47,6 +48,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopMarks marks;
     private final DesktopLayout layout;
     private final InputOrder order;
+    private final DesktopBrowser browser = new DesktopBrowser(Guest.get(), reports::browserShown, DesktopBrowser.WAIT_MS);
     /** 지금 이음. dump 만 본다 */
     private volatile RendererLink link;
 
@@ -114,8 +116,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
 
-    /** 게스트의 브라우저를 여는 길이 아직 없다: 메인이 안내를 걷게 못 했다고 답한다 */
-    @Override void openBrowser(String url) { reports.browserShown(false); }
+    @Override void openBrowser(String url) { browser.open(url); }
 
     @Override void watch(IBinder main) {
         reports.to(main);

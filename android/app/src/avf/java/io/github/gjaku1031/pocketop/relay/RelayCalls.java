@@ -31,11 +31,16 @@ public final class RelayCalls {
     private final RelayDialer dialer;
     private final Map<String, Handler> handlers;
     private final int spare;
+    private final int most;
     private final boolean framed;
     private final Set<RelayLink> parked = new HashSet<>();
     private boolean running;
     /** 몇 번째 {@link #start} 인지. 멈춘 사이에 걸거나 쉬던 옛 스레드가 다시 시작한 것에 끼지 않게 가른다 */
     private int round;
+    /** 이번 {@link #start} 의 스레드 가운데 빈 연결을 쥐었거나 걸고 있는 것 */
+    private int idle;
+    /** 지금 맡고 있는 부름. 앞의 {@link #start} 에서 온 것도 센다 */
+    private int busy;
 
     /**
      * 받을 이름을 정한다. 거는 것은 {@link #start} 에서.
@@ -43,13 +48,16 @@ public final class RelayCalls {
      * @param dialer   게스트에 붙는 길
      * @param handlers 이름({@code [a-z][a-z0-9-]*}, 32글자까지)마다 맡는 쪽
      * @param spare    걸어 둘 빈 연결의 수. 이만큼은 동시에 와도 기다리지 않는다
+     * @param most     동시에 맡을 부름의 한도 (spare 이상). 다 차면 하나가 끝날 때까지 빈 연결을 걸지 않는다: 그사이의 부름은 게스트에서
+     *                 5초 기다리다 답 없이 끊긴다
      * @param framed   바이트를 틀에 쌀지. 그러면 {@code output().close()} 로 앱의 말만 끝내고 더 들을 수 있다. 소켓의 fd 를 네이티브에
      *                 넘기는 이름(카메라)은 false
      */
-    public RelayCalls(RelayDialer dialer, Map<String, Handler> handlers, int spare, boolean framed) {
+    public RelayCalls(RelayDialer dialer, Map<String, Handler> handlers, int spare, int most, boolean framed) {
         this.dialer = dialer;
         this.handlers = Map.copyOf(handlers);
         this.spare = spare;
+        this.most = most;
         this.framed = framed;
     }
 
@@ -58,7 +66,8 @@ public final class RelayCalls {
         if (running) return;
         running = true;
         round++;
-        for (int i = 0; i < spare; i++) spawn();
+        idle = 0;
+        refill();
     }
 
     /** 빈 연결을 거둔다. 이미 온 부름은 끝까지 간다 */
@@ -69,11 +78,15 @@ public final class RelayCalls {
         parked.clear();
     }
 
-    private void spawn() {
+    /** 빈 연결을 한도 안에서 채운다. 자물쇠를 쥔 채 부른다 */
+    private void refill() {
         int mine = round;
-        Thread t = new Thread(() -> park(mine), "relay-call");
-        t.setDaemon(true);
-        t.start();
+        while (running && idle < spare && idle + busy < most) {
+            idle++;
+            Thread t = new Thread(() -> park(mine), "relay-call");
+            t.setDaemon(true);
+            t.start();
+        }
     }
 
     /** 스레드 하나가 빈 연결 하나를 쥔다. 부름이 오면 제 자리를 새 스레드에 넘기고 부름을 맡는다 */
@@ -92,7 +105,11 @@ public final class RelayCalls {
             Handler handler = call == null ? null : handlers.get(call.optString("name"));
             synchronized (this) {
                 parked.remove(link);
-                if (handler != null && current(mine)) spawn();
+                if (handler != null) {
+                    busy++;
+                    if (round == mine) idle--;
+                    refill();
+                }
             }
             if (handler != null) {
                 try {
@@ -101,6 +118,10 @@ public final class RelayCalls {
                     // 부른 프로그램이 먼저 갔다
                 } finally {
                     closeQuietly(link);
+                    synchronized (this) {
+                        busy--;
+                        refill();
+                    }
                 }
                 return;
             }

@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 from java_source import SRC, java_files, strip  # noqa: E402
 
-ELF = {"/usr/bin/bash", "/usr/bin/env", "/usr/bin/python3", "/usr/bin/ssh", "/usr/bin/tar", "/usr/bin/zstd"}
+ELF = {"/usr/bin/bash", "/usr/bin/env", "/usr/bin/python3", "/usr/bin/ssh", "/usr/bin/systemd-run", "/usr/bin/tar", "/usr/bin/zstd"}
 # 메서드 참조(LinuxRuntime::process)와 정적 import 도 잡는다: 무엇을 띄우는지 안 보인다
 CALL = re.compile(r"\bnew\s+GuestCommand\s*(\()|\bGuestCommand\s*::\s*new\b|\bLinuxRuntime\s*(?:\.\s*(?:process|argv)\s*(\()|::\s*(?:process|argv)\b|\.\s*(?:process|argv|\*)\s*;)")
 FIRST = re.compile(r'\s*"([^"\\]*)"\s*[,)]')

@@ -21,6 +21,7 @@ public class NoGuest implements Guest {
     @Override public boolean desktopUp() { return false; }
     @Override public Process start(GuestCommand c) throws IOException { throw none(); }
     @Override public PtyProcess pty(GuestCommand c, int cols, int rows, int xpixel, int ypixel) throws IOException { throw none(); }
+    @Override public String script(String name) { return RUN + "/bin/" + name; }
     @Override public void endMarked(String variable, String value) { }
     @Override public void syncTimeZone() { }
     @Override public void listen(String tag, String name, GuestStream.Handler handler) { }
