@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.ShellFiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.IOException;
@@ -34,7 +35,7 @@ import java.nio.charset.StandardCharsets;
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
-    public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
+    public static final String PORT_FILE = ShellFiles.AT + "clip.port";
     /** 끝 숫자는 확인 방식이나 말의 꼴을 바꿀 때 올린다 (2: HMAC 토큰 → Keystore 서명, 3: 문 증명을 상주의 제 키로, ADR-0074) */
     static final String HELLO = "POCKETOPCLIP3";
     private static final String SECRET = " secret";

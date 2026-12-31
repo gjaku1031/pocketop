@@ -11,9 +11,10 @@ import org.junit.jupiter.api.Test;
  * 그대로 쓰면 둘을 나란히 깐 폰에서 나중에 뜬 쪽이 소켓을 열지 못하고, 포트 파일은 서로 덮어쓴다.
  */
 class PhoneWideNamesTest {
-    private static final String SHELL = "/data/local/tmp/pocketop-";
+    private static final String SHELL = "/data/local/tmp/" + io.github.gjaku1031.pocketop.BuildConfig.SHELL_NAME + "-";
 
     @Test void 셸_폴더의_파일() {
+        assertTrue(SHELL.startsWith("/data/local/tmp/pocketop"), SHELL);
         assertTrue(ConnectRaceMain.STATUS_FILE.getPath().startsWith(SHELL));
         assertTrue(ConnectRaceMain.BACKOFF_MEMORY.getPath().startsWith(SHELL));
         assertTrue(ConnectRaceMain.HELD_BACK_FILE.getPath().startsWith(SHELL));

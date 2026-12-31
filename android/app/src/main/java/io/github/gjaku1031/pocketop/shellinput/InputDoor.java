@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.ShellFiles;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +19,7 @@ import java.io.OutputStream;
  */
 public final class InputDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
-    public static final String PORT_FILE = "/data/local/tmp/pocketop-input.port";
+    public static final String PORT_FILE = ShellFiles.AT + "input.port";
     /** 끝 숫자: 2 는 HMAC 토큰 → Keystore 서명, 3 은 문 증명을 상주의 제 키로 (ADR-0074). {@link #LEGACY_HELLO} 는 앞 판 상주를 끝낼 때만 ({@code LegacyResident}) */
     static final String HELLO = "POCKETOPINPUT3", LEGACY_HELLO = "POCKETOPINPUT1", BIND = "input";
 
