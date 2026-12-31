@@ -17,7 +17,7 @@
     <string name="only_stuck_apps">Still restricted: %1$s</string>
     <string name="only_kept">Chosen to stay on: %1$s</string>
     <string name="only_stuck_title">Some apps can’t run in the background</string>
-    <string name="only_stuck_notice">Turn on wireless debugging, or set battery usage to Optimized in each app’s settings: %1$s</string>
+    <string name="only_stuck_notice">Open Pocketop and turn on wireless debugging, or set battery usage to Optimized in each app’s settings: %1$s</string>
     <string name="only_notice">While the desktop is in use, the apps below are turned off. Messages and notifications from them don’t arrive, including messengers. No data is deleted.</string>
     <string name="only_memory_same">Ubuntu gets the same memory as before. The phone has more free memory.</string>
     <string name="only_memory_grows">Ubuntu gets more memory, up to %1$d MB, the next time it starts.</string>

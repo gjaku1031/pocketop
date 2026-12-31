@@ -124,7 +124,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
                 return onMain(() -> {
                     // 서비스를 먼저 멈춘다: START_STICKY 라 멈추지 않은 채 프로세스를 내리면 시스템이 다시 띄운다
                     act.stopService(new Intent(app, PocketopService.class));
-                    app.getSystemService(android.app.NotificationManager.class).cancelAll();
+                    clearNotices();
                     return "세션 서비스 멈춤, 알림 지움";
                 });
             case WATCHDOG: WatchdogJob.cancel(app); return "취소함";
@@ -136,7 +136,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
                 // 알림도 한 번 더: 알림 단계 뒤에 온 알림(명령의 허용 요청)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
-                app.getSystemService(android.app.NotificationManager.class).cancelAll();
+                clearNotices();
                 // 기다리는 사이 사용자가 화면을 다시 열었으면(꺼둠 표시가 풀림) 그 화면째 내리지 않고, 내린 뒤 새 프로세스로 다시 연다
                 // (리뷰 셋째 확인 1): 이 프로세스는 반쯤 꺼진 채라 그대로 쓸 수 없다. 다시 여는 길은 앱 재시작과 같다 (RestartActivity, F-59)
                 if (PocketopQuit.last(PocketopOff.isOff(app)) == PocketopQuit.Last.REOPEN) {
@@ -150,6 +150,13 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
             }
             default: return "모르는 단계";
         }
+    }
+
+    /** 알림을 지운다. 되돌리지 못해 막힌 채 남은 앱의 알림은 남긴다: 끝낸 뒤에는 말해 줄 쪽이 없다 */
+    private void clearNotices() {
+        app.getSystemService(android.app.NotificationManager.class).cancelAll();
+        io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
+        if (only != null) only.remind();
     }
 
     /**

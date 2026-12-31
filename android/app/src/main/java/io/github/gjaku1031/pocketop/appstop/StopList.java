@@ -58,9 +58,11 @@ public record StopList(Map<String, Integer> stop, Map<String, Why> keep) {
 
     /** 사람의 앱은 여기서 시작한다. 그 아래는 안드로이드의 것이다 */
     private static final int FIRST_APP = 10_000, LAST_APP = 19_999;
-    /** 없으면 끄기를 시작하지 않는 역할과, 그 폰에 없을 수 있는 역할 */
+    /** 맡은 앱을 알 수 없으면 끄기를 시작하지 않는 역할과, 그 폰에 없을 수 있는 역할 */
     private static final List<String> ROLES = List.of("DIALER", "SMS", "HOME");
     private static final List<String> MORE_ROLES = List.of("EMERGENCY", "CALL_SCREENING", "CALL_REDIRECTION", "ASSISTANT", "WALLET");
+    /** 안드로이드 15·16 은 {@code types=0x00000020}, 14 는 {@code types=00000020}, 13 은 이 말이 없다 */
+    private static final Pattern TYPES = Pattern.compile("\\btypes=(?:0x)?([0-9A-Fa-f]+)");
     private static final Pattern PACKAGE = Pattern.compile("^package:(\\S+) uid:(\\d+)"), COMPONENT = Pattern.compile("([A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+");
     private static final Pattern ADMIN = Pattern.compile("^\\s+([A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+:\\s*$|ComponentInfo\\{([A-Za-z0-9_.]+)/");
     private static final Pattern ALARM = Pattern.compile("Alarm\\{\\S+ type \\d+ .*?([A-Za-z0-9_.]+)\\}"), RINGS = Pattern.compile("triggerTime=(.+)");
@@ -86,7 +88,12 @@ public record StopList(Map<String, Integer> stop, Map<String, Why> keep) {
 
         Map<String, Why> safe = new TreeMap<>();
         for (String p : all.keySet()) if (p.equals(own) || p.equals(family) || p.startsWith(family + ".")) safe.put(p, Why.OWN);
-        for (String role : ROLES) for (String p : holders(sh, role)) safe.putIfAbsent(p, Why.ROLE);
+        for (String role : ROLES) {
+            Set<String> held = holders(sh, role);
+            held.retainAll(all.keySet());
+            if (held.isEmpty()) throw new IOException("no app holds the role " + role);
+            for (String p : held) safe.putIfAbsent(p, Why.ROLE);
+        }
         for (String role : MORE_ROLES) {
             try {
                 for (String p : holders(sh, role)) safe.putIfAbsent(p, Why.ROLE);
@@ -95,7 +102,10 @@ public record StopList(Map<String, Integer> stop, Map<String, Why> keep) {
             }
         }
         for (String p : query(sh, "query-activities", "android.intent.action.MAIN", "android.intent.category.HOME")) safe.putIfAbsent(p, Why.ROLE);
-        for (String s : List.of("default_input_method", "enabled_input_methods")) for (String p : components(secure(sh, s))) safe.putIfAbsent(p, Why.KEYBOARD);
+        Set<String> keyboard = components(secure(sh, "default_input_method"));
+        if (keyboard.isEmpty()) throw new IOException("the keyboard in use is unknown");
+        keyboard.addAll(components(secure(sh, "enabled_input_methods")));
+        for (String p : keyboard) safe.putIfAbsent(p, Why.KEYBOARD);
         for (String p : query(sh, "query-activities", "android.intent.action.SET_ALARM", null)) safe.putIfAbsent(p, Why.ALARM);
         String next = nextAlarm(sh.run("dumpsys", "alarm"));
         if (next != null) safe.putIfAbsent(next, Why.ALARM);
@@ -216,8 +226,9 @@ public record StopList(Map<String, Integer> stop, Map<String, Why> keep) {
             if (t.startsWith("* ServiceRecord{")) p = null;
             else if (t.startsWith("packageName=")) p = t.substring(12);
             else if (p != null && t.startsWith("isForeground=true")) {
-                Matcher m = Pattern.compile("types=0x([0-9A-Fa-f]+)").matcher(t);
-                if (m.find() && (Long.parseLong(m.group(1), 16) & BUSY_TYPES) != 0) all.add(p);
+                Matcher m = TYPES.matcher(t);
+                // 종류를 모르면 쓰는 중으로 본다: 녹화하던 파일을 잃는 것보다 하나 덜 끄는 것이 낫다
+                if (!m.find() || (Long.parseLong(m.group(1), 16) & BUSY_TYPES) != 0) all.add(p);
             }
         }
         return all;

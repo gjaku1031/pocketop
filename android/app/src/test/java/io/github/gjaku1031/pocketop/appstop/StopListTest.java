@@ -57,4 +57,36 @@ class StopListTest {
                 + "  * ServiceRecord{2 u0 com.example.game/.Sync}\n    packageName=com.example.game\n    isForeground=true foregroundId=1 types=0x00000001\n");
         assertEquals(Set.of("com.example.chat", "com.example.store"), StopList.busy(phone));
     }
+
+    private static String service(String types) {
+        return "  * ServiceRecord{1 u0 com.example.chat/.Rec}\n    packageName=com.example.chat\n    isForeground=true foregroundId=1" + types + " foregroundNoti=Notification(x)\n";
+    }
+
+    @Test void 안드로이드_16_의_화면_녹화를_안다() throws IOException {
+        phone.answers.put("dumpsys activity services", service(" types=0x00000020"));
+        assertEquals(Set.of("com.example.chat"), StopList.busy(phone));
+    }
+
+    @Test void 안드로이드_14_의_화면_녹화를_안다() throws IOException {
+        phone.answers.put("dumpsys activity services", service(" types=00000020"));
+        assertEquals(Set.of("com.example.chat"), StopList.busy(phone));
+    }
+
+    @Test void 안드로이드_13_은_종류를_말하지_않으니_쓰는_중으로_본다() throws IOException {
+        phone.answers.put("dumpsys activity services", service(""));
+        assertEquals(Set.of("com.example.chat"), StopList.busy(phone));
+    }
+
+    @Test void 기본_전화_앱이_비면_정하지_않는다() {
+        phone.answers.put("cmd role get-role-holders --user 0 android.app.role.DIALER", "\n");
+        assertThrows(IOException.class, this::read);
+    }
+
+    @Test void 깔려_있지_않은_이름이나_모르는_키보드로는_정하지_않는다() {
+        phone.answers.put("cmd role get-role-holders --user 0 android.app.role.SMS", "null\n");
+        assertThrows(IOException.class, this::read);
+        phone.answers.put("cmd role get-role-holders --user 0 android.app.role.SMS", "com.example.sms\n");
+        phone.answers.put("settings --user 0 get secure default_input_method", "null\n");
+        assertThrows(IOException.class, this::read);
+    }
 }

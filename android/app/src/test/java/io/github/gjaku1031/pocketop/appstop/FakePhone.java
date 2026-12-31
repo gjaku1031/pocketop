@@ -25,7 +25,7 @@ class FakePhone implements StopDesk.Port {
     final Map<String, String> ops = new HashMap<>();
     final List<String> ran = new ArrayList<>();
     Set<String> disk = new TreeSet<>();
-    boolean diskBroken, app = true;
+    boolean diskBroken, app = true, wrote;
     long now;
 
     FakePhone() {
@@ -96,10 +96,13 @@ class FakePhone implements StopDesk.Port {
     @Override public synchronized boolean appRuns() { return app; }
     @Override public synchronized Set<String> recorded() { return new TreeSet<>(disk); }
 
+    @Override public synchronized boolean hasRecord() { return wrote || !disk.isEmpty(); }
+
     @Override public synchronized void keepRecord(Set<String> apps) throws IOException {
         if (diskBroken) throw new IOException("disk");
         ran.add("record " + String.join(",", apps));
         disk = new TreeSet<>(apps);
+        wrote = true;
     }
 
     @Override public long availableMb() { return 4000; }

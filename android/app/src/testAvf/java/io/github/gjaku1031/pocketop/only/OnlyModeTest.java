@@ -51,6 +51,8 @@ class OnlyModeTest {
 
         @Override public Said ask(WorkerVerb verb, Collection<String> names) {
             asked.add(verb);
+            if (verb == WorkerVerb.APPS_STOP && limited) return new Said(true, false, "");   // err limit, busy, 답이 끊김
+            if (verb == WorkerVerb.APPS_STOP) told = Set.copyOf(names);
             if (!shell) return new Said(false, false, "");
             switch (verb) {
                 case APPS_STOP:
@@ -68,9 +70,9 @@ class OnlyModeTest {
             }
         }
 
-        @Override public Set<String> keep() { return Set.of("com.example.otp"); }
+        @Override public Set<String> keep() { return keeps; }
         @Override public void hold(boolean on) { held = on; }
-        @Override public void cleared(boolean yes) { cleared = yes; }
+        @Override public void cleared(boolean yes) { cleared = mark = yes; }
         @Override public void warn(Set<String> stuck) { warned = stuck; }
         @Override public void changed() { }
         @Override public void log(String line) { }
@@ -102,6 +104,10 @@ class OnlyModeTest {
     private long now = 1_000_000;
     private boolean shell = true, stopping, swept = true;
     private String refusal;
+    private boolean limited;
+    private Set<String> keeps = Set.of("com.example.otp"), told = Set.of();
+    /** 표시 파일: 앱이 죽어도 남는다 */
+    private boolean mark;
     private Set<String> squeezed = new TreeSet<>(), stuck = Set.of();
     private Phone phone = new Phone();
 
@@ -260,5 +266,75 @@ class OnlyModeTest {
         phone.mode.grabbed();
         phone.mode.monitor(true);
         assertFalse(phone.held);
+    }
+
+    @Test void 남길_앱이_상주에_닿지_못했으면_다시_보낸다() {
+        phone.desktop();
+        limited = true;
+        keeps = Set.of("com.example.otp", "com.example.chat");
+        phone.mode.settings();
+        limited = false;
+        phone.run(3_600_000);
+        assertTrue(stopping);
+        assertEquals(keeps, told, "한 시간 뒤에도 남기라고 한 앱을 상주가 모른다");
+    }
+
+    @Test void 앱이_죽었다_떠서_되돌리면_비웠다는_표시도_거둔다() {
+        phone.desktop();
+        assertTrue(mark);
+        phone = new Phone();
+        disk.on = false;
+        phone.mode.settings();
+        phone.run(600_000);
+        assertFalse(disk.owed);
+        assertFalse(mark);
+    }
+
+    /** 이 뒤로 프로세스가 내려가고 꺼둠 표시가 남아 다시 해 볼 쪽이 없다: 지금 알려야 한다 */
+    @Test void 상주_없이_Pocketop_을_끝내면_막힌_앱을_바로_알린다() {
+        phone.desktop();
+        squeezed.add("com.example.chat");
+        phone.run(OnlyMode.TICK_MS);
+        shell = false;
+        phone.mode.shellEnds();
+        assertTrue(disk.owed);
+        assertEquals(Set.of("com.example.chat"), phone.warned);
+    }
+
+    @Test void 창에서_남길_앱을_고를_때마다_상주에_바로_전한다() {
+        phone.desktop();
+        int before = (int) phone.asked.stream().filter(v -> v == WorkerVerb.APPS_STOP).count();
+        for (int i = 0; i < 11; i++) phone.mode.settings();
+        assertEquals(11, phone.asked.stream().filter(v -> v == WorkerVerb.APPS_STOP).count() - before);
+    }
+
+    @Test void 끝낼_때_못_되돌린_것은_적힌_채_남아_다음에_뜰_때_풀고_알림을_거둔다() {
+        phone.desktop();
+        squeezed.add("com.example.chat");
+        phone.run(OnlyMode.TICK_MS);
+        shell = false;
+        phone.mode.shellEnds();
+        assertEquals(Set.of("com.example.chat"), disk.squeezed);
+        phone = new Phone();
+        phone.warned = Set.of("com.example.chat");
+        shell = true;
+        phone.mode.settings();
+        assertFalse(disk.owed);
+        assertEquals(Set.of(), disk.squeezed);
+        assertEquals(Set.of(), phone.warned);
+    }
+
+    @Test void 상주가_스스로_그만두면_꺼졌다고_하지_않고_다시_시킨다() {
+        phone.desktop();
+        phone.run(OnlyMode.TICK_MS);
+        assertNull(phone.mode.view().problem());
+        stopping = false;
+        limited = true;
+        phone.run(OnlyMode.TICK_MS);
+        assertEquals(Problem.PHONE, phone.mode.view().problem());
+        limited = false;
+        phone.run(2 * OnlyMode.TICK_MS);
+        assertTrue(stopping);
+        assertNull(phone.mode.view().problem());
     }
 }

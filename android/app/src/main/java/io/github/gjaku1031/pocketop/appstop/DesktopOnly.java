@@ -45,6 +45,17 @@ public interface DesktopOnly {
      */
     Plan plan() throws IOException;
 
+    /** 앱의 알림을 모두 지운 뒤에: 되돌리지 못한 앱이 남아 있으면 그 알림을 다시 띄운다. 아무 스레드 */
+    void remind();
+
+    /**
+     * Pocketop 이 스스로 뜨지 않을 때(폰이 다시 켜졌는데 자동 시작을 껐거나 종료해 둠): 앞에서 되돌리지 못한 앱을 한 번 되돌려 보고, 못 하면 바로 알린다.
+     *
+     * @param done 끝나면 뒷 스레드에서 불린다
+     * @return 할 일이 있었다. 거짓이면 {@code done} 을 부르지 않는다
+     */
+    boolean giveBack(Runnable done);
+
     /**
      * {@link #look} 이 바뀌면 부를 것을 단다.
      *

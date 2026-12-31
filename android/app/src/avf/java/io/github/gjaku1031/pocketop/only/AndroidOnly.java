@@ -50,8 +50,8 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final OnlyMode mode = new OnlyMode(this, this);
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
-    /** 모드의 일은 모두 여기서 */
     private Handler worker;
+    private boolean started;
     /** 모드를 켠 뒤에만 묶는다: 묶으면 {@code :vm} 프로세스가 뜬다. 메인 스레드에서만 */
     private VmClient vm;
     /** 데스크탑을 붙잡은 곳. 메인 스레드에서만 */
@@ -61,11 +61,19 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
 
     private SharedPreferences prefs() { return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
+    /** 모드의 일은 모두 여기서 */
+    private synchronized Handler worker() {
+        if (worker == null) {
+            HandlerThread t = new HandlerThread("pocketop-only");
+            t.start();
+            worker = new Handler(t.getLooper());
+        }
+        return worker;
+    }
+
     @Override public void start() {
-        if (worker != null) return;   // 서비스만 다시 떴다
-        HandlerThread t = new HandlerThread("pocketop-only");
-        t.start();
-        worker = new Handler(t.getLooper());
+        if (started) return;   // 서비스만 다시 떴다
+        started = true;
         Monitor m = MonitorFeed.of(app).monitor();
         boolean[] was = {false};
         Runnable seen = () -> {
@@ -73,27 +81,27 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
             if (now == was[0]) return;
             was[0] = now;
             if (now) grab();
-            worker.post(() -> mode.monitor(now));
+            worker().post(() -> mode.monitor(now));
         };
         m.listen(seen);
         seen.run();
         ShellWorker s = ShellWorker.of(app);
-        s.addObserver(() -> { if (s.alive()) worker.post(mode::shell); });
+        s.addObserver(() -> { if (s.alive()) worker().post(mode::shell); });
         s.beforeQuit(this::shellEnds);
         Session.whenMade(made -> made.apps().beforeDesktop(() -> {
             if (UbuntuSetup.get(app).beforeDesktop()) return true;
             boolean mine = grab();
-            worker.post(mode::reopened);
+            worker().post(mode::reopened);
             return mine;
         }));
         if (on()) watchVm();
-        worker.post(mode::settings);
+        worker().post(mode::settings);
     }
 
     /** 켜 둔 모드가 끄기 시작하기 전에 데스크탑이 먼저 켜지지 않게 바로 붙잡는다. 끌 일이 없으면 모드가 곧 푼다 */
     private boolean grab() {
         if (!on() || vmLive) return false;
-        worker.post(mode::grabbed);
+        worker().post(mode::grabbed);
         hold(true);
         return true;
     }
@@ -106,21 +114,32 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         vm.listen((now, why) -> {
             boolean live = now != VmClient.State.OFF && now != VmClient.State.DIED;
             vmLive = live;
-            worker.post(() -> mode.vm(live));
+            worker().post(() -> mode.vm(live));
         });
     }
 
     private void shellEnds() {
         java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-        worker.post(() -> {
+        worker().post(() -> {
             mode.shellEnds();
             done.countDown();
         });
         try {
-            if (!done.await(LAST_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) Log.w(TAG, "상주를 내리기 전에 다 되돌리지 못함: 상주가 끝나며 되돌린다");
+            if (!done.await(LAST_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) Log.w(TAG, "상주를 내리기 전에 다 되돌리지 못함: 상주가 끝나며 되돌린다");   // 앱의 표시는 남아 있다: remind 가 알린다
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    @Override public void remind() { if (owed()) warn(squeezed()); }
+
+    @Override public boolean giveBack(Runnable done) {
+        if (!owed()) return false;
+        worker().post(() -> {
+            mode.shellEnds();
+            done.run();
+        });
+        return true;
     }
 
     // ================= OnlyMode.Store =================
@@ -136,7 +155,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
 
     // ================= OnlyMode.Port =================
     @Override public long now() { return SystemClock.elapsedRealtime(); }
-    @Override public void later(long ms, Runnable r) { worker.postDelayed(r, ms); }
+    @Override public void later(long ms, Runnable r) { worker().postDelayed(r, ms); }
 
     @Override public OnlyMode.Said ask(WorkerVerb verb, Collection<String> names) {
         ShellWorker s = ShellWorker.of(app);
@@ -181,7 +200,10 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         }
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.only_title), NotificationManager.IMPORTANCE_DEFAULT));
         String text = Texts.get(R.string.only_stuck_notice, names(stuck));
-        nm.notify(NOTICE, new Notification.Builder(app, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle(Texts.get(R.string.only_stuck_title))
+        // Pocketop 이 뜨면 셸에 붙는 대로 이어서 되돌린다
+        android.app.PendingIntent open = android.app.PendingIntent.getActivity(app, NOTICE, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()),
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify(NOTICE, new Notification.Builder(app, CHANNEL).setContentIntent(open).setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle(Texts.get(R.string.only_stuck_title))
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setOnlyAlertOnce(true).build());
     }
 
@@ -280,7 +302,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         if (on) plan();   // 되지 않는 폰에서 켜진 것처럼 두지 않는다
         prefs().edit().putBoolean(ON, on).apply();
         if (on) main.post(this::watchVm);
-        worker.post(mode::settings);
+        worker().post(mode::settings);
         changed();
     }
 
@@ -292,7 +314,7 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
             all.add(pkg);
         } else if (!all.remove(pkg)) throw new ShownFailure(() -> Texts.get(R.string.only_not_kept, pkg));
         prefs().edit().putStringSet(KEEP, all).apply();
-        worker.post(mode::settings);
+        worker().post(mode::settings);
         changed();
     }
 

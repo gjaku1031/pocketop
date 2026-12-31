@@ -48,10 +48,13 @@ public final class StopDesk {
         /** @return 막아 둔 앱으로 적힌 것. 적은 것이 없으면 빈 것 */
         Set<String> recorded();
 
+        /** @return 적은 것이 있고 읽힌다. 막아 둔 앱이 없다는 빈 기록도 적은 것이다 */
+        boolean hasRecord();
+
         /**
          * 막아 둔 앱을 디스크에 적는다. 돌아오면 전원이 나가도 남는다.
          *
-         * @param apps 모두. 비면 지운다
+         * @param apps 모두. 비면 빈 기록을 남긴다
          * @throws IOException 적지 못했다
          */
         void keepRecord(Set<String> apps) throws IOException;
@@ -173,7 +176,8 @@ public final class StopDesk {
     /**
      * 그만 끄고, 막아 둔 것을 모두 푼다. 다 풀 때까지 막힌다.
      *
-     * @param more 앱이 따로 적어 둔 막은 앱들: 셸 쪽의 기록이 지워졌을 때를 위한 것이다
+     * @param more 앱이 따로 적어 둔 막은 앱들. 셸 쪽의 기록이 없어졌을 때만 쓴다: 기록이 있으면 그것이 맞고,
+     *             앱의 것은 낡아서 그새 사람이 막은 앱을 풀 수 있다
      * @return 풀지 못한 앱이 있으면 거짓과 {@code squeezed <패키지>} 줄들
      */
     public Answer restore(Collection<String> more) {
@@ -184,7 +188,7 @@ public final class StopDesk {
         }
         synchronized (work) {   // 끄던 한 앱이 끝날 때까지
             Set<String> todo = port.recorded();
-            todo.addAll(more);
+            if (!port.hasRecord()) todo.addAll(more);
             Set<String> undone = open(todo);
             StringBuilder b = new StringBuilder();
             for (String p : undone) b.append("squeezed ").append(p).append('\n');
@@ -277,10 +281,13 @@ public final class StopDesk {
                     } else plan = next;
                     planned = now;
                 }
-                if (pass(plan, rules)) stopped = port.now();
+                int n = pass(plan, rules);
+                if (n > 0) stopped = port.now();
                 synchronized (this) {
-                    if (!swept) port.log("한 바퀴 끔: 앱 " + stops + "개, 메모리 " + before + " → " + port.availableMb() + "MB");
-                    swept = true;
+                    if (n >= 0 && !swept) {
+                        port.log("한 바퀴 끔: 앱 " + stops + "개, 메모리 " + before + " → " + port.availableMb() + "MB");
+                        swept = true;
+                    }
                     if (on) wait(port.now() - stopped >= CALM_AFTER_MS && !planDue ? CALM_MS : SCAN_MS);
                 }
             }
@@ -318,13 +325,16 @@ public final class StopDesk {
         }
     }
 
-    /** 한 번 본다. 하나라도 껐으면 참 */
-    private boolean pass(StopList plan, Map<String, StopRule> rules) {
+    /** 한 번 본다. 끈 앱의 수, 쓰는 중인 앱을 묻지 못해 끄지 않았으면 -1 */
+    private int pass(StopList plan, Map<String, StopRule> rules) {
         Map<Integer, Integer> live = new HashMap<>();
         for (Proc p : port.processes()) live.merge(p.uid(), p.adj(), Math::min);
         long now = port.now();
         Map<String, StopRule.Do> todo = new HashMap<>();
+        Set<String> keeps;
+        synchronized (this) { keeps = asked; }
         for (Map.Entry<String, Integer> e : plan.stop().entrySet()) {
+            if (keeps.contains(e.getKey())) continue;   // 방금 남기라고 했는데 다시 정하지 못했으면 plan 은 앞의 것이다
             StopRule r = rules.computeIfAbsent(e.getKey(), k -> new StopRule());
             Integer adj = live.get(e.getValue());
             if (adj == null) {
@@ -340,7 +350,7 @@ public final class StopDesk {
                 using = StopList.busy(port);
             } catch (IOException e) {
                 port.log("쓰는 중인 앱을 묻지 못함: 이번에는 끄지 않음", e);
-                return false;
+                return -1;
             }
         }
         synchronized (this) {
@@ -355,7 +365,7 @@ public final class StopDesk {
             }
             if (act(p, todo.get(p), rules.get(p))) n++;
         }
-        return n > 0;
+        return n;
     }
 
     private boolean act(String app, StopRule.Do what, StopRule r) {

@@ -30,6 +30,8 @@ class OnlyCommandsTest {
             }
             @Override public void addObserver(Runnable r) { throw new AssertionError(); }
             @Override public void removeObserver(Runnable r) { throw new AssertionError(); }
+        @Override public void remind() { }
+        @Override public boolean giveBack(Runnable done) { return false; }
         });
     }
 

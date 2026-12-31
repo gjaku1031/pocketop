@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /** 인증 앱인지. 안드로이드가 따로 알려 주지 않아 이름의 낱말로 본다. 아닌 앱을 남기는 것은 괜찮고, 맞는 앱을 끄는 것이 문제다 */
 @NotShown("앱 이름에서 찾는 낱말")
 final class AuthApps {
-    private static final Pattern WORDS = Pattern.compile("(^|[^a-z])(otp|totp|2fa|mfa|auth|tauth|pass|passkey)([^a-z]|$)|authenticator|authy|인증|knox|(^|[^a-z])mdm([^a-z]|$)");
+    private static final Pattern WORDS = Pattern.compile("otp([^a-z]|$)|(^|[^a-z])(duo|2fa|mfa|auth|tauth|pass|passkey)([^a-z]|$)|authenticator|authy|인증|knox|(^|[^a-z])mdm([^a-z]|$)");
 
     private AuthApps() { }
 

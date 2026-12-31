@@ -17,7 +17,7 @@
     <string name="only_stuck_apps">제한이 남은 앱: %1$s</string>
     <string name="only_kept">남기기로 한 앱: %1$s</string>
     <string name="only_stuck_title">백그라운드 실행이 막힌 앱 있음</string>
-    <string name="only_stuck_notice">무선 디버깅을 켜거나, 앱 설정의 배터리에서 ‘최적화’로 변경 필요: %1$s</string>
+    <string name="only_stuck_notice">Pocketop을 열고 무선 디버깅을 켜거나, 앱 설정의 배터리에서 ‘최적화’로 변경 필요: %1$s</string>
     <string name="only_notice">데스크톱을 쓰는 동안 아래 앱이 꺼집니다. 메신저를 포함해 꺼진 앱의 메시지와 알림은 오지 않습니다. 데이터는 지우지 않습니다.</string>
     <string name="only_memory_same">우분투의 메모리는 그대로이고 폰의 여유 메모리가 늘어납니다.</string>
     <string name="only_memory_grows">우분투를 다음에 켤 때 메모리를 최대 %1$dMB까지 늘립니다.</string>

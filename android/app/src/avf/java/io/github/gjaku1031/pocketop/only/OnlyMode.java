@@ -106,6 +106,8 @@ final class OnlyMode {
     private Phase phase = Phase.OFF;
     private Problem problem;
     private boolean monitor, live, held;
+    /** 상주가 지금의 남길 앱을 받았다. 아니면 {@link #poll} 이 다시 보낸다 */
+    private boolean told;
     private long openUntil, nextTry, endAt = -1, sweepBy, owedSince = -1;
     /** 바뀌면 앞의 되풀이가 끝난다 */
     private int turn;
@@ -123,7 +125,7 @@ final class OnlyMode {
     /** 앱이 떴거나, 사람이 모드를 켜고 껐거나, 남길 앱을 바꿨다 */
     void settings() {
         nextTry = 0;
-        if (phase != Phase.OFF && store.on()) port.ask(WorkerVerb.APPS_STOP, port.keep());   // 끄는 중이면 남길 앱만 바뀐다
+        if (phase != Phase.OFF && store.on()) tell();   // 끄는 중이면 남길 앱만 바뀐다
         step();
     }
 
@@ -160,9 +162,20 @@ final class OnlyMode {
         step();
     }
 
-    /** 일꾼 상주를 내리기 전에: 셸이 없어지면 되돌릴 수 없다 */
+    /** 남길 앱을 보내며 끄게 한다 */
+    private Said tell() {
+        Said s = port.ask(WorkerVerb.APPS_STOP, port.keep());
+        told = s.ok();
+        if (!told) port.log("남길 앱을 상주에 전하지 못함: " + (s.reached() ? "받지 않음 " : "닿지 못함 ") + s.out());
+        return s;
+    }
+
+    /** 일꾼 상주를 내리기 전이나 앱이 곧 없어질 때: 다시 해 볼 때가 없으므로 못 되돌린 것은 바로 알린다. 적어 둔 것은 남아 다음에 Pocketop 이 뜰 때 이어서 한다 */
     void shellEnds() {
-        if (phase != Phase.OFF || store.owed()) end();
+        if (phase != Phase.OFF || store.owed()) {
+            end();
+            if (store.owed()) port.warn(store.squeezed());
+        }
         nextTry = port.now() + RETRY_MS;
     }
 
@@ -191,7 +204,8 @@ final class OnlyMode {
         }
         boolean owed = store.owed();
         store.owed(true);
-        Said s = port.ask(WorkerVerb.APPS_STOP, port.keep());
+        port.cleared(false);
+        Said s = tell();
         if (!s.ok()) {
             problem = problem(s);
             port.log("다른 앱을 끄지 못함: " + problem + " " + s.out());
@@ -216,8 +230,9 @@ final class OnlyMode {
         State now = s.ok() ? State.of(s.out()) : null;
         if (now != null) {
             if (!now.squeezed.equals(store.squeezed())) store.squeezed(now.squeezed);
-            // 상주가 새로 떴거나 폰에 묻지 못해 스스로 그만뒀다
-            if (!now.on && phase == Phase.ON) port.ask(WorkerVerb.APPS_STOP, port.keep());
+            // 껐다면: 상주가 새로 떴거나, 남길 앱을 정하지 못해 스스로 그만뒀다
+            problem = now.on ? null : Problem.PHONE;
+            if (!told || !now.on && phase == Phase.ON) tell();
         }
         if (phase == Phase.SWEEPING) {
             if (now != null && now.swept) {
@@ -246,12 +261,12 @@ final class OnlyMode {
         phase = Phase.OFF;
         turn++;
         endAt = -1;
-        port.cleared(false);
         release();
         giveBack();
     }
 
     private void giveBack() {
+        port.cleared(false);   // 앱이 죽었다 떴으면 앞의 표시가 남아 있다
         Said s = port.ask(WorkerVerb.APPS_RESTORE, store.squeezed());
         if (s.ok()) {
             port.log("앱들을 되돌림");

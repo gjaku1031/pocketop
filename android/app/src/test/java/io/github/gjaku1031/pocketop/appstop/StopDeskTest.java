@@ -157,4 +157,40 @@ class StopDeskTest {
         until("그만둠", () -> says("off"));
         assertEquals(0, phone.count("cmd activity stop-app"));
     }
+
+    /** 앱이 죽은 사이 상주가 풀었고, 그 뒤 사람이 배터리 설정에서 그 앱을 막았다. 앱의 낡은 사본이 그것을 푼다 */
+    @Test void 사람이_나중에_막은_앱을_앱의_낡은_사본으로_풀지_않는다() throws InterruptedException {
+        phone.running.put(CHAT, 900);
+        phone.stubborn.add(CHAT);
+        desk.start(List.of());
+        spinUntil("막기", () -> "ignore".equals(phone.ops.get(CHAT)));
+        synchronized (phone) { phone.app = false; }
+        spinUntil("되돌리기", () -> says("off") && phone.recorded().isEmpty());
+        synchronized (phone) { phone.ops.put(CHAT, "ignore"); }
+        desk.restore(List.of(CHAT));
+        assertEquals("ignore", phone.ops.get(CHAT));
+    }
+
+    @Test void 쓰는_중인_앱을_묻지_못해_아무것도_못_껐으면_한_바퀴를_끝냈다고_하지_않는다() throws InterruptedException {
+        phone.running.put(CHAT, 900);
+        phone.fails.add("dumpsys appops");
+        desk.start(List.of());
+        until("살핌", () -> phone.count("dumpsys appops") > 0);
+        Thread.sleep(500);
+        assertTrue(phone.running.containsKey(CHAT));
+        assertFalse(says("swept"));
+    }
+
+    @Test void 다시_정하지_못해도_방금_남기라고_한_앱은_끄지_않는다() throws InterruptedException {
+        desk.start(List.of());
+        until("한 바퀴", () -> says("swept"));
+        synchronized (phone) { phone.fails.add("cmd role"); }
+        desk.start(List.of(CHAT));
+        synchronized (phone) {
+            phone.running.put(CHAT, 900);
+            phone.running.put(GAME, 900);
+        }
+        spinUntil("다른 앱은 끔", () -> phone.count("cmd activity stop-app --user 0 " + GAME) > 0);
+        assertEquals(0, phone.count("cmd activity stop-app --user 0 " + CHAT));
+    }
 }

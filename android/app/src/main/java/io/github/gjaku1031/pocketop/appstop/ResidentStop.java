@@ -106,9 +106,10 @@ public final class ResidentStop implements StopDesk.Port {
         return all;
     }
 
+    @Override public boolean hasRecord() { return ShellFile.read(RECORD) != null; }
+
     @Override public void keepRecord(Set<String> apps) throws IOException {
-        if (apps.isEmpty()) Files.deleteIfExists(RECORD.toPath());
-        else ShellFile.writeForGood(RECORD, String.join("\n", apps) + "\n", ShellFile.SHELL_ONLY);
+        ShellFile.writeForGood(RECORD, apps.isEmpty() ? "" : String.join("\n", apps) + "\n", ShellFile.SHELL_ONLY);
     }
 
     @Override public long availableMb() {
