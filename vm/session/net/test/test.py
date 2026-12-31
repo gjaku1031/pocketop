@@ -708,6 +708,7 @@ print(got, wrong)
         else:
             run("nft", "delete", "table", "inet", "pocketop_out", ns="guest", check=False)
         time.sleep(0.2)
+    assert app.say("push app 4") == "ok"
     got, wrong = map(int, flood.stdout.read().split())
     assert got > 1000 and not wrong, f"답 {got}개 가운데 {wrong}개가 다른 상대의 이름으로 왔다"
     until("다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
