@@ -39,7 +39,7 @@ class DesktopLifeTest {
     @Test void 다시_띄우다_멈춰도_죽은_것으로_남는다() {
         up();
         life.starting(10_000);
-        life.stopped();
+        life.stopped(false);
         assertTrue(life.gaveUp() && life.lost());
         assertEquals(0, life.startingMs(99_000));
         assertTrue(life.surface(100_000), "새 화면이면 컴포지터가 다시 띄운다");
@@ -56,7 +56,7 @@ class DesktopLifeTest {
 
     @Test void 한_번도_뜨지_못하고_멈추면_닫힌_프로그램이_없다() {
         life.surface(0);
-        life.stopped();
+        life.stopped(false);
         assertTrue(life.gaveUp());
         assertFalse(life.lost());
     }
@@ -78,5 +78,16 @@ class DesktopLifeTest {
         assertEquals(0, life.startingMs(200_000));
         assertTrue(life.surface(300_000));
         assertTrue(life.lost(), "그새 닫힌 것은 돌아왔을 때 알린다");
+    }
+
+    @Test
+    void 다른_Pocketop_때문에_그만둔_것은_다시_띄우면_잊는다() {
+        life.starting(0);
+        life.stopped(true);
+        assertTrue(life.gaveUp() && life.otherApp());
+        life.starting(1);
+        assertFalse(life.otherApp());
+        life.stopped(false);
+        assertFalse(life.otherApp());
     }
 }

@@ -302,7 +302,8 @@ final class ScreenOwner<S> implements Runnable {
         while (true) {
             if (quitting) return Step.QUIT;
             if (stopSession) return Step.STOP_SESSION;
-            if (link != null && (linkDead || machine != VmClient.State.UP)) return Step.CLOSE;
+            // 꺼지는 우분투에서는 다 꺼질 때까지 프로그램들이 화면을 쓴다: 먼저 끊으면 저장하던 것이 죽는다
+            if (link != null && (linkDead || machine != VmClient.State.UP && machine != VmClient.State.STOPPING)) return Step.CLOSE;
             long wait = 0;
             if (link != null && sessionDue && surface != null && ubuntu != VmClient.Ubuntu.ABSENT) {
                 wait = sessionNotBefore - port.now();
@@ -443,7 +444,7 @@ final class ScreenOwner<S> implements Runnable {
         port.state(DesktopCodes.DESKTOP_GAVE_UP);
     }
 
-    private void stopSession() {
+    private void stopSession() throws InterruptedException {
         boolean down;
         synchronized (this) { down = sessionDown || machine != VmClient.State.UP || ubuntu == VmClient.Ubuntu.ABSENT; }
         if (!down) {
@@ -453,7 +454,11 @@ final class ScreenOwner<S> implements Runnable {
                 Log.w(DesktopCodes.TAG, "게스트의 데스크탑 세션을 내리지 못함", e);
             }
         }
-        synchronized (this) { ends.shown(false); }   // 끄다가 못 멈춘 것은 세지 않는다: 다시 열 때 그만두지 않게
+        synchronized (this) {
+            // 앱의 종료는 우분투도 함께 끈다. 그때 세션을 내리는 것은 우분투고, 이음은 그 뒤에 끝낸다
+            while (link != null && !linkDead && machine == VmClient.State.STOPPING) wait();
+            ends.shown(false);
+        }   // 끄다가 못 멈춘 것은 세지 않는다: 다시 열 때 그만두지 않게
         close(0);
         synchronized (this) {
             sessionDown = true;

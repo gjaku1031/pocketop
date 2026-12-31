@@ -121,7 +121,7 @@ class InstallCutTest {
             fake.now = null;
             openVm();
             if (r != null) r.end(-1);
-            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT));
+            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE));
         }
 
         void settle() throws InterruptedException {

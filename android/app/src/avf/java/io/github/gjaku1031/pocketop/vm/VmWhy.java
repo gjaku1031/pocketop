@@ -38,6 +38,10 @@ record VmWhy(Kind kind, String... args) {
         DISK_UNSURE(R.string.vm_why_disk_unsure),
         /** 새 디스크를 만들지 못했다 */
         DISK_NEW(R.string.vm_why_disk_new),
+        /** 지금 판의 Pocketop 이 이 폰에서 켜져 있다: 둘이 모니터와 키보드를 다툰다 */
+        OTHER_APP(R.string.vm_why_other_app),
+        /** 짧은 동안 되풀이해 갑자기 꺼졌다. 이번 한 번만 켜지 않는다 */
+        CRASHING(R.string.vm_why_crashing),
         /** 앱을 업데이트하는 중이다: 설치하는 순간 앱의 프로세스가 모두 내려간다 */
         UPDATING(R.string.vm_why_updating),
         /** 안드로이드가 켜지 못했다 */
@@ -59,7 +63,9 @@ record VmWhy(Kind kind, String... args) {
         /** 스스로 죽었다 (AOSP 의 멈춘 까닭 번호) */
         DIED(R.string.vm_why_died, true),
         /** 가상 머신을 쥔 프로세스가 죽었다 */
-        ABRUPT(R.string.vm_why_abrupt, true);
+        ABRUPT(R.string.vm_why_abrupt, true),
+        /** 우분투가 켜진 채 폰이 꺼졌다 */
+        PHONE_OFF(R.string.vm_why_phone_off, true);
 
         final int text;
         /** 우분투가 제대로 꺼지지 못했다. 앱이 다시 떠도 남긴다 */

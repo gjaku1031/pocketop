@@ -18,10 +18,14 @@ import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.update.Updater;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
+import io.github.gjaku1031.pocketop.vm.VmKeepAwake;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
 final class EngineParts {
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
+    private static VmKeepAwake awake;
+
     private EngineParts() { }
 
     /**
@@ -57,6 +61,19 @@ final class EngineParts {
      * @param app 앱
      */
     static void serviceStarted(Context app) { PortCommands.use(AndroidPorts.start(app)); }
+
+    /**
+     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽에 전한다. 메인 스레드.
+     *
+     * @param app     앱
+     * @param setting 설정이 켜져 있는지
+     * @return 앱의 서비스가 깨워 둘지. 이 판에서는 우분투가 도는 동안 가상 머신을 쥔 프로세스가 깨워 두므로 늘 false
+     */
+    static boolean keepAwake(Context app, boolean setting) {
+        if (awake == null) awake = new VmKeepAwake(app);
+        awake.set(setting);
+        return false;
+    }
 
     /**
      * 앞 프로세스가 하다 죽은 일을 다 이은 뒤. 뒷 스레드.

@@ -366,7 +366,7 @@ class VmEngineTest {
     // ================= 앱이 죽었다 살아남 =================
 
     @Test void 켜진_채_앱이_죽었으면_다시_떠서_갑자기_꺼졌다고_말한다() throws Exception {
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         engine = make();
         assertEquals(State.DIED, engine.status().state());
         assertEquals(VmWhy.Kind.ABRUPT, why());
@@ -375,7 +375,7 @@ class VmEngineTest {
 
     @Test void 앞_가상_머신이_디스크를_놓을_때까지_기다렸다_켠다() throws Exception {
         times.disk = 5000;
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
@@ -386,7 +386,7 @@ class VmEngineTest {
     }
 
     @Test void 디스크를_놓지_않으면_켜지_않고_표시도_남긴다() throws Exception {
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
@@ -396,7 +396,7 @@ class VmEngineTest {
     }
 
     @Test void 디스크를_물어볼_수_없으면_켜지_않고_폰이_다시_켜지면_켠다() throws Exception {
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         phone.held = VmPhone.Held.UNKNOWN;
         engine = make();
         engine.start(0);
@@ -415,7 +415,7 @@ class VmEngineTest {
     }
 
     @Test void 켜진_횟수를_모르는_폰도_다시_시작하면_켠다() throws Exception {
-        files("1").markOn(2048, -1, 5000);
+        files("1").markOn(2048, false, true, -1, 5000);
         phone.held = VmPhone.Held.UNKNOWN;
         phone.boots = -1;
         engine = make();
@@ -668,7 +668,7 @@ class VmEngineTest {
         assertTrue(disks.setup().old());
 
         phone.available = 9000;
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         phone.held = VmPhone.Held.YES;
         engine.install(() -> VmDisks.Fresh.SYSTEM);
         await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
@@ -686,7 +686,7 @@ class VmEngineTest {
         assertTrue(new File(dir, "system.img").delete());
         assertTrue(new File(dir, "home.img").delete());
         new VmDisks(dir).write(new VmDisks.Setup(false, 0, false, false, false));
-        files("1").markOn(2048, 7, 5000);
+        files("1").markOn(2048, false, true, 7, 5000);
         phone.held = VmPhone.Held.UNKNOWN;   // 없는 파일은 물어볼 수 없다
         engine.install(() -> VmDisks.Fresh.SYSTEM);
         until(State.UP);
@@ -909,6 +909,156 @@ class VmEngineTest {
         on();
         assertThrows(IOException.class, desk::powerOff);
         assertTrue(files("1").markedOn(), "이대로 앱이 내려가면 다음에 갑자기 꺼졌다고 말한다");
+    }
+
+    // ================= 갑자기 꺼지는 것이 잇따름 =================
+
+    /** 켜진 채 앱이 죽었다 다시 떴다. 앞의 것은 멈췄다고 치고 이 시험에서는 남겨 두지 않는다 */
+    private void appDies() throws Exception {
+        VmEngine dead = engine;
+        byte[] left = Files.readAllBytes(new File(dir, "data.json").toPath());
+        vm.now.end(3);
+        await("앞의 것", () -> !dead.status().live());
+        Files.write(new File(dir, "data.json").toPath(), left);
+        engine = make();
+    }
+
+    /** 켜진 채 폰이 다시 켜졌다 */
+    private void phoneRestarts() throws Exception {
+        phone.boots++;
+        phone.up = 100;
+        appDies();
+    }
+
+    private int memory() { return vm.started.get(vm.started.size() - 1).memMb(); }
+
+    @Test void 앱이_되풀이해_죽으면_세_번째에는_한_번_켜지_않는다() throws Exception {
+        on();
+        for (int i = 0; i < 2; i++) {
+            appDies();
+            phone.up += 60_000;
+            on();
+        }
+        appDies();
+        int tried = vm.started.size();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.CRASHING);
+        assertEquals(tried, vm.started.size());
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(VmWhy.Kind.ABRUPT, engine.status().before().kind(), "앞의 것이 꺼진 까닭은 남는다");
+        on();   // 이제는 사람이 켜는 것이다
+    }
+
+    @Test void 드물게_죽거나_사람이_강제로_끈_것은_되풀이가_아니다() throws Exception {
+        on();
+        for (int i = 0; i < 4; i++) {
+            appDies();
+            phone.up += VmFiles.AGAIN_WINDOW_MS / 2;
+            on();
+        }
+        engine.stop(false);
+        until(State.OFF);
+        vm.deaf = true;
+        times.powerOff = 20;
+        for (int i = 0; i < 4; i++) {
+            on();
+            engine.stop(false);
+            until(State.OFF);
+            assertEquals(VmWhy.Kind.FORCED, why());
+        }
+    }
+
+    @Test void 네트워크_없이_또_켜는_것은_두_번_세지_않는다() throws Exception {
+        vm.refuseNetwork = true;
+        on();
+        for (int i = 0; i < 2; i++) {
+            appDies();
+            on();
+        }
+    }
+
+    @Test void 도는_중에_폰이_두_번_다시_켜지면_메모리를_줄이고_말한다() throws Exception {
+        TestTexts.use("en");
+        on();
+        assertEquals(2048, memory());
+        phoneRestarts();
+        assertEquals(VmWhy.Kind.PHONE_OFF, why());
+        assertFalse(files("1").markedOn(), "다시 떠도 또 세지 않는다");
+        engine = make();
+        on();
+        assertEquals(2048, memory(), "한 번은 우연일 수 있다");
+        phoneRestarts();
+        on();
+        assertEquals(1536, memory());
+        String said = desk().status();   // 앱이 다시 떴다
+        assertTrue(said.contains("memory is now 1536 MB"), said);
+        engine.start(2048);
+        on();
+        assertEquals(2048, memory(), "사람이 고르면 그것이다");
+        assertEquals(0, engine.status().lessMb());
+    }
+
+    @Test void 줄여도_데스크탑이_뜨는_크기까지다() throws Exception {
+        on();
+        for (int i = 0; i < 8; i++) {
+            phoneRestarts();
+            on();
+        }
+        assertEquals(VmEngine.MIN_MB, memory());
+    }
+
+    @Test void 제대로_끄면_폰이_다시_켜진_것을_처음부터_센다() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            on();
+            phoneRestarts();
+            on();
+            engine.stop(false);
+            until(State.OFF);
+        }
+        on();
+        assertEquals(2048, memory());
+    }
+
+    @Test void 폰이_꺼진다고_하면_끄고_버티면_서비스를_기다리지_않게_한다() throws Exception {
+        times.phoneOff = 50;
+        vm.deaf = true;
+        on();
+        engine.phoneOff();
+        await("서두름", () -> vm.powerOffs.equals(List.of(false, true)));
+        vm.now.end(3);
+        until(State.OFF);
+    }
+
+    @Test void 안드로이드가_폰을_끈_것은_다_끄지_못했어도_멎은_것으로_세지_않는다() throws Exception {
+        vm.deaf = true;   // 우분투가 제때 꺼지지 못했다
+        for (int i = 0; i < 4; i++) {
+            on();
+            engine.phoneOff();
+            phoneRestarts();
+            assertEquals(VmWhy.Kind.PHONE_OFF, why());
+        }
+        on();
+        assertEquals(2048, memory());
+    }
+
+    @Test void 앞에_갑자기_꺼진_까닭과_고친_디스크를_켜진_뒤에도_말한다() throws Exception {
+        TestTexts.use("en");
+        on();
+        appDies();
+        VmDesk desk = desk();
+        on();
+        vm.now.tell("{\"event\":\"boot\",\"state\":\"checking\",\"disk\":\"home\"}");
+        await("확인 중", () -> engine.status().disk() == VmStatus.Disk.CHECKING);
+        vm.now.tell("{\"event\":\"boot\",\"state\":\"ok\",\"system\":\"clean\",\"home\":\"repaired\"}");
+        await("고침", () -> engine.status().disk() == VmStatus.Disk.REPAIRED);
+        String said = desk.status();
+        assertTrue(said.startsWith("Virtual machine on\n"), said);
+        assertTrue(said.contains("\nLast time it stopped: The app process holding it ended\nThe Ubuntu disk was checked and repaired"), said);
+        String log = String.join("\n", new VmLog(dir).tail(false, 100));
+        assertTrue(log.contains("the last run did not shut down properly: ABRUPT") && log.contains("disk check: state=ok system=clean home=repaired"), log);
+        engine.stop(false);
+        until(State.OFF);
+        assertNull(engine.status().before());
     }
 
     // ================= 콘솔 기록 =================

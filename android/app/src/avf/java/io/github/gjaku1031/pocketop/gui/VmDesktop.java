@@ -31,8 +31,10 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private static final String SESSION = "pocketop-desktop.service";
     /** 세션을 띄우거나 내리기를 기다리는 한도 (초). 내릴 때 프로그램들이 저장하고 끝날 틈 */
     private static final int SESSION_SECONDS = 15;
-    /** 끝내기를 기다리는 한도 (ms): 세션 내리기와 렌더러 끝내기 */
-    private static final long QUIT_MS = 20_000;
+    /**
+     * 끝내기를 기다리는 한도 (ms): 세션 내리기와 렌더러 끝내기. 우분투가 꺼지는 중이면 다 꺼질 때까지라, 앱의 종료가 그것을 기다리는 40초보다 길다
+     */
+    private static final long QUIT_MS = 45_000;
 
     private final VmClient machine;
     private final MainReports reports = new MainReports();
@@ -163,7 +165,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         clip.up(up);
         marks.up(up);
         layout.up(up);
-        reports.desktop(state);
+        reports.desktop(state == DesktopCodes.DESKTOP_GAVE_UP && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
     }

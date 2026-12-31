@@ -5,10 +5,13 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.hardware.display.DisplayManager;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Handler;
@@ -16,6 +19,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.util.Log;
@@ -50,6 +54,10 @@ public final class VmService extends Service {
     private static final int PORTS_MS = 10_000;
     private static final String MEMORY = "memory";
     private static final String PERMIT = "permit";
+    /** 가상 머신이 꺼진 뒤 더 깨워 두는 동안 (ms) */
+    private static final long AFTER_MS = 10_000;
+    /** 폰이 꺼질 때 우분투가 꺼지기를 기다리는 한도 (ms). 안드로이드는 방송 하나를 10초까지만 기다린다 */
+    private static final long PHONE_OFF_MS = 9_000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RemoteCallbackList<Watcher> watchers = new RemoteCallbackList<>();
@@ -57,6 +65,8 @@ public final class VmService extends Service {
     private int lastStart;
     private boolean foreground;
     private VmHolder holder;
+    private VmAwake awake;
+    private DisplayManager displays;
     /** 듣는 쪽에 마지막으로 알린 것. 메인 스레드에서만 */
     private VmStatus toldStatus;
     private Map<String, String> toldEvents = Map.of();
@@ -111,6 +121,24 @@ public final class VmService extends Service {
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
                 BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles());
         holder = new VmHolder(engine::hold);
+        PowerManager.WakeLock wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:ubuntu");
+        wake.setReferenceCounted(false);
+        awake = new VmAwake(new VmAwake.Lock() {
+            @android.annotation.SuppressLint("WakelockTimeout")   // 우분투가 도는 동안이고, 이 프로세스가 죽으면 안드로이드가 놓는다
+            @Override public void on() {
+                wake.acquire();
+                Log.i(TAG, "폰을 깨워 둠");
+            }
+
+            @Override public void offSoon() {
+                wake.acquire(AFTER_MS);
+                Log.i(TAG, "폰을 재워도 됨");
+            }
+        });
+        displays = getSystemService(DisplayManager.class);
+        displays.registerDisplayListener(monitors, main);
+        monitors.onDisplayChanged(0);
+        registerReceiver(phoneOff, new IntentFilter(Intent.ACTION_SHUTDOWN));
         Log.i(TAG, "서비스 뜸: " + engine.status());
     }
 
@@ -124,6 +152,32 @@ public final class VmService extends Service {
                 Log.w(TAG, "우분투의 포트를 지켜보지 못함", e);
             }
         }, "vm-ports").start();
+    }
+
+    private final DisplayManager.DisplayListener monitors = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { onDisplayChanged(id); }
+        @Override public void onDisplayRemoved(int id) { onDisplayChanged(id); }
+        @Override public void onDisplayChanged(int id) { awake.monitor(displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0); }
+    };
+
+    /** 폰이 꺼지거나 다시 켜진다. 배터리가 다 됐을 때도 온다. 우분투가 디스크를 맞추고 꺼질 때까지 안드로이드를 붙잡는다 */
+    private final BroadcastReceiver phoneOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            PendingResult hold = goAsync();
+            new Thread(() -> {
+                long by = android.os.SystemClock.uptimeMillis() + PHONE_OFF_MS;
+                engine.phoneOff();
+                while (engine.status().live() && android.os.SystemClock.uptimeMillis() < by) android.os.SystemClock.sleep(50);
+                Log.i(TAG, "폰이 꺼짐: " + engine.status().state());
+                hold.finish();
+            }, "vm-phone-off").start();
+        }
+    };
+
+    @Override public void onDestroy() {
+        unregisterReceiver(phoneOff);
+        displays.unregisterDisplayListener(monitors);
+        super.onDestroy();
     }
 
     /** 폰의 파일을 우분투에 붙인다. 여는 것은 다른 프로세스다 */
@@ -150,15 +204,16 @@ public final class VmService extends Service {
         lastStart = startId;
         getSystemService(NotificationManager.class)
                 .createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.vm_channel), NotificationManager.IMPORTANCE_LOW));
+        // 켜기 전에: 가상 머신의 프로세스는 켤 때 이 프로세스가 받던 CPU 를 물려받는다. 다른 앱이 앞일 때 켜면 포그라운드가 되기 전에는 적게 받는다
+        Notification n = notice(engine.status());
+        if (Api.android14()) startForeground(NOTICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(NOTICE, n);
+        foreground = true;
         if (intent != null) {
             IBinder giver = intent.getExtras() == null ? null : intent.getExtras().getBinder(PERMIT);
             if (giver == null) engine.start(intent.getIntExtra(MEMORY, 0));
             else engine.install(VmWire.permit(giver));
         }
-        Notification n = notice(engine.status());
-        if (Api.android14()) startForeground(NOTICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(NOTICE, n);
-        foreground = true;
         // 죽은 뒤 안드로이드가 되살려도 켜지 않는다. 갑자기 꺼진 것을 다시 켤지는 여기서 정할 일이 아니다
         return START_NOT_STICKY;
     }
@@ -175,6 +230,7 @@ public final class VmService extends Service {
         toldStatus = s;
         toldEvents = events;
         if (!same) Log.i(TAG, "상태: " + s);
+        awake.state(s.state());
         // 듣는 쪽에 알리기 전에: 살아 있는 화면 쪽은 꺼진 것을 듣고 이 알림을 거둔 뒤 제가 말한다
         if (!same && !s.live() && s.why() != null && s.why().kind() == VmWhy.Kind.METERED)
             getSystemService(NotificationManager.class).notify(STOPPED, stopped(s.why().text()));
@@ -255,6 +311,10 @@ public final class VmService extends Service {
                     main.post(() -> tell(w, engine.status(), engine.status().run(), engine.events()));   // 바뀐 것을 알리는 스레드에서: 늦게 간 옛 상태가 새 상태를 덮지 않게
                 }
                 case VmWire.STOP -> engine.stop(data.readInt() != 0);
+                case VmWire.AWAKE -> {
+                    boolean keep = data.readInt() != 0;
+                    main.post(() -> awake.setting(keep));
+                }
                 case VmWire.HOLD -> holder.hold(data.readInt() != 0, data.readStrongBinder());
                 case VmWire.DIAL -> {
                     int port = data.readInt();
