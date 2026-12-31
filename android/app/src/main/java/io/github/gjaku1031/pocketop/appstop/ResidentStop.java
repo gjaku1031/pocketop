@@ -16,7 +16,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -98,7 +97,7 @@ public final class ResidentStop implements StopDesk.Port {
         return all == null ? new String[0] : all;
     }
 
-    private static String text(String path) throws IOException { return new String(Files.readAllBytes(Path.of(path)), StandardCharsets.UTF_8).trim(); }
+    private static String text(String path) throws IOException { return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8).trim(); }
 
     @Override public Set<String> recorded() {
         Set<String> all = new TreeSet<>();
