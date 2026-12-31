@@ -32,7 +32,7 @@ def run(*cmd):
 
 
 class VM:
-    def __init__(self, name, ram, win, cpus, arg=None):
+    def __init__(self, name, ram, win, cpus, arg=None, swap=0):
         self.name, self.size = name, win * MB
         self.start = RAM + (ram - 2 - win) * MB
         self.dir = f"{WORK}/{name}"
@@ -45,7 +45,7 @@ class VM:
         self.seal = np.random.default_rng(ram + cpus).integers(0, 256, self.size, dtype=np.uint8)  # 아무도 안 썼는지 볼 무늬
         self.window[:] = self.seal
         if arg is None:
-            arg = f"pocketop_window={self.start:#x},{self.size:#x}"
+            arg = f"pocketop_window={self.start:#x},{self.size:#x}" + (f",{swap * MB:#x}" if swap else "")
         cmdline = f"panic=-1 {arg} arm64.nompam earlycon keep_bootcon console=ttyAMA0 ignore_loglevel"
 
         with open(IMAGE, "rb") as f:
@@ -95,21 +95,25 @@ class VM:
         os.unlink(self.memfile)
 
 
-def window(ram, win, cpus):
-    with VM(f"{ram}-{win}-{cpus}cpu", ram, win, cpus) as vm:
+def window(ram, win, cpus, swap=0):
+    """swap: 창의 끝에서 스왑 자리로 떼는 MB. 창은 그만큼 작게 보이고, 뗀 자리도 아무도 쓰지 않는다"""
+    shown = (win - swap) * MB
+    with VM(f"{ram}-{win}{f'-swap{swap}' if swap else ''}-{cpus}cpu", ram, win, cpus, swap=swap) as vm:
         ok = vm.wait("T|ready")
-        check(f"{vm.name}/ready", ok and f"T|window|{vm.start:#x},{vm.size:#x}|open" in vm.text() and "T|mmap|ok" in vm.text(),
+        check(f"{vm.name}/ready", ok and f"T|window|{vm.start:#x},{shown:#x}|open" in vm.text() and "T|mmap|ok" in vm.text(),
               "" if ok else vm.text()[-1500:])
         if not ok:
             return
         room = re.findall(r"T\|room\|(-?\d+)\|(\d+)", vm.text()) or [("?", "?")]
         check(f"{vm.name}/untouched", "T|hog|0" in vm.text() and np.array_equal(vm.window, vm.seal),
               "부팅과 메모리를 다 쓰는 일 뒤에. 메모리 부족까지 남은 것 %s KB, CPU 묶음에 든 것 %s KB" % room[0])
-        words = vm.window.view(np.uint32)
+        words = vm.window[:shown].view(np.uint32)
         words[0] = GO
         vm.wait("T|done")
         want = np.arange(len(words), dtype=np.uint32) * np.uint32(0x9E3779B1)
         check(f"{vm.name}/filled", np.array_equal(words, want), "게스트가 쓴 것을 호스트가 그대로 읽음")
+        if swap:
+            check(f"{vm.name}/swap-area-untouched", np.array_equal(vm.window[shown:], vm.seal[shown:]))
         warn = re.findall(r".*(?:WARNING:|BUG:|Oops|Call trace|Unable to handle).*", vm.text())
         check(f"{vm.name}/no-warnings", not warn, warn[:3] or "")
 
@@ -134,14 +138,17 @@ def rejects():
             ("over-kernel", "0x80000000,0x4000000", "overlaps"),
             ("overflow", "0xffffffffffe00000,0x4000000", "overflow"),
             ("zero", f"{end - 66 * MB:#x},0", "size is zero"),
-            ("malformed", f"{end - 66 * MB:#x}", "malformed")):
+            ("malformed", f"{end - 66 * MB:#x}", "malformed"),
+            ("swap-malformed", f"{end - 66 * MB:#x},0x4000000,", "malformed"),
+            ("swap-unaligned", f"{end - 66 * MB:#x},0x4000000,0x1000", "bad swap area"),
+            ("swap-whole", f"{end - 66 * MB:#x},0x4000000,0x4000000", "bad swap area")):
         with VM(f"reject-{name}", 512, 64, 1, arg=f"pocketop_window={arg}") as vm:
             done = vm.wait("T|done")
             line = re.findall(r"pocketop_window: (REJECTED .*)", vm.text())
             check(f"{vm.name}", done and "|none" in vm.text() and line and why in line[0], line[:1])
 
 
-for args in ((512, 64, 1), (1024, 256, 4), (2048, 512, 4)):
+for args in ((512, 64, 1), (1024, 256, 4), (2048, 512, 4), (1792, 384, 4, 2)):
     window(*args)
 control()
 rejects()
