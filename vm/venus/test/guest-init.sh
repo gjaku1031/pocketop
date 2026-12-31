@@ -327,6 +327,35 @@ gl_session() {
     check_empty "$name-clean"
 }
 
+# 창을 닫을 때 프로그램이 죽지 않는가. 우리 드라이버는 다 닫아야 하고, 우분투의 것은 끊겨야 시험이 맞게 보는 것이다 (docs/UPSTREAM.md
+# U-30, U-31). 우분투의 것도 다 닫으면 상류가 고친 것이니 패치를 뺄 때다.
+stage_close() {
+    local -x MESA_LOADER_DRIVER_OVERRIDE=zink WAYLAND_DISPLAY=pt D3D_ALWAYS_SOFTWARE=1
+    rm -rf /tmp/* /run/user/pt*
+    VK_DRIVER_FILES=/pt/mesa/virtio_icd.json weston --backend=headless --renderer=gl --socket=pt --width=800 --height=600 \
+        --idle-time=0 --log=/tmp/weston.log > /tmp/weston.out 2>&1 & local w=$! i ret
+    for i in $(seq 300); do [ -S /run/user/pt ] && break; sleep 0.2; done
+
+    VK_DRIVER_FILES=/pt/mesa/virtio_icd.json timeout 600 /pt/wl-close 200 > /tmp/close 2>&1; ret=$?
+    cat /tmp/close
+    # 창 둘에 하나는 옛 창과 같은 주소를 골라 만든다. 못 만들었으면 U-31 을 보지 않은 것이다
+    if [ $ret = 0 ] && grep -q '그리는 것: zink.*Venus' /tmp/close && [ "$(sed -n 's/.*같은 주소 \([0-9]*\)개/\1/p' /tmp/close)" -ge 90 ]; then
+        say close PASS "$(tail -1 /tmp/close)"
+    else
+        say close FAIL "끝난 값 $ret: $(tail -2 /tmp/close | tr '\n' ' ')"
+    fi
+
+    VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json timeout 600 /pt/wl-close 200 > /tmp/close 2>&1; ret=$?
+    cat /tmp/close
+    case $ret in
+        2) say close-ubuntu PASS "고치지 않은 드라이버는 끊긴다: $(tail -1 /tmp/close)" ;;
+        0) say close-ubuntu INFO "우분투의 드라이버도 다 닫았다. U-30, U-31 을 뺄 수 있는지 본다: $(tail -1 /tmp/close)" ;;
+        *) say close-ubuntu FAIL "끝난 값 $ret: $(tail -2 /tmp/close | tr '\n' ' ')" ;;
+    esac
+    kill $w; wait $w 2>/dev/null
+    check_empty close-clean
+}
+
 # 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.
 # 메모리는 초가 아니라 장면으로 센다. glmark2 의 것은 장면이 바뀔 때 2MB 씩 오르다 열 장면쯤 뒤에 멎고, 그 뒤로는 2MB 를 오르내린다.
 # 그래서 마지막으로 오른 뒤 PT_SCENES 장면을 그리는 동안 그 값을 1MB 넘게 넘지 않으면 된 것이다. 그 세 배를 그리고도 오르면 새는 것이다.

@@ -221,7 +221,7 @@ def test_mute():
         stop_pipewire()
         start_pipewire()
         until(lambda: output() == want, 5)
-        check(f"다시 떠도 음소거 {mute}, 음량 {volume}% 그대로다", output() == want, output())
+        check(f"다시 떠도 음소거 {mute}, 음량 {volume}% 그대로다", (now := output()) == want, now)
     sh("pactl set-sink-volume pocketop 100%")
 
 
@@ -391,7 +391,7 @@ def test_mic():
         phone = Phone(s, seconds, speed)
         if speed == 1.0:
             time.sleep(2)
-            check("마이크를 넣는 것은 소리를 내는 프로그램으로 보이지 않는다", not sh("pactl list short sink-inputs").strip(), sh("pactl list short sink-inputs"))
+            check("마이크를 넣는 것은 소리를 내는 프로그램으로 보이지 않는다", not (out := sh("pactl list short sink-inputs").strip()), out)
             outputs = sh("pactl list short source-outputs").strip().splitlines()
             check("마이크를 쓰는 프로그램은 하나로 보인다 (media/MicDemand)", len(outputs) == 1, outputs)
         phone.join()
@@ -439,8 +439,7 @@ def test_mic_again():
     Phone(d, 30)
     check("다시 뜬 데몬에 이으면 녹음에 들어간다", until(lambda: r.marks, 5))
     d.close()
-    time.sleep(1)
-    check("폰이 끊으면 넣던 것도 끝난다", not until(lambda: False, 1) and not sh("pgrep -x pw-cat").strip())
+    check("폰이 끊으면 넣던 것도 끝난다", until(lambda: not sh("pgrep -x pw-cat").strip(), 2))
     r.stop()
 
 

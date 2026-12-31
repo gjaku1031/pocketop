@@ -1,9 +1,10 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   stall 은 앱이 죽지 않고 멎었을 때 커널이 이음을 끊는지, kms-off 는 화면을 끄고 켜는 커밋이 바로 끝나는지 본다.
+#   close 는 창을 닫을 때 프로그램이 컴포지터에게 끊기지 않는지 본다.
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
 #   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
@@ -23,7 +24,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl direct beat late late-copy phone)
+all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done

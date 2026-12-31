@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -401,9 +402,9 @@ def saved(name):
     return [f"{WORK}/saved-{name}-{d}.img" for d in ("system", "home")]
 
 
-def through(name, drives, cuts, until, limit):
+def through(name, drives, cuts, until, limit, **kw):
     """끊지 않고 until 까지 깔며 cuts 마다 사본을 뜬다. (켜진 가상 머신, 사본을 뜨느라 멈춘 초)"""
-    vm, paused = boot(name, drives), 0
+    vm, paused = boot(name, drives, **kw), 0
     for cut, when in cuts.items():
         e = vm.wait(lambda e: when(e) or until(e) or of("install", state="failed")(e), limit)
         if not check(f"{name}/reach-{cut}", e and when(e), e or vm.last or vm.text()[-1500:]):
@@ -481,6 +482,111 @@ def stage_installed():
     names(d)
     broken_file(d)
     phone(d)
+
+
+def build_swap():
+    """앱 쪽(swap-host)과 게스트에 넣을 경합 시험을 짓는다"""
+    src, warn = f"{VM}/swap", ["-O2", "-Wall", "-Wextra", "-Werror", "-pthread"]
+    subprocess.run(["gcc", *warn, "-o", f"{WORK}/swap-host", f"{src}/swap-host.c", f"{src}/swap_host.c"], check=True)
+    subprocess.run(["gcc", "-static", *warn, "-o", f"{WORK}/swap_race", f"{src}/test/swap_race.c"], check=True)
+
+
+def stage_swap():
+    """폰의 램을 스왑으로 (vm/swap): 그 폰의 모양으로 뼈대까지 깔고, 값이 맞는지, 버린 자리를 돌려주는지, 앱이 더 담지 않을 때 잃는 것이 없는지,
+    앱이 잇지 않아도 켜지는지"""
+    build_swap()
+    d = disks("swap")
+    vm, _ = through("swap", d, {}, BEGUN, 1800, swap=1024)
+    host = lambda key: int(re.findall(rf" {key}=(\d+)", open(vm.swap_log).read())[-1])
+    held = lambda: host("held_kb") // 1024
+    stat = lambda: {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)(?= )", vm.sh("cat /sys/block/pswap0/pocketop/stat")[1])}
+    on = "swapoff /dev/pswap0; mkswap -q /dev/pswap0 && swapon -p 50 /dev/pswap0"
+    e = vm.wait(of("swap"), 300)
+    check("swap/on", e and e.get("state") == "on" and str(e.get("mb")) == "1024", e)
+    check("swap/only-this-one", vm.sh("swapon --noheadings --show=NAME,PRIO")[1].split() == ["/dev/pswap0", "50"], vm.sh("cat /proc/swaps")[1])
+    check("swap/window", int(vm.sh("cat /sys/class/misc/pocketop-window/size")[1], 0) == 638 * MB, vm.sh("cat /sys/class/misc/pocketop-window/size")[1])
+    vm.put("/run/swap_race", open(f"{WORK}/swap_race", "rb").read())
+    code, out = vm.sh("""swapoff /dev/pswap0; cd /dev/shm; for i in 0 1 2 3; do head -c 48M /dev/urandom > r$i; done
+        for i in 0 1 2 3; do (dd if=r$i of=/dev/pswap0 bs=1M seek=$((i * 200)) conv=fsync status=none; blockdev --flushbufs /dev/pswap0
+            dd if=/dev/pswap0 bs=64k skip=$((i * 3200)) count=768 status=none | cmp - r$i && echo same) & done; wait
+        blkdiscard -o 0 -l 48M /dev/pswap0; blockdev --flushbufs /dev/pswap0; dd if=/dev/pswap0 bs=1M count=48 status=none | cmp -n 50331648 - /dev/zero && echo empty
+        rm -f r?; blkdiscard /dev/pswap0; """ + on, timeout=1200)
+    check("swap/data", out.split().count("same") == 4 and "empty" in out.split(), out)
+    # 제 쪽만 내보낸다: 160MB 를 만들고 그 묶음에서만 거둔다
+    fill = """echo +memory > /sys/fs/cgroup/cgroup.subtree_control; mkdir -p /sys/fs/cgroup/pt
+        sh -c 'echo $$ > /sys/fs/cgroup/pt/cgroup.procs; head -c 160M /dev/urandom > /dev/shm/r; sha256sum /dev/shm/r > /run/sum'
+        echo 160M > /sys/fs/cgroup/pt/memory.reclaim"""
+    verify = "sha256sum -c /run/sum && rm /dev/shm/r && echo same"
+    vm.sh(fill)
+    time.sleep(3)
+    full, same = held(), vm.sh(verify)[1]
+    time.sleep(5)
+    check("swap/freed-is-given-back", full > 120 and "same" in same.split() and held() <= 40, f"앱 {full}MB → {held()}MB {same}")   # 앱은 되쓰려고 32MB 까지 쥔다
+    # 폰의 메모리가 모자라 앱이 더 담지 않는다: 게스트는 램에 둔다. 담는 것이 늘지 않고, 값이 그대로고, 풀리면 다시 나간다
+    vm.swap.send_signal(signal.SIGUSR1)
+    time.sleep(2)
+    before = held()
+    vm.sh(fill)
+    time.sleep(3)
+    stuck, refused, told, same = held(), stat()["refused"], host("full"), vm.sh(verify)[1]
+    check("swap/full-keeps-everything", stuck <= before + 4 and refused > 0 and told == 1 and "same" in same.split(), f"앱 {before}MB → {stuck}MB, 거절 {refused} {same}")
+    race = lambda least, what: "rc=0" in what[0] and what[1]["reused"] >= least and what[1]["freed"] > 1000
+
+    def racing(secs=40, before="true"):
+        old = stat()
+        got = vm.sh(f"{before}; /run/swap_race 4 2 {secs}; echo rc=$?")[1]
+        return got, {k: v - old[k] for k, v in stat().items() if k in ("reads", "writes", "freed", "free_ops", "reused", "refused")}
+    vm.swap.send_signal(signal.SIGUSR2)
+    time.sleep(1)
+    vm.sh(fill)
+    time.sleep(3)
+    after, same = held(), vm.sh(verify)[1]
+    check("swap/again-after-full", host("full") == 0 and after > 120 and "same" in same.split(), f"앱 {after}MB {same}")
+    # 놓는 사이에 다시 쓰인 자리가 지워지지 않는 것. 스왑을 작게 해 같은 자리가 자꾸 다시 쓰이게 한다. 늦출수록 되쓰임이 표시보다 앞서는 일이 잦다
+    vm.sh("swapoff /dev/pswap0; mkswap -q /dev/pswap0 12288 && swapon -p 50 /dev/pswap0")
+    # 0 과 10 은 폰에서 쓰는 빠르기라 값만 본다: 에뮬레이션에서는 되쓰임이 한 번도 앞서지 않는 때가 있다
+    for delay, least in (0, 0), (10, 0), (1000, 100):
+        got = racing(before=f"echo {delay} > /sys/module/pocketop_swap/parameters/free_delay_ms")
+        check(f"swap/race-{delay}ms", race(least, got), got)
+    # 받았다 말았다 하는 동안에도
+    vm.sh("echo 10 > /sys/module/pocketop_swap/parameters/free_delay_ms")
+    done = threading.Event()
+
+    def flip():
+        while not done.wait(0.7):
+            vm.swap.send_signal(signal.SIGHUP)   # 비워 둔 메모리가 남아 있어도 받지 않는다
+            time.sleep(0.7)
+            vm.swap.send_signal(signal.SIGUSR2)
+    threading.Thread(target=flip, daemon=True).start()
+    got = racing()
+    done.set()
+    check("swap/race-while-full-comes-and-goes", race(0, got) and got[1]["refused"] > 0, got)
+    bad = vm.sh("dmesg | grep -E 'WARNING:|BUG:|Oops|Unable to handle|Read-error'")[1]
+    check("swap/kernel-log", not bad, bad[:800])
+    vm.power_off()
+    check("swap/host-ends-with-the-guest", vm.swap.returncode == 0, open(vm.swap_log).read().splitlines()[-1])
+    # 앱이 끊기면 기다리는 프로그램은 오류를 받는다: 틀린 값을 받지 않는다
+    vm = boot("swap-lost", d, swap=1024)
+    e = vm.wait(of("swap"), 300)
+    if not check("swap/on-again", e and e.get("state") == "on", f"{e} | {open(vm.swap_log).read()[-300:]}"):   # 붙지 않았으면 아래는 뜻이 없다: 자료가 램에 있다
+        print(vm.sh("cat /proc/swaps; dmesg | tail -30; journalctl -b --no-pager -u pocketop-swap -u pocketop-relay | tail -30")[1], flush=True)
+        vm.cut()
+        raise Stop
+    vm.sh(fill)
+    time.sleep(3)
+    lost = held()
+    check("swap/lost-was-out", lost > 120, f"앱 {lost}MB")   # 정말 앱에만 있을 때 끊는다
+    vm.swap.kill()
+    code, out = vm.sh("sha256sum -c /run/sum; echo rc=$?")
+    check("swap/lost-is-an-error-not-a-wrong-value", "rc=0" not in out and ("error" in out.lower() or "rc=135" in out), out)
+    vm.cut()
+    # 앱이 잇지 않아도 우분투는 켜지고, 기다리다 만 뒤에는 압축으로 버틴다
+    vm = boot("swap-absent", d, swap=1024, attach=False, kernel_args="systemd.setenv=POCKETOP_SWAP_WAIT=20")
+    check("swap/boots-without-the-app", vm.wait(BEGUN, 900))
+    e = vm.wait(of("swap"), 300)
+    check("swap/absent-is-told", e and e.get("state") == "failed" and e.get("error") == "not-attached", e)
+    check("swap/absent-has-zram", "zram0" in vm.sh("cat /proc/swaps")[1], vm.sh("cat /proc/swaps")[1])
+    vm.power_off()
 
 
 def names(d):
@@ -849,12 +955,15 @@ def stage_desktop():
     if start(vm, "before-cut"):
         vm.sh("echo precious > ~/fsynced; sync -f ~/fsynced; (while :; do dd if=/dev/urandom of=~/busy bs=1M count=20; done) > /dev/null 2>&1 & sleep 5", user="ubuntu")
     vm.cut()
-    vm = boot("desktop-after-cut", d, screen="1280x800@60")
+    # 폰의 램을 스왑으로 쓰는 폰의 모양으로: 메모리도 창도 작다
+    build_swap()
+    vm = boot("desktop-after-cut", d, screen="1280x800@60", swap=4096)
     vm.wait(of("install", state="done"), 900)
     info("desktop/after-cut", vm.last.get("boot"))
     check("desktop/file-survives-the-cut", vm.sh("cat ~/fsynced ~/kept", user="ubuntu")[1] == "precious\nkept")
     vm.sh(session)
     start(vm, "after-cut")
+    check("desktop/swap-on", vm.last.get("swap", {}).get("state") == "on", vm.last.get("swap"))
     vm.power_off(60)
 
 

@@ -107,18 +107,18 @@ printf '[Default Applications]\nx-scheme-handler/https=org.kde.kcalc.desktop\nx-
     code, out = user(f"POCKETOP_WINDOW_WAIT=300 {FAVOURITE} open org.kde.konsole")
     check(f"앱을 연다 ({time.time() - began:.0f}초)", code == 0, (code, out))
     time.sleep(5)
-    check("부른 연결이 끊겨도 창이 남고 맨 앞이다", windows().get("org.kde.konsole") == ("false", "true"), windows())
+    check("부른 연결이 끊겨도 창이 남고 맨 앞이다", (now := windows()).get("org.kde.konsole") == ("false", "true"), now)
     code, out = user("cat /proc/$(pgrep -x konsole | head -1)/cgroup; tr '\\0' '\\n' < /proc/$(pgrep -x konsole | head -1)/environ | grep -E '^(BROWSER|WAYLAND_DISPLAY|POCKETOP_FAVOURITE)='")
     check("세션의 묶음에서 세션의 환경으로 돈다", "/app.slice/" in out and "WAYLAND_DISPLAY=" in out and "BROWSER=" not in out, out)
     user(f"{FAVOURITE} open org.kde.konsole")
-    check("다시 누르면 내려간다", windows().get("org.kde.konsole", [""])[0] == "true", windows())
+    check("다시 누르면 내려간다", (now := windows()).get("org.kde.konsole", [""])[0] == "true", now)
     user(f"{FAVOURITE} open org.kde.konsole front")
-    check("앞으로", windows().get("org.kde.konsole") == ("false", "true"), windows())
+    check("앞으로", (now := windows()).get("org.kde.konsole") == ("false", "true"), now)
 
     code, out = user(f"POCKETOP_DESKTOP_UP=1 {FAVOURITE} command 'echo $WAYLAND_DISPLAY; (kcalc 2>&1 & echo left)'")
     check("명령이 데스크탑의 환경을 받는다", code == 0 and "wayland-0" in out, (code, out))
     time.sleep(30)
-    check("명령이 띄우고 간 창이 남는다", "org.kde.kcalc" in windows(), windows())
+    check("명령이 띄우고 간 창이 남는다", "org.kde.kcalc" in (now := windows()), now)
     code, out = user(f"{BIN}/pocketop-end-marked POCKETOP_FAVOURITE mark; echo $?; pgrep -x kcalc; pgrep -x plasmashell > /dev/null && echo shell")
     check("표시한 것만 끝난다", out == "0\nshell", out)
 
@@ -133,7 +133,7 @@ printf '[Default Applications]\nx-scheme-handler/https=org.kde.kcalc.desktop\nx-
     # KDE 는 주소를 규격대로 다시 적는다({ → %7B). 뜻이 같은지 본다
     opened = user("cat ~/opened")[1]
     check("그 주소로 한 번", unquote(opened) == unquote(URL), opened)
-    check("맨 앞이다", windows().get("org.kde.kcalc") == ("false", "true"), windows())
+    check("맨 앞이다", (now := windows()).get("org.kde.kcalc") == ("false", "true"), now)
     user("pkill -x kcalc; rm ~/opened; sleep 3")
     code, out = user(f"{IN_DESKTOP} {BIN}/pocketop-toggle browser front")
     check("주소 없이 앞으로: 없으면 띄우고, 부른 것이 끝나도 남는다", shown("org.kde.kcalc"), (code, out, windows()))

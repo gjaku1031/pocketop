@@ -312,7 +312,12 @@ def share(vm):
         return check(f"share/{label}-starts", until(lambda: page.eval("last != null"), 30), page.eval("answer"))
 
     streams = "export XDG_RUNTIME_DIR=/run/user/1000; pw-dump | grep -c 'Stream/Output/Video'"
+    # 고르는 창은 닫히며 죽을 수 있다 (F-202). GPU 의 길로 그려야 보인다: llvmpipe 로는 나지 않는다
+    portal = "export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user show -P MainPID plasma-xdg-desktop-portal-kde"
     if ask("screen", (825, 196)):
+        picker = vm.sh(portal, user="ubuntu")[1]
+        check("share/picker-draws-with-our-driver", vm.sh(f"grep -q libvulkan_virtio /proc/{picker}/maps")[0] == 0,
+              f"번호 {picker}. 데스크탑을 D3D_ALWAYS_SOFTWARE=1 로 띄웠는지 본다")
         time.sleep(5 * SLOW)
         want, got = screen(vm, "share-screen"), page.eval("shared()")
         # 색을 바꾸며 가장자리와 글자가 조금 번지는 것만 봐준다

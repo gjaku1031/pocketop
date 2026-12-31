@@ -105,7 +105,7 @@ jobs:
           path: |
             vm/module/out
             vm/venus/out
-          key: vm-venus-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/patches/**', 'vm/kernel/build.sh', 'vm/module/**', 'vm/venus/SOURCE', 'vm/venus/build.sh', 'vm/venus/host/**', 'vm/venus/include/**', 'vm/venus/patches/**', 'vm/venus/test/**') }}
+          key: vm-venus-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/patches/**', 'vm/kernel/build.sh', 'vm/module/**', 'vm/swap/pocketop_swap_proto.h', 'vm/venus/SOURCE', 'vm/venus/build.sh', 'vm/venus/host/**', 'vm/venus/include/**', 'vm/venus/patches/**', 'vm/venus/test/**') }}
           fail-on-cache-miss: true
       - run: vm/system/test/runner.sh ${{ matrix.stage }}
       - uses: actions/upload-artifact@v4

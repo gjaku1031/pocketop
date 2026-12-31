@@ -11,7 +11,7 @@ import java.util.List;
  */
 @NotShown("상주가 앱에 넘기는 출력")
 public final class WorkerOutputs {
-    static final String PM = "/system/bin/pm", SERVICE = "/system/bin/service", SETTINGS = "/system/bin/settings",
+    static final String AM = "/system/bin/am", PM = "/system/bin/pm", SERVICE = "/system/bin/service", SETTINGS = "/system/bin/settings",
             DEVICE_CONFIG = "/system/bin/device_config";
     /** {@code pacesetter.SecureSettingsGrant.PERMISSION} 와 같다 */
     public static final String SECURE_PERMISSION = "android.permission.WRITE_SECURE_SETTINGS";
@@ -46,6 +46,9 @@ public final class WorkerOutputs {
     public static List<List<String>> grantVm(String pkg) {
         return List.of(List.of(PM, "grant", pkg, "android.permission.MANAGE_VIRTUAL_MACHINE"), List.of(PM, "grant", pkg, "android.permission.USE_CUSTOM_VIRTUAL_MACHINE"));
     }
+
+    /** @return 앱의 메모리 한도가 켜져 있는지 읽는 인자. 안드로이드 17 부터 있는 명령이다 */
+    public static List<String> memoryLimiter() { return List.of(AM, "memory-limiter", "status"); }
 
     /** @return HAL 서비스가 있는지 묻는 인자 */
     static List<String> halCheck() { return List.of(SERVICE, "check", HAL); }
