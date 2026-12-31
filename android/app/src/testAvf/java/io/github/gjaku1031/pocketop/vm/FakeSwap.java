@@ -11,6 +11,9 @@ final class FakeSwap implements SwapHost {
     volatile boolean refuse;
     /** 우분투가 인사에 답하지 않는다 */
     volatile boolean silent;
+    /** 이만큼 걸 때까지 답하지 않는다 */
+    volatile int deafTimes;
+    volatile int dialed;
     volatile int opened, closed, mb, limit = -1;
     /** 연 자리와 크기 */
     volatile long at;
@@ -36,7 +39,7 @@ final class FakeSwap implements SwapHost {
         end = new CountDownLatch(1);
         return new Held() {
             @Override public String serve(ParcelFileDescriptor guest) {
-                if (silent) return "no hello";
+                if (++dialed <= deafTimes || silent) return "no hello";
                 joined = true;
                 try {
                     end.await();

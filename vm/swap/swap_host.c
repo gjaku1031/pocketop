@@ -10,6 +10,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "pocketop_swap_proto.h"
 
@@ -91,6 +92,8 @@ static void tell_full(struct ps_area *area, const struct store *b, struct ps_sta
 const char *ps_host_run(int fd, void *map, uint32_t pages, int spin_us, int delay_ns, struct ps_stats *stats)
 {
     struct ps_area *area = map;
+    /* 쪽이 더 크면 MADV_DONTNEED 가 버린 칸의 옆까지 지운다. 인사 전이라 게스트는 스왑 없이 돈다 */
+    if (sysconf(_SC_PAGESIZE) != PS_PAGE) return "폰의 메모리 쪽이 4KB 가 아님";
     const size_t bytes = (size_t)pages * PS_PAGE;
     const char *why = NULL;
     /* 내용은 앱의 다른 것과 섞이지 않는 사적인 메모리다. 폰의 zram 이 식은 쪽을 가져갈 수 있다 */

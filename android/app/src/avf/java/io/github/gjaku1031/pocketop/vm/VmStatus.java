@@ -43,6 +43,8 @@ record VmStatus(VmClient.State state, VmWhy why, int memMb, int cpus, boolean ne
         enum Now {
             /** 쓰지 않는다: 이 폰은 가상 머신에 메모리를 바로 더 줄 수 있다 */
             NEEDLESS,
+            /** 쓰지 않는다: 이 폰의 메모리 쪽이 커서 할 수 없다 ({@link SwapPlan#PAGE_BYTES}) */
+            UNABLE,
             /** 쓰지 않는다: 사람이 껐다 */
             OFF,
             /** 쓸 것이다: 꺼져 있거나 우분투가 아직 붙지 않았다 */

@@ -56,6 +56,8 @@ final class VmEngine {
     private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
+    /** 붙잡힌 메모리가 이만큼 더 늘 때마다 기록에 적는다 (MB) */
+    private static final int PINNED_SAY_MB = 128;
 
     /** 켜진 우분투에 무엇을 붙이는 쪽 */
     interface Linked {
@@ -91,6 +93,8 @@ final class VmEngine {
         long guardLow = 100;
         /** 메모리가 모자랄 때 우분투가 디스크를 맞추고 꺼지기까지 */
         long low = 3000;
+        /** 스왑이 붙지 않았을 때 다시 거는 틈과, 그만 거는 때. 우분투는 120초를 기다린다 (vm/system/payload/bin/pocketop-swap) */
+        long swapRedial = 5000, swapBy = 90_000;
         /** 앞 가상 머신이 디스크를 놓기까지 */
         long disk = 10_000;
         /** 끊은 뒤 멈췄다는 말까지. 지나면 멈춘 것을 보지 못했다고 하고 다시 끊는다 */
@@ -207,8 +211,14 @@ final class VmEngine {
         boolean swapLost;
         /** 켜기 바로 전에 폰이 붙잡고 있던 메모리 ({@link VmPhone#pinnedMb}), 모르면 -1. 그리고 선을 넘었을 때의 늘어난 양 */
         long pinnedBefore, pinnedMb;
+        /** 잇달아 선을 넘은 것을 본 번과, 기록에 적은 가장 큰 늘어난 양 */
+        int pinnedLooks;
+        long pinnedPeak;
         /** 디스크의 우분투가 답한 적이 있다. 제어가 끊겨도 남는다: 우분투는 꺼지기 전에 initrd 로 돌아가지 않는다 */
         boolean ubuntu;
+
+        /** 폰이 위험해 우분투의 서비스를 기다리지 않고 끈다 */
+        boolean urgent() { return low || pinnedMb != 0; }
 
         Run(VmSpec spec) { this.spec = spec; }
 
@@ -272,16 +282,20 @@ final class VmEngine {
     private VmStatus.Swap swap() {
         if (run == null) {
             SwapPlan.Choice c = files.swap();
-            int mb = SwapPlan.swapMb(phone.limitMb(), c);
-            return new VmStatus.Swap(mb != 0 ? VmStatus.Swap.Now.WAITING : c == SwapPlan.Choice.OFF ? VmStatus.Swap.Now.OFF : VmStatus.Swap.Now.NEEDLESS, mb, 0);
+            int mb = SwapPlan.swapMb(phone.limitMb(), c, phone.pageBytes());
+            return mb == 0 ? unused(c) : new VmStatus.Swap(VmStatus.Swap.Now.WAITING, mb, 0);
         }
         int mb = run.spec.swapMb();
-        if (mb == 0) return new VmStatus.Swap(files.swap() == SwapPlan.Choice.OFF ? VmStatus.Swap.Now.OFF : VmStatus.Swap.Now.NEEDLESS, 0, 0);
+        if (mb == 0) return unused(files.swap());
         String told = state(run.events.get("swap"));
         if (run.swapFailed || told.equals("failed")) return new VmStatus.Swap(VmStatus.Swap.Now.FAILED, mb, 0);
         if (run.swap == null || !told.equals("on")) return new VmStatus.Swap(VmStatus.Swap.Now.WAITING, mb, 0);
         SwapHost.Look l = run.swap.look();
         return new VmStatus.Swap(l.full() ? VmStatus.Swap.Now.FULL : VmStatus.Swap.Now.ON, mb, l.mb());
+    }
+
+    private VmStatus.Swap unused(SwapPlan.Choice c) {
+        return new VmStatus.Swap(c == SwapPlan.Choice.OFF ? VmStatus.Swap.Now.OFF : phone.pageBytes() != SwapPlan.PAGE_BYTES ? VmStatus.Swap.Now.UNABLE : VmStatus.Swap.Now.NEEDLESS, 0, 0);
     }
 
     /** @return 사건의 {@code state}. 사건이 없거나 읽지 못하면 빈 글 */
@@ -354,7 +368,7 @@ final class VmEngine {
 
     /** 고르지 않았을 때의 크기. 도는 중에 폰이 잇달아 다시 켜졌으면 줄여 둔 것이다 */
     private int usualMb() {
-        int mb = SwapPlan.swapMb(phone.limitMb(), files.swap()) == 0 ? DEFAULT_MB : SwapPlan.MEMORY_MB;
+        int mb = SwapPlan.swapMb(phone.limitMb(), files.swap(), phone.pageBytes()) == 0 ? DEFAULT_MB : SwapPlan.MEMORY_MB;
         return lessMb == 0 ? mb : Math.min(mb, lessMb);
     }
 
@@ -498,7 +512,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
     /**
@@ -591,6 +605,7 @@ final class VmEngine {
         }
         Run r = new Run(spec);
         r.pinnedBefore = phone.pinnedMb();
+        if (spec.swapMb() != 0) log.say(r.pinnedBefore < 0 ? "pinned memory: not watched, the phone doesn't tell" : "pinned memory before the start: " + r.pinnedBefore + " MB on the whole phone");
         try {
             r.machine = hypervisor.start(spec, r);
         } catch (Hypervisor.Left e) {
@@ -608,7 +623,7 @@ final class VmEngine {
             boolean powerOff;
             synchronized (this) {
                 if (r.stopped) break;
-                powerOff = (stopAsked || r.low || r.unpaid) && r.control != null && !r.powerOffSent;
+                powerOff = (stopAsked || r.urgent() || r.unpaid) && r.control != null && !r.powerOffSent;
                 // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
                 if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
@@ -645,7 +660,7 @@ final class VmEngine {
         RelayControl wire;
         boolean force;
         synchronized (this) {
-            force = r.low;
+            force = r.urgent();
             if (r.control == null) {
                 r.powerOffSent = false;
                 return;
@@ -720,13 +735,22 @@ final class VmEngine {
     private void swap(Run r) {
         SwapHost.Held h = null;
         String why;
-        try (ParcelFileDescriptor guest = r.machine.socket(SwapPlan.PORT)) {
+        try {
             h = swaps.open(r.machine.window(), r.spec.windowBytes(), r.spec.swapMb());
-            h.limit(allowed(r, h, phone.availableMb()));
+            allow(r, h);
             synchronized (this) {
                 r.swap = h;
             }
-            why = h.serve(guest);
+            long by = now() + times.swapBy;
+            while (true) {
+                why = serve(r, h);
+                synchronized (this) {
+                    if (h.look().joined() || r.stopped || now() > by) break;
+                    Log.w(TAG, "스왑이 붙지 않아 다시 검: " + why);
+                    long next = now() + times.swapRedial;
+                    while (!r.stopped && now() < next) pause(times.swapRedial);
+                }
+            }
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "스왑을 붙이지 못함", e);
             why = String.valueOf(e);
@@ -752,18 +776,31 @@ final class VmEngine {
         if (h != null) h.close();
     }
 
-    private int allowed(Run r, SwapHost.Held h, long available) {
-        return SwapPlan.allowMb(r.spec.swapMb(), h.look().mb(), available, r.spec.memMb(), phone.appLimitMb());
+    /** 한 번 걸어 끝날 때까지. 걸지 못했으면 그 까닭 */
+    private static String serve(Run r, SwapHost.Held h) {
+        try (ParcelFileDescriptor guest = r.machine.socket(SwapPlan.PORT)) {
+            return h.serve(guest);
+        } catch (IOException e) {
+            return String.valueOf(e);
+        }
     }
 
-    /** 폰의 메모리를 볼 때마다: 얼마까지 담을지 다시 정하고, 폰이 견디는 선을 넘었는지 본다 */
-    private void watchSwap(Run r, long available) {
+    /** 얼마까지 담을지 정한다. 담은 것을 먼저 읽는다: 남은 메모리를 먼저 읽으면 그 사이에 맡긴 만큼 한도가 부푼다 */
+    private long allow(Run r, SwapHost.Held h) {
+        int held = h.look().mb();
+        long available = phone.availableMb();
+        h.limit(SwapPlan.allowMb(r.spec.swapMb(), held, available, r.spec.memMb(), phone.appLimitMb()));
+        return available;
+    }
+
+    /** 폰의 메모리를 볼 때마다: 얼마까지 담을지 다시 정한다 */
+    private void watchSwap(Run r) {
         SwapHost.Held h;
         synchronized (this) {
             h = r.swap;
         }
         if (h != null) {
-            h.limit(allowed(r, h, available));
+            long available = allow(r, h);
             SwapHost.Look l = h.look();
             synchronized (this) {
                 if (l.full() != r.swapFull) {
@@ -773,15 +810,17 @@ final class VmEngine {
                 }
             }
         }
-        long pinned = r.spec.swapMb() == 0 || r.pinnedBefore < 0 ? -1 : phone.pinnedMb();
-        if (pinned < 0 || pinned - r.pinnedBefore <= r.spec.memMb() + SwapPlan.PINNED_OVER_MB) return;
-        synchronized (this) {
-            if (r.pinnedMb != 0) return;
-            r.pinnedMb = pinned - r.pinnedBefore;
-            r.kill = true;
-            Log.e(TAG, "폰이 붙잡은 메모리가 " + r.pinnedMb + "MB 늘어 끊음");
-            log.say("the phone has pinned " + r.pinnedMb + " MB for the virtual machine, too close to where phones freeze");
+    }
+
+    /** @return 켠 뒤로 폰이 붙잡은 메모리가 늘어난 양 (MB). 다른 앱이 붙잡은 것도 든다. 보지 않으면 0 */
+    private long pinned(Run r) {
+        long now = r.spec.swapMb() == 0 || r.pinnedBefore < 0 ? -1 : phone.pinnedMb();
+        long grown = now < 0 ? 0 : now - r.pinnedBefore;
+        if (grown >= r.pinnedPeak + PINNED_SAY_MB) {
+            r.pinnedPeak = grown;
+            log.say("pinned memory: " + grown + " MB more than before the start");
         }
+        return grown;
     }
 
     /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
@@ -843,7 +882,8 @@ final class VmEngine {
         while (true) {
             long available = phone.availableMb();
             boolean unpaid = unpaid(r);
-            watchSwap(r, available);
+            watchSwap(r);
+            long pinned = pinned(r);
             synchronized (this) {
                 if (r.stopped) return;
                 if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
@@ -857,7 +897,17 @@ final class VmEngine {
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
                 }
-                if (unpaid && !r.unpaid && !r.low && !stopAsked) {
+                r.pinnedLooks = pinned > r.spec.memMb() + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
+                if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
+                    r.pinnedMb = pinned;
+                    r.offBy = now() + times.low;
+                    Log.e(TAG, "폰이 붙잡은 메모리가 " + pinned + "MB 늘어 끔");
+                    log.say("the phone has pinned " + pinned + " MB more, close to where phones freeze, powering off");
+                    if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.PINNED, pinned));
+                    if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                    notifyAll();
+                }
+                if (unpaid && !r.unpaid && !r.urgent() && !stopAsked) {
                     r.unpaid = true;
                     r.offBy = now() + times.powerOff;
                     Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
@@ -877,10 +927,10 @@ final class VmEngine {
                 }
                 r.late = state == State.STARTING && now() > r.bootBy;
                 // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다
-                boolean hopeless = r.low && (available < WORST_MB || r.control == null && !r.powerOffSent);
+                boolean hopeless = r.low && available < WORST_MB || r.urgent() && r.control == null && !r.powerOffSent;
                 r.kill |= forceAsked || r.late || hopeless || r.offBy != 0 && now() > r.offBy;
                 if (!r.kill) {
-                    pause(r.low ? times.guardLow : times.guard);
+                    pause(r.urgent() ? times.guardLow : times.guard);
                     continue;
                 }
             }

@@ -132,6 +132,7 @@ final class VmDesk implements VmPort {
     private static String text(VmStatus.Swap s, boolean on) {
         return Texts.get(R.string.vm_swap, switch (s.now()) {
             case NEEDLESS -> Texts.get(R.string.vm_swap_needless);
+            case UNABLE -> Texts.get(R.string.vm_swap_unable);
             case OFF -> Texts.get(R.string.vm_swap_off);
             case WAITING -> on ? Texts.get(R.string.vm_swap_waiting) : Texts.get(R.string.vm_swap_ready, s.mb());
             case ON -> Texts.get(R.string.vm_swap_on, s.mb(), s.heldMb());

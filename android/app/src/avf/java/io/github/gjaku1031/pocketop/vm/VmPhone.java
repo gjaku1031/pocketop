@@ -19,8 +19,11 @@ interface VmPhone {
     /** @return 앱들이 더 쓸 수 있는 폰의 메모리 (MB) */
     long availableMb();
 
-    /** @return 안드로이드가 이 앱의 메모리에 건 한도 (MB, {@link SwapPlan#SEEN_MB}). 없으면 {@link Integer#MAX_VALUE} */
+    /** @return 안드로이드가 이 앱의 메모리에 건 한도 (MB, {@link SwapPlan#APP_MB}). 없으면 {@link Integer#MAX_VALUE} */
     default int appLimitMb() { return Integer.MAX_VALUE; }
+
+    /** @return 폰의 메모리 쪽의 크기 (바이트) */
+    default int pageBytes() { return SwapPlan.PAGE_BYTES; }
 
     /** @return 폰이 움직이지 못하게 붙잡은 메모리 (MB): 가상 머신이 만진 것이 든다. 이 폰이 읽게 해 주지 않으면 -1 */
     default long pinnedMb() { return -1; }

@@ -67,11 +67,13 @@ class VmEngineTest {
         volatile Net net = Net.FREE;
         volatile int appLimit = Integer.MAX_VALUE;
         volatile long pinned = -1;
+        volatile int page = 4096;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
         @Override public int appLimitMb() { return appLimit; }
         @Override public long pinnedMb() { return pinned; }
+        @Override public int pageBytes() { return page; }
         @Override public int cores() { return 8; }
         @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
@@ -1053,7 +1055,7 @@ class VmEngineTest {
         await("기록", () -> { try { return log().contains("holding no more memory for Ubuntu: 900 MB held, 1800 MB left"); } catch (IOException e) { return false; } });
         phone.available = 6000;
         await("다시", () -> swap() == VmStatus.Swap.Now.ON);
-        phone.appLimit = SwapPlan.UNSEEN_MB;
+        phone.appLimit = SwapPlan.APP_MB;
         await("앱의 한도", () -> swaps.limit == 1382);
     }
 
@@ -1085,6 +1087,8 @@ class VmEngineTest {
         until(State.OFF);
         swaps.refuse = false;
         swaps.silent = true;
+        times.swapRedial = 10;
+        times.swapBy = 50;
         on();
         await("인사 없음", () -> swap() == VmStatus.Swap.Now.FAILED && swaps.closed == 1);
         assertEquals(State.UP, engine.status().state());
@@ -1114,16 +1118,43 @@ class VmEngineTest {
         assertEquals(1, swaps.opened, "제어가 다시 이어져도 스왑은 하나다");
     }
 
-    @Test void 폰이_붙잡은_메모리가_선을_넘으면_바로_끊는다() throws Exception {
+    @Test void 한_번에_붙지_않으면_다시_건다() throws Exception {
+        times.swapRedial = 10;
+        swaps.deafTimes = 2;
+        onWithSwap();
+        assertEquals(3, swaps.dialed);
+        assertEquals(1, swaps.opened);
+        assertEquals(State.UP, engine.status().state());
+    }
+
+    @Test void 붙잡힌_메모리가_선을_넘은_채로_있으면_디스크를_맞추고_끈다() throws Exception {
+        times.guard = 40;
         phone.pinned = 300;
         onWithSwap();
-        phone.pinned = 300 + 1792 + SwapPlan.PINNED_OVER_MB;
-        Thread.sleep(50);
+        assertTrue(log().contains("pinned memory before the start: 300 MB"), log());
+        phone.pinned = 300 + 1792 + SwapPlan.PINNED_OVER_MB + 1;
+        await("한 번 넘음", () -> { try { return log().contains("pinned memory: 2251 MB more"); } catch (IOException e) { return false; } });
+        phone.pinned--;   // 다른 앱이 잠깐 붙잡았다 놓았다
+        Thread.sleep(400);
         assertEquals(State.UP, engine.status().state());
         phone.pinned++;
         until(State.DIED);
+        assertEquals(List.of(true), vm.powerOffs, "디스크를 맞추고, 서비스는 기다리지 않는다");
         assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 2251).text(), engine.status().why().text());
-        assertEquals(List.of(), vm.powerOffs, "우분투를 기다리지 않는다");
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 메모리_쪽이_4KB_가_아닌_폰에서는_스왑_없이_켜고_까닭을_말한다() throws Exception {
+        TestTexts.use("en");
+        phone.limit = 2048;
+        phone.page = 16384;
+        VmDesk desk = desk();
+        assertTrue(desk.status().contains("not available, this phone’s memory pages aren’t 4 KB"), desk.status());
+        desk.swap("on");
+        on();
+        assertEquals(2048, memory());
+        assertEquals(0, vm.started.get(0).swapMb());
+        assertTrue(desk.status().contains("not available"), desk.status());
     }
 
     @Test void 스왑을_끄면_다음에_켤_때부터_예전처럼_켠다() throws Exception {

@@ -16,6 +16,7 @@
     <string name="vm_less">The phone kept restarting while Ubuntu was running, so memory is now %1$d MB. To change it back: pocketop vm start %2$d</string>
     <string name="vm_swap">Phone memory as swap: %1$s</string>
     <string name="vm_swap_needless">not used, this phone can give Ubuntu more memory directly</string>
+    <string name="vm_swap_unable">not available, this phone’s memory pages aren’t 4 KB</string>
     <string name="vm_swap_off">off. To turn it on: pocketop vm swap auto</string>
     <string name="vm_swap_ready">up to %1$d MB when on</string>
     <string name="vm_swap_waiting">connecting</string>
@@ -58,7 +59,7 @@
     <string name="vm_why_panic">The Linux kernel crashed</string>
     <string name="vm_why_low_memory">The phone was running out of memory (%1$s MB left)</string>
     <string name="vm_why_swap_lost">Ubuntu’s swap in the phone’s memory was lost</string>
-    <string name="vm_why_pinned">The virtual machine took %1$s MB of the phone’s memory: the phone can freeze if it takes more</string>
+    <string name="vm_why_pinned">The phone locked %1$s MB more memory while the virtual machine was on: it can freeze if that grows</string>
     <string name="vm_why_forced">Ubuntu didn’t shut down within %1$s seconds, so it was powered off</string>
     <string name="vm_why_stuck">Android hasn’t confirmed that it stopped, so it may still be running</string>
     <string name="vm_why_guest_off">Shut down from Ubuntu</string>

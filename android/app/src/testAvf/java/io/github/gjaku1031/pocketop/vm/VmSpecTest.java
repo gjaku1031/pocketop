@@ -70,10 +70,11 @@ class VmSpecTest {
     }
 
     @Test void 메모리를_더_줄_수_있는_폰에서는_고르지_않으면_스왑을_쓰지_않는다() {
-        assertEquals(4096, SwapPlan.swapMb(2048, SwapPlan.Choice.AUTO));
-        assertEquals(0, SwapPlan.swapMb(5120, SwapPlan.Choice.AUTO));
-        assertEquals(4096, SwapPlan.swapMb(5120, SwapPlan.Choice.ON));
-        assertEquals(0, SwapPlan.swapMb(2048, SwapPlan.Choice.OFF));
+        assertEquals(4096, SwapPlan.swapMb(2048, SwapPlan.Choice.AUTO, 4096));
+        assertEquals(0, SwapPlan.swapMb(5120, SwapPlan.Choice.AUTO, 4096));
+        assertEquals(4096, SwapPlan.swapMb(5120, SwapPlan.Choice.ON, 4096));
+        assertEquals(0, SwapPlan.swapMb(2048, SwapPlan.Choice.OFF, 4096));
+        for (SwapPlan.Choice c : SwapPlan.Choice.values()) assertEquals(0, SwapPlan.swapMb(2048, c, 16384), "쪽이 16KB 면 옆의 것까지 지워진다");
     }
 
     @Test void 담는_한도는_폰에_남길_메모리와_앱의_한도를_넘지_않는다() {
@@ -82,9 +83,8 @@ class VmSpecTest {
         assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 1792, none), "이미 담은 것에 남은 것만큼 더");
         assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 1792, none), "모자라면 지금에서 멈춘다");
         assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 1792, none));
-        assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 1792, SwapPlan.SEEN_MB));
-        assertEquals(1382, SwapPlan.allowMb(4096, 0, 20_000, 1792, SwapPlan.UNSEEN_MB));
-        assertEquals(1382, SwapPlan.allowMb(4096, 3000, 20_000, 1792, SwapPlan.UNSEEN_MB));
+        assertEquals(1382, SwapPlan.allowMb(4096, 0, 20_000, 1792, SwapPlan.APP_MB));
+        assertEquals(1382, SwapPlan.allowMb(4096, 3000, 20_000, 1792, SwapPlan.APP_MB));
         assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
     }
 

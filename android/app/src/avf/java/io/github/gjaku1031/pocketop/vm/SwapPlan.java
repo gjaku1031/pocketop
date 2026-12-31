@@ -15,11 +15,18 @@ final class SwapPlan {
 
     /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
     static final int STOP_MB = 2048;
-    /** 폰이 고정한 메모리가 가상 머신의 크기보다 이만큼 넘게 늘면 바로 끊는다 (MB). 시험에서 지킨 선이다: 1792MB 일 때 2250MB */
+    /** 폰이 고정한 메모리가 가상 머신의 크기보다 이만큼 넘게 는 채로 있으면 끈다 (MB). 시험에서 지킨 선이다: 1792MB 일 때 2250MB */
     static final int PINNED_OVER_MB = 458;
+    /** 잇달아 이만큼 봐야 끈다. 1초에 한 번 본다: 폰 전체의 값이라 다른 앱이 잠깐 붙잡은 것도 든다 */
+    static final int PINNED_LOOKS = 5;
+    /** 주고받는 쪽의 크기 (바이트). 폰의 쪽이 이보다 크면 버린 것을 놓을 때 옆의 것까지 지워진다 */
+    static final int PAGE_BYTES = 4096;
 
-    /** 안드로이드 17 의 앱 메모리 한도: 앱이 보일 때와 보이지 않을 때 (MB). 메모리가 12GB 인 폰의 값 */
-    static final int SEEN_MB = 8192, UNSEEN_MB = 4096;
+    /**
+     * 안드로이드 17 의 앱 메모리 한도 (MB). 메모리가 12GB 인 폰에서 앱이 보이지 않을 때의 값이다. 보일 때는 두 배지만 늘 이것으로 셈한다: 담은 것은
+     * 줄일 수 없어, 보일 때 많이 담고 뒤로 가면 안드로이드가 가상 머신을 끝낸다.
+     */
+    static final int APP_MB = 4096;
     /** 그 한도의 이만큼까지만 쓴다 (%): 90 부터 안드로이드가 앱을 늦춘다 */
     private static final int APP_PERCENT = 90;
     /** 그 한도에 드는 앱의 나머지: 가상 머신을 돌리는 프로세스의 몫과 앱의 화면, 렌더러 (MB) */
@@ -43,9 +50,11 @@ final class SwapPlan {
      *
      * @param limitMb 이 폰의 가상 머신의 한도 (MB)
      * @param choice  사람이 고른 것
+     * @param page    폰의 메모리 쪽의 크기 (바이트)
      * @return 크기 (MB). 쓰지 않으면 0
      */
-    static int swapMb(int limitMb, Choice choice) {
+    static int swapMb(int limitMb, Choice choice, int page) {
+        if (page != PAGE_BYTES) return 0;
         return switch (choice) {
             case AUTO -> limitMb <= Chip.SAFE_MB ? SWAP_MB : 0;
             case ON -> SWAP_MB;
@@ -54,11 +63,12 @@ final class SwapPlan {
     }
 
     /**
-     * 지금 폰의 메모리를 얼마까지 써도 되는지. 1초마다 다시 정한다: 그 사이 우분투가 아무리 빨리 맡겨도 {@link #STOP_MB} 를 넘지 않는다.
+     * 지금 폰의 메모리를 얼마까지 써도 되는지. 1초마다 다시 정한다: 우분투가 아무리 빨리 맡겨도 그것만으로 {@link #STOP_MB} 아래로
+     * 내려가지는 않는다. 그 사이 다른 앱이 쓴 만큼은 내려간다.
      * 이미 담은 것은 줄일 수 없으므로 답이 그보다 작으면 더 담지 않을 뿐이다.
      *
      * @param swapMb      스왑의 크기
-     * @param heldMb      지금 담은 것
+     * @param heldMb      지금 담은 것. {@code availableMb} 보다 먼저 읽은 것이라야 한다
      * @param availableMb 폰에 남은 메모리
      * @param memMb       가상 머신의 메모리
      * @param appMb       안드로이드가 앱에 건 한도. 없으면 {@link Integer#MAX_VALUE}

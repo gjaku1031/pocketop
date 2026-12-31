@@ -19,7 +19,6 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.List;
 
 /** {@link VmPhone} 을 이 폰에서 읽는다 */
 final class AndroidVmPhone implements VmPhone {
@@ -75,13 +74,12 @@ final class AndroidVmPhone implements VmPhone {
     /** 메인 프로세스가 셸로 읽어, 안드로이드가 앱의 메모리에 한도를 걸지 않는다고 알려 왔다 */
     void unlimited() { unlimited = true; }
 
-    /** 한도가 있는지 모르면 있다고 본다. 앱이 맨 앞이 아니면 작은 쪽이다: 모니터에만 창이 있을 때를 안드로이드가 어떻게 치는지 모른다 */
+    /** 한도가 있는지 모르면 있다고 본다 */
     @Override public int appLimitMb() {
-        if (!Api.android17() || unlimited) return Integer.MAX_VALUE;
-        List<ActivityManager.RunningAppProcessInfo> ours = app.getSystemService(ActivityManager.class).getRunningAppProcesses();
-        boolean seen = ours != null && ours.stream().anyMatch(p -> p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
-        return seen ? SwapPlan.SEEN_MB : SwapPlan.UNSEEN_MB;
+        return !Api.android17() || unlimited ? Integer.MAX_VALUE : SwapPlan.APP_MB;
     }
+
+    @Override public int pageBytes() { return (int) Os.sysconf(OsConstants._SC_PAGESIZE); }
 
     /** Halla 의 것만 본다: 하이퍼바이저의 자리가 넘쳐 폰이 멎는 칩이다. 안드로이드가 앱에게 이 파일을 가려 두었으면 -1 */
     @Override public long pinnedMb() {

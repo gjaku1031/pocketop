@@ -16,6 +16,7 @@
     <string name="vm_less">우분투가 도는 중에 폰이 잇달아 다시 시작되어 메모리를 %1$dMB로 줄임. 되돌리려면 pocketop vm start %2$d</string>
     <string name="vm_swap">폰 메모리를 스왑으로 사용: %1$s</string>
     <string name="vm_swap_needless">사용 안 함. 이 폰은 우분투에 메모리를 더 줄 수 있음</string>
+    <string name="vm_swap_unable">사용할 수 없음. 이 폰의 메모리 페이지가 4KB가 아님</string>
     <string name="vm_swap_off">꺼짐. 켜려면 pocketop vm swap auto</string>
     <string name="vm_swap_ready">켜면 최대 %1$dMB</string>
     <string name="vm_swap_waiting">연결하는 중</string>
@@ -58,7 +59,7 @@
     <string name="vm_why_panic">리눅스 커널 오류</string>
     <string name="vm_why_low_memory">폰 메모리 부족 (%1$sMB 남음)</string>
     <string name="vm_why_swap_lost">폰 메모리에 둔 우분투의 스왑을 잃음</string>
-    <string name="vm_why_pinned">가상 머신이 폰 메모리를 %1$sMB 차지함: 더 늘면 폰이 멈출 수 있음</string>
+    <string name="vm_why_pinned">가상 머신을 켠 뒤 폰이 고정한 메모리가 %1$sMB 늘어남: 더 늘면 폰이 멈출 수 있음</string>
     <string name="vm_why_forced">%1$s초 안에 종료되지 않아 강제로 끔</string>
     <string name="vm_why_stuck">멈춘 것을 확인하지 못함. 아직 돌고 있을 수 있음</string>
     <string name="vm_why_guest_off">우분투에서 종료함</string>
