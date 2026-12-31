@@ -47,6 +47,14 @@ else
   echo "vt_wheel_test·vt_size_test: $(uname -m) 이라 건너뜀 (엔진 .a 가 aarch64 용)"
 fi
 
+# avf 판의 화면 내기 (android/app/src/avf/cpp): 모니터를 뽑고 꽂기, 박자, 렌더러 붙이기. 안드로이드와 렌더러는 가짜다
+screen=$root/android/app/src/avf/cpp
+include=(-I"$screen" -I"$screen/test/fake" -I"$root/vm/venus/include")
+"${CC:-cc}" -std=gnu11 -O1 -g -Wall -Wextra -Werror -shared -fPIC "${include[@]}" -o "$out/libpocketop_venus.so" "$screen/test/fake_venus.c"
+"${CXX:-c++}" -std=c++20 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers "-fsanitize=address,undefined" -fno-sanitize-recover=undefined \
+  -rdynamic -pthread "${include[@]}" -o "$out/screen_test" "$screen/test/screen_test.cpp" "$screen/screen.cpp" "$screen/venus.cpp" -ldl
+LD_LIBRARY_PATH=$out "$out/screen_test"
+
 # 컴포지터에 옮긴 상류 고침 (상류 DroidDeck 의 함수 시험)
 bash "$root/tools/ci/compositor-test.sh"
 

@@ -1,0 +1,95 @@
+#include "venus.h"
+
+#include <dlfcn.h>
+
+#include <type_traits>
+#include <utility>
+
+namespace pocketop {
+namespace {
+
+struct Library {
+    decltype(&pocketop_venus_start) start = nullptr;
+    decltype(&pocketop_venus_stop) stop = nullptr;
+    decltype(&pocketop_venus_released) released = nullptr;
+    decltype(&pocketop_venus_latched) latched = nullptr;
+    decltype(&pocketop_venus_vsync) vsync = nullptr;
+    decltype(&pocketop_venus_get_stats) stats = nullptr;
+    std::string problem;
+};
+
+const Library& library() {
+    static const Library lib = [] {
+        Library l;
+        void* h = dlopen("libpocketop_venus.so", RTLD_NOW | RTLD_LOCAL);
+        if (!h) {
+            l.problem = dlerror();
+            return l;
+        }
+        const auto find = [h](auto& f, const char* name) { return (f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(dlsym(h, name))) != nullptr; };
+        if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
+              find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats")))
+            l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
+        return l;
+    }();
+    return lib;
+}
+
+}  // namespace
+
+const std::string& Venus::problem() { return library().problem; }
+
+std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why) {
+    const Library& l = library();
+    if (!l.problem.empty()) {
+        why = l.problem;
+        return nullptr;
+    }
+    std::unique_ptr<Venus> v(new Venus);
+    v->display_ = std::move(display);
+    v->log_ = log;
+    pocketop_venus_display d{};
+    d.width = v->display_.width;
+    d.height = v->display_.height;
+    d.refresh_mhz = v->display_.refreshMhz;
+    d.buffer_count = static_cast<uint32_t>(v->display_.buffers.size());
+    d.buffers = v->display_.buffers.data();
+    d.present = [](void* self, uint32_t buffer, int ready, uint64_t frame, uint64_t flip) {
+        static_cast<Venus*>(self)->display_.present(buffer, ready, frame, flip);
+    };
+    pocketop_venus_config c{};
+    c.window = window;
+    c.window_size = size;
+    c.fd = fd;
+    c.log = [](void* self, const char* line) {
+        auto* v = static_cast<Venus*>(self);
+        v->log_(line);
+        std::lock_guard lock(v->mutex_);
+        if (!v->venus_) v->lines_ += (v->lines_.empty() ? "" : " / ") + std::string(line);
+    };
+    c.stopped = [](void* self, const char* reason) { static_cast<Venus*>(self)->display_.stopped(reason); };
+    c.user = v.get();
+    c.display = &d;
+    pocketop_venus* started = l.start(&c);
+    std::lock_guard lock(v->mutex_);
+    v->venus_ = started;
+    if (started) return v;
+    why = v->lines_.empty() ? "렌더러가 시작하지 못함" : v->lines_;
+    return nullptr;
+}
+
+Venus::~Venus() {
+    if (venus_) library().stop(venus_);
+}
+
+void Venus::released(uint32_t buffer, int fd) { library().released(venus_, buffer, fd); }
+void Venus::latched(uint64_t frame, uint64_t ns) { library().latched(venus_, frame, ns); }
+void Venus::vsync(uint64_t ns, uint64_t period) { library().vsync(venus_, ns, period); }
+
+pocketop_venus_stats Venus::stats() {
+    pocketop_venus_stats s{};
+    library().stats(venus_, &s);
+    return s;
+}
+
+}  // namespace pocketop

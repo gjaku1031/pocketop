@@ -15,6 +15,8 @@ public final class PhoneOutputLife {
         NONE,
         /** 데스크탑이 모니터에 떠 있지 않다 */
         DESKTOP,
+        /** 이 판의 데스크탑은 둘째 출력을 만들지 못한다: 다시 띄워도 같다 */
+        SUPPORT,
         /** 데스크탑이 출력 하나로 떠 있다: 다시 띄워야 하고 열린 프로그램이 닫힌다 */
         RESTART
     }
@@ -29,6 +31,9 @@ public final class PhoneOutputLife {
 
         /** @return 데스크탑이 잇달아 끝나 다시 띄우기를 그만뒀으면 true */
         boolean desktopGaveUp();
+
+        /** @return 데스크탑을 다시 띄우면 둘째 출력이 생길 수 있거나 이미 있으면 true */
+        boolean supported();
 
         /** @return 떠 있는 데스크탑에 둘째 출력이 있으면 true */
         boolean secondOutput();
@@ -71,6 +76,7 @@ public final class PhoneOutputLife {
     /** @return 켜기 전에 모자란 것 */
     public Need need() {
         if (!port.desktopFront() || !port.desktopUp()) return Need.DESKTOP;
+        if (!port.supported()) return Need.SUPPORT;
         return port.secondOutput() ? Need.NONE : Need.RESTART;
     }
 
@@ -83,7 +89,7 @@ public final class PhoneOutputLife {
     public Need on(boolean mayRestart) {
         if (shown()) return Need.NONE;
         Need need = need();
-        if (need == Need.DESKTOP || need == Need.RESTART && !mayRestart) return need;
+        if (need == Need.DESKTOP || need == Need.SUPPORT || need == Need.RESTART && !mayRestart) return need;
         state = need == Need.RESTART ? State.RESTARTING : State.ON;
         port.open();
         if (need == Need.RESTART) port.restart();

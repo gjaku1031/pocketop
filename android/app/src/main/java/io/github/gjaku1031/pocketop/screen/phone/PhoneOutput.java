@@ -74,7 +74,8 @@ public final class PhoneOutput {
         @Override public boolean desktopFront() { return host().desktopFront(); }
         @Override public boolean desktopUp() { return host().gui().desktopUp(); }
         @Override public boolean desktopGaveUp() { return host().gui().desktopGaveUp(); }
-        @Override public boolean secondOutput() { return host().gui().phoneState() != DesktopCodes.PHONE_ABSENT; }
+        @Override public boolean supported() { return host().gui().phoneState() != DesktopCodes.PHONE_UNSUPPORTED; }
+        @Override public boolean secondOutput() { return host().gui().phoneState() >= DesktopCodes.PHONE_WAITING; }
         @Override public void open() { cover(); }
         @Override public void close() { uncover(); }
         @Override public void guest(boolean on) { host().gui().cmd(GUEST + (on ? "on" : "off")); }
@@ -119,8 +120,14 @@ public final class PhoneOutput {
     /** @return 폰 화면이 둘째 화면이면 true (그러려고 데스크탑을 다시 띄우는 동안도) */
     public boolean shown() { return life.shown(); }
 
-    /** @return 데스크탑이 모니터에 떠 있어 켤 수 있으면 true */
-    public boolean usable() { return life.need() != PhoneOutputLife.Need.DESKTOP; }
+    /** @return 켤 수 없는 까닭의 글 (R.string). 켤 수 있으면 0 (데스크탑을 다시 띄워야 하는 것은 {@link #needsRestart}) */
+    public int refusal() {
+        switch (life.need()) {
+            case DESKTOP: return R.string.second_screen_no_desktop;
+            case SUPPORT: return R.string.second_screen_unsupported;
+            default: return 0;
+        }
+    }
 
     /** @return 켜려면 데스크탑을 다시 띄워야 하면 true: 열린 프로그램이 닫힌다고 먼저 알린다 */
     public boolean needsRestart() { return life.need() == PhoneOutputLife.Need.RESTART; }
@@ -129,7 +136,7 @@ public final class PhoneOutput {
      * 켠다. 이미 켜져 있으면 그대로다.
      *
      * @param mayRestart 데스크탑을 다시 띄워도 된다 (열린 프로그램이 닫힌다고 알렸다)
-     * @return 켰거나 켜져 있으면 true. {@link #usable} 이 아니거나, 다시 띄워야 하는데 허락이 없으면 false
+     * @return 켰거나 켜져 있으면 true. {@link #refusal} 이 있거나, 다시 띄워야 하는데 허락이 없으면 false
      */
     public boolean on(boolean mayRestart) {
         PhoneOutputLife.Need missing = life.on(mayRestart);

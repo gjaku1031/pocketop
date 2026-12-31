@@ -13,12 +13,13 @@ import java.util.List;
 
 /** 폰 출력이 언제 켜지고 꺼지는지: 무슨 일이 있어도 폰은 원래 화면으로 돌아온다 */
 class PhoneOutputLifeTest {
-    boolean front = true, up = true, gaveUp, second = true;
+    boolean front = true, up = true, gaveUp, supported = true, second = true;
     final List<String> did = new ArrayList<>();
     final PhoneOutputLife life = new PhoneOutputLife(new PhoneOutputLife.Port() {
         @Override public boolean desktopFront() { return front; }
         @Override public boolean desktopUp() { return up; }
         @Override public boolean desktopGaveUp() { return gaveUp; }
+        @Override public boolean supported() { return supported; }
         @Override public boolean secondOutput() { return second; }
         @Override public void open() { did.add("open"); }
         @Override public void close() { did.add("close"); }
@@ -72,6 +73,14 @@ class PhoneOutputLifeTest {
         assertEquals(List.of("guest on"), did);
         assertTrue(life.shown());
         assertFalse(life.restarting());
+    }
+
+    @Test void 둘째_출력을_만들지_못하는_데스크탑은_허락해도_다시_띄우지_않는다() {
+        supported = second = false;
+        assertEquals(Need.SUPPORT, life.on(false));
+        assertEquals(Need.SUPPORT, life.on(true));
+        life.desktopUp();
+        assertHome();
     }
 
     @Test void 다시_띄운_데스크탑이_뜨지_않거나_출력이_하나면_원래_화면으로() {

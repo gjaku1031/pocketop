@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -721,6 +722,48 @@ func TestInput(t *testing.T) {
 		}
 	}
 	expect("")
+}
+
+// 묶음의 끝이 오지 않아도 쌓이는 데 끝이 있고, 하나도 빠지지 않고 차례대로 간다.
+func TestInputBatchIsBounded(t *testing.T) {
+	u := &uinput{}
+	f, err := os.Create(filepath.Join(t.TempDir(), "device"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	u.files[devPointer] = f
+	in := newInput(u)
+	const moves, most = 100000, 1000
+	for i := range int32(moves) {
+		if !in.apply(record(opMove, 0, 0, i%65536, 0)) {
+			t.Fatal("refused")
+		}
+	}
+	if n := cap(u.batch[devPointer]); n > most {
+		t.Errorf("%d events are waiting", n)
+	}
+	in.apply(record(opSyn, 0, 0, 0, 0))
+	raw, _ := os.ReadFile(f.Name())
+	next, packet := int32(0), 0
+	for b := raw; len(b) > 0; b = b[24:] {
+		kind, code, value := binary.LittleEndian.Uint16(b[16:]), binary.LittleEndian.Uint16(b[18:]), int32(binary.LittleEndian.Uint32(b[20:]))
+		packet++
+		if kind == evSyn {
+			packet = 0
+		} else if code == absX {
+			if value != next%65536 {
+				t.Fatalf("x %d, want %d", value, next%65536)
+			}
+			next++
+		}
+		if packet > most {
+			t.Fatal("a packet without an end")
+		}
+	}
+	if next != moves || packet != 0 {
+		t.Errorf("%d moves, %d events after the last end", next, packet)
+	}
 }
 
 func TestInputConnection(t *testing.T) {

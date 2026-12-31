@@ -118,20 +118,32 @@ func createDevice(dev int, name string) (*os.File, error) {
 	return f, nil
 }
 
+// batchMax 는 한 장치가 모아 두는 가장 많은 사건. 손가락 열이 한꺼번에 닿아도 70 이 안 된다.
+const batchMax = 256
+
+// emit 은 묶음의 끝까지 모아 둔다. 끝이 오지 않으면 가득 찬 것부터 넘긴다: 앱이 끝을 빠뜨려도 끝없이 쌓이지 않는다.
 func (u *uinput) emit(dev int, kind, code uint16, value int32) {
 	u.batch[dev] = append(u.batch[dev], inputEvent{kind: kind, code: code, value: value})
+	if len(u.batch[dev]) == batchMax {
+		u.send(dev)
+	}
 }
 
 func (u *uinput) flush() {
-	for dev, b := range u.batch {
-		if len(b) == 0 {
-			continue
-		}
-		b = append(b, inputEvent{kind: evSyn})
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(&b[0])), len(b)*int(unsafe.Sizeof(b[0])))
-		if _, err := u.files[dev].Write(bytes); err != nil && err != syscall.EAGAIN {
-			log.Printf("uinput: %v", err)
-		}
-		u.batch[dev] = b[:0]
+	for dev := range u.batch {
+		u.send(dev)
 	}
+}
+
+func (u *uinput) send(dev int) {
+	b := u.batch[dev]
+	if len(b) == 0 {
+		return
+	}
+	b = append(b, inputEvent{kind: evSyn})
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(&b[0])), len(b)*int(unsafe.Sizeof(b[0])))
+	if _, err := u.files[dev].Write(bytes); err != nil && err != syscall.EAGAIN {
+		log.Printf("uinput: %v", err)
+	}
+	u.batch[dev] = b[:0]
 }

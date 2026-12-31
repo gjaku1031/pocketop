@@ -14,5 +14,7 @@
         <service android:name=".vm.VmService" android:process=":vm" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the user's Ubuntu virtual machine" />
         </service>
+        <!-- 컴포지터가 없고 가상 머신의 GPU 를 도는 프로세스다. 두 판의 로그를 가려 보게 이름도 다르게 한다 -->
+        <service android:name=".gui.GuiService" android:process=":gpu" tools:replace="android:process" />
     </application>
 </manifest>

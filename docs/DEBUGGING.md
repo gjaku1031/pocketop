@@ -173,6 +173,24 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 `debug pace raw [초]` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/pocketoppace/pace_record.h` 에 있다.
 같은 기록에 포인터 이동·게스트의 새 장·SurfaceFlinger 로 보낸 때도 들어간다. `tools/debug/content-lag.py <pace-raw.tsv>` 가 창 끌기·호버 같은 게스트 화면이 표시되기까지를 단계로 나눈다 (게스트 장 도착 → 보냄 → 집음 → 표시). 커서 화살표는 아래 `mouse lag` 로 따로 잰다.
 
+#### avf 판의 데스크탑
+
+`debug pace` 와 `wayland.log` 는 지금 판의 것이다. avf 판은 `:gpu` 프로세스가 스스로 센 것을 서비스의 dump 로 준다. 물을 때마다 지난번에 물은 뒤의 것만 나온다(마지막 2048장까지).
+
+```bash
+adb shell dumpsys activity service io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.gui.GuiService
+adb logcat -s PocketopGui PocketopVenus PocketopVm
+```
+
+| 나온 것 | 읽는 법 |
+|---|---|
+| `이음 1920x1080` | 게스트가 그리는 크기. `창` 과 다르면 늘려 보이는 것이다 |
+| `그리는 동안 …fps (박자 …ms)` | 움직임이 있던 동안의 장 수와 모니터의 박자. 가만히 있던 때는 빼고 센다 |
+| `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
+| `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
+
+렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다.
+
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
 `집음→표시 한 박자 N장 · 두 박자 넘게 M장 (밀림) · 줄에 선 장 K` 줄이 데스크탑의 밀린 장과, 보낸 뒤 한 박자 넘게 못 집힌 장을 10초마다 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).

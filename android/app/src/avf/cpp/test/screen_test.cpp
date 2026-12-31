@@ -1,0 +1,357 @@
+// 화면 내기(screen.cpp)를 가짜 SurfaceFlinger 로, 렌더러 붙이기(venus.cpp)를 가짜 라이브러리로 시험한다. tools/ci/native-test.sh 가 돌린다.
+// 가짜 SurfaceFlinger 의 콜백은 시험이 deliver() 를 부를 때 온다: 진짜처럼 늦게 오고, 차례는 시험이 정한다.
+#include <fcntl.h>
+#include <unistd.h>
+
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "beat.h"
+#include "screen.h"
+#include "shown.h"
+#include "venus.h"
+
+using pocketop::Screen;
+
+static int failures;
+static void expect(bool ok, const std::string& what) {
+    printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
+    failures += !ok;
+}
+static void same(const std::string& got, const std::string& want, const std::string& what) { expect(got == want, what + (got == want ? "" : "\n  나온 것 " + got + "\n  바란 것 " + want)); }
+
+// ================= 가짜 안드로이드 =================
+struct AHardwareBuffer { int id; };
+struct ANativeWindow { std::string name; };
+using Release = void (*)(void*, int);
+struct Shown { AHardwareBuffer* buffer = nullptr; void* context = nullptr; Release release = nullptr; };
+struct ASurfaceControl { std::string window; Shown now; };
+struct ASurfaceTransactionStats { int64_t latch; };
+struct ASurfaceTransaction {
+    ASurfaceControl* control = nullptr;
+    bool gone = false;
+    Shown next;
+    int fd = -1;
+    std::string how;
+    void* commitContext = nullptr;
+    ASurfaceTransaction_OnCommit commit = nullptr;
+};
+struct ALooper {};
+struct AChoreographer {};
+
+namespace fake {
+std::mutex mutex;
+std::condition_variable changed;
+std::set<AHardwareBuffer*> buffers;
+std::deque<std::function<void()>> callbacks;  // 아직 앱에 오지 않은 것
+std::string screen;                           // 앱이 화면에 한 일
+int64_t clock = 1'000'000'000;
+AChoreographer_frameCallback64 frame;
+void* frameData;
+uint32_t delay;
+int64_t vsync;
+
+void release(Shown& s) {
+    if (s.release) callbacks.push_back([s] { s.release(s.context, -1); });
+    s = {};
+}
+
+void deliver() {
+    while (true) {
+        std::function<void()> f;
+        {
+            std::lock_guard lock(mutex);
+            if (callbacks.empty()) return;
+            f = std::move(callbacks.front());
+            callbacks.pop_front();
+        }
+        f();
+    }
+}
+
+std::string take() {
+    std::lock_guard lock(mutex);
+    return std::exchange(screen, {});
+}
+
+// 박자 하나. 앱이 다음 박자를 청할 때까지 기다린다. 청한 늦춤(ms)을 준다
+uint32_t beat(int64_t ns) {
+    std::unique_lock lock(mutex);
+    changed.wait(lock, [] { return frame; });
+    vsync = ns;
+    changed.notify_all();
+    changed.wait(lock, [] { return !vsync && frame; });
+    return delay;
+}
+}  // namespace fake
+
+int AHardwareBuffer_allocate(const AHardwareBuffer_Desc*, AHardwareBuffer** out) {
+    *out = new AHardwareBuffer{static_cast<int>(fake::buffers.size())};
+    fake::buffers.insert(*out);
+    return 0;
+}
+void AHardwareBuffer_release(AHardwareBuffer* b) {
+    fake::buffers.erase(b);
+    delete b;
+}
+ASurfaceControl* ASurfaceControl_createFromWindow(ANativeWindow* w, const char*) { return new ASurfaceControl{w->name, {}}; }
+void ASurfaceControl_release(ASurfaceControl* c) { delete c; }
+ASurfaceTransaction* ASurfaceTransaction_create() { return new ASurfaceTransaction; }
+void ASurfaceTransaction_delete(ASurfaceTransaction* t) { delete t; }
+void ASurfaceTransaction_reparent(ASurfaceTransaction* t, ASurfaceControl* c, ASurfaceControl*) { t->control = c; t->gone = true; }
+void ASurfaceTransaction_setScale(ASurfaceTransaction* t, ASurfaceControl*, float x, float) { t->how += " x" + std::to_string(x).substr(0, 4); }
+void ASurfaceTransaction_setPosition(ASurfaceTransaction* t, ASurfaceControl*, int32_t x, int32_t y) { t->how += " (" + std::to_string(x) + "," + std::to_string(y) + ")"; }
+void ASurfaceTransaction_setVisibility(ASurfaceTransaction*, ASurfaceControl*, int) {}
+void ASurfaceTransaction_setBufferTransparency(ASurfaceTransaction*, ASurfaceControl*, int) {}
+void ASurfaceTransaction_setFrameRateWithChangeStrategy(ASurfaceTransaction* t, ASurfaceControl*, float hz, int8_t, int8_t) { t->how += " " + std::to_string(static_cast<int>(hz)) + "Hz"; }
+extern "C" __attribute__((visibility("default"))) void ASurfaceTransaction_setBufferWithRelease(ASurfaceTransaction* t, ASurfaceControl* c, AHardwareBuffer* b, int fd, void* context, Release release) {
+    t->control = c;
+    t->next = {b, context, release};
+    t->fd = fd;
+}
+void ASurfaceTransaction_setOnCommit(ASurfaceTransaction* t, void* context, ASurfaceTransaction_OnCommit f) { t->commitContext = context; t->commit = f; }
+int64_t ASurfaceTransactionStats_getLatchTime(ASurfaceTransactionStats* s) { return s->latch; }
+void ASurfaceTransaction_apply(ASurfaceTransaction* t) {
+    std::lock_guard lock(fake::mutex);
+    if (t->gone) {
+        fake::screen += t->control->window + ":-|";
+        fake::release(t->control->now);
+        return;
+    }
+    fake::screen += t->control->window + ":" + std::to_string(t->next.buffer->id) + t->how + "|";
+    if (t->fd >= 0) close(t->fd);
+    fake::release(t->control->now);
+    t->control->now = t->next;
+    fake::callbacks.push_back([f = t->commit, c = t->commitContext, at = fake::clock += 1'000'000] {
+        ASurfaceTransactionStats s{at};
+        f(c, &s);
+    });
+}
+
+ALooper* ALooper_prepare(int) { static ALooper l; return &l; }
+void ALooper_acquire(ALooper*) {}
+void ALooper_release(ALooper*) {}
+void ALooper_wake(ALooper*) { fake::changed.notify_all(); }
+int ALooper_pollOnce(int ms, int*, int*, void**) {
+    std::unique_lock lock(fake::mutex);
+    if (!fake::changed.wait_for(lock, std::chrono::milliseconds(ms), [] { return fake::vsync && fake::frame; })) return 0;
+    const auto f = std::exchange(fake::frame, nullptr);
+    const int64_t at = fake::vsync;
+    lock.unlock();
+    f(at, fake::frameData);
+    lock.lock();
+    fake::vsync = 0;
+    fake::changed.notify_all();
+    return 0;
+}
+AChoreographer* AChoreographer_getInstance() { static AChoreographer c; return &c; }
+void AChoreographer_postFrameCallbackDelayed64(AChoreographer*, AChoreographer_frameCallback64 f, void* data, uint32_t delay) {
+    std::lock_guard lock(fake::mutex);
+    fake::frame = f;
+    fake::frameData = data;
+    fake::delay = delay;
+    fake::changed.notify_all();
+}
+
+// ================= 화면 =================
+struct Renderer : Screen::Sink {
+    std::string heard;
+    std::mutex mutex;
+    void released(uint32_t buffer, int fd) override {
+        if (fd >= 0) close(fd);
+        add("놓음 " + std::to_string(buffer));
+    }
+    void latched(uint64_t frame, uint64_t) override { add("집음 " + std::to_string(frame)); }
+    void vsync(uint64_t, uint64_t period) override { add("박자 " + std::to_string(period)); }
+    void add(const std::string& s) {
+        std::lock_guard lock(mutex);
+        heard += s + "|";
+    }
+    std::string take() {
+        std::lock_guard lock(mutex);
+        return std::exchange(heard, {});
+    }
+};
+
+static int fence() { return open("/dev/null", O_RDONLY | O_CLOEXEC); }
+
+static int openFds() {
+    int n = 0;
+    for (int fd = 0; fd < 256; fd++) n += fcntl(fd, F_GETFD) >= 0;
+    return n;
+}
+
+static const Screen::Place kFull{0, 0, 1, 120};
+
+static void 모니터를_뽑고_꽂기() {
+    const int before = openFds();
+    ANativeWindow a{"a"}, b{"b"};
+    std::string why;
+    auto s = Screen::open(1920, 1080, why);
+    Renderer r;
+    s->attach(&r);
+
+    s->present(0, fence(), 1, 0);
+    s->present(1, fence(), 2, 0);
+    same(r.take(), "집음 1|놓음 0|집음 2|", "모니터가 없으면 새 장이 앞의 것을 밀어내고 바로 집힌다");
+    same(fake::take(), "", "모니터가 없으면 아무 데도 올리지 않는다");
+
+    s->window(&a, {10, 20, 2, 60});
+    same(fake::take(), "a:1 x2.00 (10,20) 60Hz|", "꽂으면 게스트가 가만히 있어도 마지막 장을 바로 올린다");
+    fake::deliver();
+    same(r.take(), "집음 2|", "아직 보이는 장은 돌려주지 않는다");
+
+    s->present(2, fence(), 3, 0);
+    fake::deliver();
+    same(fake::take(), "a:2|", "자리는 창마다 한 번만 정한다");
+    same(r.take(), "놓음 1|집음 3|", "물러난 장을 돌려준다");
+
+    s->window(nullptr, {});
+    fake::deliver();
+    same(fake::take(), "a:-|", "뽑으면 창에서 뗀다");
+    same(r.take(), "", "마지막 장은 쥐고 있는다");
+    s->window(&b, kFull);
+    fake::deliver();
+    same(fake::take(), "b:2 x1.00 (0,0) 120Hz|", "다시 꽂으면 쥐고 있던 장을 올린다");
+    same(r.take(), "집음 3|", "다시 올린 장을 돌려주지 않는다");
+
+    // 창을 바로 바꿈: 앞의 창이 놓았다는 말은 나중에 온다
+    s->window(&a, kFull);
+    same(fake::take(), "b:-|", "앞의 창이 놓기 전에는 새 창이 비어 있다");
+    fake::deliver();
+    same(fake::take(), "a:2 x1.00 (0,0) 120Hz|", "놓으면 새 창에 올린다");
+    s->window(&b, kFull);
+    s->present(3, fence(), 4, 0);
+    fake::deliver();
+    same(fake::take(), "a:-|b:3 x1.00 (0,0) 120Hz|", "그 사이 새 장이 왔으면 새 장만 올린다");
+    same(r.take(), "집음 3|놓음 2|집음 4|", "그때 앞의 장은 돌려준다");
+
+    s->attach(nullptr);
+    s->present(0, fence(), 5, 0);
+    fake::deliver();
+    same(r.take(), "", "떼면 부르지 않는다");
+    s->attach(&r);
+    same(r.take(), "놓음 3|", "그동안 돌아온 것은 붙일 때 준다");
+    s.reset();
+    fake::deliver();
+    fake::take();
+    expect(fake::buffers.empty(), "버퍼를 모두 놓는다");
+    expect(openFds() == before, "울타리를 모두 닫는다");
+}
+
+static void 화면의_박자() {
+    ANativeWindow a{"a"};
+    std::string why;
+    auto s = Screen::open(1920, 1080, why);
+    Renderer r;
+    s->attach(&r);
+    const int64_t ms = 1'000'000;
+    int64_t t = 1000 * ms;
+    expect(fake::beat(t) == 100, "모니터가 없으면 드물게 깬다");
+    same(r.take(), "박자 100000000|", "보이지 않는 동안 게스트의 박자는 0.1초");
+    s->refresh(125);
+    expect(r.take().empty() && fake::beat(t += 101 * ms) == 100, "모니터가 없는 동안의 주사율은 기억만 한다");
+    r.take();
+    s->window(&a, kFull);
+    fake::beat(t += 100 * ms);
+    same(r.take(), "박자 8000000|", "꽂으면 도는 주사율을 바로 알린다");
+    expect(fake::beat(t += 8 * ms) == 0, "보이는 동안은 박자마다 깬다");
+    r.take();
+    s->refresh(62.5f);
+    std::string heard;
+    for (int i = 0; i < 4; i++) {
+        fake::beat(t += 8 * ms);
+        heard += r.take();
+    }
+    same(heard, "박자 16000000|", "모니터가 60 으로 내려가면 한 번씩 거른다");
+    s->window(nullptr, {});
+    for (int i = 0; i < 14; i++) fake::beat(t += 8 * ms);
+    same(r.take(), "박자 100000000|", "뽑으면 다시 0.1초");
+    s.reset();
+    fake::deliver();
+    fake::take();
+}
+
+static void 박자_고르기() {
+    const int64_t ms = 1'000'000;
+    pocketop::Beat same(8 * ms), half(16 * ms), slow(8 * ms);
+    int told = 0;
+    for (int i = 1; i <= 250; i++) told += same.tick(i * 8 * ms, 8 * ms);
+    expect(told >= 14 && told <= 18 && same.period() == 8 * ms, "1초에 여덟 번쯤 알린다 " + std::to_string(told));
+    int64_t last = 0;
+    bool even = true;
+    for (int i = 1; i <= 500; i++)
+        if (half.tick(i * 8 * ms, 16 * ms)) even &= (std::exchange(last, i * 8 * ms) - i * 8 * ms) % (16 * ms) == 0 || i == 1;
+    expect(half.period() == 16 * ms && even, "안드로이드가 두 배 빠르면 같은 쪽 박자만 알린다");
+    for (int i = 1; i <= 20; i++) slow.tick(i * 16 * ms, 8 * ms);
+    expect(slow.period() == 16 * ms, "안드로이드가 느리면 그 박자를 따른다");
+    slow.tick(100 * 16 * ms, 8 * ms);
+    expect(slow.period() == 16 * ms, "한 번 늦은 것은 주기가 아니다");
+}
+
+static void 낸_장_세기() {
+    const int64_t ms = 1'000'000;
+    pocketop::Shown s;
+    same(s.take(8 * ms), "장 0", "낸 것이 없을 때");
+    int64_t t = 0;
+    for (int i = 0; i < 101; i++, t += 8 * ms) s.add(t, t, t + 8 * ms);
+    t += 16 * ms;  // 두 박자를 놓침
+    s.add(t, t, t + 8 * ms);
+    s.add(t + 5000 * ms, 0, t + 5008 * ms);  // 가만히 있다가
+    const std::string line = s.take(8 * ms);
+    expect(line.find("장 103,") == 0 && line.find("놓친 박자 2,") != std::string::npos && line.find("집히기까지 8.0ms") != std::string::npos, "놓친 박자만 세고 쉰 것은 세지 않는다: " + line);
+    same(s.take(8 * ms), "장 0", "물은 것은 다시 말하지 않는다");
+    for (int i = 0; i < 5000; i++, t += 8 * ms) s.add(t, t, t + 8 * ms);
+    expect(s.take(8 * ms).find("장 2048,") == 0, "오래 묻지 않으면 마지막 것만 남는다");
+}
+
+// ================= 렌더러 붙이기 =================
+static std::string logged;
+
+static void 렌더러() {
+    using pocketop::Venus;
+    char window[4096] = {};
+    std::string why, order;
+    const auto display = [&] {
+        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, nullptr, nullptr};
+        d.present = [&](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
+            order += std::to_string(buffer) + " " + std::to_string(fd) + " " + std::to_string(frame) + " " + std::to_string(flip) + "|";
+        };
+        d.stopped = [&](const char* reason) { order += reason; };
+        return d;
+    };
+    const auto log = [](const char* line) { logged += std::string(line) + "|"; };
+    same(Venus::problem(), "", "라이브러리를 연다");
+    window[0] = 1;
+    expect(!Venus::start(window, sizeof window, 5, display(), log, why), "거절하면 null");
+    same(why, "드라이버 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
+    window[0] = 0;
+    auto v = Venus::start(window, sizeof window, 5, display(), log, why);
+    same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
+    v->released(3, 4);
+    v->latched(1, 9);
+    v->vsync(2, 7);
+    expect(v->stats().contexts == 3, "숫자를 묻는다");
+    same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
+    v.reset();
+    same(window + 1, "start 5 4|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿고 없애면 멈춘다");
+    same(logged, "드라이버|들이지 못함|드라이버|멈춤|", "글은 줄마다 바로 나간다");
+}
+
+int main() {
+    모니터를_뽑고_꽂기();
+    화면의_박자();
+    박자_고르기();
+    낸_장_세기();
+    렌더러();
+    printf("실패 %d\n", failures);
+    return failures != 0;
+}

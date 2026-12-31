@@ -1,0 +1,372 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import static io.github.gjaku1031.pocketop.vm.VmClient.State.DIED;
+import static io.github.gjaku1031.pocketop.vm.VmClient.State.OFF;
+import static io.github.gjaku1031.pocketop.vm.VmClient.State.STARTING;
+import static io.github.gjaku1031.pocketop.vm.VmClient.State.STOPPING;
+import static io.github.gjaku1031.pocketop.vm.VmClient.State.UP;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+@Timeout(30)
+class ScreenOwnerTest {
+    private static final OutputRefresh HZ60 = new OutputRefresh(60, 60);
+    /** 일어난 차례 */
+    private final LinkedBlockingQueue<String> log = new LinkedBlockingQueue<>();
+    private final AtomicLong clock = new AtomicLong(1_000_000);
+    private volatile FakeLink link;
+    /** 잇기가 던질 것. null 이면 이어진다 */
+    private volatile IOException refuse;
+    private volatile boolean cannot;
+    /** 있으면 렌더러를 끝내기 시작했다고 알리고 허락을 기다린다 */
+    private volatile CountDownLatch closing, closeMay;
+    /** 메인이 재는 것 (모니터의 "오래 걸려요" 안내) */
+    private final DesktopLife life = new DesktopLife();
+    private Thread thread;
+
+    private final class FakeLink implements ScreenOwner.Link<String> {
+        @Override public void start() throws IOException {
+            if (refuse != null) throw refuse;
+            log.add("start");
+        }
+        @Override public void show(String s, ScreenFit fit, float wantedHz) { log.add("show " + s + " x" + fit.scale + " " + wantedHz); }
+        @Override public void hide() { log.add("hide"); }
+        @Override public void refresh(float hz) { log.add("refresh " + hz); }
+        @Override public void close() {
+            if (closing != null) {
+                closing.countDown();
+                try {
+                    closeMay.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            log.add("close");
+        }
+    }
+
+    private final ScreenOwner<String> owner = new ScreenOwner<>(new ScreenOwner.Port<>() {
+        @Override public void startMachine() { log.add("machine"); }
+        @Override public ScreenOwner.Link<String> open(int w, int h, float hz) throws IOException {
+            log.add("open " + w + "x" + h + " " + hz);
+            if (cannot) throw new IOException("no renderer");
+            return link = new FakeLink();
+        }
+        @Override public void session(boolean on) { log.add(on ? "session" : "session off"); }
+        @Override public void state(int state) {
+            if (state == DesktopCodes.DESKTOP_STARTING) life.starting(clock.get());
+            log.add(state == DesktopCodes.DESKTOP_UP ? "UP" : state == DesktopCodes.DESKTOP_GAVE_UP ? "GAVE_UP" : "STARTING");
+        }
+        @Override public void fit(ScreenFit fit) { }
+        @Override public long now() { return clock.get(); }
+    });
+
+    @BeforeEach void run() {
+        thread = new Thread(owner, "owner");
+        thread.start();
+    }
+
+    @AfterEach void quit() throws InterruptedException {
+        owner.quit();
+        thread.join();
+    }
+
+    private void expect(String... events) throws InterruptedException {
+        for (String e : events) assertEquals(e, log.poll(5, TimeUnit.SECONDS));
+    }
+
+    /** 더 일어난 것이 없다 */
+    private void quiet() throws InterruptedException { assertEquals(null, log.poll(100, TimeUnit.MILLISECONDS)); }
+
+    /** 1080p 60Hz 모니터에 데스크탑이 떠 있다 */
+    private void upOn(String surface) throws InterruptedException {
+        owner.machine(UP);
+        owner.surface(surface, 1920, 1080, HZ60);
+        expect("STARTING", "open 1920x1080 60.0", "show " + surface + " x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.painted(link);
+        expect("UP");
+    }
+
+    @Test void 창이_오면_가상_머신을_켜고_켜지면_이으며_첫_장이_나오면_떴다고_한다() throws Exception {
+        owner.surface("a", 2560, 1440, new OutputRefresh(120, 60));
+        quiet();   // 가상 머신의 지금을 아직 모른다
+        owner.machine(OFF);
+        expect("STARTING", "machine");
+        owner.machine(STARTING);
+        quiet();
+        owner.machine(UP);
+        expect("STARTING", "open 2560x1440 120.0", "show a x1.0 120.0", "refresh 60.0", "start", "session");
+        assertFalse(owner.up());
+        owner.painted(link);
+        expect("UP");
+        assertTrue(owner.up());
+    }
+
+    @Test void 가상_머신이_켜지지_않으면_한_번만_해_보고_그만둔다() throws Exception {
+        owner.machine(OFF);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "machine");
+        owner.machine(OFF);
+        expect("GAVE_UP");
+        quiet();
+        owner.surface("b", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다: 새 기회
+        expect("STARTING", "machine");
+    }
+
+    @Test void 뽑았다_다시_꽂으면_이음은_그대로고_창만_바꾼다() throws Exception {
+        upOn("a");
+        owner.clear();
+        expect("hide");
+        owner.surface("b", 1920, 1080, HZ60);
+        expect("show b x1.0 60.0", "refresh 60.0");
+        quiet();
+        assertTrue(owner.up());
+    }
+
+    @Test void 다른_크기의_모니터에는_그림을_맞춰_늘린다() throws Exception {
+        upOn("a");
+        owner.clear();
+        expect("hide");
+        owner.surface("b", 3840, 2160, new OutputRefresh(60, 60));
+        expect("show b x2.0 60.0", "refresh 60.0");
+        quiet();
+    }
+
+    @Test void 도는_주사율이_바뀌면_박자만_따른다() throws Exception {
+        upOn("a");
+        owner.refresh(119.998f);
+        expect("refresh 119.998");
+        quiet();
+    }
+
+    @Test void 렌더러가_멈추면_1초_뒤_다시_잇고_잇달아_멈추면_그만둔다() throws Exception {
+        upOn("a");
+        FakeLink first = link;
+        owner.stopped(first);
+        expect("hide", "close", "STARTING");
+        quiet();   // 바로 잇지 않는다
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);   // 시계는 가짜라 깨워 준다
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.painted(first);   // 앞의 이음이 늦게 한 말
+        quiet();
+        owner.painted(link);
+        expect("UP");
+        owner.stopped(link);
+        expect("hide", "close", "GAVE_UP");
+        quiet();
+    }
+
+    @Test void 모니터가_없는_동안_렌더러가_멈추면_꽂을_때_다시_잇는다() throws Exception {
+        upOn("a");
+        owner.clear();
+        expect("hide");
+        owner.stopped(link);
+        expect("hide", "close");
+        quiet();
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.surface("b", 2560, 1440, HZ60);   // 이때는 새 모니터의 크기로 잇는다
+        expect("STARTING", "open 2560x1440 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 게스트가_아직_듣지_않으면_될_때까지_다시_잇는다() throws Exception {
+        refuse = new IOException("the guest is not listening");
+        owner.machine(UP);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING");
+        for (int i = 0; i < 120; i++) {
+            expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
+            if (i == 119) refuse = null;
+            clock.addAndGet(ScreenOwner.AGAIN_MS);
+            owner.machine(UP);
+        }
+        expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        assertEquals(120 * ScreenOwner.AGAIN_MS, life.startingMs(clock.get()), "다시 해 보는 동안에도 메인의 시계는 간다: 90초 안내가 나와야 한다");
+    }
+
+    @Test void 렌더러가_거절하면_몇_번_만에_그만두고_까닭을_남긴다() throws Exception {
+        refuse = new ScreenOwner.Refused("version 3, not 4");
+        owner.machine(UP);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING");
+        for (int i = 0; i < ScreenOwner.REFUSALS; i++) {
+            expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
+            if (i < ScreenOwner.REFUSALS - 1) clock.addAndGet(ScreenOwner.AGAIN_MS);
+            owner.machine(UP);
+        }
+        expect("GAVE_UP");
+        assertTrue(owner.describe().contains("version 3, not 4"));
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);   // 같은 상태를 다시 들은 것은 새 기회가 아니다
+        quiet();
+        refuse = null;
+        owner.surface("b", 1920, 1080, HZ60);
+        expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+        assertFalse(owner.describe().contains("version 3, not 4"));
+    }
+
+    @Test void 거절당한_이음을_끝내는_사이_온_새_모니터는_새_기회다() throws Exception {
+        refuse = new ScreenOwner.Refused("version 3, not 4");
+        owner.machine(UP);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING");
+        for (int i = 1; i < ScreenOwner.REFUSALS; i++) {
+            expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
+            if (i == ScreenOwner.REFUSALS - 1) {
+                closeMay = new CountDownLatch(1);
+                closing = new CountDownLatch(1);
+            }
+            clock.addAndGet(ScreenOwner.AGAIN_MS);
+            owner.machine(UP);
+        }
+        assertTrue(closing.await(5, TimeUnit.SECONDS));
+        owner.surface("b", 1920, 1080, HZ60);
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        refuse = null;
+        closeMay.countDown();
+        expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close",
+                "STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 이음을_끝내는_동안에도_창을_거두면_손을_뗀_뒤에_돌아온다() throws Exception {
+        upOn("a");
+        closeMay = new CountDownLatch(1);
+        closing = new CountDownLatch(1);
+        owner.stopped(link);
+        assertTrue(closing.await(5, TimeUnit.SECONDS));
+        owner.clear();
+        assertEquals("hide", log.poll(), "렌더러가 아직 끝나지 않았는데 창을 쥐고 있다");
+        closeMay.countDown();
+        expect("close");
+        quiet();
+    }
+
+    @Test void 렌더러를_쓸_수_없는_폰이면_바로_그만둔다() throws Exception {
+        cannot = true;
+        owner.machine(UP);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "open 1920x1080 60.0", "GAVE_UP");
+        quiet();
+    }
+
+    @Test void 죽은_가상_머신은_한_번_다시_켠다() throws Exception {
+        upOn("a");
+        owner.machine(DIED);
+        expect("hide", "close", "STARTING", "STARTING", "machine");
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.machine(DIED);
+        expect("hide", "close", "GAVE_UP");
+        quiet();
+    }
+
+    @Test void 렌더러가_먼저_알고_가상_머신이_죽었다는_말이_나중에_와도_한_번_다시_켠다() throws Exception {
+        upOn("a");
+        owner.stopped(link);
+        expect("hide", "close", "STARTING");
+        owner.machine(UP);   // 제어 연결이 끊겨도 같은 상태를 다시 알린다
+        owner.machine(DIED);
+        expect("STARTING", "machine");
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(STARTING);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.stopped(link);
+        expect("hide", "close", "GAVE_UP");
+        owner.machine(DIED);
+        quiet();
+    }
+
+    @Test void 잇는_사이에_죽은_가상_머신도_한_번만_다시_켠다() throws Exception {
+        refuse = new IOException("the guest is not listening");
+        owner.machine(UP);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
+        owner.machine(DIED);
+        expect("STARTING", "machine");
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
+        owner.machine(DIED);
+        expect("GAVE_UP");
+        quiet();
+    }
+
+    @Test void 끄는_중을_거쳐_죽은_것은_일부러_끈_것이다() throws Exception {
+        upOn("a");
+        owner.stopped(link);
+        expect("hide", "close", "STARTING");
+        owner.machine(STOPPING);   // 폰의 메모리가 모자라 서비스가 껐다
+        owner.machine(DIED);
+        expect("GAVE_UP");
+        quiet();
+    }
+
+    @Test void 일부러_끈_가상_머신은_다시_켜지_않고_밖에서_켜면_다시_잇는다() throws Exception {
+        upOn("a");
+        owner.machine(STOPPING);
+        expect("hide", "close", "GAVE_UP");
+        owner.machine(OFF);
+        quiet();
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(STARTING);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 데스크탑을_끄면_세션을_먼저_내리고_한_번만_내린다() throws Exception {
+        upOn("a");
+        owner.wanted(false);
+        expect("session off", "hide", "close");
+        assertFalse(owner.up());
+        quiet();
+        owner.quit();   // 끄기는 이어서 이것도 보낸다 (GuiClient.quit)
+        thread.join(5000);
+        quiet();
+    }
+
+    @Test void 데스크탑을_껐다_켜면_새로_잇는다() throws Exception {
+        upOn("a");
+        owner.wanted(false);
+        expect("session off", "hide", "close");
+        owner.surface("a", 1920, 1080, HZ60);
+        quiet();
+        owner.wanted(true);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 꺼_둔_데스크탑과_끝내는_데스크탑은_가상_머신이_죽어도_다시_켜지_않는다() throws Exception {
+        upOn("a");
+        owner.wanted(false);
+        expect("session off", "hide", "close");
+        owner.machine(DIED);
+        quiet();
+        owner.quit();   // Pocketop 종료: 곧이어 가상 머신도 꺼진다
+        owner.machine(STOPPING);
+        owner.machine(DIED);
+        thread.join(5000);
+        assertFalse(thread.isAlive());
+        quiet();
+    }
+
+    @Test void 끝낼_때는_세션을_내리고_이음을_끝낸다() throws Exception {
+        upOn("a");
+        owner.quit();
+        expect("session off", "hide", "close");
+        thread.join(5000);
+        assertFalse(thread.isAlive());
+    }
+}
