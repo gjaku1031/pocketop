@@ -1,0 +1,458 @@
+#!/usr/bin/python3
+"""홈을 들여오고 내보내는 우분투 쪽 (avf 판). 앱이 root 로 부른다 (android 의 backup/ImportGuest, backup/HomeExport).
+
+들여오기: 새 홈을 /home/.pocketop-import/new 에 다 만든 뒤 이름만 바꾼다. 그 전에는 어디서 끊겨도 쓰던 홈이 그대로다.
+  start ID BYTES   자리를 만들거나 이어서 한다. {"done": 이미 온 항목 수, "need": 앞으로 더 쓸 바이트}
+  take             표준 입력의 tar 를 새 홈에 푼다. ubuntu 로, 새 홈 밖에는 쓸 수 없게 가두고
+  mark N           푼 것이 디스크에 닿은 뒤 N 까지 왔다고 적는다
+  swap             ubuntu 의 프로그램을 닫고 홈을 바꾼다. {"kept": 쓰던 홈을 둔 폴더 이름이나 null}
+  forget           끝났거나 그만둔다: 만들던 것과 적은 것을 지운다
+  install          표준 입력의 JSON 대로 저장소를 더하고 꾸러미를 깐다. 줄마다 JSON 으로 진행을, 마지막 줄에 결과를 낸다
+내보내기:
+  about            {"ubuntu": 판, "homeBytes": 홈의 크기}
+  packages         사람이 직접 깐 꾸러미. 한 줄에 "이름 판"
+  candidates       홈 밖에서 꾸러미의 것이 아니거나 고친 파일의 경로, NUL 로 나눈다. 무엇을 담을지는 앱이 고른다
+  write            표준 입력의 경로들(NUL)과 홈을 tar 로 표준 출력에. 그동안 ubuntu 의 프로그램은 닫혀 있고 /home 에는 아무도 쓰지 못한다
+
+답은 표준 출력의 JSON 한 줄. 안 되면 {"error": 까닭, "detail": 로그에 남길 글} 과 끝 코드 1.
+시험: vm/session/import/test.sh
+"""
+import base64, ctypes, hashlib, json, os, re, shutil, signal, stat, subprocess, sys, time
+
+USER, UID = "ubuntu", 1000
+HOME = "/home/" + USER
+SPOT = "/home/.pocketop-import"          # root 의 폴더: 우분투의 프로그램이 이름을 바꿔치기하지 못한다
+NEW = SPOT + "/new"
+STATE_DIR = "/var/lib/pocketop/import"
+STATE = STATE_DIR + "/state.json"
+KEPT = "recovered-home"                  # 지금 판의 다시 설치와 같은 이름 (guest/GuestInstall)
+ROOTS = ["/etc", "/usr/local", "/opt", "/root", "/srv", "/var/spool/cron/crontabs", "/usr/share/keyrings"]
+libc = ctypes.CDLL(None, use_errno=True)
+
+
+class Fail(Exception):
+    def __init__(self, why, detail=""):
+        super().__init__(why)
+        self.why, self.detail = why, detail
+
+
+def say(**what): print(json.dumps(what), flush=True)
+
+
+# ---------------- 적어 두기 ----------------
+def state():
+    try:
+        with open(STATE) as f: return json.load(f)
+    except (FileNotFoundError, ValueError): return {}
+
+
+def save(s):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(STATE + ".new", "w") as f:
+        json.dump(s, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.rename(STATE + ".new", STATE)
+    sync_dir(STATE_DIR)
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+
+
+def sync_home():
+    fd = os.open("/home", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        if libc.syncfs(fd) != 0: raise Fail("disk", "syncfs: " + os.strerror(ctypes.get_errno()))
+    finally: os.close(fd)
+
+
+def free():
+    s = os.statvfs("/home")
+    return s.f_bavail * s.f_frsize
+
+
+def inode(path):
+    try: return os.stat(path, follow_symlinks=False).st_ino
+    except FileNotFoundError: return None
+
+
+# ---------------- 들여오기 ----------------
+def start(ident, size):
+    s = state()
+    # 이름을 바꾼 바로 뒤에 끊겼다: new 는 만들던 것이 아니라 쓰던 홈이다. 치우기 전에 제자리에 둔다
+    if s.get("folder") and inode(HOME) == s["folder"]:
+        put_away()
+        forget()
+        s = {}
+    # 우분투만 다시 깔았으면 적은 것은 없고 만들던 폴더만 남아 있다
+    if s.get("id") != ident or s.get("folder") != inode(NEW) or inode(NEW) is None:
+        forget()
+        s, need = {"id": ident, "done": 0, "free": free()}, size
+        if s["free"] < need: raise_space(need, s["free"])
+        os.mkdir(SPOT, 0o711)
+        os.mkdir(NEW, 0o700)
+        os.chown(NEW, UID, UID)
+        s["folder"] = inode(NEW)
+        save(s)
+    else:
+        need = max(0, size - max(0, s["free"] - free()))   # 앞에서 이만큼은 이미 썼다
+        if free() < need: raise_space(need, free())
+    say(done=s["done"], need=need)
+
+
+def raise_space(need, have):
+    say(error="space", need=need, free=have, detail="")
+    sys.exit(1)
+
+
+MS_RDONLY, MS_REMOUNT, MS_BIND, MS_REC, MS_PRIVATE = 1, 32, 4096, 16384, 1 << 18
+# 커널이 보여 주는 것: 파일을 둘 수 있는 자리가 아니다
+KERNEL_FS = {"proc", "sysfs", "cgroup2", "cgroup", "devpts", "mqueue", "securityfs", "debugfs", "tracefs", "configfs", "fusectl", "bpf", "pstore",
+             "binfmt_misc", "autofs", "hugetlbfs", "nsfs", "efivarfs"}
+
+
+def unescape(s): return re.sub(r"\\(\d{3})", lambda m: chr(int(m[1], 8)), s)
+
+
+def mount(src, to, flags):
+    if libc.mount(src.encode(), to.encode(), b"none", ctypes.c_ulong(flags), None) != 0:
+        e = ctypes.get_errno()
+        raise OSError(e, os.strerror(e), to)
+
+
+def confine():
+    """새 홈만 쓸 수 있는 자리로 들어가 ubuntu 가 된다. 백업 속의 링크가 어디를 가리키든 밖에는 쓰지 못한다"""
+    os.unshare(os.CLONE_NEWNS)
+    mount("none", "/", MS_REC | MS_PRIVATE)
+    mount(NEW, NEW, MS_BIND)
+    with open("/proc/self/mountinfo") as f:
+        for l in f:
+            w = l.split()
+            at, kind = unescape(w[4]), w[w.index("-") + 1]
+            if at == NEW: continue
+            try: mount("none", at, MS_REMOUNT | MS_BIND | MS_RDONLY)
+            except OSError:
+                if kind not in KERNEL_FS: raise
+    os.chdir(NEW)
+    os.setgroups([])
+    os.setgid(UID)
+    os.setuid(UID)
+    libc.prctl(38, 1, 0, 0, 0)   # PR_SET_NO_NEW_PRIVS: sudo 도 듣지 않는다
+    os.umask(0o022)
+
+
+def take():
+    # 주인은 푸는 사람(ubuntu)이 되고, 권한은 적힌 대로. 없는 윗폴더는 스스로 만든다
+    p = subprocess.run(["tar", "--extract", "--file=-", "--preserve-permissions", "--no-same-owner"], preexec_fn=confine,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    if p.returncode != 0:
+        text = p.stderr.decode("utf-8", "replace")
+        raise Fail("space" if "No space left" in text or free() < 1 << 20 else "tar", text[-2000:])
+    say(ok=True)
+
+
+def mark(n):
+    s = state()
+    sync_home()
+    s["done"] = n
+    save(s)
+    say(ok=True)
+
+
+def programs():
+    """ubuntu 의 프로그램들의 번호"""
+    out = []
+    for p in os.listdir("/proc"):
+        if not p.isdigit(): continue
+        try:
+            with open("/proc/%s/status" % p) as f: text = f.read()
+        except OSError: continue
+        if re.search(r"^Uid:.*\b%d\b" % UID, text, re.M) and not re.search(r"^State:\s+Z", text, re.M): out.append(int(p))
+    return out
+
+
+def close_programs():
+    """데스크탑과, 터미널에서 돌던 것까지 모두. 앱이 먼저 사람의 허락을 받았다"""
+    # 홈 안에 붙인 것(sshfs 등)은 백업에도 새 홈에도 들지 않는다. 주인이 죽으면 읽는 것마다 실패한다
+    with open("/proc/self/mounts") as f: inside = [w for w in (unescape(l.split()[1]) for l in f) if w.startswith(HOME + "/")]
+    for m in reversed(inside): run(["umount", "-l", m])
+    if os.path.isdir("/run/systemd/system"):
+        subprocess.run(["systemctl", "stop", "pocketop-desktop.service", "user@%d.service" % UID], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for sig, seconds in ((signal.SIGHUP, 1), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        end = time.monotonic() + seconds
+        for p in programs():
+            try: os.kill(p, sig)
+            except ProcessLookupError: pass
+        while time.monotonic() < end:
+            if not programs(): return
+            time.sleep(0.1)
+    if programs(): raise Fail("busy", "still running: %s" % programs())
+
+
+def rename_at(old_dir, old, new_dir, new, flags):
+    if libc.renameat2(old_dir, old.encode(), new_dir, new.encode(), flags) != 0:
+        e = ctypes.get_errno()
+        raise OSError(e, os.strerror(e), new)
+
+
+NOREPLACE, EXCHANGE = 1, 2
+
+
+def folder(path): return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def swap():
+    s = state()
+    if s.get("folder") is None or s["folder"] != inode(NEW): raise Fail("nothing")
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)   # 앱이 끊어도 여기부터는 끝낸다: 몇 초다
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    close_programs()
+    sync_home()
+    top, spot = folder("/home"), folder(SPOT)
+    if inode(HOME) is None: rename_at(spot, "new", top, USER, NOREPLACE)
+    else: rename_at(spot, "new", top, USER, EXCHANGE)   # 한 번에: 홈이 없는 때가 없다
+    os.fsync(top)
+    tell(kept=put_away())
+    forget()
+
+
+def put_away():
+    """바꾼 뒤: 쓰던 홈을 새 홈 안에 둔다. 둔 이름을 답한다. 막 깐 그대로인 홈은 두지 않는다"""
+    if inode(NEW) is None: return None
+    if untouched(NEW):
+        shutil.rmtree(NEW)
+        return None
+    # 새 홈은 ubuntu 의 것이라 이름으로 가지 않고 열어 둔 폴더에 놓는다: 링크를 지날 수 없다
+    home, spot, n = folder(HOME), folder(SPOT), 1
+    while True:
+        name = KEPT if n == 1 else "%s-%d" % (KEPT, n)
+        try: rename_at(spot, "new", home, name, NOREPLACE)
+        except FileExistsError:
+            n += 1
+            continue
+        os.fsync(home)
+        return name
+
+
+def untouched(home):
+    """막 깐 우분투의 홈 그대로인가 (vm/system/init 이 /etc/skel 로 만든다)"""
+    skel = "/etc/skel"
+    names = os.listdir(home)
+    if sorted(names) != sorted(os.listdir(skel)): return False
+    for n in names:
+        a, b = os.path.join(home, n), os.path.join(skel, n)
+        if not (os.path.isfile(a) and not os.path.islink(a) and os.path.isfile(b)): return False
+        with open(a, "rb") as x, open(b, "rb") as y:
+            if x.read() != y.read(): return False
+    return True
+
+
+def forget():
+    # 안의 폴더에 쓰기 권한이 없어도 root 는 지운다. rmtree 는 링크를 따라가지 않는다
+    if os.path.lexists(SPOT): shutil.rmtree(SPOT)
+    try: os.remove(STATE)
+    except FileNotFoundError: pass
+
+
+# ---------------- 꾸러미 ----------------
+APT = ["apt-get", "-q", "-y", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Use-Pty=0", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def run(argv, **kw):
+    return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", **kw)
+
+
+def installed():
+    out = subprocess.run(["dpkg-query", "-W", "-f=${Package}:${Architecture} ${db:Status-Status}\n"], stdout=subprocess.PIPE, text=True).stdout
+    names = set()
+    for l in out.splitlines():
+        full, status = l.rsplit(" ", 1)
+        if status == "installed": names |= {full, full.split(":")[0]}
+    return names
+
+
+def add_source(s):
+    """저장소 하나. 열리지 않거나 서명이 맞지 않으면 넣지 않은 것으로 되돌린다"""
+    name = re.sub(r"[^a-z0-9-]", "", s["name"]) or "source"
+    at = "/etc/apt/sources.list.d/%s.sources" % name
+    if os.path.lexists(at): return None
+    key = "/etc/apt/keyrings/%s.%s" % (name, "asc" if s["armored"] else "gpg")
+    if os.path.lexists(key): key = "/etc/apt/keyrings/%s-import.%s" % (name, "asc" if s["armored"] else "gpg")
+    os.makedirs("/etc/apt/keyrings", exist_ok=True)
+    with open(key, "wb") as f: f.write(base64.b64decode(s["key"]))
+    text = "Types: deb\nURIs: %s\nSuites: %s\n" % (" ".join(s["uris"]), " ".join(s["suites"]))
+    if s["components"]: text += "Components: %s\n" % " ".join(s["components"])
+    if s["architectures"]: text += "Architectures: %s\n" % " ".join(s["architectures"])
+    with open(at, "w") as f: f.write(text + "Signed-By: %s\n" % key)
+    os.chmod(key, 0o644)
+    os.chmod(at, 0o644)
+    r = run(APT + ["-o", "Dir::Etc::sourcelist=" + at, "-o", "Dir::Etc::sourceparts=-", "-o", "APT::Get::List-Cleanup=0", "-o", "APT::Update::Error-Mode=any", "update"])
+    if r.returncode == 0: return None
+    os.remove(at)
+    os.remove(key)
+    return r.stdout[-1000:]
+
+
+def possible(names):
+    """함께 깔 수 있는 것들. 새 우분투의 것을 지워야만 깔리는 것은 뺀다"""
+    def fits(some): return run(APT + ["--simulate", "--no-remove", "install"] + some).returncode == 0
+    if not names or fits(names): return names, []
+    good, bad = [], []
+    for n in names: (good if fits(good + [n]) else bad).append(n)
+    return good, bad
+
+
+def install():
+    # 앱이 죽어도 까는 가운데 끊기지 않게: dpkg 가 반쯤 깐 것을 남긴다
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    want = json.load(sys.stdin)
+    os.environ.update(DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8")
+    run(["dpkg", "--configure", "-a"])
+    tell(step="sources")
+    r = run(APT + ["-o", "APT::Update::Error-Mode=any", "update"])
+    if r.returncode != 0: raise Fail("space" if "No space left" in r.stdout else "network", r.stdout[-1000:])
+    bad_sources = {}
+    for s in want.get("sources", []):
+        why = add_source(s)
+        if why: bad_sources[" ".join(s["uris"])] = why
+    have = installed()
+    names = [n for n in dict.fromkeys(want["packages"]) if n not in have and re.fullmatch(r"[a-z0-9][a-z0-9.+-]*(:[a-z0-9-]+)?", n)]
+    missing = [n for n in names if not re.search(r"^  Candidate: (?!\(none\))", run(["apt-cache", "policy", n]).stdout, re.M)]
+    good, conflict = possible([n for n in names if n not in missing])
+    if good:
+        read, write = os.pipe()
+        p = subprocess.Popen(APT + ["-o", "APT::Status-Fd=%d" % write, "--no-remove", "install"] + good, pass_fds=[write],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+        os.close(write)
+        last = None
+        with os.fdopen(read, errors="replace") as f:
+            for l in f:
+                w = l.split(":")
+                if w[0] not in ("dlstatus", "pmstatus") or len(w) < 3: continue
+                now = (w[0], w[2].split(".")[0])
+                if now != last: tell(step="download" if w[0] == "dlstatus" else "install", percent=int(now[1]))
+                last = now
+        err = p.stderr.read()
+        if p.wait() != 0: raise Fail("space" if "No space left" in err else "network" if "Failed to fetch" in err else "packages", err[-1000:])
+        run(["apt-get", "clean"])
+    now = installed()
+    for u, why in bad_sources.items(): print("%s: %s" % (u, why), file=sys.stderr)
+    tell(done=True, installed=[n for n in good if n in now], missing=missing, conflict=conflict, badSources=list(bad_sources))
+
+
+def tell(**what):
+    try: say(**what)
+    except OSError: pass   # 앱이 끊었다. 깔던 것은 끝낸다
+
+
+# ---------------- 내보내기 ----------------
+def about():
+    with open("/usr/lib/os-release") as f: ubuntu = re.search(r'^VERSION_ID="?([^"\n]*)', f.read(), re.M)[1]
+    size = 0
+    for d, dirs, files in os.walk(HOME):
+        if d == HOME and ".cache" in dirs: dirs.remove(".cache")
+        for n in files:
+            try: size += os.lstat(os.path.join(d, n)).st_blocks * 512
+            except OSError: pass
+    say(ubuntu=ubuntu, homeBytes=size)
+
+
+def packages():
+    """사람이 깐 것. 우리가 깐 이름은 vm/system 이 given-* 에 적어 둔다. 우분투의 뼈대도 섞이지만, 들여올 때 이미 있는 것은 지나간다"""
+    given = set()
+    for f in os.listdir("/var/lib/pocketop"):
+        if f.startswith("given-"):
+            with open("/var/lib/pocketop/" + f) as t: given |= set(t.read().split())
+    manual = set(subprocess.run(["apt-mark", "showmanual"], check=True, stdout=subprocess.PIPE, text=True).stdout.split())
+    versions = subprocess.run(["dpkg-query", "-W", "-f=${binary:Package} ${Version} ${Essential}\n"], check=True, stdout=subprocess.PIPE, text=True).stdout
+    for l in versions.splitlines():
+        name, version, essential = (l.split(" ") + [""])[:3]
+        if (name in manual or name.split(":")[0] in manual) and name.split(":")[0] not in given and essential != "yes": print(name.removesuffix(":arm64"), version)
+
+
+def md5(path):
+    with open(path, "rb") as f: return hashlib.file_digest(f, "md5").hexdigest()
+
+
+def candidates():
+    owned, conf, copies = set(), {}, set()
+    info = "/var/lib/dpkg/info"
+    roots = tuple(os.fsencode(r) + b"/" for r in ROOTS)
+    for n in os.listdir(info):
+        if not n.endswith(".list"): continue
+        with open(os.path.join(info, n), "rb") as f: owned.update(l for l in f.read().split(b"\n") if l.startswith(roots))
+    out = subprocess.run(["dpkg-query", "-W", "-f=${Conffiles}\n"], check=True, stdout=subprocess.PIPE).stdout
+    for l in out.split(b"\n"):
+        w = l.split()
+        if len(w) >= 2: conf[w[0]] = w[1].decode()
+    # 꾸러미가 까는 스크립트로 베껴 놓는 파일의 본 (android 의 OldUbuntu.TEMPLATES 와 같은 목록)
+    base = "/usr/share/base-files"
+    for t in [os.path.join(base, n) for n in (os.listdir(base) if os.path.isdir(base) else [])] + ["/usr/share/readline/inputrc", "/usr/share/libc-bin/nsswitch.conf"]:
+        if os.path.isfile(t): copies.add(md5(t))
+    found = []
+    others = ["/home/" + n for n in os.listdir("/home") if n != USER and n != "lost+found" and not n.startswith(".")]
+    for r in ROOTS + others:
+        for d, dirs, files in os.walk(os.fsencode(r)):
+            for n in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
+                p = os.path.join(d, n)
+                m = os.lstat(p).st_mode
+                if not (stat.S_ISREG(m) or stat.S_ISLNK(m)): continue
+                if stat.S_ISLNK(m) and p.startswith(b"/etc/"):
+                    # /etc 의 링크는 거의 다 까는 스크립트가 만든다. 사람이 만든 유닛을 켜 둔 것만 사람의 것이다
+                    to = os.path.realpath(p)
+                    if not p.startswith(b"/etc/systemd/") or not to.startswith((b"/etc/systemd/", b"/usr/local/")) or to in owned: continue
+                if p in conf and stat.S_ISREG(m):
+                    if md5(p) == conf[p]: continue
+                elif p in owned or stat.S_ISREG(m) and p.startswith((b"/etc/", b"/root/.")) and md5(p) in copies: continue
+                found.append(p)
+    sys.stdout.buffer.write(b"".join(p + b"\0" for p in found))
+
+
+def home_mount(option):
+    r = run(["mount", "-o", "remount," + option, "/home"])
+    if r.returncode != 0: raise Fail("busy", r.stdout[-500:])
+
+
+def write():
+    """
+    도는 우분투의 백업이 앞뒤가 맞게: 쓰던 프로그램을 닫고 /home 을 읽기 전용으로 돌려 놓고 뜬다. 누가 아직 쓰고 있으면 커널이 돌려 주지 않으므로,
+    됐다면 뜨는 동안 바뀌는 것이 없다. 앱이 끊거나 이 프로그램이 죽어도 되돌리고, 그것도 못 했으면 다음 start 나 다시 켤 때 돌아온다.
+    """
+    paths = [p for p in sys.stdin.buffer.read().split(b"\0") if p.startswith(b"/")]
+    for sig in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT): signal.signal(sig, lambda *_: sys.exit(1))
+    close_programs()
+    sync_home()
+    home_mount("ro")
+    try:
+        tar = ["tar", "--create", "--file=-", "--format=gnu", "--numeric-owner", "--one-file-system", "--directory=/", "--transform=flags=rh;s,^,linuxfs/,",
+               "--warning=no-file-ignored", "--anchored", "--no-wildcards", "--exclude=" + HOME[1:] + "/.cache", "--null", "--verbatim-files-from", "--files-from=-"]
+        names = b"".join(p[1:] + b"\0" for p in [os.fsencode(HOME)] + paths)
+        p = subprocess.run(tar, input=names, stderr=subprocess.PIPE)
+        # 1 은 읽는 사이 바뀐 파일이 있다는 뜻이다. 홈은 바뀔 수 없으므로 홈 밖의 것이고, 그것도 앞뒤가 맞지 않는 백업이다
+        if p.returncode != 0: raise Fail("tar", p.stderr.decode("utf-8", "replace")[-2000:])
+    finally: home_mount("rw")
+
+
+def main():
+    c, a = sys.argv[1], sys.argv[2:]
+    try:
+        if c in ("start", "write"): heal()
+        {"start": lambda: start(a[0], int(a[1])), "take": take, "mark": lambda: mark(int(a[0])), "swap": swap, "forget": lambda: (forget(), say(ok=True)), "install": install,
+         "about": about, "packages": packages, "candidates": candidates, "write": write}[c]()
+    except (Fail, OSError, subprocess.SubprocessError) as e:
+        why = e.why if isinstance(e, Fail) else "space" if isinstance(e, OSError) and e.errno == 28 else "failed"
+        # write 의 표준 출력은 tar 다: 까닭은 오류 출력으로
+        print(json.dumps({"error": why, "detail": (getattr(e, "detail", "") or str(e))[-2000:]}), file=sys.stderr if c == "write" else sys.stdout, flush=True)
+        sys.exit(1)
+
+
+def heal():
+    """앞의 write 가 강제로 죽어 읽기 전용으로 남은 /home"""
+    if os.statvfs("/home").f_flag & os.ST_RDONLY: home_mount("rw")
+
+
+if __name__ == "__main__": main()
