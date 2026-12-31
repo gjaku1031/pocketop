@@ -267,7 +267,8 @@ final class ScreenOwner<S> implements Runnable {
     synchronized String describe() {
         return "가상 머신 " + machine + ", 창 " + (surface == null ? "없음" : w + "x" + h + " " + hz) + ", 이음 "
                 + (link == null ? "없음" : linkW + "x" + linkH + (linkDead ? " (멈춤)" : "")) + (up ? ", 뜸" : "") + (gaveUp ? ", 그만둠" : "") + (wanted ? "" : ", 끔")
-                + ", 우분투 " + ubuntu + (trouble == null ? "" : ", 잇지 못함: " + trouble)
+                + ", 우분투 " + ubuntu
+                + (trouble == null ? "" : ", 잇지 못함: " + trouble)
                 + (sessionTrouble == null ? "" : ", 세션을 켜지 못함: " + sessionTrouble);
     }
 
