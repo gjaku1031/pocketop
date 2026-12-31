@@ -413,8 +413,8 @@ cp -R /user-units/. /run/systemd/user/
 cp /network/* /run/systemd/network/
 cp -R /conf/. /run/systemd/
 cp /udev/* /run/udev/rules.d/
-# relay 는 뜰 때 이 폴더를 읽는다
-echo "{\"event\":\"boot\",\"state\":\"ok\",\"system\":\"$system\",\"home\":\"$home\"}" > /run/pocketop/events/boot
+# 다 살핀 뒤에 적는다: relay 는 뜰 때 이 폴더를 읽으므로, 먼저 적으면 여기서 멈출 때 앱이 ok 를 먼저 듣는다
 only_ours
+echo "{\"event\":\"boot\",\"state\":\"ok\",\"system\":\"$system\",\"home\":\"$home\"}" > /run/pocketop/events/boot
 for d in proc sys dev run; do mount --move /$d $S/$d; done
 exec switch_root $S /sbin/init

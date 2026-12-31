@@ -481,11 +481,11 @@ def names(d):
         vm.wait(BEGUN, 900)
         code, out = vm.sh("date +%Z; readlink /etc/localtime; . /etc/default/locale; echo $LANG")
         check(f"names/tz-{tz or 'missing'}", out.split()[0] == want and "passwd" not in out and "ko_KR.UTF-8" in out, out)
-        # 폰을 붙이기 전에는 빈 폴더로 보이지 않는다: relay 가 뜬 뒤에는 누가 물어도 입출력 오류다. 그 밑의 폴더는 relay 가 뜨기 전을 위해 닫혀 있다.
+        # 폰을 붙이기 전에는 빈 폴더로 보이지 않는다: relay 가 뜬 뒤에는 root 가 물어도 오류다(처음 한 번은 끊겼다고, 그 뒤로는 입출력 오류). 그 밑의 폴더는 relay 가 뜨기 전을 위해 닫혀 있다.
         # 먼저 깔린 디스크에 열린 채로 있던 것도 닫힌다: 앞에서 켠 것이 끝에 열어 두었다
         under = "mkdir -p /run/under; mount --bind / /run/under; "
-        code, out = vm.sh(under + "LANG=C stat /mnt/phone 2>&1; LANG=C ls /mnt/phone 2>&1; stat -c %a /run/under/mnt/phone")
-        check(f"phone/closed-before-the-mount-{tz or 'missing'}", out.count("Input/output error") == 2 and out.endswith("\n0"), out)
+        code, out = vm.sh(under + "for i in 1 2 3; do LANG=C ls /mnt/phone 2>&1 && echo OPEN; done; stat -c %a /run/under/mnt/phone")
+        check(f"phone/closed-before-the-mount-{tz or 'missing'}", "OPEN" not in out and out.count("Input/output error") >= 2 and out.endswith("\n0"), out)
         vm.sh("chmod 755 /run/under/mnt/phone; sync")
         vm.cut()
 
