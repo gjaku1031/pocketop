@@ -292,6 +292,142 @@ class VmEngineTest {
         assertEquals(VmWhy.Kind.GUEST_OFF, why());
     }
 
+    /** 우분투가 다시 시작해 앱이 다시 켠다 */
+    private void restarts() throws InterruptedException {
+        vm.ubuntu = true;
+        await("디스크의 우분투", () -> engine.status().ubuntu() != VmClient.Ubuntu.ABSENT);
+        long run = engine.status().run();
+        vm.now.end(5);
+        await("다시 켜짐", () -> engine.status().run() != run && engine.status().state() == State.UP);
+    }
+
+    @Test void 우분투가_다시_시작하면_꺼졌다고_하지_않고_같은_크기로_다시_켠다() throws Exception {
+        vm.ubuntu = true;
+        engine.start(3072);
+        until(State.UP);
+        restarts();
+        assertEquals(2, vm.started.size());
+        assertEquals(3072, vm.started.get(1).memMb());
+        assertEquals(1, vm.releases);
+        assertFalse(seen.contains(State.OFF), seen.toString());
+    }
+
+    @Test void 켜지자마자_다시_시작하기를_되풀이하면_세_번째에는_켜지_않고_사람이_켜면_처음부터_센다() throws Exception {
+        vm.ubuntu = vm.restless = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.RESTARTING);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1 + VmFiles.RESTARTS_MAX, vm.started.size());
+        assertTrue(log().contains("off: RESTARTING"), log());
+        vm.restless = false;
+        on();
+        restarts();
+        restarts();
+    }
+
+    @Test void 드물게_다시_시작하는_것은_되풀이가_아니다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        for (int i = 0; i < 5; i++) {
+            restarts();
+            phone.up += VmFiles.AGAIN_WINDOW_MS / 2;
+        }
+    }
+
+    @Test void 사람이_껐다_켜면_다시_시작한_수를_잊는다() throws Exception {
+        vm.ubuntu = true;
+        for (int i = 0; i < 2; i++) {
+            on();
+            restarts();
+            restarts();
+            engine.stop(false);
+            until(State.OFF);
+        }
+    }
+
+    @Test void 사이에_다시_시작해도_갑자기_꺼진_수를_잊지_않는다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        for (int i = 0; i < 2; i++) {
+            vm.now.end(6);
+            until(State.DIED);
+            on();
+            restarts();
+        }
+        vm.now.end(6);
+        until(State.DIED);
+        int tried = vm.started.size();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.CRASHING);
+        assertEquals(tried, vm.started.size());
+        on();
+    }
+
+    @Test void 사이에_다시_시작해도_폰이_다시_켜진_수를_잊지_않는다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phoneRestarts();
+        on();
+        restarts();
+        phoneRestarts();
+        assertEquals(1536, engine.status().lessMb());
+    }
+
+    @Test void 다시_시작할_때는_앞의_것이_쓰던_메모리가_돌아오기를_기다린다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phone.available = 3900;
+        vm.now.end(5);
+        until(State.STARTING);
+        Thread.sleep(100);
+        assertEquals(1, vm.started.size(), "모자란 채 켜지 않는다");
+        assertEquals(State.STARTING, engine.status().state());
+        phone.available = 4096;
+        until(State.UP);
+        assertEquals(2, vm.started.size());
+    }
+
+    @Test void 다시_시작해도_메모리가_돌아오지_않으면_켜지_않는다() throws Exception {
+        times.room = 50;
+        vm.ubuntu = true;
+        on();
+        phone.available = 4095;
+        vm.now.end(5);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 메모리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phone.available = 3900;
+        vm.now.end(5);
+        until(State.STARTING);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(null, why());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 디스크의_우분투가_답하기_전에_다시_시작하면_되풀이하지_않는다() throws Exception {
+        on();
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.GUEST_OFF, why());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 끄라고_한_뒤에_우분투가_다시_시작하면_켜지_않는다() throws Exception {
+        vm.ubuntu = vm.deaf = true;
+        on();
+        engine.stop(false);
+        await("끄라는 말", () -> !vm.powerOffs.isEmpty());
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(1, vm.started.size());
+    }
+
     @Test void 제어가_끊겨도_끄지_않고_다시_붙는다() throws Exception {
         on();
         vm.booted = false;
@@ -1056,7 +1192,7 @@ class VmEngineTest {
         phone.available = 6000;
         await("다시", () -> swap() == VmStatus.Swap.Now.ON);
         phone.appLimit = SwapPlan.APP_MB;
-        await("앱의 한도", () -> swaps.limit == 1126);
+        await("앱의 한도", () -> swaps.limit == 102);
     }
 
     @Test void 붙은_스왑이_끊기면_까닭을_말하며_끈다() throws Exception {
@@ -1132,8 +1268,8 @@ class VmEngineTest {
         phone.pinned = 300;
         onWithSwap();
         assertTrue(log().contains("pinned memory before the start: 300 MB"), log());
-        phone.pinned = 300 + 2048 + 640;   // 가상 머신의 메모리를 다 만지고 창도 가득 쓴다: 창은 두 번 세어진다
-        await("늘어난 것을 적음", () -> { try { return log().contains("pinned memory: 2688 MB more"); } catch (IOException e) { return false; } });
+        phone.pinned = 300 + 2048 + 640 + GpuRoom.MOST_MB;   // 가상 머신의 메모리를 다 만지고 창(두 번 세어진다)과 창 밖의 그림도 가득 쓴다
+        await("늘어난 것을 적음", () -> { try { return log().contains("pinned memory: 3712 MB more"); } catch (IOException e) { return false; } });
         Thread.sleep(400);
         assertEquals(State.UP, engine.status().state());
         phone.pinned += SwapPlan.PINNED_OVER_MB + 1;
@@ -1144,7 +1280,7 @@ class VmEngineTest {
         phone.pinned++;
         until(State.DIED);
         assertEquals(List.of(true), vm.powerOffs, "디스크를 맞추고, 서비스는 기다리지 않는다");
-        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 2789).text(), engine.status().why().text());
+        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 3813).text(), engine.status().why().text());
         assertEquals(0, vm.kills);
     }
 

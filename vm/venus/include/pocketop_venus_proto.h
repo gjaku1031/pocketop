@@ -9,7 +9,7 @@
 #include <linux/types.h>
 
 #define PV_MAGIC 0x31565650u /* "PVV1" */
-#define PV_VERSION 3
+#define PV_VERSION 4
 /*
  * 모듈과 라이브러리에 같은 글로 남겨, 짝이 맞는지 돌리지 않고도 알게 한다(vm/kit.sh 가 견준다).
  * 손으로 볼 때: modinfo -F pocketop_venus_proto pocketop_gpu.ko, strings libpocketop_venus.so | grep pocketop_venus_proto
@@ -46,6 +46,8 @@ struct pv_ctrl {
 	__u32 _p3[15];
 	__u32 guest_waiting; /* 게스트가 1 로 하고 잔다. 앱이 0 으로 바꾸며 깨운다 */
 	__u32 _p4[15];
+	__u64 outside_max; /* 앱이 씀. 지금 창 밖에 잡아 줄 수 있는 총량. 폰의 남은 메모리를 따라 바뀐다. pv_hello 의 것을 넘지 않는다 */
+	__u32 _p5[14];
 };
 
 /*
@@ -80,7 +82,7 @@ struct pv_ctx_slot {
 enum pv_req_type {
 	PV_REQ_CTX_CREATE = 1,	/* arg0 = 기능 묶음 번호, 몸통 = 이름 */
 	PV_REQ_CTX_DESTROY = 2,
-	PV_REQ_RES_CREATE = 3,	/* arg0 = 오프셋, arg1 = 크기 */
+	PV_REQ_RES_CREATE = 3,	/* arg0 = 오프셋, arg1 = 크기. OUTSIDE 면 오프셋은 0 */
 	PV_REQ_RES_DESTROY = 4,
 	PV_REQ_RES_ATTACH = 5,
 	PV_REQ_RES_DETACH = 6,
@@ -90,6 +92,12 @@ enum pv_req_type {
 
 #define PV_REQ_F_FENCE 0x1u /* SUBMIT: 울타리를 단다 */
 #define PV_REQ_F_SCANOUT 0x2u /* RES_CREATE: 화면에 낼 그림일 수 있다. 앱이 화면의 버퍼를 앞세워도 된다 */
+
+/*
+ * RES_CREATE: 게스트의 CPU 가 볼 일이 없는 자원. 창에 자리가 없고 메모리는 앱이 창 밖에 잡는다. 총량은 게스트가
+ * pv_ctrl.outside_max 를 넘지 않게 지킨다.
+ */
+#define PV_REQ_F_OUTSIDE 0x4u
 
 /* 요청 머리 40바이트. 몸통은 바로 뒤, 전체는 8의 배수로 채운다. */
 struct pv_req {
@@ -127,6 +135,7 @@ struct pv_hello {
 	__u32 width, height; /* 화면. 0 이면 화면이 없다 */
 	__u32 refresh_mhz;
 	__u32 flags;
+	__u64 outside_max; /* 창 밖에 잡아 줄 수 있는 가장 큰 총량. 넘으면 앱이 이음을 끊는다. 0 이면 안 잡아 준다 */
 };
 
 /*

@@ -71,3 +71,5 @@ android/app/src/avf/java/io/github/gjaku1031/pocketop/gui/ScreenOwner.java: + (t
 android/app/src/avf/java/io/github/gjaku1031/pocketop/gui/ScreenOwner.java: + (sessionTrouble == null ? "" : ", 세션을 켜지 못함: " + sessionTrouble);
 # 다른 앱의 소켓에 붙지 못한 까닭을 갈라 볼 뿐이고 어디에도 내보내지 않는다
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/OtherPocketop.java: boolean there = there(e.getMessage());
+# 화면에 내지 않는다: 자바는 보내기가 실패한 까닭을 글로만 준다. 소켓을 닫을지 가른다
+android/app/src/avf/java/io/github/gjaku1031/pocketop/net/Outgoing.java: String why = String.valueOf(e.getMessage());

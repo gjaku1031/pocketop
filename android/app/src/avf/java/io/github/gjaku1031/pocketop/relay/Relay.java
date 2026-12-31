@@ -104,6 +104,21 @@ public final class Relay {
     }
 
     /**
+     * 게스트가 밖으로 거는 길을 바꾼다. 다음에 바꿀 때까지, 앱이 끊겨도 남는다.
+     *
+     * @param via {@code direct} 바로, {@code app} 부름 {@code net} 으로 앱이 대신, {@code none} 아무 데도
+     * @param v4  {@code app} 에서 앱이 IPv4 로 나갈 수 있는지
+     * @param v6  {@code app} 에서 앱이 IPv6 로 나갈 수 있는지
+     * @throws RelayException 게스트가 길을 바꿀 수 없음 (방화벽이 아직 깔리지 않음)
+     * @throws IOException    게스트에 붙지 못함
+     */
+    public void outgoing(String via, boolean v4, boolean v6) throws IOException {
+        try (RelayLink link = dialer.dial(OPEN)) {
+            ask(link, Lines.object("open", "net", "via", via, "v4", v4, "v6", v6));
+        }
+    }
+
+    /**
      * 게스트의 파일.
      *
      * @return 파일을 읽고 쓰는 입구

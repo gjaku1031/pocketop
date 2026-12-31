@@ -660,6 +660,7 @@
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_other_app">Another Pocketop app is on, so the desktop didn’t start</string>
     <string name="notice_other_app_hint">Tap Quit in that app, then start the desktop with the Ubuntu desktop tile</string>
+    <string name="notice_ubuntu_off">Ubuntu is off</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
     <string name="notice_ubuntu_hint">Install it in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>

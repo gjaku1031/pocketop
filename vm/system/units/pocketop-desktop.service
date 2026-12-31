@@ -8,7 +8,7 @@ StartLimitIntervalSec=10
 StartLimitBurst=20
 OnFailure=pocketop-desktop-failed.service
 After=systemd-user-sessions.service systemd-logind.service pocketop-relay.service pocketop-zram.service
-Wants=systemd-logind.service pocketop-desktop-ready.service
+Wants=systemd-logind.service pocketop-desktop-ready.service pocketop-desktop-watch.service
 [Service]
 User=ubuntu
 PAMName=login

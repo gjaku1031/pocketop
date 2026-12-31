@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/eventfd.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
@@ -29,6 +30,7 @@
 
 #define DEFAULT_SPIN_US 200
 #define HELLO_TIMEOUT_MS 5000
+#define DEFAULT_OUTSIDE_MAX (1024ull << 20)
 
 /* 산출물에서 통로의 판을 읽는 글 (vm/kit.sh). 모듈의 modinfo 와 같은 꼴이다 */
 __attribute__((used)) static const char g_proto_version[] = "pocketop_venus_proto=" PV_VERSION_TEXT;
@@ -100,6 +102,16 @@ void pv_res_unref(struct pv_res *res)
 		return;
 	if (res->lent >= 0)
 		pv_display_take_back(host->display, res->lent);
+	pthread_mutex_lock(&host->live_mutex);
+	*res->link = res->next;
+	if (res->next)
+		res->next->link = res->link;
+	pthread_mutex_unlock(&host->live_mutex);
+	/* 게스트가 놓인 것을 보기 전에 뺀다: 보자마자 그만큼 다시 청한다 */
+	if (res->range.outside) {
+		munmap(res->range.ptr, res->range.size);
+		atomic_fetch_sub(&host->outside_bytes, res->range.size);
+	}
 	pthread_mutex_lock(&host->freed_mutex);
 	__atomic_store_n(&ring[host->freed_tail++ % PV_RES_MAX], res->id, __ATOMIC_RELAXED);
 	__atomic_store_n(&host->ctrl->freed_tail, host->freed_tail, __ATOMIC_RELEASE);
@@ -122,18 +134,33 @@ static void range_unref(struct vkr_host_range *range)
 static const char *create_resource(struct pv_host *host, const struct pv_req *req)
 {
 	const uint64_t offset = req->arg0, size = req->arg1;
+	const bool outside = req->flags & PV_REQ_F_OUTSIDE;
+	const uint64_t outside_max = host->config.outside_max;
+	void *ptr = host->win + offset;
 
 	if (!req->res_id || req->res_id >= PV_RES_MAX || host->res[req->res_id])
 		return "자원 번호가 틀림";
-	if (offset < PV_OFF_DATA || offset > host->config.window_size || !size ||
-	    size > host->config.window_size - offset || ((offset | size) & (host->align - 1)))
+	if (outside && (offset || !size || (size & (host->align - 1)) || size > outside_max ||
+			atomic_load(&host->outside_bytes) > outside_max - size))
+		return "창 밖의 자원이 한도를 넘거나 크기가 틀림";
+	if (!outside && (offset < PV_OFF_DATA || offset > host->config.window_size || !size ||
+	    size > host->config.window_size - offset || ((offset | size) & (host->align - 1))))
 		return "자원의 자리가 틀림";
 
 	struct pv_res *res = calloc(1, sizeof(*res));
 	if (!res)
 		return "메모리가 모자람";
+	if (outside) {
+		/* 늘 새 쪽이라 다른 프로그램의 내용이 없다. 창과 같은 종류(나누는 쪽)로 둔다: 드라이버가 들일 수 있는 것이 확인된 것이다 */
+		ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+		if (ptr == MAP_FAILED) {
+			free(res);
+			return "창 밖의 메모리를 잡지 못함";
+		}
+		atomic_fetch_add(&host->outside_bytes, size);
+	}
 	res->range = (struct vkr_host_range){
-		.ptr = host->win + offset, .size = size, .dmabuf_fd = -1, .ref = range_ref, .unref = range_unref,
+		.ptr = ptr, .size = size, .outside = outside, .dmabuf_fd = -1, .ref = range_ref, .unref = range_unref,
 	};
 	res->lent = -1;
 	if ((req->flags & PV_REQ_F_SCANOUT) && host->display)
@@ -144,9 +171,27 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 	res->id = req->res_id;
 	atomic_init(&res->refs, 1);
 	host->res[req->res_id] = res;
+	pthread_mutex_lock(&host->live_mutex);
+	res->next = host->live;
+	res->link = &host->live;
+	if (res->next)
+		res->next->link = &res->next;
+	host->live = res;
+	pthread_mutex_unlock(&host->live_mutex);
 	atomic_fetch_add(&host->live_res, 1);
 	atomic_fetch_add(&host->resource_bytes, size);
 	return NULL;
+}
+
+/* 처음 붙인 프로그램의 몫으로 센다: 만든 프로그램이 늘 먼저 붙인다 */
+static void own_resource(struct pv_host *host, struct pv_res *res, const struct pv_ctx *ctx)
+{
+	if (res->owner)
+		return;
+	pthread_mutex_lock(&host->live_mutex);
+	res->owner = ctx->id;
+	memcpy(res->owner_name, ctx->name, sizeof(res->owner_name));
+	pthread_mutex_unlock(&host->live_mutex);
 }
 
 /* ---- 요청 ---- */
@@ -238,6 +283,7 @@ static const char *handle_request(struct pv_host *host, const struct pv_req *req
 		if (!job)
 			break;
 		job->res = host->res[req->res_id];
+		own_resource(host, job->res, ctx);
 		pv_res_ref(job->res);
 		break;
 	case PV_REQ_RES_DETACH:
@@ -501,6 +547,7 @@ static int say_hello(struct pv_host *host)
 		.window_size = host->config.window_size,
 		.align = host->align,
 		.capset_size = (uint32_t)capset_size,
+		.outside_max = host->config.outside_max,
 	};
 	const struct pocketop_venus_display *display = host->config.display;
 	struct pv_hello_reply reply;
@@ -538,6 +585,7 @@ static void free_host(struct pv_host *host)
 	if (host->stop_fd >= 0)
 		close(host->stop_fd);
 	pthread_mutex_destroy(&host->freed_mutex);
+	pthread_mutex_destroy(&host->live_mutex);
 	pthread_mutex_destroy(&host->frame_mutex);
 	pthread_mutex_destroy(&host->ended_mutex);
 	pthread_cond_destroy(&host->ended_cond);
@@ -570,11 +618,14 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	if (!host)
 		goto err_running;
 	host->config = *config;
+	if (!host->config.outside_max)
+		host->config.outside_max = DEFAULT_OUTSIDE_MAX;
 	host->spin_ns = config->spin_us < 0 ? 0 : (config->spin_us ? config->spin_us : DEFAULT_SPIN_US) * 1000ull;
 	host->win = config->window;
 	host->ctrl = (struct pv_ctrl *)(host->win + PV_OFF_CTRL);
 	host->slots = (struct pv_ctx_slot *)(host->win + PV_OFF_CTX);
 	pthread_mutex_init(&host->freed_mutex, NULL);
+	pthread_mutex_init(&host->live_mutex, NULL);
 	pthread_mutex_init(&host->frame_mutex, NULL);
 	pthread_mutex_init(&host->ended_mutex, NULL);
 	pthread_condattr_init(&monotonic);
@@ -606,6 +657,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	error = say_hello(host);
 	if (error)
 		goto err_host;
+	pocketop_venus_set_spare((struct pocketop_venus *)host, host->config.outside_max);
 	error = EAGAIN;
 	if (host->display && !pv_display_start(host->display))
 		goto err_host;
@@ -681,7 +733,111 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.stuck_contexts = atomic_load(&host->stuck_ctx),
 		.resources = atomic_load(&host->live_res),
 		.resource_bytes = atomic_load(&host->resource_bytes),
+		.outside_bytes = atomic_load(&host->outside_bytes),
+		.outside_max = host->config.outside_max,
 	};
+}
+
+void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	const uint64_t most = host->config.outside_max, used = atomic_load(&host->outside_bytes);
+
+	__atomic_store_n(&host->ctrl->outside_max, used < most && bytes < most - used ? used + bytes : most, __ATOMIC_RELAXED);
+}
+
+struct share {
+	uint32_t owner, count;
+	char name[PV_NAME_MAX + 1];
+	uint64_t inside, outside;
+};
+
+struct span {
+	uint64_t at, size;
+};
+
+static int by_place(const void *a, const void *b)
+{
+	const struct span *x = a, *y = b;
+
+	return x->at < y->at ? -1 : x->at > y->at;
+}
+
+static int by_bytes(const void *a, const void *b)
+{
+	const struct share *x = a, *y = b;
+	const uint64_t p = x->inside + x->outside, q = y->inside + y->outside;
+
+	return p > q ? -1 : p < q;
+}
+
+#define SHARES 64
+
+/* 자원의 줄을 훑어 몫마다 더하고, 창 안의 자리를 spans 에 적는다. 돌려주는 값은 몫의 수 */
+static uint32_t gather(struct pv_host *host, struct share *shares, struct span *spans, uint32_t *span_count)
+{
+	uint32_t n = 0, i;
+
+	pthread_mutex_lock(&host->live_mutex);
+	for (const struct pv_res *r = host->live; r; r = r->next) {
+		for (i = 0; i < n && (shares[i].owner != r->owner || strcmp(shares[i].name, r->owner_name)); i++)
+			;
+		if (i == SHARES)
+			i--; /* 넘친 것은 마지막 줄에 모은다 */
+		if (i == n) {
+			shares[n].owner = r->owner;
+			memcpy(shares[n++].name, r->owner_name, sizeof(shares->name));
+		}
+		shares[i].count++;
+		if (r->range.outside) {
+			shares[i].outside += r->range.size;
+			continue;
+		}
+		shares[i].inside += r->range.size;
+		if (*span_count < PV_RES_MAX)
+			spans[(*span_count)++] = (struct span){ (uint8_t *)r->range.ptr - host->win, r->range.size };
+	}
+	pthread_mutex_unlock(&host->live_mutex);
+	return n;
+}
+
+void pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t size)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	struct share *shares = calloc(SHARES, sizeof(*shares));
+	struct span *spans = malloc(PV_RES_MAX * sizeof(*spans));
+	uint64_t used = 0, hole = 0, end = PV_OFF_DATA;
+	uint32_t count = 0, n;
+	size_t len = 0;
+
+	if (size)
+		out[0] = '\0';
+	if (!shares || !spans || !size)
+		goto out;
+	n = gather(host, shares, spans, &count);
+	qsort(spans, count, sizeof(*spans), by_place);
+	for (uint32_t i = 0; i <= count; i++) {
+		const uint64_t at = i < count ? spans[i].at : host->config.window_size;
+
+		if (at > end && at - end > hole)
+			hole = at - end;
+		if (i < count) {
+			used += spans[i].size;
+			if (at + spans[i].size > end)
+				end = at + spans[i].size;
+		}
+	}
+	qsort(shares, n, sizeof(*shares), by_bytes);
+	len = (size_t)snprintf(out, size, "창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", used / 1048576.0,
+			       (host->config.window_size - PV_OFF_DATA) >> 20, hole / 1048576.0,
+			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20));
+	for (uint32_t i = 0; i < n && len < size; i++)
+		len += (size_t)snprintf(out + len, size - len, "\n  %s#%u 창 %.1fMB, 밖 %.1fMB, 자원 %u",
+					shares[i].owner ? shares[i].name : "화면", shares[i].owner,
+					shares[i].inside / 1048576.0, shares[i].outside / 1048576.0, shares[i].count);
+out:
+	free(spans);
+	free(shares);
 }
 
 uint32_t pocketop_venus_take_frames(struct pocketop_venus *venus, struct pocketop_venus_frame *out,

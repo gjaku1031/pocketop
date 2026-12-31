@@ -3,7 +3,8 @@
  * 시험용: QEMU 게스트의 RAM 파일에서 창을 열고, 앱 대신 렌더러를 돌린다.
  *   venus-host <RAM 파일> <창의 파일 안 자리> <창의 크기> <게스트 CID> [화면 [PNG 폴더]]
  * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). 앞에 check: 를 붙이면 보이는 장마다 test/kmstest.c 의 무늬인지 본다.
- * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이다.
+ * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
+ * PV_OUTSIDE_MB 는 outside_max 다.
  * 5초마다, 그리고 끝날 때 통계 한 줄(화면이 있으면 SCREEN 줄도)을 낸다. SIGUSR1 이면 바로 낸다. SIGUSR2 이면
  * 지금 보이는 장을 <PNG 폴더>/screen-<장>.png 로 뜬다. SIGTERM 이면 멈추고 끝내며 마지막 장을 last.png 로 남긴다.
  */
@@ -74,18 +75,22 @@ static void print_process(void)
 
 static void print_stats(struct pocketop_venus *venus)
 {
+	static char text[8192];
 	struct pocketop_venus_stats s;
 
 	pocketop_venus_get_stats(venus, &s);
 	printf("STATS requests=%llu submits=%llu copied_bytes=%llu fences=%llu sleeps=%llu "
-	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u stuck=%u resources=%u resource_bytes=%llu",
+	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u stuck=%u resources=%u resource_bytes=%llu outside_bytes=%llu",
 	       (unsigned long long)s.requests, (unsigned long long)s.submits,
 	       (unsigned long long)s.copied_bytes, (unsigned long long)s.fences,
 	       (unsigned long long)s.sleeps, (unsigned long long)s.wakes_received,
 	       (unsigned long long)s.wakes_sent, (unsigned long long)s.dead_contexts, s.contexts,
-	       s.stuck_contexts, s.resources, (unsigned long long)s.resource_bytes);
+	       s.stuck_contexts, s.resources, (unsigned long long)s.resource_bytes,
+	       (unsigned long long)s.outside_bytes);
 	print_process();
 	fake_screen_print();
+	pocketop_venus_describe(venus, text, sizeof(text));
+	printf("%s\n", text);
 	fflush(stdout);
 }
 
@@ -133,6 +138,7 @@ int main(int argc, char **argv)
 	config.spin_us = env_number("PV_SPIN_US");
 	config.ring_idle_us = env_number("PV_RING_IDLE_US");
 	config.vblank_lead_us = env_number("PV_LEAD_US");
+	config.outside_max = (uint64_t)env_number("PV_OUTSIDE_MB") << 20;
 	/* 멈췄을 때 시험 스크립트가 gdb 로 들여다본다 */
 	prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
 	sigemptyset(&set);

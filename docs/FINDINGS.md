@@ -726,6 +726,16 @@
 - 보지 못한 것: 증상이 처음 보인 페이지에서 무엇이 그 순서를 만들었는지. 모니터에 띄운 Chrome, 해독 칩으로 푸는 영상, Wine 의 게임에서 끈 뒤의 속도.
 - 시험: `tools/debug/zink-desync.sh` (폰 없이, 컨테이너에서).
 
+<a id="f-203"></a>
+### F-203. 가상 머신의 데스크탑이 통째로 언다: 공유 창이 차 KWin 이 GPU 장치를 잃고, 그것을 치우다 끝나지 않는다
+- 증상: 화면 공유를 되풀이하던 중 화면이 멎고 KWin 이 CPU 를 90% 쓴다. 죽지 않으므로 아무도 다시 띄우지 않는다 (01-01 S26, 화면 1920x1024, 공유 창 384MB). 기록은 `zink: couldn't allocate memory: heap=0 size=7864320` 다음에 `GL_CONTEXT_LOST`.
+- 원인은 둘이다.
+  - 공유 창(가상 머신과 앱이 함께 보는 메모리)이 찼다. 게스트의 Venus 가 다른 프로그램에 넘기는 버퍼마다 `HOST_VISIBLE` 을 달아, CPU 로 볼 일이 없는 KWin 의 그림과 창마다의 버퍼까지 창에 자리를 잡았다. 실패한 7864320 바이트가 화면 한 장이다.
+  - Mesa 의 `zink_context_destroy` 가 제 목록을 잇다 고리를 만든다. core 에서 `screen->last_free_batch_state->next` 가 자기 자신이고 `screen->device_lost` 가 참이다. 같은 배치가 목록에 두 번 들어간 것으로 보인다 (코드로 읽음).
+- 대처: CPU 로 볼 일이 없는 것은 공유 창 밖에 잡는다 ([약속](../vm/venus/PROTOCOL.md#창-밖의-자원)). 다 차도 KWin 의 몫은 남긴다. 그래도 KWin 이 멎으면 KWin 만 다시 띄운다. 걷는 조건은 [UPSTREAM](UPSTREAM.md) 의 U-32, U-33.
+- 서버에서 잰 것 (QEMU, lavapipe, 공유 창 192MB): 4K 그림 8장에 공유 창은 0KB, 창 밖은 253MB 늘었다. 한 프로그램이 둘을 다 채운 뒤에 뜬 컴포지터가 120장을 모두 맞게 냈다. 프로그램 하나의 고정 몫은 공유 창 9~10MB 이고 8MB 가 Mesa 의 명령 자리다.
+- 시험: `vm/venus/test-qemu.sh crowd`.
+
 <a id="f-202"></a>
 ### F-202. 가상 머신에서 창을 닫거나 숨기면 Qt 프로그램이 통째로 죽는다: 드라이버가 없어진 창에 그림을 낸다
 - 증상: 화면 공유를 고르는 순간 고르는 창이 죽고 공유가 되지 않는다 (12-31 S26, 여섯 번에 네 번). 그 창만의 일이 아니다. 그림이 움직이는 QtQuick 창을 닫거나 숨기는 프로그램이면 같다. 끊긴 프로그램에는 `The Wayland connection experienced a fatal error` 가 남고, 앞줄은 `invalid object`, `invalid method 1`, `xdg_surface must not have a buffer at creation` 처럼 때마다 다르다.

@@ -44,4 +44,7 @@
     <string name="port_shut_title">SSH closed to other devices</string>
     <string name="port_shut_allow">Open %1$d again</string>
     <string name="port_notice_close">Close</string>
+    <string name="port_way_vpn">Outgoing connections from Ubuntu: through this phone\'s VPN (ping is blocked)</string>
+    <string name="port_way_blocked">Outgoing connections from Ubuntu: blocked. This phone is blocking the network for Pocketop (\"Block connections without VPN\" or Data Saver)</string>
+    <string name="port_way_direct">Outgoing connections from Ubuntu: direct. No VPN applies to Pocketop</string>
 </resources>

@@ -21,6 +21,8 @@ import java.io.IOException;
  * <li>렌더러를 끝내지 못하면 이 프로세스를 끝낸다: 메인이 새로 띄우고, 가상 머신은 {@code :vm} 에서 그대로 돈다. 새 프로세스는 이것도 렌더러가
  *     한 번 끝난 것으로 센다.</li>
  * <li>돌던 가상 머신이 스스로 죽으면 한 번 다시 켠다. 렌더러가 먼저 알든 나중에 알든, 그 사이 이 프로세스가 새로 떴든 같다. 일부러 끈 것은 켜지 않는다.</li>
+ * <li>그만둘 때는 까닭을 가려 알린다: 우분투가 꺼짐, 켜거나 잇지 못함, 되풀이해 죽음. 우분투 안에서 끄면 끄는 중을 거치지 않고 이음부터 끊기므로,
+ *     이음이 끝나면 가상 머신의 말을 잠깐({@link #settleMs}) 기다린 뒤에 정한다.</li>
  * <li>세션은 이음이 있고 디스크의 우분투가 답할 때 켠다 ({@link #ubuntu}). 가상 머신이 켜진 것만으로는 모자라다: 까는 동안에는 initrd 가 답하고
  *     거기에는 켤 것이 없다. 켜지 못하면 켜질 때까지 다시 하고, 오래면 모니터가 말한다.</li>
  * <li>게스트에 걸리지 않으면 걸릴 때까지 다시 하고, 걸렸는데 렌더러가 거절하면({@link Refused}) 몇 번 만에 그만둔다.</li>
@@ -93,6 +95,8 @@ final class ScreenOwner<S> implements Runnable {
     private enum Step { START, OPEN, CLOSE, START_SESSION, STOP_SESSION, QUIT }
 
     private final Port<S> port;
+    /** 이음이 끝난 뒤 가상 머신도 꺼졌다는 말을 기다리는 한도 (ms). 어차피 {@link #AGAIN_MS} 뒤에 다시 잇는다 */
+    private final long settleMs;
 
     // 아래는 모두 this 를 쥐고
     private final LinkEnds ends;
@@ -119,6 +123,8 @@ final class ScreenOwner<S> implements Runnable {
     /** 마지막으로 세션을 켜지 못한 까닭. 켜지면 null */
     private IOException sessionTrouble;
     private boolean gaveUp, up;
+    /** 꺼져 있는 가상 머신을 켜지 않기로 했을 때 메인에 알릴 것 ({@code DesktopCodes.DESKTOP_*}) */
+    private int offAs = DesktopCodes.DESKTOP_UBUNTU_OFF;
     private Link<S> link;
     /** 이음의 크기 */
     private int linkW, linkH;
@@ -131,9 +137,10 @@ final class ScreenOwner<S> implements Runnable {
     /** 마지막으로 잇지 못한 까닭 (로그와 dumpsys 만 본다). 이어지면 null */
     private IOException trouble;
 
-    ScreenOwner(Port<S> port, LinkEnds ends) {
+    ScreenOwner(Port<S> port, LinkEnds ends, long settleMs) {
         this.port = port;
         this.ends = ends;
+        this.settleMs = settleMs;
     }
 
     // ================= 밖에서 =================
@@ -145,7 +152,7 @@ final class ScreenOwner<S> implements Runnable {
         this.hz = hz;
         if (ends.takeDied()) {   // 죽은 프로세스를 이어받아 메인이 다시 준 창이다: 새로 꽂은 것이 아니니 세던 것을 잇는다
             mayStart = machine != VmClient.State.UP && !ends.machinesTooMany();
-            if (ends.linksTooMany()) giveUp();
+            if (ends.linksTooMany()) giveUp(DesktopCodes.DESKTOP_GAVE_UP);
             notifyAll();
         } else {
             again();
@@ -177,8 +184,10 @@ final class ScreenOwner<S> implements Runnable {
     private void changed(VmClient.State before) {
         switch (machine) {
             case STARTING:
-                gaveUp = false;   // 밖에서 켰다 (명령, 터미널)
-                if (before == VmClient.State.OFF) ends.forgetLinks();   // 일부러 껐다 켠 게스트에서는 처음부터다
+                // 밖에서 켰거나(명령, 터미널) 우분투가 다시 시작했다. 이을 때까지 두면 모니터가 그동안 꺼졌다고 한다
+                if (gaveUp && wanted && surface != null) port.state(DesktopCodes.DESKTOP_STARTING);
+                gaveUp = false;
+                if (before == VmClient.State.OFF || before == VmClient.State.UP) ends.forgetLinks();   // 일부러 껐다 켠 게스트에서는 처음부터다
                 break;
             case UP:
                 if (before != null) gaveUp = false;   // 처음 듣는 것이면 이 프로세스보다 먼저 켜져 있던 것이다: 새 기회가 아니다
@@ -187,6 +196,12 @@ final class ScreenOwner<S> implements Runnable {
                 break;
             case STOPPING:
                 mayStart = false;
+                offAs = DesktopCodes.DESKTOP_UBUNTU_OFF;
+                break;
+            case OFF:
+                // 켜는 중에 꺼진 것은 켜지 못한 것이다. 돌다가 꺼졌으면 누가 끈 것이고, 렌더러를 그만둔 뒤였어도 이제는 꺼져서 안 보인다
+                offAs = before == VmClient.State.STARTING ? DesktopCodes.DESKTOP_FAILED : DesktopCodes.DESKTOP_UBUNTU_OFF;
+                if (before != null) gaveUp = false;
                 break;
             case DIED:
                 // 끄는 중을 거친 것은 일부러 끈 것이다. 이음은 이것보다 먼저 끊기기도 해서 여기서 정한다
@@ -196,8 +211,9 @@ final class ScreenOwner<S> implements Runnable {
                 }
                 // 이음이 끊긴 것은 렌더러 탓이 아니었고, 새로 켠 게스트에서는 처음부터다. 처음 듣는 것이면 앞 프로세스의 일이라 모른다
                 if (before != null) ends.forgetLinks();
+                offAs = before == VmClient.State.STOPPING ? DesktopCodes.DESKTOP_UBUNTU_OFF
+                        : ends.machinesTooMany() ? DesktopCodes.DESKTOP_GAVE_UP : DesktopCodes.DESKTOP_FAILED;
                 break;
-            default:
         }
     }
 
@@ -313,7 +329,7 @@ final class ScreenOwner<S> implements Runnable {
                 switch (machine) {
                     case OFF: case DIED:
                         if (mayStart) return Step.START;
-                        giveUp();
+                        giveUp(offAs);
                         break;
                     case UP:
                         wait = notBefore - port.now();
@@ -355,7 +371,7 @@ final class ScreenOwner<S> implements Runnable {
             synchronized (this) {
                 trouble = e;
                 ends.shown(false);
-                giveUp();
+                giveUp(DesktopCodes.DESKTOP_FAILED);
             }
             return;
         }
@@ -406,7 +422,7 @@ final class ScreenOwner<S> implements Runnable {
         }
         close(AGAIN_MS);
         synchronized (this) {
-            if (refusals >= REFUSALS) giveUp();   // 끝내는 사이 새 창이 왔으면 처음부터 다시 센다
+            if (refusals >= REFUSALS) giveUp(DesktopCodes.DESKTOP_FAILED);   // 끝내는 사이 새 창이 왔으면 처음부터 다시 센다
         }
     }
 
@@ -420,11 +436,13 @@ final class ScreenOwner<S> implements Runnable {
     }
 
     /** 렌더러나 가상 머신이 없어졌다 */
-    private void ended() {
+    private void ended() throws InterruptedException {
+        long by = port.now() + settleMs;
         close(AGAIN_MS);
         synchronized (this) {
             boolean lost = up;
             up = false;
+            for (long left; machine == VmClient.State.UP && wanted && surface != null && !quitting && (left = by - port.now()) > 0; ) wait(left);
             if (!wanted || surface == null) return;   // 볼 화면이 없다: 실패로 세지 않고 다음 창을 기다린다
             // 가상 머신을 일부러 껐으면(STOPPING·OFF) 바로 그만둔다. 죽은 것을 다시 켤지는 changed 가 정한다: 렌더러가 끝난 것으로 세지 않는다
             boolean off = machine == VmClient.State.STOPPING || machine == VmClient.State.OFF;
@@ -432,16 +450,20 @@ final class ScreenOwner<S> implements Runnable {
                 if (lost) port.state(DesktopCodes.DESKTOP_STARTING);
                 return;
             }
-            giveUp();
+            giveUp(off ? DesktopCodes.DESKTOP_UBUNTU_OFF : DesktopCodes.DESKTOP_GAVE_UP);
         }
     }
 
-    /** 새 기회({@link #again})까지 쉰다. 정한 그 자리에서 this 를 쥔 채 부른다: 놓았다 부르면 그 사이 온 새 창을 덮는다 */
-    private void giveUp() {
+    /**
+     * 새 기회({@link #again})까지 쉰다. 정한 그 자리에서 this 를 쥔 채 부른다: 놓았다 부르면 그 사이 온 새 창을 덮는다
+     *
+     * @param how 메인에 알릴 까닭 ({@code DesktopCodes.DESKTOP_*})
+     */
+    private void giveUp(int how) {
         gaveUp = true;
         up = false;
         Log.w(DesktopCodes.TAG, "화면: 그만둠 — " + describe());
-        port.state(DesktopCodes.DESKTOP_GAVE_UP);
+        port.state(how);
     }
 
     private void stopSession() throws InterruptedException {

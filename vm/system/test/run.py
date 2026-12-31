@@ -810,7 +810,7 @@ def stage_desktop():
     for path, name in zip(d, ("system.img", "home.img")):
         subprocess.run(["cp", "--sparse=always", f"{DONE}/{name}", path], check=True)
     # lavapipe 는 CPU 장치라 Zink 이 거절한다. 이 변수는 그 검사만 푼다. 폰에서는 필요 없다 (vm/venus/test/guest-init.sh)
-    session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; mkdir -p /run/systemd/system/pocketop-desktop-ready.service.d; printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; systemctl daemon-reload"
+    session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; mkdir -p /run/systemd/system/pocketop-desktop-ready.service.d; printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; mkdir -p /run/systemd/system/pocketop-desktop-watch.service.d; printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=300\\n' > /run/systemd/system/pocketop-desktop-watch.service.d/test.conf; systemctl daemon-reload"
     up = of("desktop", state="up")
 
     def session_parts(vm, label):
@@ -907,6 +907,15 @@ def stage_desktop():
         old = vm.sh("systemctl show -P MainPID pocketop-desktop.service; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do systemctl start --no-block pocketop-desktop.service; sleep 1; done")[1]
         now = vm.sh("systemctl show -P MainPID pocketop-desktop.service")[1]
         check("desktop/start-again-does-nothing", old == now and not [e for e in vm.events if e["event"] == "desktop"], (old, now, vm.events[-3:]))
+        # KWin 이 멎는다(Zink 이 잃은 장치를 치우다 도는 것 대신 STOP): KWin 만 새로 뜨고 세션은 그대로이며, 새 그림이 나온다
+        parts = "echo $(pgrep -x kwin_wayland) $(pgrep -x kwin_wayland_wr) $(pgrep -x plasmashell) $(systemctl show -P MainPID pocketop-desktop.service)"
+        flips = "sed -n 's/.*\\bflips=\\([0-9]*\\).*/\\1/p' /sys/devices/platform/pocketop-gpu/stats"
+        old = vm.sh(parts)[1].split()
+        code, out = vm.sh(f"""kill -STOP {old[0]}; for i in $(seq 360); do sleep 5; n=$(pgrep -x kwin_wayland); [ -n "$n" ] && [ "$n" != {old[0]} ] && break; done
+            a=$({flips}); for i in $(seq 180); do sleep 5; b=$({flips}); [ "$b" -gt "$a" ] && break; done; echo "$a $b"; journalctl -b -u pocketop-desktop-watch --no-pager -o cat | tail -3""", timeout=3600)
+        now = vm.sh(parts)[1].split()
+        moved = out.split()[:2]
+        check("desktop/hung-kwin-comes-back", len(old) == len(now) == 4 and now[0] != old[0] and (now[1], now[3]) == (old[1], old[3]) and int(moved[1]) > int(moved[0]), (old, now, out))
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
         vm.events.clear()
         old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]

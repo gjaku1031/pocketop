@@ -621,6 +621,44 @@ static void detach_while_used(void)
 	others_live("쓰는 자원을 떼는 프로그램");
 }
 
+/* 창 밖의 자원을 한도의 여러 배만큼 만들고 없앤다. 놓은 것을 빼지 않으면 앱이 한도를 넘은 것으로 보고 이음을 끊는다 */
+static void outside(void)
+{
+	const uint32_t size = 256u << 20;
+	struct pocketop_venus_stats stats;
+	char text[1024];
+
+	begin();
+	pocketop_venus_set_spare(venus, 100);
+	if (ctrl->outside_max != 100)
+		result(false, "남은 메모리를 게스트에 알리지 않음: %llu", (unsigned long long)ctrl->outside_max);
+	context_create(1);
+	for (uint32_t i = 0; i < 40; i++) {
+		request((struct pv_req){ .type = PV_REQ_RES_CREATE, .flags = PV_REQ_F_OUTSIDE, .res_id = 1, .arg1 = size }, NULL);
+		attach(1, 1);
+		detach(1, 1);
+		request((struct pv_req){ .type = PV_REQ_RES_DESTROY, .res_id = 1 }, NULL);
+		for (int j = 0; j < 10000 && __atomic_load_n(&ctrl->freed_tail, __ATOMIC_ACQUIRE) != i + 1; j++)
+			usleep(500);
+		if (__atomic_load_n(&ctrl->freed_tail, __ATOMIC_ACQUIRE) != i + 1)
+			result(false, "%u번째 자원이 놓이지 않음", i);
+		pocketop_venus_get_stats(venus, &stats);
+		if (stats.outside_bytes)
+			result(false, "놓은 뒤에도 창 밖에 %llu 바이트", (unsigned long long)stats.outside_bytes);
+	}
+	resource_create(2, 0, 1 << 20);
+	request((struct pv_req){ .type = PV_REQ_RES_CREATE, .flags = PV_REQ_F_OUTSIDE, .res_id = 3, .arg1 = 1 << 20 }, NULL);
+	attach(1, 2);
+	attach(1, 3);
+	if (!context_destroy(1, 10))
+		result(false, "컨텍스트를 없애지 못함");
+	pocketop_venus_describe(venus, text, sizeof(text));
+	fprintf(stderr, "%s\n", text);
+	if (!strstr(text, "bad#1 창 1.0MB, 밖 1.0MB, 자원 2"))
+		result(false, "프로그램의 몫을 잘못 셈");
+	others_live("창 밖의 메모리를 되풀이해 쓰는 프로그램");
+}
+
 /* 스레드나 메모리가 모자라 그 프로그램만 못 뜬다 */
 static void no_room(void)
 {
@@ -671,6 +709,7 @@ static const struct {
 	{ "after-false", after_false },
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
+	{ "outside", outside },
 };
 
 int main(int argc, char **argv)

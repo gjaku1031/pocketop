@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <memory>
@@ -56,7 +57,7 @@ struct Link {
         return venus->stop();
     }
 
-    std::string start(int windowFd, size_t bytes, int socket, bool& late) {
+    std::string start(int windowFd, size_t bytes, uint64_t mostOutside, int socket, bool& late) {
         void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, windowFd, 0);
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
@@ -68,7 +69,7 @@ struct Link {
         };
         d.stopped = [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); };
         std::string why;
-        venus = Venus::start(window, size, socket, std::move(d), log, why, late);
+        venus = Venus::start(window, size, mostOutside, socket, std::move(d), log, why, late);
         if (!venus) return why;
         sink.venus = venus.get();
         screen->attach(&sink);
@@ -109,9 +110,9 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     return 0;
 }
 
-JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jint socket, jbooleanArray outLate) {
+JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jlong mostOutside, jint socket, jbooleanArray outLate) {
     bool late = false;
-    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), socket, late);
+    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), static_cast<uint64_t>(mostOutside), socket, late);
     const jboolean l = late;
     env->SetBooleanArrayRegion(outLate, 0, 1, &l);
     return why.empty() ? nullptr : bytes(env, why);
@@ -123,13 +124,16 @@ JNI(void, nativeShow)(JNIEnv* env, jclass, jlong handle, jobject surface, jint l
     if (w) ANativeWindow_release(w);
 }
 
+// 공유 창 밖에 지금보다 더 잡아도 되는 메모리 (바이트). 도는 동안만 부른다
+JNI(void, nativeSpare)(JNIEnv*, jclass, jlong handle, jlong bytes) { link(handle)->venus->spare(static_cast<uint64_t>(bytes)); }
+
 JNI(void, nativeRefresh)(JNIEnv*, jclass, jlong handle, jfloat hz) { link(handle)->screen->refresh(hz); }
 
-// 다음 일을 기다린다: 1 첫 장이 나왔다, 2 렌더러가 스스로 멈췄다, 0 nativeLeave 가 불렸다
+// 다음 일을 기다린다: 1 첫 장이 나왔다, 2 렌더러가 스스로 멈췄다, 3 1초 동안 아무 일도 없었다, 0 nativeLeave 가 불렸다
 JNI(jint, nativeNext)(JNIEnv*, jclass, jlong handle) {
     Link* l = link(handle);
     std::unique_lock lock(l->mutex);
-    l->changed.wait(lock, [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); });
+    if (!l->changed.wait_for(lock, std::chrono::seconds(1), [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); })) return 3;
     if (l->leaving) return 0;
     if (!l->stopped.empty()) return 2;
     l->told = true;
@@ -150,8 +154,8 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 프로그램 " + std::to_string(v.contexts) + ", GPU 메모리 " + std::to_string(v.resource_bytes >> 20) + "MB, 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
-             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts);
+        s += ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
 }

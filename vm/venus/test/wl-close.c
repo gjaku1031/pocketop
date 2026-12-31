@@ -21,7 +21,9 @@
 
 enum { WIDTH = 600, HEIGHT = 400, FRAMES = 3, TRIES = 64 };
 
+static struct wl_display *display;
 static struct wl_compositor *compositor;
+static char when[64] = "창을 만들기 전에";
 
 static void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
 {
@@ -38,10 +40,27 @@ static void global_remove(void *data, struct wl_registry *registry, uint32_t nam
 	(void)name;
 }
 
+/* 컴포지터가 끊었으면 까닭을 적고 끝낸다 */
+static void check_cut(void)
+{
+	const struct wl_interface *interface = NULL;
+	uint32_t id = 0;
+	const int error = wl_display_get_error(display);
+
+	if (!error)
+		return;
+	const int code = (int)wl_display_get_protocol_error(display, &interface, &id);
+
+	printf("%s 끊김: %s#%u, 값 %d (%s)\n", when, interface ? interface->name : "?", id, code, strerror(error));
+	exit(2);
+}
+
 static void need(int ok, const char *what)
 {
 	if (ok)
 		return;
+	/* 뒤늦은 그림은 다음 창을 만드는 동안에 끊기도 한다. 그때는 EGL 이 먼저 실패한다 */
+	check_cut();
 	printf("%s: EGL 0x%x, GL 0x%x\n", what, eglGetError(), glGetError());
 	exit(1);
 }
@@ -80,14 +99,14 @@ int main(int argc, char **argv)
 	static const EGLint context_attribs[] = { EGL_CONTEXT_MAJOR_VERSION, 2, EGL_NONE };
 	static const GLfloat corners[] = { -1, -1, 3, -1, -1, 3 };
 	const int total = argc > 1 ? atoi(argv[1]) : 200;
-	struct wl_display *display = wl_display_connect(NULL);
 	EGLConfig config;
 	EGLint count = 0;
-	GLint ok, uniform_n;
+	GLint ok, uniform_n = 0;
 	uintptr_t last = 0;
 	int same = 0;
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
+	display = wl_display_connect(NULL);
 	if (!display) {
 		printf("컴포지터에 붙지 못함: %s\n", strerror(errno));
 		return 1;
@@ -107,6 +126,7 @@ int main(int argc, char **argv)
 	need(context != EGL_NO_CONTEXT, "GL 컨텍스트");
 
 	for (int n = 0; n < total; n++) {
+		snprintf(when, sizeof(when), "창 %d개 가운데 %d번째에서", total, n + 1);
 		struct wl_surface *surface = new_surface(n % 2 ? last : 0);
 		struct wl_egl_window *window = wl_egl_window_create(surface, WIDTH, HEIGHT);
 		const EGLSurface target = eglCreatePlatformWindowSurface(egl, config, window, NULL);
@@ -147,15 +167,8 @@ int main(int argc, char **argv)
 		eglDestroySurface(egl, target);
 		wl_egl_window_destroy(window);
 		wl_surface_destroy(surface);
-		if (wl_display_roundtrip(display) < 0) {
-			const struct wl_interface *interface = NULL;
-			uint32_t id = 0;
-			const int code = (int)wl_display_get_protocol_error(display, &interface, &id);
-
-			printf("창 %d개 가운데 %d번째에서 끊김: %s#%u, 값 %d (%s)\n", total, n + 1, interface ? interface->name : "?",
-			       id, code, strerror(wl_display_get_error(display)));
-			return 2;
-		}
+		wl_display_roundtrip(display);
+		check_cut();
 	}
 	printf("창 %d개를 닫음, 앞 창과 같은 주소 %d개\n", total, same);
 	return 0;

@@ -42,6 +42,8 @@ final class FakeVm implements Hypervisor {
     volatile boolean deaf;
     /** 끊어도 멈췄다고 하지 않는다 */
     volatile boolean silentDeath;
+    /** 켜지자마자 다시 시작한다: 시계를 맞추라는 말은 우분투가 답한 바로 뒤에 온다 */
+    volatile boolean restless;
     /** 답하는 것이 initrd 가 아니라 디스크의 우분투다 */
     volatile boolean ubuntu;
     volatile Running now;
@@ -89,6 +91,10 @@ final class FakeVm implements Hypervisor {
                 for (String line; (line = in.readLine()) != null; ) {
                     JSONObject q = new JSONObject(line);
                     if ("time".equals(q.getString("do"))) {
+                        if (restless) {
+                            end(5);
+                            return;
+                        }
                         clocks.add(q.getLong("ms"));
                         if (clocks.size() > muteClocks) say(s, "{\"id\":" + q.getLong("id") + ",\"ok\":true,\"offset_ms\":-5000,\"set\":true}");
                     }
