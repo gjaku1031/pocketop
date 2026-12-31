@@ -339,10 +339,18 @@ stage_close() {
     VK_DRIVER_FILES=/pt/mesa/virtio_icd.json timeout 600 /pt/wl-close 200 > /tmp/close 2>&1; ret=$?
     cat /tmp/close
     # 창 둘에 하나는 옛 창과 같은 주소를 골라 만든다. 못 만들었으면 U-31 을 보지 않은 것이다
-    if [ $ret = 0 ] && grep -q '그리는 것: zink.*Venus' /tmp/close && [ "$(sed -n 's/.*같은 주소 \([0-9]*\)개/\1/p' /tmp/close)" -ge 90 ]; then
+    if [ $ret = 0 ] && grep -q '그리는 것: zink.*Venus' /tmp/close && [ "$(sed -n 's/.*같은 주소 \([0-9]*\)개.*/\1/p' /tmp/close)" -ge 90 ]; then
         say close PASS "$(tail -1 /tmp/close)"
     else
         say close FAIL "끝난 값 $ret: $(tail -2 /tmp/close | tr '\n' ' ')"
+    fi
+
+    VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MALLOC_PERTURB_=165 timeout 600 /pt/wl-close 60 2 > /tmp/close 2>&1; ret=$?
+    tail -5 /tmp/close
+    if [ $ret = 0 ] && ! grep -q '실패 0번' /tmp/close; then
+        say close-nomem PASS "표면을 감싸지 못해도 산다: $(tail -1 /tmp/close)"
+    else
+        say close-nomem FAIL "끝난 값 $ret: $(tail -2 /tmp/close | tr '\n' ' ')"
     fi
 
     VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json timeout 600 /pt/wl-close 200 > /tmp/close 2>&1; ret=$?
