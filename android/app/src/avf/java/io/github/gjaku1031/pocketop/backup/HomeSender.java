@@ -15,7 +15,7 @@ import java.util.function.LongSupplier;
  * 고르는 규칙이 같으면 차례도 같으므로 번호만으로 이을 수 있다 (규칙이 바뀌었을 수 있는 앱의 갱신 뒤에는 처음부터: 이름표에 앱의 판이 들어 있다).
  */
 final class HomeSender {
-    /** 새 홈을 만드는 게스트 쪽. 운영은 {@link ImportGuest}, 시험은 이 기계의 tar */
+    /** 새 홈을 만드는 게스트 쪽. 운영은 {@link HomeTool}, 시험은 이 기계의 tar */
     interface Target {
         /** 도막 하나를 받을 tar 를 띄운다 */
         OutputStream open() throws IOException;

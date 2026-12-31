@@ -31,7 +31,7 @@ public interface GuestBackup {
     /** 백업을 제 차례로 가져오는 판의 일 ({@link #importer}) */
     interface Importer {
         /**
-         * 가져온다. 안 됐으면 던지고, 그때 쓰던 것은 그대로다.
+         * 가져온다. 안 됐으면 던진다. 바꾸기 전이면 쓰던 것은 그대로고, 우분투를 바꾼 뒤면 그 글이 무엇이 바뀌었고 쓰던 것이 어디 있는지 말한다.
          *
          * @param from       백업 파일. 여러 번 읽을 수 있다
          * @param p          진행 글을 받을 곳

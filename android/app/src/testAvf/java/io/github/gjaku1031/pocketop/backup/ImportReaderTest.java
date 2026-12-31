@@ -45,8 +45,11 @@ class ImportReaderTest {
                 .file("/usr/local/bin/mytool", 0755, "#!/bin/sh\n").file("/usr/local/bin/sudo", "감싸개").file("/usr/local/lib/libpocketopgpu.so", "x")
                 .link("/usr/local/bin/tool2", "mytool")
                 .file("/opt/vendor/app", "꾸러미").file("/opt/mine/run", "내 것").file("/root/note", "글").file("/srv/www/index.html", "글")
-                .file("/usr/bin/bash", "x").file("/var/lib/db/data", "x").read();
-        assertEquals(Set.of("/etc/ssh/moduli", "/etc/my.conf", "/usr/local/bin/mytool", "/usr/local/bin/tool2", "/opt/mine/run", "/root/note", "/srv/www/index.html"), p.keep);
+                .file("/usr/bin/bash", "x").file("/var/lib/db/data", "x")
+                .file("/usr/local/bin/my-pocketop-helper", "내 것").file("/usr/local/bin/pocketop-kwin", "x").file("/etc/hosts", "127.0.0.1 localhost\n" + "192.0.2.7 nas\n")
+                .file("/etc/fstab", "# 빈 것\n").file("/etc/apt/preferences.d/mine", "x").file("/etc/apt/sources.list.d/a.list", "").read();
+        assertEquals(Set.of("/etc/ssh/moduli", "/etc/my.conf", "/usr/local/bin/mytool", "/usr/local/bin/tool2", "/opt/mine/run", "/root/note", "/srv/www/index.html",
+                "/usr/local/bin/my-pocketop-helper", "/etc/hosts", "/etc/apt/preferences.d/mine"), p.keep);
         assertEquals(List.of("git"), p.basics, "깔려 있던 것만: rsync 는 지운 것이다");
         assertEquals(List.of("remmina"), p.bundled);
         assertNull(p.packages, "목록이 없는 옛 백업");

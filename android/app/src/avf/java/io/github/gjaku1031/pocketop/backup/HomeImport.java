@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.backup;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -65,10 +66,10 @@ final class HomeImport {
      * 옮겨서 갈아 끼운다.
      *
      * @return 쓰던 홈을 둔 폴더의 이름. 막 깐 그대로라 두지 않았으면 null
-     * @throws IOException 안 됐다. 쓰던 홈은 그대로다
+     * @throws IOException 안 됐다. 쓰던 홈은 그대로다. 바꾸는 가운데 끊겨 그렇지 않을 수 있으면 글이 그렇다고 말한다 ({@link HomeTool#swap})
      */
     String run(Backup.Archive from, ImportPlan plan) throws IOException {
-        JSONObject at = ubuntu.ask("start", from.id(), Long.toString(plan.bytes));
+        JSONObject at = ubuntu.start(from.id(), plan.bytes);
         long done = at.optLong("done"), need = at.optLong("need") + SPARE, free = phoneFree.getAsLong();
         if (free < need) throw new ShownFailure(() -> Texts.get(R.string.backup_no_room, need >> 20, free >> 20));
         if (done > 0) Log.i(Backup.TAG, "앞에서 " + done + "개까지 옮겼다: 이어서 한다");
@@ -90,8 +91,23 @@ final class HomeImport {
             throw failed;
         }
         progress.on(Texts.get(R.string.import_swapping));
-        String kept = ubuntu.ask("swap").optString("kept", "");
-        return kept.isEmpty() || kept.equals("null") ? null : kept;
+        return ubuntu.swap();
+    }
+
+    interface After<T> { T run() throws IOException; }
+
+    /**
+     * 홈을 바꾼 뒤의 일. 안 되면 그 까닭에 더해, 홈은 이미 바뀌었다는 것과 쓰던 홈의 자리를 말한다.
+     *
+     * @param kept {@link #run} 의 답
+     */
+    static <T> T after(String kept, After<T> rest) throws IOException {
+        try {
+            return rest.run();
+        } catch (IOException | RuntimeException e) {
+            throw new ShownFailure(() -> kept == null ? Texts.get(R.string.import_app_failed, FailureText.text(e))
+                    : Texts.get(R.string.import_app_failed_kept, "~/" + kept, FailureText.text(e)), e);
+        }
     }
 
     /** 이미 깔려 있는 꾸러미를 목록에서 뺀다: 결과와 허용 창에는 정말 깔 것만 보인다. 알아내지 못하면 그대로 둔다 (까는 쪽이 지나간다) */

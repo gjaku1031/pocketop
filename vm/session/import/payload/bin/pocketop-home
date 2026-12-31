@@ -1,31 +1,38 @@
 #!/usr/bin/python3
-"""홈을 들여오고 내보내는 우분투 쪽 (avf 판). 앱이 root 로 부른다 (android 의 backup/ImportGuest, backup/HomeExport).
+"""홈을 들여오고 내보내는 우분투 쪽 (avf 판). 앱이 root 로 부른다 (android 의 backup/HomeTool).
 
 들여오기: 새 홈을 /home/.pocketop-import/new 에 다 만든 뒤 이름만 바꾼다. 그 전에는 어디서 끊겨도 쓰던 홈이 그대로다.
+ID 는 백업 파일의 이름표다: 앞의 앱이 띄워 둔 것이 늦게 돌아 다른 백업의 새 홈에 손대지 못하게 낱말마다 준다.
   start ID BYTES   자리를 만들거나 이어서 한다. {"done": 이미 온 항목 수, "need": 앞으로 더 쓸 바이트}
-  take             표준 입력의 tar 를 새 홈에 푼다. ubuntu 로, 새 홈 밖에는 쓸 수 없게 가두고
-  mark N           푼 것이 디스크에 닿은 뒤 N 까지 왔다고 적는다
-  swap             ubuntu 의 프로그램을 닫고 홈을 바꾼다. {"kept": 쓰던 홈을 둔 폴더 이름이나 null}
-  forget           끝났거나 그만둔다: 만들던 것과 적은 것을 지운다
+  take ID          표준 입력의 tar 를 새 홈에 푼다. ubuntu 로, 새 홈 밖에는 쓸 수 없게 가두고
+  mark ID N        푼 것이 디스크에 닿은 뒤 N 까지 왔다고 적는다
+  swap ID          ubuntu 의 프로그램을 닫고 홈을 바꾼다. {"kept": 쓰던 홈을 둔 폴더 이름이나 null}
+  forget           그만둔다: 만들던 것을 지운다. 쓰던 홈은 지우지 않는다
+  settle           켤 때마다 (units/pocketop-home.service): 바꾸다 끊긴 것을 마저 하고, 오래 그대로인 만들던 것을 지운다
   absent           표준 입력의 꾸러미 이름(한 줄에 하나) 가운데 깔려 있지 않은 것
   install          표준 입력의 JSON 대로 저장소를 더하고 꾸러미를 깐다. 줄마다 JSON 으로 진행을, 마지막 줄에 결과를 낸다
 내보내기:
   about            {"ubuntu": 판, "homeBytes": 홈의 크기}
   packages         사람이 직접 깐 꾸러미. 한 줄에 "이름 판"
+  show PATH        파일 하나의 내용
   candidates       홈 밖에서 꾸러미의 것이 아니거나 고친 파일의 경로, NUL 로 나눈다. 무엇을 담을지는 앱이 고른다
   write            표준 입력의 경로들(NUL)과 홈을 tar 로 표준 출력에. 그동안 ubuntu 의 프로그램은 닫혀 있고 /home 에는 아무도 쓰지 못한다
 
-답은 표준 출력의 JSON 한 줄. 안 되면 {"error": 까닭, "detail": 로그에 남길 글} 과 끝 코드 1.
+답은 표준 출력의 JSON 한 줄. 안 되면 {"error": 까닭, "detail": 로그에 남길 글} 과 끝 코드 1. 까닭이 "swapped" 면 홈은 이미 바뀌었다.
 시험: vm/session/import/test.sh
 """
-import base64, ctypes, hashlib, json, os, re, shutil, signal, stat, subprocess, sys, time
+import base64, ctypes, fcntl, hashlib, json, os, re, shutil, signal, stat, subprocess, sys, time
 
 USER, UID = "ubuntu", 1000
 HOME = "/home/" + USER
 SPOT = "/home/.pocketop-import"          # root 의 폴더: 우분투의 프로그램이 이름을 바꿔치기하지 못한다
-NEW = SPOT + "/new"
-STATE_DIR = "/var/lib/pocketop/import"
-STATE = STATE_DIR + "/state.json"
+NEW = SPOT + "/new"                      # 만들고 있는 새 홈. 바꾼 바로 뒤에는 쓰던 홈
+MADE, GONE = SPOT + "/made", SPOT + "/gone"   # 아직 적지 않은 새 폴더, 지우는 중인 것
+# 홈과 같은 디스크에: 우분투를 다시 깔면 / 는 새것이 되고 /home 은 남는다
+STATE = SPOT + "/state.json"
+STALE = 7 * 86400                        # 만들던 것을 이만큼(초) 잇지 않으면 지운다. 백업 파일은 폰에 그대로 있다
+LOCK = "/run/pocketop-home.lock"
+PLACED = "/var/lib/pocketop/placed"      # 우리가 우분투에 놓은 파일의 본 (vm/system/init 의 place_files)
 KEPT = "recovered-home"                  # 지금 판의 다시 설치와 같은 이름 (guest/GuestInstall)
 ROOTS = ["/etc", "/usr/local", "/opt", "/root", "/srv", "/var/spool/cron/crontabs", "/usr/share/keyrings"]
 libc = ctypes.CDLL(None, use_errno=True)
@@ -40,6 +47,25 @@ class Fail(Exception):
 def say(**what): print(json.dumps(what), flush=True)
 
 
+# ---------------- 하나씩 ----------------
+lock = None
+
+
+def alone():
+    """
+    홈을 만지는 낱말은 한 번에 하나만 돈다. 앱이 죽어도 하던 것은 끝까지 가므로 다시 뜬 앱이 그 위에 겹쳐 부를 수 있다.
+    tar 에는 잠금을 물려준다: 이 프로그램만 죽고 tar 가 남아도 다 쓸 때까지 아무도 끼어들지 못한다.
+    """
+    global lock
+    lock = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o600)
+    end = time.monotonic() + 3   # 끊긴 도막이 끝나는 동안
+    while True:
+        try: return fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if time.monotonic() > end: raise Fail("running")
+            time.sleep(0.1)
+
+
 # ---------------- 적어 두기 ----------------
 def state():
     try:
@@ -48,13 +74,12 @@ def state():
 
 
 def save(s):
-    os.makedirs(STATE_DIR, exist_ok=True)
     with open(STATE + ".new", "w") as f:
         json.dump(s, f)
         f.flush()
         os.fsync(f.fileno())
     os.rename(STATE + ".new", STATE)
-    sync_dir(STATE_DIR)
+    sync_dir(SPOT)
 
 
 def sync_dir(path):
@@ -81,27 +106,38 @@ def inode(path):
 
 
 # ---------------- 들여오기 ----------------
+def settle():
+    """바꾼 바로 뒤에 끊겼으면 마저 한다. new 가 적어 둔 그 폴더가 아니면 만들던 것이 아니라 쓰던 홈이다: 까닭을 몰라도 지우지 않는다"""
+    if inode(NEW) not in (None, state().get("folder")): put_away()
+
+
 def start(ident, size):
+    settle()
     s = state()
-    # 이름을 바꾼 바로 뒤에 끊겼다: new 는 만들던 것이 아니라 쓰던 홈이다. 치우기 전에 제자리에 둔다
-    if s.get("folder") and inode(HOME) == s["folder"]:
-        put_away()
-        forget()
-        s = {}
-    # 우분투만 다시 깔았으면 적은 것은 없고 만들던 폴더만 남아 있다
-    if s.get("id") != ident or s.get("folder") != inode(NEW) or inode(NEW) is None:
-        forget()
+    if s.get("id") != ident or inode(NEW) is None:
+        drop()
         s, need = {"id": ident, "done": 0, "free": free()}, size
         if s["free"] < need: raise_space(need, s["free"])
         os.mkdir(SPOT, 0o711)
-        os.mkdir(NEW, 0o700)
-        os.chown(NEW, UID, UID)
-        s["folder"] = inode(NEW)
+        os.mkdir(MADE, 0o700)
+        os.chown(MADE, UID, UID)
+        s["folder"] = inode(MADE)
         save(s)
+        os.rename(MADE, NEW)   # 적은 뒤에: 적지 않은 new 는 언제나 쓰던 홈이다
+        sync_dir(SPOT)
     else:
         need = max(0, size - max(0, s["free"] - free()))   # 앞에서 이만큼은 이미 썼다
         if free() < need: raise_space(need, free())
+        # 끝 도막이 폴더의 진짜 권한을 이미 맞췄으면 ubuntu 가 그 안에 다시 쓰지 못할 수 있다. 끝 도막은 이어서 할 때도 다시 온다
+        subprocess.run(["find", ".", "-type", "d", "!", "-perm", "-700", "-exec", "chmod", "u+rwx", "{}", ";"], check=True, preexec_fn=confine)
     say(done=s["done"], need=need)
+
+
+def mine(ident):
+    """이 백업의 새 홈이 제자리에 있을 때만 적어 둔 것을 답한다"""
+    s = state()
+    if s.get("id") != ident or inode(NEW) is None or s["folder"] != inode(NEW): raise Fail("nothing")
+    return s
 
 
 def raise_space(need, have):
@@ -145,9 +181,10 @@ def confine():
     os.umask(0o022)
 
 
-def take():
+def take(ident):
+    mine(ident)
     # 주인은 푸는 사람(ubuntu)이 되고, 권한은 적힌 대로. 없는 윗폴더는 스스로 만든다
-    p = subprocess.run(["tar", "--extract", "--file=-", "--preserve-permissions", "--no-same-owner"], preexec_fn=confine,
+    p = subprocess.run(["tar", "--extract", "--file=-", "--preserve-permissions", "--no-same-owner"], preexec_fn=confine, pass_fds=[lock],
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if p.returncode != 0:
         text = p.stderr.decode("utf-8", "replace")
@@ -155,8 +192,8 @@ def take():
     say(ok=True)
 
 
-def mark(n):
-    s = state()
+def mark(ident, n):
+    s = mine(ident)
     sync_home()
     s["done"] = n
     save(s)
@@ -205,26 +242,29 @@ NOREPLACE, EXCHANGE = 1, 2
 def folder(path): return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
 
-def swap():
-    s = state()
-    if s.get("folder") is None or s["folder"] != inode(NEW): raise Fail("nothing")
+def swap(ident):
+    mine(ident)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)   # 앱이 끊어도 여기부터는 끝낸다: 몇 초다
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     close_programs()
     sync_home()
     top, spot = folder("/home"), folder(SPOT)
+    mine(ident)   # 닫는 데 십여 초가 간다. 바꾸는 것은 지금 있는 것이다
     if inode(HOME) is None: rename_at(spot, "new", top, USER, NOREPLACE)
     else: rename_at(spot, "new", top, USER, EXCHANGE)   # 한 번에: 홈이 없는 때가 없다
-    os.fsync(top)
-    tell(kept=put_away())
-    forget()
+    try:
+        os.fsync(top)
+        kept = put_away()
+        drop()
+    except OSError as e: raise Fail("swapped", str(e))
+    tell(kept=kept)
 
 
 def put_away():
     """바꾼 뒤: 쓰던 홈을 새 홈 안에 둔다. 둔 이름을 답한다. 막 깐 그대로인 홈은 두지 않는다"""
     if inode(NEW) is None: return None
     if untouched(NEW):
-        shutil.rmtree(NEW)
+        discard()
         return None
     # 새 홈은 ubuntu 의 것이라 이름으로 가지 않고 열어 둔 폴더에 놓는다: 링크를 지날 수 없다
     home, spot, n = folder(HOME), folder(SPOT), 1
@@ -235,6 +275,7 @@ def put_away():
             n += 1
             continue
         os.fsync(home)
+        os.fsync(spot)
         return name
 
 
@@ -252,14 +293,32 @@ def untouched(home):
     return True
 
 
+def discard():
+    """new 를 지운다. 먼저 이름을 바꾼다: 지우다 끊겨 반쯤 남은 것을 다음에 쓰던 홈으로 알지 않게"""
+    if os.path.lexists(GONE): shutil.rmtree(GONE)
+    if not os.path.lexists(NEW): return
+    os.rename(NEW, GONE)
+    shutil.rmtree(GONE)   # 안의 폴더에 쓰기 권한이 없어도 root 는 지운다. 링크를 따라가지 않는다
+
+
+def drop():
+    """자리를 치운다. 부르기 전에 settle 이나 put_away 가 쓰던 홈을 꺼내 두었다"""
+    if not os.path.lexists(SPOT): return
+    discard()
+    shutil.rmtree(SPOT)
+    sync_dir("/home")
+
+
 def forget():
-    # 안의 폴더에 쓰기 권한이 없어도 root 는 지운다. rmtree 는 링크를 따라가지 않는다
-    if os.path.lexists(SPOT):
-        shutil.rmtree(SPOT)
-        sync_dir("/home")
-    try: os.remove(STATE)
-    except FileNotFoundError: return
-    sync_dir(STATE_DIR)
+    settle()
+    drop()
+    say(ok=True)
+
+
+def tidy():
+    settle()
+    if os.path.lexists(SPOT) and (inode(NEW) is None or time.time() - os.stat(STATE).st_mtime > STALE): drop()
+    say(ok=True)
 
 
 # ---------------- 꾸러미 ----------------
@@ -389,6 +448,16 @@ def md5(path):
     with open(path, "rb") as f: return hashlib.file_digest(f, "md5").hexdigest()
 
 
+def show(path):
+    with open(path, "rb") as f: sys.stdout.buffer.write(f.read())
+
+
+def placed(p):
+    """우리가 놓은 그대로인가. 사람이 고쳤으면 사람의 것이다"""
+    at = os.fsencode(PLACED) + p
+    return os.path.isfile(at) and md5(at) == md5(p)
+
+
 def candidates():
     owned, conf, copies = set(), {}, set()
     info = "/var/lib/dpkg/info"
@@ -404,23 +473,25 @@ def candidates():
     base = "/usr/share/base-files"
     for t in [os.path.join(base, n) for n in (os.listdir(base) if os.path.isdir(base) else [])] + ["/usr/share/readline/inputrc", "/usr/share/libc-bin/nsswitch.conf"]:
         if os.path.isfile(t): copies.add(md5(t))
-    found = []
+    found, links = set(), []
     others = ["/home/" + n for n in os.listdir("/home") if n != USER and n != "lost+found" and not n.startswith(".")]
     for r in ROOTS + others:
         for d, dirs, files in os.walk(os.fsencode(r)):
             for n in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
                 p = os.path.join(d, n)
                 m = os.lstat(p).st_mode
-                if not (stat.S_ISREG(m) or stat.S_ISLNK(m)): continue
-                if stat.S_ISLNK(m) and p.startswith(b"/etc/"):
-                    # /etc 의 링크는 거의 다 까는 스크립트가 만든다. 사람이 만든 유닛을 켜 둔 것만 사람의 것이다
-                    to = os.path.realpath(p)
-                    if not p.startswith(b"/etc/systemd/") or not to.startswith((b"/etc/systemd/", b"/usr/local/")) or to in owned: continue
-                if p in conf and stat.S_ISREG(m):
+                if stat.S_ISLNK(m):
+                    if p.startswith(b"/etc/"): links.append(p)
+                    elif p not in owned: found.add(p)
+                    continue
+                if not stat.S_ISREG(m): continue
+                if p in conf:
                     if md5(p) == conf[p]: continue
-                elif p in owned or stat.S_ISREG(m) and p.startswith((b"/etc/", b"/root/.")) and md5(p) in copies: continue
-                found.append(p)
-    sys.stdout.buffer.write(b"".join(p + b"\0" for p in found))
+                elif p in owned or p.startswith((b"/etc/", b"/root/.")) and md5(p) in copies or placed(p): continue
+                found.add(p)
+    # /etc 의 링크는 거의 다 까는 스크립트가 만든다. 사람의 파일을 가리키는 것(켜 둔 유닛, sites-enabled)만 사람의 것이다
+    found.update([p for p in links if p not in owned and os.path.realpath(p) in found])
+    sys.stdout.buffer.write(b"".join(p + b"\0" for p in sorted(found)))
 
 
 def home_mount(option):
@@ -434,7 +505,21 @@ def write():
     됐다면 뜨는 동안 바뀌는 것이 없다. 앱이 끊거나 이 프로그램이 죽어도 되돌리고, 그것도 못 했으면 다음 start 나 다시 켤 때 돌아온다.
     """
     paths = [p for p in sys.stdin.buffer.read().split(b"\0") if p.startswith(b"/")]
-    for sig in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT): signal.signal(sig, lambda *_: sys.exit(1))
+    ends = (signal.SIGHUP, signal.SIGTERM, signal.SIGINT)
+    def deaf():
+        for sig in ends: signal.signal(sig, signal.SIG_IGN)
+    def end(*_):
+        deaf()
+        sys.exit(1)
+    for sig in ends: signal.signal(sig, end)
+    # 읽기 전용으로 돌리는 것부터 안에 넣는다: mount 가 도는 사이에 끊기면 돌아갔는지 알 수 없다
+    try:
+        try: pack(paths)
+        finally: deaf()   # 되돌리는 동안에는 끊기지 않는다
+    finally: home_mount("rw")
+
+
+def pack(paths):
     for left in (2, 1, 0):
         close_programs()
         sync_home()
@@ -443,22 +528,21 @@ def write():
             break
         except Fail:
             if not left: raise   # 닫은 바로 뒤에 앱이 또 띄운 것이면 다시 닫으면 된다. 그래도 안 되면 root 의 것이 쓰고 있다
-    try:
-        tar = ["tar", "--create", "--file=-", "--format=gnu", "--numeric-owner", "--one-file-system", "--directory=/", "--transform=flags=rh;s,^,linuxfs/,",
-               "--warning=no-file-ignored", "--anchored", "--no-wildcards", "--exclude=" + HOME[1:] + "/.cache", "--null", "--verbatim-files-from", "--files-from=-"]
-        names = b"".join(p[1:] + b"\0" for p in [os.fsencode(HOME)] + paths)
-        p = subprocess.run(tar, input=names, stderr=subprocess.PIPE)
-        # 1 은 읽는 사이 바뀐 파일이 있다는 뜻이다. 홈은 바뀔 수 없으므로 홈 밖의 것이고, 그것도 앞뒤가 맞지 않는 백업이다
-        if p.returncode != 0: raise Fail("tar", p.stderr.decode("utf-8", "replace")[-2000:])
-    finally: home_mount("rw")
+    tar = ["tar", "--create", "--file=-", "--format=gnu", "--numeric-owner", "--one-file-system", "--directory=/", "--transform=flags=rh;s,^,linuxfs/,",
+           "--warning=no-file-ignored", "--anchored", "--no-wildcards", "--exclude=" + HOME[1:] + "/.cache", "--null", "--verbatim-files-from", "--files-from=-"]
+    names = b"".join(p[1:] + b"\0" for p in [os.fsencode(HOME)] + paths)
+    p = subprocess.run(tar, input=names, stderr=subprocess.PIPE, pass_fds=[lock])
+    # 1 은 읽는 사이 바뀐 파일이 있다는 뜻이다. 홈은 바뀔 수 없으므로 홈 밖의 것이고, 그것도 앞뒤가 맞지 않는 백업이다
+    if p.returncode != 0: raise Fail("tar", p.stderr.decode("utf-8", "replace")[-2000:])
 
 
 def main():
     c, a = sys.argv[1], sys.argv[2:]
     try:
-        if c in ("start", "write"): heal()
-        {"start": lambda: start(a[0], int(a[1])), "take": take, "mark": lambda: mark(int(a[0])), "swap": swap, "forget": lambda: (forget(), say(ok=True)), "install": install, "absent": absent,
-         "about": about, "packages": packages, "candidates": candidates, "write": write}[c]()
+        if c in ("start", "take", "mark", "swap", "forget", "settle", "write"): alone()
+        if c in ("start", "settle", "write"): heal()
+        {"start": lambda: start(a[0], int(a[1])), "take": lambda: take(a[0]), "mark": lambda: mark(a[0], int(a[1])), "swap": lambda: swap(a[0]), "forget": forget, "settle": tidy,
+         "install": install, "absent": absent, "about": about, "packages": packages, "show": lambda: show(a[0]), "candidates": candidates, "write": write}[c]()
     except (Fail, OSError, subprocess.SubprocessError) as e:
         why = e.why if isinstance(e, Fail) else "space" if isinstance(e, OSError) and e.errno == 28 else "failed"
         # write 의 표준 출력은 tar 다: 까닭은 오류 출력으로

@@ -32,15 +32,18 @@ public final class ImportReport {
     ImportReport(JSONObject o) { this.o = o; }
 
     /**
-     * 옮긴 바로 뒤의 결과.
+     * 다 옮긴 뒤의 결과.
      *
      * @param kept 쓰던 홈을 둔 폴더. 없으면 null
      * @param left 옮기지 못한 앱 설정의 이름
      */
-    static ImportReport of(ImportPlan p, String kept, List<String> left) {
+    static ImportReport of(ImportPlan p, String kept, List<String> left) { return of(p, kept, left, true); }
+
+    /** @param app 앱의 설정과 파일까지 넣었나. 홈을 바꾼 바로 뒤에는 거짓으로 먼저 적어 둔다 */
+    static ImportReport of(ImportPlan p, String kept, List<String> left, boolean app) {
         JSONObject o = new JSONObject();
         try {
-            o.put("ubuntu", p.guest).put("prefs", p.prefs != null).put("items", p.items).put("bytes", p.bytes).putOpt("kept", kept).put("folder", p.keptDir);
+            o.put("ubuntu", p.guest).put("prefs", app && p.prefs != null).put("appLeft", !app && (p.prefs != null || p.appFiles)).put("items", p.items).put("bytes", p.bytes).putOpt("kept", kept).put("folder", p.keptDir);
             o.put("outside", array(new TreeSet<>(p.keep)));
             o.put("listed", p.packages != null).put("format", p.format);
             // 기본 도구는 사람이 깐 것의 목록에 없다: 함께 깔 것에 넣는다
@@ -149,6 +152,7 @@ public final class ImportReport {
         if (!list("installed").isEmpty()) moved.add(Texts.get(R.string.import_r_installed, list("installed").size()));
 
         if (ubuntu()) not.add(Texts.get(o.optInt("format") >= Backup.VM_FORMAT ? R.string.import_r_system_again : R.string.import_r_system));
+        if (o.optBoolean("appLeft")) not.add(Texts.get(R.string.import_r_app_left));
         if (!left.isEmpty()) not.add(Texts.get(R.string.import_left_settings, names(left, shown)));
         if (!keyless.isEmpty()) not.add(Texts.get(R.string.import_r_keyless, names(keyless, shown)));
         if (!missing.isEmpty()) not.add(Texts.get(R.string.import_r_missing, names(missing, shown)));

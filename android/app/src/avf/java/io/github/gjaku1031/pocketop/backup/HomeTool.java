@@ -36,6 +36,8 @@ final class HomeTool implements HomeSender.Target {
     private final String path;
     /** 지금 받고 있는 도막 */
     private Run now;
+    /** 옮기고 있는 백업의 이름표 ({@link #start}) */
+    private String id;
 
     /** @param path 우분투에서 pocketop-home 이 있는 자리 */
     HomeTool(Programs programs, String path) {
@@ -105,13 +107,19 @@ final class HomeTool implements HomeSender.Target {
         }
     }
 
+    /** 우분투가 까닭을 말한 실패. 이것이 아니면 (끊김) 어디까지 됐는지 모른다 */
+    private static final class Answered extends ShownFailure {
+        Answered(java.util.function.Supplier<String> text) { super(text); }
+    }
+
     private static ShownFailure failure(JSONObject o) {
         String why = o.optString("error");
         Log.w(TAG, "우분투에서 안 됨: " + o);
-        if (why.equals("space") && o.has("need")) return new ShownFailure(() -> Texts.get(R.string.import_home_full, o.optLong("need") >> 20, o.optLong("free") >> 20));
+        if (why.equals("space") && o.has("need")) return new Answered(() -> Texts.get(R.string.import_home_full, o.optLong("need") >> 20, o.optLong("free") >> 20));
         int text = why.equals("space") ? R.string.import_disk_full : why.equals("busy") ? R.string.import_busy : why.equals("network") ? R.string.import_no_network
-                : why.equals("packages") ? R.string.import_packages_failed : R.string.import_ubuntu_failed;
-        return new ShownFailure(() -> Texts.get(text));
+                : why.equals("packages") ? R.string.import_packages_failed : why.equals("running") ? R.string.import_running
+                : why.equals("swapped") ? R.string.import_swap_cut : R.string.import_ubuntu_failed;
+        return new Answered(() -> Texts.get(text));
     }
 
     /** 입력 없이 부르고 답 한 줄을 받는다 */
@@ -123,8 +131,37 @@ final class HomeTool implements HomeSender.Target {
     }
 
     // ================= 들여오기 =================
+    /**
+     * 새 홈의 자리를 만들거나 앞의 것을 잇는다. 뒤의 낱말들은 이 백업의 것으로 간다.
+     *
+     * @param id    같은 백업 파일인지 알아보는 이름 ({@link Backup.Archive#id})
+     * @param bytes 새 홈이 차지할 크기
+     * @return {@code done} 이미 온 항목 수, {@code need} 앞으로 더 쓸 바이트
+     */
+    JSONObject start(String id, long bytes) throws IOException {
+        this.id = id;
+        return ask("start", id, Long.toString(bytes));
+    }
+
+    /**
+     * ubuntu 의 프로그램을 닫고 홈을 바꾼다.
+     *
+     * @return 쓰던 홈을 둔 폴더의 이름. 두지 않았으면 null
+     * @throws IOException 안 됐다. 바뀌었는지 모르거나 이미 바뀌었으면 그렇다고 말하는 글이고, 아니면 쓰던 홈은 그대로다
+     */
+    String swap() throws IOException {
+        try {
+            JSONObject o = ask("swap", id);
+            return o.isNull("kept") ? null : o.optString("kept");
+        } catch (Answered e) {
+            throw e;
+        } catch (IOException e) {
+            throw new ShownFailure(() -> Texts.get(R.string.import_swap_cut), e);
+        }
+    }
+
     @Override public OutputStream open() throws IOException {
-        Run r = new Run("take");
+        Run r = new Run("take", id);
         now = r;
         return r.p.getOutputStream();
     }
@@ -135,7 +172,7 @@ final class HomeTool implements HomeSender.Target {
             r.answer(null);
         }
         now = null;
-        ask("mark", Long.toString(items));
+        ask("mark", id, Long.toString(items));
     }
 
     @Override public void stop() {
@@ -164,7 +201,7 @@ final class HomeTool implements HomeSender.Target {
     /** 이 꾸러미들 가운데 우분투에 없는 것. 사람이 직접 깐 것의 목록에는 우분투의 뼈대도 섞여 있다 */
     List<String> absent(List<String> names) throws IOException {
         List<String> out = new ArrayList<>();
-        for (String n : new String(read("absent", String.join("\n", names).getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8).split("\n")) if (!n.isEmpty()) out.add(n);
+        for (String n : new String(read(String.join("\n", names).getBytes(StandardCharsets.UTF_8), "absent"), StandardCharsets.UTF_8).split("\n")) if (!n.isEmpty()) out.add(n);
         return out;
     }
 
@@ -185,11 +222,11 @@ final class HomeTool implements HomeSender.Target {
     }
 
     // ================= 내보내기 =================
-    /** 답이 글이나 이름들인 것 ({@code packages}, {@code candidates}) */
-    byte[] read(String what) throws IOException { return read(what, new byte[0]); }
+    /** 답이 글이나 이름들인 것 ({@code packages}, {@code candidates}, {@code show PATH}) */
+    byte[] read(String... args) throws IOException { return read(new byte[0], args); }
 
-    private byte[] read(String what, byte[] input) throws IOException {
-        try (Run r = new Run(what)) {
+    private byte[] read(byte[] input, String... args) throws IOException {
+        try (Run r = new Run(args)) {
             try (OutputStream in = r.p.getOutputStream()) {
                 in.write(input);
             }

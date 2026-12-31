@@ -133,8 +133,10 @@ final class ImportReader {
         if (i.type == '3' || i.type == '4' || i.type == '6') { plan.special++; return; }
         if (rel != null) { home(t, i, path, rel); return; }
         if (i.isDir() || !sorted() && path.startsWith("/etc/") && i.isLink()) return;   // 폴더는 따라 생기고, 지금 판의 /etc 에 있는 링크는 까는 스크립트가 만든 것이다
+        byte[] conf = i.isFile() && (path.startsWith("/etc/") || path.startsWith("/root/.")) && i.size <= MAX_CONF ? t.all(i) : null;
+        if (conf != null && OldUbuntu.hasLines(path) && OldUbuntu.asMade(path, new String(conf, StandardCharsets.UTF_8))) return;
         track(i, path);
-        candidates.put(path, new Candidate(i.size, i.isFile() && (path.startsWith("/etc/") || path.startsWith("/root/.")) && i.size <= MAX_CONF ? md5(t.all(i)) : ""));
+        candidates.put(path, new Candidate(i.size, conf == null ? "" : md5(conf)));
     }
 
     /** 새 앱의 백업: 홈 밖의 것은 백업을 만든 우분투가 이미 가렸다 (vm/session/import). 다시 가를 장부도 들어 있지 않다 */
@@ -175,13 +177,13 @@ final class ImportReader {
 
     // ================= 장부 =================
     private static boolean wanted(String path) {
-        return path.startsWith("/etc/apt/") || path.startsWith("/usr/share/keyrings/") || path.equals(STATUS) || path.equals(APPS_LIST) || OldUbuntu.template(path)
+        return OldUbuntu.source(path) || path.equals(STATUS) || path.equals(APPS_LIST) || OldUbuntu.template(path)
                 || path.startsWith(INFO) && path.endsWith(".list");
     }
 
     private void ledger(TarItems t, TarItems.Item i, String path) throws IOException {
         if (!i.isFile()) return;
-        if (path.startsWith("/etc/apt/") || path.startsWith("/usr/share/keyrings/")) {
+        if (OldUbuntu.source(path)) {
             if (i.size > MAX_APT || (aptBytes += i.size) > 8L * MAX_APT || apt.size() >= MAX_APT_FILES) return;
             apt.put(path, t.all(i));
         } else if (OldUbuntu.template(path)) {

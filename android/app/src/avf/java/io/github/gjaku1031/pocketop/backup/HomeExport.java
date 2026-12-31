@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * 가상 머신의 우분투를 백업에 담는다: 홈, 직접 깐 꾸러미의 이름, 더한 저장소, 홈 밖에서 사람이 두거나 고친 것. 나머지 우분투는 다시 깔면 같다.
- * 홈 밖에서 무엇을 담을지는 옮겨 올 때와 같은 규칙({@link OldUbuntu})으로 가른다. 받는 쪽에는 가를 장부가 없다.
+ * 홈 밖에서 무엇을 담을지는 여기서 가른다({@link OldUbuntu#backsUp}): 받는 쪽에는 가를 장부가 없다.
  */
 final class HomeExport {
     private final HomeTool ubuntu;
@@ -29,6 +29,7 @@ final class HomeExport {
         ByteArrayOutputStream chosen = new ByteArrayOutputStream();
         for (String p : TarItems.text(ubuntu.read("candidates")).split("\0")) {
             if (p.isEmpty() || !OldUbuntu.backsUp(p)) continue;
+            if (OldUbuntu.hasLines(p) && OldUbuntu.asMade(p, new String(ubuntu.read("show", p), StandardCharsets.UTF_8))) continue;
             chosen.write(TarItems.raw(p));
             chosen.write(0);
         }

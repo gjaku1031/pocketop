@@ -105,7 +105,7 @@ public final class ImportRelay {
         Backup.Archive a = archive("a1", made::open);
         sh("cd /home/ubuntu && setpriv --reuid=1000 --regid=1000 --clear-groups bash -c 'echo 새 글 > mine.txt; setsid sleep 1000 > /dev/null 2>&1 &'");
         String before = tree("");
-        check("우분투의 자리가 모자라면 시작하지 않는다", why(() -> tool().ask("start", "big", "99999999999999")).startsWith("import_home_full"), true);
+        check("우분투의 자리가 모자라면 시작하지 않는다", why(() -> tool().start("big", 99_999_999_999_999L)).startsWith("import_home_full"), true);
         check("폰의 자리가 모자라면 시작하지 않는다", why(() -> bringIn(a, 1 << 20, true)).startsWith("backup_no_room"), true);
 
         cutAt = "take"; cutAfter = 4;
@@ -130,7 +130,7 @@ public final class ImportRelay {
         check("글과 링크와 권한", sh("cd /home/ubuntu; cat 문서/*/글.txt ro/a; stat -c '%a %U' . ro suid .ssh .ssh/id_ed25519; readlink etc; [ one -ef two ] && echo 하드; ls | grep -c $'\\xff'"),
                 "옛 글a700 ubuntu\n555 ubuntu\n755 ubuntu\n700 ubuntu\n600 ubuntu\n/etc\n하드\n1");
         check("홈 밖의 것은 모아 두고 제자리에는 없다", sh("cat /home/ubuntu/from-old-ubuntu/etc/my.conf; ls /etc/my.conf 2>&1 | grep -c 'No such'"), "내 것1");
-        check("만들던 자리는 치웠다", sh("ls -A /home; ls -A /var/lib/pocketop/import"), "ubuntu");
+        check("만들던 자리는 치웠다", sh("ls -A /home"), "ubuntu");
         // 앱은 Guest.write 로 쓴다 (guest/RelayGuest)
         try (RelayFiles.Upload out = relay.files().write("/home/ubuntu/from-old-ubuntu/README.txt", null, null, true)) {
             out.write("글".getBytes(StandardCharsets.UTF_8));
@@ -144,7 +144,7 @@ public final class ImportRelay {
     private static void wayOut() throws Exception {
         sh("mkdir -m 777 /home/.open /tmp/open; mkdir -m 777 -p /run/open");
         HomeTool t = tool();
-        t.ask("start", "evil", "1000");
+        t.start("evil", 1000);
         for (String d : List.of("/home/.open", "/tmp/open", "/run/open")) {
             String n = d.replace('/', '_');
             piece(t, o -> o.head("./" + n, '2', 0, 0777, 0, d));
@@ -210,7 +210,11 @@ public final class ImportRelay {
 
     private static void newBackup() throws Exception {
         sh("echo 바꿈 > /etc/editor/conf; echo 'echo 안녕' > /usr/local/bin/tool; chmod 755 /usr/local/bin/tool; mkdir -p /etc/systemd/system/multi-user.target.wants"
-                + "; echo '[Service]' > /etc/systemd/system/mine.service; ln -s /etc/systemd/system/mine.service /etc/systemd/system/multi-user.target.wants/; echo x > /etc/pocketop-ours");
+                + "; echo '[Service]' > /etc/systemd/system/mine.service; ln -s /etc/systemd/system/mine.service /etc/systemd/system/multi-user.target.wants/");
+        // 이름에 우리 이름이 든 사람의 파일, 우리가 놓은 그대로인 것과 사람이 고친 것, 까는 쪽이 만들지만 사람이 줄을 더하는 것
+        sh("echo x > /usr/local/bin/my-pocketop-helper; for f in ours changed; do install -D /dev/null /var/lib/pocketop/placed/etc/x/$f; install -D /dev/null /etc/x/$f; done; echo 고침 > /etc/x/changed"
+                + "; echo '192.0.2.7 nas' >> /etc/hosts; printf '# 주석뿐\n' > /etc/fstab; mkdir -p /etc/ld.so.conf.d /etc/site; echo /opt/x > /etc/ld.so.conf.d/mine.conf"
+                + "; echo 'Package: *' > /etc/apt/preferences.d/mine; echo s > /etc/site/a; ln -s a /etc/site/b; ln -s /bin/sh /etc/site/theirs");
         sh("cd /home/ubuntu && setpriv --reuid=1000 --regid=1000 --clear-groups bash -c 'mkdir -p .cache/x; echo c > .cache/x/c; ln one three; ln -s 문서 docs; "
                 + "(while :; do date >> log; done) > /dev/null 2>&1 & sleep 0.5'");
         check("root 가 홈에 쓰고 있으면 뜨지 않는다", sh("sleep 1000 > /home/.held 2> /dev/null & echo -n") + why(ImportRelay::export).startsWith("import_busy"), "true");
@@ -225,7 +229,8 @@ public final class ImportRelay {
         check("직접 깐 것만 적힌다", p.packages, List.of("editor", "git", "rsync", "vendorapp"));
         check("저장소가 담긴다", p.sources.stream().map(AptSource::address).toList(), List.of("http://127.0.0.1:8000/ubuntu", "http://127.0.0.1:8000/theirs"));
         check("홈 밖에서 두거나 고친 것", new java.util.TreeSet<>(p.keep), new java.util.TreeSet<>(List.of("/etc/editor/conf", "/usr/local/bin/tool", "/etc/systemd/system/mine.service",
-                "/etc/systemd/system/multi-user.target.wants/mine.service")));
+                "/etc/systemd/system/multi-user.target.wants/mine.service", "/usr/local/bin/my-pocketop-helper", "/etc/x/changed", "/etc/hosts", "/etc/ld.so.conf.d/mine.conf",
+                "/etc/apt/preferences.d/mine", "/etc/site/a", "/etc/site/b")));
         sh("rm -rf /home/ubuntu/문서; echo 뒤에 쓴 것 > /home/ubuntu/later; chown 1000:1000 /home/ubuntu/later");
         check("되돌린다", bringIn(archive("n1", () -> new ByteArrayInputStream(made)), 1L << 40, false), "recovered-home-2");
         check("되돌린 홈이 뜰 때와 같다", noTop(tree("-path ./.cache -prune -o -path ./recovered-home-2 -prune -o -path ./from-old-ubuntu-2 -prune -o")), noTop(before));
@@ -235,13 +240,92 @@ public final class ImportRelay {
     /** 맨 위 폴더의 때와 수는 옆에 둔 폴더 때문에 다르다 */
     private static String noTop(String tree) { return tree.replaceAll("(?m)^ ?d .*\n", ""); }
 
-    /** 이름을 바꾼 바로 뒤에 전원이 끊겼다 */
+    private static final String TOOL = "/run/pocketop/bin/pocketop-home";
+    /** 이름을 바꾼 바로 뒤에 전원이 끊긴 꼴. 우분투의 디스크에는 아무것도 적지 않으므로 다시 깐 뒤에도 같다 */
+    private static final String CUT = "cd /home && mv ubuntu t && mv .pocketop-import/new ubuntu && mv t .pocketop-import/new; ";
+
+    private static void precious(String id) throws Exception {
+        tool().start(id, 1000);
+        sh("rm -rf /home/ubuntu/recovered-home*; echo 쓰던 것 > /home/ubuntu/precious; " + CUT);
+    }
+
+    /** 바꾼 바로 뒤에 끊겼다. 다음에 무엇을 부르든 쓰던 홈이 남는다 */
     private static void cutAfterSwap() throws Exception {
-        tool().ask("start", "z", "1000");
-        sh("echo 쓰던 것 > /home/ubuntu/precious; cd /home && mv ubuntu t && mv .pocketop-import/new ubuntu && mv t .pocketop-import/new");
-        tool().ask("start", "z2", "1000");
-        check("바꾼 뒤 끊겨도 쓰던 홈을 잃지 않는다", sh("cat /home/ubuntu/recovered-home/precious"), "쓰던 것");
+        String kept = "cat /home/ubuntu/recovered-home/precious; ls -A /home";
+        precious("z");
+        tool().start("z2", 1000);
+        check("바꾼 뒤 끊기고 다른 백업을 가져와도 쓰던 홈을 잃지 않는다", sh(kept), "쓰던 것\n.pocketop-import\nubuntu");
         tool().ask("forget");
+        precious("z");
+        tool().start("z", 1000);
+        check("바꾼 뒤 끊기고 같은 백업을 가져와도", sh(kept), "쓰던 것\n.pocketop-import\nubuntu");
+        tool().ask("forget");
+        precious("z");
+        tool().ask("forget");
+        check("바꾼 뒤 끊기고 그만둬도", sh(kept), "쓰던 것\nubuntu");
+        precious("z");
+        tool().ask("settle");
+        check("바꾼 뒤 끊기면 켤 때 마저 한다", sh(kept), "쓰던 것\nubuntu");
+        precious("z");
+        sh("rm /home/.pocketop-import/state.json");
+        tool().start("z2", 1000);
+        check("적어 둔 것이 없어도 쓰던 홈을 지우지 않는다", sh(kept), "쓰던 것\n.pocketop-import\nubuntu");
+        // 진짜로 끊는다: 맞바꾸기가 끝나는 순간 죽는 swap
+        sh("rm -rf /home/ubuntu/recovered-home; echo 쓰던 것 > /home/ubuntu/precious; sed 's/^        kept = put_away()/        os.kill(os.getpid(), 9)/' " + TOOL + " > /tmp/dies; python3 /tmp/dies swap z2; rm -rf /var/lib/pocketop/import");
+        check("(맞바꾼 바로 뒤에 죽었다)", sh("ls /home/ubuntu | wc -l; cat /home/.pocketop-import/new/precious"), "0\n쓰던 것");
+        tool().start("z3", 1000);
+        check("맞바꾼 뒤 SIGKILL, 그 뒤 다른 백업", sh(kept), "쓰던 것\n.pocketop-import\nubuntu");
+        sh("echo 반 > /home/.pocketop-import/new/half");
+        tool().ask("settle");
+        check("만들던 것은 켤 때 그대로 둔다", sh("cat /home/.pocketop-import/new/half"), "반");
+        sh("touch -d '8 days ago' /home/.pocketop-import/state.json");
+        tool().ask("settle");
+        check("오래 잇지 않은 것은 켤 때 치운다", sh(kept), "쓰던 것\nubuntu");
+    }
+
+    /** 앱이 죽어도 하던 것은 끝까지 간다. 다시 뜬 앱이 그 위에 겹쳐 부른다 */
+    private static void overlap() throws Exception {
+        // 신호를 받지 않는 프로그램이 swap 을 기다리게 한다
+        String stubborn = "cd /; setpriv --reuid=1000 --regid=1000 --clear-groups bash -c 'trap \"\" HUP TERM; while :; do sleep 0.2; done' > /dev/null 2>&1 & sleep 0.3; ";
+        tool().start("a", 1000);
+        sh("rm -rf /home/ubuntu/recovered-home*; echo 옮긴 것 > /home/.pocketop-import/new/moved; echo 쓰던 것 > /home/ubuntu/precious; chown 1000:1000 /home/.pocketop-import/new/moved /home/ubuntu/precious");
+        sh(stubborn + "(" + TOOL + " swap a > /tmp/first 2>&1; echo $? >> /tmp/first) > /dev/null 2>&1 & sleep 1");
+        check("바꾸는 동안 다른 백업을 시작하지 못한다", why(() -> tool().start("b", 1000)), "import_running");
+        check("앞의 것은 제대로 끝난다", sh("while ! grep -qx '[0-9]*' /tmp/first; do sleep 0.2; done; cat /tmp/first"), "{\"kept\": \"recovered-home\"}\n0");
+        check("홈은 옮긴 것이고 쓰던 것도 있다", sh("cat /home/ubuntu/moved /home/ubuntu/recovered-home/precious; ls -A /home"), "옮긴 것\n쓰던 것\nubuntu");
+
+        // 늦게 돈 앞의 앱의 것
+        tool().start("b", 1000);
+        for (String[] late : new String[][] {{"swap", "a"}, {"mark", "a", "7"}, {"take", "a"}}) check("다른 백업의 " + late[0] + " 은 듣지 않는다", why(() -> tool().ask(late)), "import_ubuntu_failed");
+        check("홈은 그대로다", sh("cat /home/ubuntu/moved") + tool().start("b", 1000).optLong("done"), "옮긴 것0");
+
+        sh("cp -a /home/.pocketop-import/new /tmp/spare; for i in 1 2 3 4; do (" + TOOL + " swap b > /tmp/s$i 2>&1) & done; wait");
+        check("넷이 함께 바꿔도 한 번만 바뀐다", sh("grep -l recovered-home /tmp/s? | wc -l; ls -A /home/ubuntu; cat /home/ubuntu/recovered-home/moved; ls -A /home"), "1\nrecovered-home\n옮긴 것\nubuntu");
+
+        // 맞바꾸기 바로 앞에서 다시 본다: 잠금을 모르는 무엇이 new 를 바꿨다고 치고
+        tool().start("c", 1000);
+        sh(stubborn + TOOL + " swap c > /tmp/first 2>&1 & p=$!; sleep 1; cd /home/.pocketop-import && mv new other && mkdir new; wait $p");
+        check("닫는 사이에 새 홈이 달라졌으면 바꾸지 않는다", sh("grep -c nothing /tmp/first; ls /home/ubuntu; cd /home/.pocketop-import && rmdir new && mv other new"), "1\nrecovered-home");
+        tool().ask("forget");
+    }
+
+    /** 뜨는 가운데와 옮기는 가운데의 자잘한 것 */
+    private static void edges() throws Exception {
+        // 읽기 전용으로 돌리는 mount 가 도는 사이에 끊긴다. mount 를 늦춰 틈을 넓힌다
+        sh("mv /usr/bin/mount /usr/bin/mount.real; printf '#!/bin/sh\\n/usr/bin/mount.real \"$@\"; r=$?; case $* in *,ro*) sleep 1.5;; esac; exit $r\\n' > /usr/bin/mount; chmod 755 /usr/bin/mount");
+        for (String sig : List.of("HUP", "TERM"))
+            check("읽기 전용으로 돌리는 순간 끊겨도 홈에 쓸 수 있다 (" + sig + ")", sh(TOOL + " write < /dev/null > /dev/null 2>&1 & p=$!; for i in $(seq 100); do findmnt -no OPTIONS /home | grep -q '^ro' && break; sleep 0.05; done; "
+                    + "findmnt -no OPTIONS /home | cut -c1-2; kill -" + sig + " $p; sleep 0.2; kill -" + sig + " $p 2> /dev/null; wait $p; findmnt -no OPTIONS /home | cut -c1-2"), "ro\nrw");
+        sh("mv /usr/bin/mount.real /usr/bin/mount");
+
+        // 끝 도막이 권한을 맞춘 뒤 바꾸지 못했다
+        MadeBackup shut = new MadeBackup().dir("/home/ubuntu", 0700).dir("/home/ubuntu/shut", 0000).dir("/home/ubuntu/shut/in", 0500).file("/home/ubuntu/shut/in/f", "안");
+        Backup.Archive a = archive("shut", shut::open);
+        cutAt = "swap"; cutAfter = 0;
+        check("끝 도막 뒤에 끊김", why(() -> bringIn(a, 1L << 40, false)), "import_swap_cut");
+        cutAt = null;
+        check("닫힌 폴더가 있어도 이어서 끝난다", why(() -> bringIn(a, 1L << 40, false)), "됨");
+        check("폴더의 권한은 백업의 것이다", sh("cd /home/ubuntu; stat -c %a shut shut/in; cat shut/in/f"), "0\n500\n안");
     }
 
     private static void big() throws Exception {
@@ -285,6 +369,8 @@ public final class ImportRelay {
         packages();
         newBackup();
         cutAfterSwap();
+        overlap();
+        edges();
         if (System.getenv("BIG") != null && !System.getenv("BIG").isEmpty()) big();
         System.out.println(failed == 0 ? "모두 맞음" : failed + "개 틀림");
         System.exit(failed == 0 ? 0 : 1);

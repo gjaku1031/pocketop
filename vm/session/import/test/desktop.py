@@ -28,7 +28,7 @@ runuser -u ubuntu -- env XDG_RUNTIME_DIR=/run/user/1000 systemd-run --user --uni
 setsid runuser -u ubuntu -- /run/busy.sh stray > /dev/null 2>&1 < /dev/null &
 sleep 5; [ -s /home/ubuntu/again.log ] && [ -s /home/ubuntu/stray.log ]"""
 # 새 홈으로 보낼 것: 파일 하나와 열쇠 하나
-PIECE = "mkdir -p /run/t/.ssh && echo {0} > /run/t/which && echo k > /run/t/.ssh/id && chmod 600 /run/t/.ssh/id && {1} start {0} 1000 && tar -C /run/t -c . | {1} take && {1} mark 2"
+PIECE = "mkdir -p /run/t/.ssh && echo {0} > /run/t/which && echo k > /run/t/.ssh/id && chmod 600 /run/t/.ssh/id && {1} start {0} 1000 && tar -C /run/t -c . | {1} take {0} && {1} mark {0} 2"
 OURS = "pgrep -u ubuntu -a -f 'busy.sh|kwin|plasma'"
 results = []
 
@@ -70,11 +70,18 @@ def main():
         check(f"{name}: 데스크탑이 뜬다", up, up or vm.sh("journalctl -b --no-pager | tail -40")[1])
 
     vm = boot("import")
+    # ---- 막 깐 우분투에서 담을 것 ----
+    code, out = vm.sh(f"{TOOL} candidates | tr '\\0' '\\n'")
+    ours = [p for p in out.splitlines() if "pocketop" in p and p != "/etc/dpkg/dpkg.cfg.d/pocketop-lang" or p == "/etc/xdg/kwinrc"]
+    check("우리가 놓은 그대로인 것은 담을 것이 아니다", code == 0 and "/etc/hosts" in out and not ours, ours or out)
+    print("     막 깐 우분투의 홈 밖의 것 (앱이 backup/OldUbuntu 로 더 가린다. ImportReportTest 의 목록):\n" + out, flush=True)
+    print(vm.sh("grep -v '^#' /etc/hosts /etc/fstab /etc/environment /etc/modules /etc/apparmor.d/local/*")[1], flush=True)
+
     # ---- 막 깐 홈 ----
     print(vm.sh("findmnt /home; ls -lA /home /home/ubuntu /etc/skel")[1], flush=True)
     code, out = vm.sh(PIECE.format("one", TOOL))
     check("새 홈을 만든다", code == 0, out)
-    code, out = vm.sh(f"{TOOL} swap")
+    code, out = vm.sh(f"{TOOL} swap one")
     check("막 깐 그대로인 홈은 남기지 않는다", "kept" in answer(out) and answer(out)["kept"] is None, out)
 
     # ---- 데스크탑이 떠 있고 프로그램이 홈에 쓰는 가운데 바꾼다 ----
@@ -83,7 +90,7 @@ def main():
     code, out = vm.sh(PIECE.format("two", TOOL))
     check("도는 동안 새 홈을 만든다", code == 0 and "busy.sh" in vm.sh(OURS)[1], out)
     began = time.time()
-    code, out = vm.sh(f"{TOOL} swap")
+    code, out = vm.sh(f"{TOOL} swap two")
     print(f"     바꾸는 데 {time.time() - began:.0f}초", flush=True)
     check("모두 닫고 바꾼다", answer(out).get("kept") == "recovered-home", out)
     code, out = vm.sh(f"{OURS}; cat /home/ubuntu/which; stat -c '%U %a' /home/ubuntu /home/ubuntu/.ssh/id; ls -A /home")
@@ -106,10 +113,9 @@ def main():
     desktop(vm, "뜬 뒤")
 
     # ---- 홈 밖에서 담을 것, 깐 꾸러미 ----
-    vm.sh("echo mine > /etc/my.conf; echo '# mine' >> /etc/profile")
+    vm.sh("echo mine > /etc/my.conf; echo '# mine' >> /etc/profile; echo '# mine' >> /etc/xdg/kwinrc; echo x > /usr/local/bin/my-pocketop-helper")
     code, out = vm.sh(f"{TOOL} candidates | tr '\\0' '\\n'")
-    check("사람이 두거나 고친 것을 안다", code == 0 and {"/etc/my.conf", "/etc/profile"} <= set(out.splitlines()), out)
-    print("     홈 밖의 것 (앱이 backup/OldUbuntu 로 더 가린다):\n" + out, flush=True)
+    check("사람이 두거나 고친 것을 안다", code == 0 and {"/etc/my.conf", "/etc/profile", "/etc/xdg/kwinrc", "/usr/local/bin/my-pocketop-helper"} <= set(out.splitlines()), out)
     # 목록에는 우분투의 뼈대도 있다. 새 우분투에도 있으므로 깔 것에서 빠져야 한다
     code, out = vm.sh(f"{TOOL} packages | cut -d' ' -f1 | {TOOL} absent")
     check("뼈대의 꾸러미는 깔 것이 아니다", (code, out) == (0, ""), out)
@@ -124,12 +130,24 @@ def main():
     vm = boot("cut-while-moving")
     code, out = vm.sh(f"cat /home/ubuntu/which; {TOOL} start three 1000")
     check("옮기다 끊기면 쓰던 홈 그대로이고 이어서 한다", out.startswith("two\n") and answer(out).get("done") == 2, out)
-    code, out = vm.sh(f"{TOOL} swap")
+    code, out = vm.sh(f"{TOOL} swap three")
     vm.cut()
     check("다시 바꾼다. 있던 것은 덮지 않는다", answer(out).get("kept") == "recovered-home", out)
     vm = boot("cut-after-swap")
-    code, out = vm.sh("cd /home/ubuntu; cat which .ssh/id recovered-home/which recovered-home/recovered-home/which; ls -A /home; ls -A /var/lib/pocketop/import")
+    code, out = vm.sh("cd /home/ubuntu; cat which .ssh/id recovered-home/which recovered-home/recovered-home/which; ls -A /home")
     check("바꾼 바로 뒤에 끊겨도 새 홈과 쓰던 홈이 다 있다", re.fullmatch(r"three\nk\ntwo\none\n(lost\+found\n)?ubuntu", out), out)
+
+    # ---- 맞바꾼 바로 뒤에 전원이 끊기고, 우분투를 다시 깐다: 시스템 디스크는 새것이고 홈의 디스크는 그대로다 ----
+    code, out = vm.sh(PIECE.format("four", TOOL))
+    vm.sh(f"sed 's/^        kept = put_away()/        os.kill(os.getpid(), 9)/' {TOOL} > /run/dies; python3 /run/dies swap four")
+    code, out = vm.sh("cat /home/ubuntu/which /home/.pocketop-import/new/which")
+    vm.cut()
+    check("(맞바꾸고 쓰던 홈을 치우기 전이다)", out == "four\nthree", out)
+    subprocess.run(["cp", "--sparse=always", f"{done}/system.img", disks[0]], check=True)
+    vm = boot("reinstalled")
+    code, out = vm.sh("for i in $(seq 120); do [ -e /home/.pocketop-import ] || break; sleep 1; done; cd /home/ubuntu; cat which recovered-home/which recovered-home/recovered-home/which; ls -A /home")
+    check("다시 깐 우분투가 켜지며 쓰던 홈을 제자리에 둔다", re.fullmatch(r"four\nthree\ntwo\n(lost\+found\n)?ubuntu", out),
+          out + vm.sh("systemctl status --no-pager pocketop-home.service")[1])
     vm.power_off(60)
 
 

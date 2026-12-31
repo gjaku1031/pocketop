@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.vm.VmService;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,7 +46,11 @@ public final class AvfGuestBackup implements GuestBackup {
     @Override public int format() { return Backup.VM_FORMAT; }
 
     @Override public void write(Backup.Writer w, long now, Backup.Progress p) throws IOException {
-        if (!Guest.get().state().installed) return;
+        if (!Guest.get().state().installed) {
+            // 홈의 디스크만 남아 있으면 담을 홈이 있는데 켤 우분투가 없다: 홈 없는 백업을 됐다고 하지 않는다
+            if (VmService.disks(c).home().exists()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
+            return;
+        }
         HomeTool ubuntu = ubuntu(p::on);
         p.on(Texts.get(R.string.export_adding_home));
         new HomeExport(ubuntu).write(w, now);
@@ -69,25 +74,37 @@ public final class AvfGuestBackup implements GuestBackup {
             Backup.deleteTree(stage);
             return null;
         }
-        String kept = null;
-        HomeTool ubuntu = plan.guest ? ubuntu(p::on) : null;
-        HomeImport home = ubuntu == null ? null : new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p);
-        if (home != null) {
-            kept = home.run(from, plan);
-            home.trim(plan);
-        }
-        if (plan.appFiles) Backup.moveInto(new File(stage, BackupEntries.APP_FILES), files);
-        List<String> off = Backup.applyPrefs(c, same ? prefs : table.kept, same && plan.prefs != null, keepLocked);
-        if (!off.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", off)));
-        Backup.deleteTree(stage);
-        ImportReport report = ImportReport.of(plan, kept, table == null ? new ArrayList<>() : table.left);
         ImportResults results = new ImportResults(c);
-        results.save(report, true);
-        if (home != null) {
-            home.basics(plan.basics);
-            ImportResults.writeNote(report);
-        }
+        Work app = kept -> {
+            if (plan.appFiles) Backup.moveInto(new File(stage, BackupEntries.APP_FILES), files);
+            List<String> off = Backup.applyPrefs(c, same ? prefs : table.kept, same && plan.prefs != null, keepLocked);
+            if (!off.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", off)));
+            Backup.deleteTree(stage);
+            ImportReport report = ImportReport.of(plan, kept, table == null ? new ArrayList<>() : table.left);
+            results.save(report, true);
+            return report;
+        };
+        if (plan.guest) withHome(from, plan, p, results, app);
+        else app.after(null);
         return () -> Texts.get(R.string.import_see_result);
+    }
+
+    /** 앱의 설정과 파일을 넣고 결과를 적는다 */
+    private interface Work {
+        /** @param kept 쓰던 홈을 둔 폴더. 두지 않았으면 null */
+        ImportReport after(String kept) throws IOException;
+    }
+
+    private void withHome(Backup.Archive from, ImportPlan plan, Backup.Progress p, ImportResults results, Work app) throws IOException {
+        HomeImport home = new HomeImport(ubuntu(p::on), this::freeBytes, SystemClock::elapsedRealtime, p);
+        String kept = home.run(from, plan);
+        ImportReport report = HomeImport.after(kept, () -> {
+            results.save(ImportReport.of(plan, kept, List.of(), false), true);
+            home.trim(plan);
+            return app.after(kept);
+        });
+        home.basics(plan.basics);
+        ImportResults.writeNote(report);
     }
 
     // 통째로 바꾸는 판의 차례. importer 가 있어 불리지 않는다

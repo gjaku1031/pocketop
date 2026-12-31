@@ -17,6 +17,7 @@
 | 자리 | 게스트에서 | |
 |---|---|---|
 | `payload/` | `/run/pocketop/` | 앱을 갱신하면 늘 새것이다. 프로그램은 `payload/bin/` |
+| `units/` | `/run/systemd/system/` | root 의 유닛. 켤 때 뜨는 것은 `multi-user.target.d/` 의 `Wants=` 로 |
 | `user-units/` | `/run/systemd/user/` | `ubuntu` 의 유닛. 데스크탑과 함께 뜨는 것은 `plasma-workspace.target.d/` 의 `Wants=` 로 |
 | `disk/` | `/` | 우분투의 디스크에 적는다. 사람이 고친 것은 그대로 둔다. 여기서 지워도 디스크에는 남으므로 사람이 바꿀 수 있어야 하는 설정만 둔다 |
 

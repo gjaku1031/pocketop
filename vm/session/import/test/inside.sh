@@ -32,7 +32,7 @@ sign() { (cd "/var/repo/$1" && apt-ftparchive packages . > Packages && apt-ftpar
 sign ubuntu ubuntu; sign theirs theirs; sign forged other
 python3 -m http.server -d /var/repo --bind 127.0.0.1 8000 > /dev/null 2>&1 &
 for _ in $(seq 100); do (: < /dev/tcp/127.0.0.1/8000) 2> /dev/null && break; sleep 0.1; done
-rm -f /etc/apt/sources.list.d/* /etc/apt/apt.conf.d/docker*
+rm -f /etc/apt/sources.list.d/* /etc/apt/apt.conf.d/docker* /etc/dpkg/dpkg.cfg.d/docker*
 install -D -m 644 /var/repo/ubuntu.asc /etc/apt/keyrings/base.asc
 printf 'Types: deb\nURIs: http://127.0.0.1:8000/ubuntu\nSuites: ./\nSigned-By: /etc/apt/keyrings/base.asc\n' > /etc/apt/sources.list.d/base.sources
 apt-get -q update > /dev/null; apt-get -q install -y keepme > /dev/null 2>&1; echo keepme >> /var/lib/pocketop/given-system
