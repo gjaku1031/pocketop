@@ -156,7 +156,11 @@ public final class GuestCommands {
                     boolean keep = call.bool("keep_home", true);
                     Plan agreed = plan(call);
                     // 예약한 뒤의 실패는 알림으로만 닿는다: 허락을 기다리는 동안 이미 바뀌었으면 지금 답한다
-                    if (port.inVm() && !agreed.covers(port.plan(Job.BASE, keep))) return Reply.fail(Texts.get(R.string.ubuntu_plan_changed));
+                    Plan now = port.plan(Job.BASE, keep);
+                    if (port.inVm() && !agreed.covers(now)) {
+                        android.util.Log.w(Commands.TAG, "허락한 것과 달라 시작하지 않음: " + agreed + " → " + now);
+                        return Reply.fail(Texts.get(R.string.ubuntu_plan_changed));
+                    }
                     Reply r = jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset),
                             job -> finish(port, job, port.startReplace(keep, agreed)));
                     return r.error || !port.inVm() ? r : Reply.ok(r.text + "\n" + warning(agreed, facts));
