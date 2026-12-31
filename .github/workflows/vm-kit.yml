@@ -90,6 +90,10 @@ jobs:
           path: vm/out
           retention-days: 7
 
+      - name: 나쁜 프로그램이 렌더러를 죽이거나 멎게 하지 못하는지 (ASan)
+        if: ${{ !inputs.build_only }}
+        run: vm/venus/test-host.sh
+
       # GPU 의 통로는 진짜 vsock 과 udmabuf 로 본다. 러너의 커널에 모듈이 있다
       - name: QEMU 시험의 준비
         if: ${{ !inputs.build_only }}
@@ -105,7 +109,7 @@ jobs:
       # gl-ubuntu 만 뺀다: 우분투의 옛 Mesa 를 보는 단계라 알려진 결함으로 멈추고 우리 것의 시험이 아니다
       - name: QEMU 시험 (커널 설정, Vulkan, 화면, GL)
         if: ${{ !inputs.build_only }}
-        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl direct beat late late-copy phone
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl direct beat late late-copy phone
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -114,6 +118,7 @@ jobs:
           path: |
             vm/build/test-kernel/*/console
             vm/build/test-venus/*.log
+            vm/build/test-host/*
           if-no-files-found: ignore
           retention-days: 3
 

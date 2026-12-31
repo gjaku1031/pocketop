@@ -37,6 +37,16 @@ public final class WorkerOutputs {
      */
     static List<String> grantSecure(String pkg) { return List.of(PM, "grant", pkg, SECURE_PERMISSION); }
 
+    /**
+     * 가상 머신을 켤 권한 둘 ({@code vm.VmFacts.PERMISSIONS} 와 같다).
+     *
+     * @param pkg 앱의 패키지 이름 (상주가 띄워질 때 받은 것)
+     * @return 차례대로 돌릴 {@code pm grant}
+     */
+    public static List<List<String>> grantVm(String pkg) {
+        return List.of(List.of(PM, "grant", pkg, "android.permission.MANAGE_VIRTUAL_MACHINE"), List.of(PM, "grant", pkg, "android.permission.USE_CUSTOM_VIRTUAL_MACHINE"));
+    }
+
     /** @return HAL 서비스가 있는지 묻는 인자 */
     static List<String> halCheck() { return List.of(SERVICE, "check", HAL); }
 

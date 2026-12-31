@@ -9,6 +9,8 @@
  *                             박자를 주면 간격의 중앙값이 그보다 길 때 실패한다. 앞 ms 를 주면 다 그린 뒤 다음 vblank 의
  *                             그만큼 앞까지 기다렸다 낸다
  *   kmstest reject            받으면 안 되는 것들을 거절하는지
+ *   kmstest off               KWin 이 화면을 끄고 켜는 것(DPMS)과 같은 커밋이 바로 돌아오고, 켠 뒤에 그림이 나오는지
+ *   kmstest clog              앱이 요청을 읽지 않을 때 요청 링이 가득 차고, 커널이 이음을 끊어 오류로 끝나는지
  *   kmstest hold <초>         flip 하나를 내고 멈춰 있다 (앱이 답하지 않을 때의 시험은 밖에서 앱을 멈춘다)
  *
  * 무늬: 픽셀(x, y) = (x + n, y + 3n, n). n 은 장마다 하나씩 는다. 앱 쪽의 host/fake-screen.c 가 견준다.
@@ -349,6 +351,73 @@ static void reject(void)
 	printf("PT|%s|PASS|틀린 커밋을 모두 거절함\n", step);
 }
 
+/* CRTC 를 끄거나 켜고, 커밋이 돌아올 때까지 걸린 초를 돌려준다 */
+static double power(bool on, uint32_t flags)
+{
+	drmModeAtomicReq *req = drmModeAtomicAlloc();
+	const double start = now();
+
+	drmModeAtomicAddProperty(req, crtc_id, prop(crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE", NULL), on);
+	if (drmModeAtomicCommit(fd, req, flags | DRM_MODE_ATOMIC_ALLOW_MODESET, NULL))
+		die(on ? "화면 켜기" : "화면 끄기");
+	drmModeAtomicFree(req);
+	return now() - start;
+}
+
+/* 드라이버가 끝을 알리지 않으면 DRM 은 10초씩 기다린다. KWin 은 그동안 멎는다. */
+static void off(void)
+{
+	struct buffer b = make_buffer(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+	double worst = 0;
+
+	for (int i = 0; i < 4; i++) {
+		double t;
+
+		paint(&b, (uint8_t)i);
+		if (commit(b.fb, mode.hdisplay, mode.vdisplay, i == 0, DRM_MODE_PAGE_FLIP_EVENT, -1))
+			die("커밋");
+		wait_flip();
+		/* 두 번은 flip 의 알림도 달라고 한다: 꺼지는 커밋에도 와야 한다 */
+		t = power(false, i % 2 ? DRM_MODE_PAGE_FLIP_EVENT : 0);
+		if (i % 2)
+			wait_flip();
+		usleep(200 * 1000);
+		const double on = power(true, 0);
+
+		printf("PT|%s|INFO|%d번째: 끄기 %.2f초, 켜기 %.2f초\n", step, i + 1, t, on);
+		worst = t > worst ? t : worst;
+		worst = on > worst ? on : worst;
+	}
+	printf("PT|%s|%s|화면을 네 번 끄고 켬, 가장 오래 걸린 커밋 %.2f초\n", step, worst < 2 ? "PASS" : "FAIL", worst);
+	exit(worst >= 2);
+}
+
+/* 메모리를 만들고 놓기를 되풀이한다. 앱이 읽지 않으면 링이 차고, 그 뒤의 요청은 버려지는 대신 오류여야 한다 */
+static void clog_ring(void)
+{
+	double worst = 0;
+
+	for (int i = 0; i < 20000; i++) {
+		const double start = now();
+		uint32_t handle, pitch;
+		uint64_t size;
+		const int ret = drmModeCreateDumbBuffer(fd, 64, 64, 32, 0, &handle, &pitch, &size) ? errno : 0;
+
+		if (!ret)
+			drmModeDestroyDumbBuffer(fd, handle);
+		worst = now() - start > worst ? now() - start : worst;
+		if (ret) {
+			const bool ok = ret == ENODEV && worst > 5 && worst < 15;
+
+			printf("PT|%s|%s|버퍼 %d개를 만들고 놓은 뒤 %.1f초를 기다리고 끝남: %s\n", step, ok ? "PASS" : "FAIL", i,
+			       worst, strerror(ret));
+			exit(!ok);
+		}
+	}
+	printf("PT|%s|FAIL|요청 링이 차지 않음\n", step);
+	exit(1);
+}
+
 int main(int argc, char **argv)
 {
 	const char *what = argc > 1 ? argv[1] : "info";
@@ -370,6 +439,10 @@ int main(int argc, char **argv)
 #endif
 	else if (!strcmp(what, "reject"))
 		reject();
+	else if (!strcmp(what, "off"))
+		off();
+	else if (!strcmp(what, "clog"))
+		clog_ring();
 	else if (!strcmp(what, "hold")) {
 		struct buffer b = make_buffer(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, true);
 

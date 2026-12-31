@@ -51,6 +51,19 @@
 - `avf-system`: 데스크탑의 유닛 이름은 `pocketop-desktop.service` 다. 앱이 화면을 이을 때마다 root 로 `start`, 데스크탑을 끌 때 `stop` 을 부른다. 내려갈 때는 사용자의 systemd 아래에서 도는 KWin 과 Plasma 까지 끝내야 한다: 시제품의 유닛은 `stop` 뒤에도 둘이 남는다. 렌더러만 다시 이어질 때는 유닛을 건드리지 않아도 둘이 스스로 다시 뜬다.
 - `avf-system`: `stop` 이 15초 안에 끝나야 한다. 넘기거나 실패해도 앱은 내린 것으로 치고 렌더러를 끊는다 (`gui/ScreenOwner`).
 - `avf-system`: 막을 수 없이 전원이 끊기는 때가 있다(안드로이드의 강제 중지, 폰의 전원, 앱 밖의 설치, 메모리 부족). 다음에 켤 때 `system.img` 와 `home.img` 를 확인하고 고친 뒤 붙인다. 앱은 켠 뒤 5분 안에 답이 없으면 끊으므로, 32GB·64GB 의 확인이 그 안에 끝나는지 잰다.
+- `avf-screen`: `pocketop_venus_stop` 이 거짓이면 아무것도 풀지 않고 `:gpu` 를 끝내 새로 띄운다. `stats.stuck_contexts` 가 0 이 아닌 채로 오래가면 묶인 메모리가 돌아오지 않는 것이라 알린다.
+- GPU 통로에 남은 것 (12-31 의 리뷰, 급하지 않은 차례로 아래로):
+  - 폰의 드라이버도 오지 않을 타임라인 세마포어를 기다리는 일에 `vkDeviceWaitIdle` 이 막히는지 본다. 그렇다면 없앨 때 그 컨텍스트의 세마포어를 호스트가 끝까지 올려 푸는 길이 있다.
+  - 밀린 일감의 한도(`host/ctx.c` 의 `PV_CTX_QUEUE_MAX`)가 명령의 바이트만 센다. 크기 0 인 제출과 붙이기·떼기도 일감 하나의 크기로 센다.
+  - `stream_copy`(패치 0001)가 자원 크기까지 늘고 줄지 않는다. 창을 쓰지 않는 `vkAllocateMemory` 에도 한도가 없다.
+  - 화면 쪽 GPU 장치를 잃으면 멈춘 그림만 남고 앱은 모른다(`host/display.c`). `stopped` 로 알려 다시 띄운다.
+  - 사진을 찍는 동안 명령 풀을 두 스레드가 함께 쓴다(`host/display.c` 의 `record_copy` 와 `pv_display_read`). 풀을 나눈다.
+  - 게스트의 시각이 엉뚱하면 `vsync` 콜백이 돌아오지 않는다(`host/display.c` 의 박자를 하나씩 더하는 곳). 나눗셈으로 바꾸고 범위를 본다.
+  - 앱이 끊을 그림(크기, 한 줄 길이, 자리)을 게스트의 `atomic_check` 가 먼저 거절한다. 그러면 커밋 하나만 실패한다.
+  - 이음을 기다리다 시그널을 받으면 "3D 없음" 이 아니라 `-ERESTARTSYS` 로 답한다(`module/gpu.c` 의 `pv_getparam_ioctl`).
+  - 깨우기를 보내다 `EAGAIN` 이 아닌 까닭으로 실패하면 그 깨우기를 잃는지, 다시 이을 때 잠금 둘을 쥐고 5초까지 받는 것이 화면 커밋과 서로 기다리는지 확인한다(둘 다 확신 없음).
+  - 바로 그리는 길이 꺼져 있으면 그 추적(패치 0006)도 건너뛴다. 모듈 인자 `flip_on_latch`, `wait_spin_us` 는 폰에서 잰 뒤 하나로 정하고 지운다.
+  - 패치 0002, 0003, 0007 은 상류에도 있는 결함이다. 상류에 올릴 만하다.
 - `avf-bench` 는 보통 우분투 이미지에 relay 만 얹어 시작하고, `avf-system` 이 되면 그 이미지로 바꾼다.
 
 ## 물결 3: 써 보기 시작
@@ -66,7 +79,7 @@
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
-- `avf-setup`: 디스크를 만들기 전에 `files/vm/installing` 을 만들고, 데스크탑까지 다 깔리면 지운다. 이 파일이 있거나 디스크가 비어 있으면 앱은 우분투가 없다고 본다 (`guest/AvfGuest`). 터미널만 먼저 여는 것처럼 더 잘게 가르는 것은 이 카드의 몫이다.
+- `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
 - `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
 - `avf-clip-ime`: 입력의 연결이 끊긴 것을 써 보아야 안다 (`gui/GuestInput`). relay 만 다시 떴으면 그 뒤 첫 키나 클릭이 사라진다. 읽는 쪽도 지켜보다 끊기면 바로 다시 붙게 한다.
 
@@ -80,12 +93,11 @@
 | `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 앱을 끄면 5120MB 보다 큰 VM 이 켜지는지, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
 
+- `avf-import`: 가이드의 "백업에서 가져오기" 는 할 수 있게 되면 다시 보인다 (`GuideActivity.ubuntu` 가 가상 머신 판에서 숨긴다).
 - `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
 - `avf-keep`: 모니터의 "멈췄어요" 에 까닭을 붙인다. 메모리가 모자라 끔, 명령으로 끔, 렌더러가 맞지 않음이 지금은 모두 같은 말이다. 까닭은 `VmClient.Listener` 의 `why` 와 `gui/ScreenOwner` 가 안다.
 - `avf-keep`: 종료의 유예(3초)가 데스크탑 세션 내리기(15초까지)보다 짧아 그 사이 `:gpu` 가 끊긴다. 종료가 우분투를 제대로 끄면 잃는 것은 없다. 종료의 차례를 고칠 때 함께 본다.
 - `avf-setup`: 기준 폰이 Halla 면 리눅스 터미널 같은 다른 가상 머신을 같이 켜지 말라고 가이드에서 말한다. 자리를 함께 써서 앱이 한도를 지켜도 폰이 멎을 수 있다.
-- `avf-setup`: 디스크를 새로 만들 때 마지막 4096바이트에 `pocketop: new disk <바이트 크기>` 를 적는다. 이것이 없으면 가상 머신이 포맷하지 않는다. 새 파일을 만든 바로 그 fd(`O_EXCL`)에만 적고, 있는 파일에는 어떤 길로도 적지 않는다. 만드는 차례는 `vm/system/README.md` 의 "앱이 주는 것".
-- `avf-setup`: 우분투를 까는 화면은 사건 `install` 로 그린다(칸은 `vm/system/README.md`). `state=done` 을 보면 `files/vm/installing` 을 지운다. 켜기 전에 `assets/vm/system.json` 의 `download_mb` 를 말하고, 모바일 데이터면 먼저 묻는다. 사건 `boot` 의 `checking`·`repairing` 동안은 답이 늦어도 끄지 않는다.
 - `avf-release`: initrd 에 담는 우분투 프로그램(`docs/third-party.md` 의 줄)의 소스 꾸러미를 소스 묶음에 넣는다. 판은 `vm/Dockerfile` 의 이미지와 snapshot 날짜가 정하므로, 그 이미지에서 `apt-get source` 로 받는다.
 - `avf-keep`: 끊긴 것은 `files/vm/data.json` 에 남는다(`on` 이면 멈춘 것을 보지 못했고, `cut` 이면 그 까닭). 스스로 다시 켤 때와 재부팅을 셀 때 이것을 본다. 파일 시스템을 확인하는 동안 답이 없다고 끄지 않는다.
 - `avf-keep`: 지금 판의 세션이 켜져 있으면 avf 판이 말하고 켜지 않는다. 상주는 서로 내리지 않지만 둘 다 모니터의 주사율을 정하고 같은 키보드와 마우스를 독점하려 한다. 0.7.1 까지의 지금 판은 avf 판의 상주를 내린다.

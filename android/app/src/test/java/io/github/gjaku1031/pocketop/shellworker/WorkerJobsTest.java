@@ -93,6 +93,13 @@ class WorkerJobsTest {
         assertEquals(List.of(List.of("/system/bin/pm", "grant", "io.example.app", "android.permission.WRITE_SECURE_SETTINGS")), ran);
     }
 
+    @Test void 가상_머신의_권한은_둘만_차례로() {
+        jobs.run(WorkerRequest.of(WorkerVerb.GRANT_VM));
+        assertEquals(List.of(List.of("/system/bin/pm", "grant", "io.example.app", "android.permission.MANAGE_VIRTUAL_MACHINE"),
+                List.of("/system/bin/pm", "grant", "io.example.app", "android.permission.USE_CUSTOM_VIRTUAL_MACHINE")), ran);
+        assertEquals(null, WorkerRequest.parse("grant-vm io.other.app"), "패키지 이름은 문으로 받지 않는다");
+    }
+
     @Test void 능력표는_셸_길과_같은_꼴() {
         assertEquals("pocketop-capability sfdo=yes\npocketop-capability hal=yes\n", jobs.run(WorkerRequest.of(WorkerVerb.CAPABILITY)).out());
         assertEquals(List.of(List.of("/system/bin/service", "check", WorkerOutputs.HAL)), ran);

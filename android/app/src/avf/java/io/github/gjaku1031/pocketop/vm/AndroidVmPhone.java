@@ -21,7 +21,7 @@ import java.io.IOException;
 /** {@link VmPhone} 을 이 폰에서 읽는다 */
 final class AndroidVmPhone implements VmPhone {
     private static final String TAG = "PocketopVm";
-    static final String[] PERMISSIONS = {"android.permission.MANAGE_VIRTUAL_MACHINE", "android.permission.USE_CUSTOM_VIRTUAL_MACHINE"};
+    static final String FEATURE = "android.software.virtualization_framework";
     /** 리눅스의 {@code F_SETLEASE}. {@link OsConstants} 에 없다 */
     private static final int F_SETLEASE = 1024;
 
@@ -38,7 +38,7 @@ final class AndroidVmPhone implements VmPhone {
     }
 
     @SuppressLint("PrivateApi")   // 속성을 읽는 공개 API 가 없다
-    private static String property(String name) {
+    static String property(String name) {
         try {
             return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, name);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -48,9 +48,9 @@ final class AndroidVmPhone implements VmPhone {
     }
 
     @Override public VmWhy refusal() {
-        if (!app.getPackageManager().hasSystemFeature("android.software.virtualization_framework")) return VmWhy.of(VmWhy.Kind.UNSUPPORTED);
-        for (String p : PERMISSIONS)
-            if (app.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return VmWhy.of(VmWhy.Kind.PERMISSION, app.getPackageName());
+        if (!app.getPackageManager().hasSystemFeature(FEATURE)) return VmWhy.of(VmWhy.Kind.UNSUPPORTED);
+        for (String p : VmFacts.PERMISSIONS)
+            if (app.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return VmWhy.of(VmWhy.Kind.PERMISSION);
         try {
             return avf.supported() ? null : VmWhy.of(VmWhy.Kind.UNSUPPORTED);
         } catch (IOException e) {
