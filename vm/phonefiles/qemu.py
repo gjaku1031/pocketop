@@ -12,6 +12,7 @@
   full      폰의 자리가 없을 때. 쓴 것을 모아 두었다가 닫을 때에야 말하는 저장소(폰의 FUSE 가 그렇다)에서도
   kill      서버가 죽었을 때와 다시 붙은 뒤
   speed     사진 폴더와 큰 파일에 드는 요청의 수와 시간. 에뮬레이션이라 시간은 서로 견주는 데만 쓴다
+  fragment  게스트의 메모리가 조각났을 때 큰 덩어리의 읽기와 쓰기
   poweroff  끄는 데 걸리는 시간: 붙은 채, 서버가 죽은 채, 붙이지 않은 채
 """
 import hashlib
@@ -506,6 +507,90 @@ def speed(m):
     os.remove(phone("w"))
 
 
+# 파이프에 든 쪽은 커널이 옮기지 못한다. 두 파이프에 번갈아 한 쪽씩 넣고 하나를 닫으면 빈 자리가 한 쪽짜리로 흩어진다.
+# 그래도 남은 큰 덩어리(128KB 의 버퍼는 이어진 256KB 를 달라고 한다)는 패킷 소켓의 고리로 집어 간다. 커널은 다른 프로그램의 쪽을 옮겨서도
+# 만들어 내므로, 옮기라고 시켜도 더 나오지 않을 때까지 한다
+CRUMBS = """
+import fcntl, os, resource, socket, struct, time
+def left(): return int(next(l for l in open("/proc/meminfo") if l.startswith("MemFree")).split()[1]) >> 10
+def pipe():
+    r, w = os.pipe()
+    fcntl.fcntl(w, 1031, 1 << 20)
+    return r, w
+resource.setrlimit(resource.RLIMIT_NOFILE, (9000, 9000))
+os.sync()
+open("/proc/sys/vm/drop_caches", "w").write("3")
+keep, drop, page = [], [], b"x" * 4096
+while left() > 60:
+    a, b = pipe(), pipe()
+    keep.append(a); drop.append(b)
+    for _ in range(256):
+        os.write(a[1], page); os.write(b[1], page)
+for r, w in drop:
+    os.close(r); os.close(w)
+rings, taken, none = [], 0, 0
+while True:
+    joined = [int(n) for n in open("/proc/buddyinfo").readline().split()[4:]]
+    big = [(k, n) for k, n in enumerate(joined) if k > 5 and n]
+    if none < 20:
+        none = 0 if big else none + 1
+        if not big: open("/proc/sys/vm/compact_memory", "w").write("1")
+        if none == 20: print("ready", len(keep), "MB kept,", taken, "MB of big blocks taken", flush=True)
+    for k, n in big:
+        if taken > 250: break
+        s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, 0)
+        s.setsockopt(263, 5, struct.pack("IIII", 4096 << k, n, 4096, n << k))
+        rings.append(s)
+        taken += (n << k) >> 8
+    time.sleep(0.02)
+"""
+
+
+def fragment(m):
+    data = os.urandom(96 << 20)
+    put("big", data)
+    want = sha(data)
+    # 버린 캐시 위에서 재야 32KB 와 128KB 가 같은 조건이다. 멎으면 124 로 끝난다.
+    # 넷째 뒤의 수는 도는 동안 9P 의 버퍼가 흩어진 메모리(vmalloc)에 있는 것을 본 번수. 커널은 그리로 넘어갈 때 아무 말도 하지 않는다
+    script = """while :; do grep -c ' p9_' /proc/vmallocinfo; sleep 0.05; done > /tmp/seen & look=$!
+echo 3 > /proc/sys/vm/drop_caches; a=$(date +%s%N); h=$(timeout 200 sha256sum < big); r=$?; b=$(date +%s%N)
+echo 3 > /proc/sys/vm/drop_caches; timeout 200 dd if=big of=copy bs=1M conv=fsync status=none; w=$?; c=$(date +%s%N)
+kill $look; echo "$r $w $(((b-a)/1000000)) $(((c-b)/1000000)) $(grep -cv '^0$' /tmp/seen) ${h%% *}" """
+
+    def both(when):
+        scattered = 0
+        for msize in (32768, 131096) * 2:
+            m.ask(do="unmount")
+            m.server.p.wait(60)
+            m.server = m.mount(options=re.sub(r"msize=\d+", f"msize={msize}", OPTIONS))
+            code, out = sh(script, "root")
+            print(f"       {when}, msize {msize}: {out}", flush=True)
+            got = (out.splitlines() or [""])[-1].split()
+            whole = os.path.exists(phone("copy")) and sha(open(phone("copy"), "rb").read()) == want
+            read, wrote = got[:1] == ["0"], got[1:2] == ["0"]
+            check(f"{when}, msize {msize}: reads and writes neither fail nor hang", read and wrote and got[-1] == want and whole)
+            check(f"{when}, msize {msize}: a failure is never silent", (not read or got[-1] == want) and (not wrote or whole))
+            if os.path.exists(phone("copy")):
+                os.remove(phone("copy"))
+            if msize > 32768:
+                scattered += int(got[4])
+        return scattered
+
+    check("joined memory is used while there is some", both("memory whole") == 0)
+    hog = Job(f"echo -1000 > /proc/self/oom_score_adj; exec python3 -c '{CRUMBS}'", "root", "/")
+    hog.until(b"ready")
+    print("      ", hog.out.decode().strip())
+    print("      ", sh("grep MemFree /proc/meminfo; cat /proc/buddyinfo", "root", "/")[1].replace("\n", "\n       "))
+    scattered = both("memory in crumbs")
+    print("      ", sh("cat /proc/buddyinfo; grep -E '^compact_(stall|fail|success)' /proc/vmstat; grep 9p /proc/slabinfo", "root", "/")[1].replace("\n", "\n       "))
+    failures = sh("dmesg | grep -c 'page allocation failure'", "root", "/")[1]
+    # 이것이 없으면 위의 것은 조각난 메모리를 시험한 것이 아니다. 고침이 없는 커널은 넘어가지 못하고 실패를 알린다
+    check("the kernel really ran out of joined memory", scattered > 0 or failures != "0", f"scattered buffers seen {scattered} times, {failures} failures reported")
+    del hog
+    sh("pkill -x python3", "root", "/")
+    os.remove(phone("big"))
+
+
 def poweroff(m):
     """m 은 다른 단계가 쓰던 것: 붙은 채 끈다"""
     j = Job("exec 5>open; while :; do echo x >&5; sleep 0.1; done", cwd="/mnt/phone")
@@ -526,7 +611,7 @@ def poweroff(m):
 
 
 def main():
-    stages = [initrd, backup, files, programs, save, switch, full, kill, speed, poweroff]
+    stages = [initrd, backup, files, programs, save, switch, full, kill, speed, fragment, poweroff]
     wanted = sys.argv[1:] or [s.__name__ for s in stages]
     open(ON, "w").close()
     if initrd.__name__ in wanted:
@@ -551,7 +636,10 @@ def main():
         if re.sub(r"served.*\n", "", log):
             print("server said:\n" + log[-3000:])
         with open(m.console, errors="replace") as f:
-            bad = [l for l in f if re.search(r"BUG:|WARNING:|Call trace|hung task|blocked for more", l)]
+            said = f.read()
+        # 이어진 메모리가 없다는 알림(fragment)은 뒤에 Call trace 를 하나씩 단다. 그만큼만 봐준다
+        said = re.sub(r"(page allocation failure.*?)Call trace", r"\1", said, flags=re.S)
+        bad = re.findall(r".*(?:BUG:|WARNING:|Call trace|hung task|blocked for more).*\n", said)
         check("the kernel has nothing to complain about", not bad, "".join(bad[:5]))
         if m.p.poll() is None:
             m.p.kill()
