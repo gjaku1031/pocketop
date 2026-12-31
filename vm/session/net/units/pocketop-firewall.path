@@ -1,0 +1,6 @@
+# 처음 깔 때는 nft 가 부팅 뒤에 생긴다
+[Unit]
+Description=Pocketop: turn the firewall on once nftables is installed
+
+[Path]
+PathExists=/usr/sbin/nft

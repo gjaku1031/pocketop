@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmd_port_none">Ports are not ready yet: open Pocketop on the phone</string>
+    <string name="cmd_port_status_title">Open ports</string>
+    <string name="cmd_port_status_desc">Show which Ubuntu ports are open on this phone as localhost, and which SSH ports are open to other devices.</string>
+    <string name="cmd_port_open_title">Open an SSH port to other devices</string>
+    <string name="cmd_port_open_desc">Let devices on the same Wi-Fi, hotspot or VPN connect to an SSH server in Ubuntu. Stays open until closed, also after a restart. Connections over mobile data are refused. Only SSH servers can be opened: reach other servers through ssh -L.</string>
+    <string name="cmd_port_guest_arg">Port of the SSH server in Ubuntu, such as 22</string>
+    <string name="cmd_port_phone_arg">Port on the phone, 1024 or higher. Without it, the same number, or 8000 more for ports below 1024 (22 becomes 8022)</string>
+    <string name="cmd_port_close_title">Close a port to other devices</string>
+    <string name="cmd_port_close_desc">Close a port opened to other devices and drop the connections that came in through it. Without a port, close all.</string>
+    <string name="cmd_port_close_arg">Port in Ubuntu</string>
+    <string name="port_inside">Open on this phone as localhost: %1$s</string>
+    <string name="port_inside_none">Nothing open on this phone as localhost</string>
+    <string name="port_taken">Not open on this phone, number already in use: %1$s</string>
+    <string name="port_outside">Open to other devices: port %2$d to SSH port %1$d in Ubuntu (%3$s)</string>
+    <string name="port_outside_none">Nothing open to other devices</string>
+    <string name="port_state_open">open</string>
+    <string name="port_state_waiting">closed, no server on that port in Ubuntu</string>
+    <string name="port_state_checking">closed, checking the server</string>
+    <string name="port_state_taken">closed, the number is in use on this phone</string>
+    <string name="port_state_refused">closed, not a server that can be opened</string>
+    <string name="port_state_hidden">closed, notifications are off</string>
+    <string name="port_bad_number">Ports are 1 to 65535 in Ubuntu and %1$d to 65535 on the phone</string>
+    <string name="port_nothing">Nothing listens on port %1$d in Ubuntu</string>
+    <string name="port_number_taken">Port %1$d on this phone is already in use. Choose another number for the phone</string>
+    <string name="port_cannot_show">Notifications are off, so the phone can’t show that the port is open. Turn on Pocketop notifications (Open ports)</string>
+    <string name="port_not_ssh">Port %1$d in Ubuntu isn’t an SSH server. Reach it through ssh -L</string>
+    <string name="port_no_login">Port %1$d in Ubuntu lets anyone in without a password or key, so it can’t be opened</string>
+    <string name="port_unknown_login">Couldn’t find out how the server on port %1$d checks who signs in. Check that openssh-client is installed in Ubuntu</string>
+    <string name="port_now_password">The server on port %1$d now accepts passwords. Open it again to allow that</string>
+    <string name="port_open_warn">Devices on the same Wi-Fi, hotspot or VPN can connect to port %1$d of this phone and sign in to Ubuntu (SSH port %2$d). Stays open until closed, also after a restart.\nWhoever signs in controls all of Ubuntu.</string>
+    <string name="port_password">This server accepts passwords: any device that can connect can try to guess one</string>
+    <string name="port_opened">SSH port %1$d in Ubuntu open to other devices as port %2$d</string>
+    <string name="port_closed">Closed to other devices: %1$s</string>
+    <string name="port_channel">Open ports</string>
+    <string name="port_notice_title">SSH open to other devices</string>
+    <string name="port_notice_text">Port %1$s on Wi-Fi, hotspot and VPN</string>
+    <string name="port_notice_password">Port %1$s on Wi-Fi, hotspot and VPN. Accepts passwords</string>
+    <string name="port_notice_close">Close</string>
+</resources>

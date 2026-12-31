@@ -698,9 +698,11 @@ class VmEngineTest {
         await("사건", () -> engine.events().containsKey("boot"));
         vm.now.tell("{\"event\":\"install\",\"step\":3}");
         vm.now.tell("{\"event\":\"install\",\"step\":4}");
+        vm.now.tell("{\"event\":\"other\"}");
         vm.now.tell("{\"event\":\"ports\",\"ports\":[]}");
-        await("걸음", () -> engine.events().getOrDefault("install", "").contains("4"));
-        assertFalse(engine.events().containsKey("ports"));
+        await("포트", () -> engine.events().containsKey("ports"));
+        assertTrue(engine.events().get("install").contains("4"));
+        assertFalse(engine.events().containsKey("other"));
         vm.now.drop();
         assertTrue(engine.events().containsKey("install"), "까는 도중 연결이 한 번 끊긴다");
         engine.stop(true);

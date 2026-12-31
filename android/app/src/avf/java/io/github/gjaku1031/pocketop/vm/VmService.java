@@ -27,6 +27,8 @@ import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -44,6 +46,8 @@ public final class VmService extends Service {
     private static final int NOTICE = 0x7e40;
     /** 까는 것을 멈춘 까닭. 앱의 화면 쪽이 죽어 있으면 이것만이 말한다 */
     static final int STOPPED = 0x7e41;
+    /** 포트를 지켜보라는 말의 답 (ms) */
+    private static final int PORTS_MS = 10_000;
     private static final String MEMORY = "memory";
     private static final String PERMIT = "permit";
 
@@ -110,11 +114,26 @@ public final class VmService extends Service {
         Log.i(TAG, "서비스 뜸: " + engine.status());
     }
 
+    /** 우분투가 듣는 포트를 알리게 한다. 끊겼다 다시 이어질 때마다 새로 시켜야 한다. 까는 중의 initrd 에는 열 것이 없다 */
+    private static void watchPorts(RelayControl wire) {
+        if (!wire.inUbuntu()) return;
+        new Thread(() -> {
+            try {
+                wire.ask("ports", new JSONObject(Map.of("watch", true)), PORTS_MS);
+            } catch (IOException e) {
+                Log.w(TAG, "우분투의 포트를 지켜보지 못함", e);
+            }
+        }, "vm-ports").start();
+    }
+
     /** 폰의 파일을 우분투에 붙인다. 여는 것은 다른 프로세스다 */
     private VmEngine.Linked phoneFiles() {
         PhoneMount mount = new PhoneMount(this);
         return new VmEngine.Linked() {
-            @Override public void on(Hypervisor.Machine machine, RelayControl wire) { mount.on(machine::socket, wire); }
+            @Override public void on(Hypervisor.Machine machine, RelayControl wire) {
+                mount.on(machine::socket, wire);
+                watchPorts(wire);
+            }
 
             @Override public void off() { mount.off(); }
         };

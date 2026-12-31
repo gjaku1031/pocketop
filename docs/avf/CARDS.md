@@ -79,6 +79,7 @@
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
+- `avf-net`: 포트와 `ssh` 는 [DESIGN](DESIGN.md#들어오는-것)에 있다. 원격 통로(`pocketop remote`)는 폰이 서버로 나가는 것이라 `avf-terminal` 의 프로그램 돌리기 위에서 맞춘다. 폰의 VPN 을 우분투에 거는 것은 둘째 PR 이다.
 - `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
 
 ## 물결 4: 옮겨 와서 하루를 난다

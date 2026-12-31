@@ -51,8 +51,8 @@ final class VmEngine {
     private static final int CLOCK_MS = 200;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
-    /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것" */
-    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop");
+    /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것", {@code ports} 는 docs/avf/PROTOCOL.md */
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
 

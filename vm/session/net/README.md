@@ -1,0 +1,15 @@
+# 네트워크
+
+폰과 다른 기기가 우분투에 닿는 길. 왜 이렇게 하는지는 [DESIGN.md](../../../docs/avf/DESIGN.md) 의 "폰의 앱과 우분투 사이의 네트워크".
+
+| 파일 | 무엇 |
+|---|---|
+| `payload/net/firewall.nft`, `units/` | 우분투의 주소로 바로 들어오는 연결을 막는다. 들어오는 길은 앱의 `pocketop port` 하나다 |
+| `payload/bin/pocketop-net-check` | 폰의 네트워크가 바뀐 뒤 앱이 부른다. 게이트웨이가 사라졌으면 주소를 새로 받는다 |
+| `packages/desktop.list` | `nftables` |
+
+```sh
+vm/session/net/test/run.sh          # 진짜 앱 코드, relay, sshd, systemd-networkd. 1분. docker 와 Go
+```
+
+앱 쪽은 `net/`, 명령은 `command/PortCommands`.

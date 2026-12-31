@@ -34,11 +34,12 @@ public final class DeviceValues {
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
      * <li>{@code wine-finish}: 이 판의 Wine 설치 마저 하기를 몇 번 했는지</li>
      * <li>{@code kwin-update}: 이 판에서 고친 KWin 을 몇 번 깔아 보았는지 (ADR-0084)</li>
+     * <li>{@code pocketop-ports}: 사람이 이 폰에서 바깥에 열도록 허용한 우분투의 포트 (avf 판)</li>
      * </ul>
      */
     public static final Set<String> STORES = Set.of("pocketop-update", "pocketop-backup", "pocketop-later", "pocketop-guide",
             "pocketop-pacesetter", "setup", "pocketop-off", "pocketop-connect-race", "pocketop-capability", "pocketop-shell-input", "pocketop-shell-worker",
-            "gui-pace", "gui-phone-output", "pocketop-opened", "wine-finish", "kwin-update");
+            "gui-pace", "gui-phone-output", "pocketop-opened", "wine-finish", "kwin-update", "pocketop-ports");
 
     /** 옮기는 저장소의 이 폰 열쇠: 개발자 옵션 (사람이 이 폰의 화면에서 켠다). 옛 크래시 보고의 동의는 물러난 열쇠다 ({@code PocketopSettings.RETIRED}) */
     public static final Map<String, Set<String>> KEYS = Map.of("pocketop", Set.of(PocketopSettings.DEVELOPER));

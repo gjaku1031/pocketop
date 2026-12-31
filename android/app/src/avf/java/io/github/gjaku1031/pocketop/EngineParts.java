@@ -7,11 +7,13 @@ import android.os.Looper;
 import io.github.gjaku1031.pocketop.backup.GuestBackup;
 import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.command.PortCommands;
 import io.github.gjaku1031.pocketop.command.VmCommands;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.update.Updater;
@@ -54,7 +56,7 @@ final class EngineParts {
      *
      * @param app 앱
      */
-    static void serviceStarted(Context app) { }
+    static void serviceStarted(Context app) { PortCommands.use(AndroidPorts.start(app)); }
 
     /**
      * 앞 프로세스가 하다 죽은 일을 다 이은 뒤. 뒷 스레드.

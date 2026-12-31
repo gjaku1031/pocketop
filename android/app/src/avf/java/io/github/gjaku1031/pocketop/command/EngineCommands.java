@@ -10,5 +10,8 @@ final class EngineCommands {
      * @param cs   넣을 명령 코어
      * @param port 우분투 설치 일꾼
      */
-    static void add(Commands cs, GuestCommands.Port port) { VmCommands.add(cs); }
+    static void add(Commands cs, GuestCommands.Port port) {
+        VmCommands.add(cs);
+        PortCommands.add(cs);
+    }
 }

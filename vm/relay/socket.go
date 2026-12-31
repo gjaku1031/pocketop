@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -48,6 +49,7 @@ func openTCP(r *relay, c *conn, head []byte) error {
 	var h struct {
 		Host   string
 		Port   uint16
+		From   string
 		Framed bool
 	}
 	if err := parse(head, &h); err != nil {
@@ -56,13 +58,26 @@ func openTCP(r *relay, c *conn, head []byte) error {
 	if h.Port == 0 {
 		return failf("bad-request", "port is missing")
 	}
+	near := net.Dialer{Timeout: dialWait}
+	if h.From != "" {
+		// 밖의 기계마다 다른 주소로 보이게 (PROTOCOL.md 의 from). 127.0.0.0/8 은 모두 이 기계의 것이라 놓아 둘 일이 없다
+		ip := net.ParseIP(h.From)
+		if ip == nil || ip.To4() == nil || !ip.IsLoopback() {
+			return failf("bad-request", "from %q is not in 127.0.0.0/8", h.From)
+		}
+		near.LocalAddr = &net.TCPAddr{IP: ip}
+	}
 	hosts := []string{h.Host}
 	if h.Host == "" {
 		hosts = []string{"127.0.0.1", "::1"} // localhost 를 IPv6 로만 여는 개발 서버가 있다
 	}
 	var first error
 	for _, host := range hosts {
-		to, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(int(h.Port))), dialWait)
+		d := near
+		if strings.Contains(host, ":") {
+			d.LocalAddr = nil // IPv6 의 localhost 는 주소가 하나뿐이다
+		}
+		to, err := d.Dial("tcp", net.JoinHostPort(host, strconv.Itoa(int(h.Port))))
 		if err == nil {
 			return join(c, to.(stream), h.Framed)
 		}
