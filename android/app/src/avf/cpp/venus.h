@@ -1,0 +1,52 @@
+// 렌더러 라이브러리(libpocketop_venus.so, vm/venus)를 dlopen 으로 붙인다: 라이브러리 없이도 앱이 지어지고, 없으면 까닭을 말한다.
+// 안드로이드에 기대지 않아 리눅스에서도 시험한다 (test/screen_test.cpp).
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "pocketop_venus.h"
+
+namespace pocketop {
+
+class Venus {
+public:
+    // 렌더러에 줄 화면. present 와 stopped 는 렌더러의 스레드에서 온다.
+    struct Display {
+        uint32_t width, height, refreshMhz;
+        std::vector<AHardwareBuffer*> buffers;
+        // 새 장. fd 는 받은 쪽이 닫는다. start 가 돌아오기 전에도 온다.
+        std::function<void(uint32_t buffer, int fd, uint64_t frame, uint64_t flipNs)> present;
+        // 렌더러가 스스로 멈췄다. 이 안에서 이 객체를 없애지 않는다.
+        std::function<void(const char* reason)> stopped;
+    };
+
+    // 라이브러리를 쓸 수 있으면 "", 아니면 까닭.
+    static const std::string& problem();
+
+    // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에.
+    // window 는 이 객체가 없어질 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
+    static std::unique_ptr<Venus> start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why);
+    ~Venus();
+
+    void released(uint32_t buffer, int fd);
+    void latched(uint64_t frame, uint64_t ns);
+    void vsync(uint64_t ns, uint64_t period);
+    pocketop_venus_stats stats();
+
+private:
+    Venus() = default;
+
+    Display display_{};
+    void (*log_)(const char*) = nullptr;
+    pocketop_venus* venus_ = nullptr;
+    // 시작하는 동안의 글: 안 되면 까닭이 여기에 있다
+    std::mutex mutex_;
+    std::string lines_;
+};
+
+}  // namespace pocketop

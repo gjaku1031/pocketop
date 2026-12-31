@@ -1,0 +1,55 @@
+/* venus.cpp 를 시험하는 가짜 libpocketop_venus.so. 창의 첫 바이트가 1 이면 시작을 거절한다. 받은 것은 창의 뒤쪽에 글로 적는다. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pocketop_venus.h"
+
+struct pocketop_venus {
+	struct pocketop_venus_config config;
+	struct pocketop_venus_display display;
+	char *notes;
+};
+
+static void note(struct pocketop_venus *v, const char *what, unsigned long long a, long long b)
+{
+	sprintf(v->notes + strlen(v->notes), "%s %llu %lld|", what, a, b);
+}
+
+struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *c)
+{
+	struct pocketop_venus *v;
+
+	c->log(c->user, "드라이버");
+	if (*(char *)c->window == 1) {
+		c->log(c->user, "들이지 못함");
+		return NULL;
+	}
+	v = calloc(1, sizeof(*v));
+	v->config = *c;
+	v->display = *c->display;
+	v->notes = (char *)c->window + 1;
+	note(v, "start", c->fd, v->display.buffer_count);
+	/* 돌아가기 전에도 장이 올 수 있다 */
+	v->display.present(c->user, 2, -1, 1, 1000);
+	return v;
+}
+
+void pocketop_venus_stop(struct pocketop_venus *v)
+{
+	v->config.log(v->config.user, "멈춤");
+	note(v, "stop", 0, 0);
+	free(v);
+}
+
+void pocketop_venus_released(struct pocketop_venus *v, uint32_t buffer, int fd) { note(v, "released", buffer, fd); }
+void pocketop_venus_latched(struct pocketop_venus *v, uint64_t frame, uint64_t ns) { note(v, "latched", frame, (long long)ns); }
+void pocketop_venus_vsync(struct pocketop_venus *v, uint64_t ns, uint64_t period) { note(v, "vsync", ns, (long long)period); }
+
+/* 물으면 스스로 멈춘 척도 한다 */
+void pocketop_venus_get_stats(struct pocketop_venus *v, struct pocketop_venus_stats *s)
+{
+	memset(s, 0, sizeof(*s));
+	s->contexts = 3;
+	v->config.stopped(v->config.user, "게스트가 끊음");
+}
