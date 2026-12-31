@@ -127,7 +127,8 @@ to_download() { apt --print-uris -qq "$@" 2> /tmp/pocketop-apt | awk '/^\x27/ { 
 # download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
 wait=5
 download() {
-    if shown "${1:-0}" --download-only "${@:2}"; then wait=5; return 0; fi
+    # 받을 것이 없던 것은 네트워크가 돌아온 것이 아니다. 기다림을 줄이지 않는다
+    if shown "${1:-0}" --download-only "${@:2}"; then [ "${1:-0}" = 0 ] || wait=5; return 0; fi
     full && give_up space "$(why)"
     broken_disk && give_up disk-write "$(why)"
     again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))

@@ -469,10 +469,17 @@ def stage_system():
     system_ok(vm)
     took = vm.power_off()
     check("system/power-off", took is not None, f"{took}초")
+    stage_system_cuts(cuts)
+
+
+def stage_installed():
+    """뼈대까지 깔린 디스크 하나로: 틀린 언어와 시간대, 상한 꾸러미, 폰의 폴더가 잘못 붙은 때"""
+    d = disks("installed")
+    vm, _ = through("installed", d, {}, BEGUN, 1800)
+    vm.power_off()
     names(d)
     broken_file(d)
     phone(d)
-    stage_system_cuts(cuts)
 
 
 def names(d):
@@ -501,7 +508,7 @@ def broken_file(d):
     vm.cut()
     net.faults = {".deb": 404}
     vm = boot("broken-file", d)
-    e = vm.wait(of("install", state="retrying", retry_s=20), 900)
+    e = vm.wait(of("install", state="retrying", what="system", retry_s=10), 900)  # 되풀이할수록 더 기다린다
     check("system/broken-file-waits-for-the-network", e and e["error"] == "network" and e["what"] == "system", e or vm.last)
     net.faults = {}
     e = vm.wait(lambda e: BEGUN(e) or of("install", state="failed")(e), 900)
@@ -667,6 +674,7 @@ def stage_desktop():
         code, out = vm.sh("export XDG_RUNTIME_DIR=/run/user/1000; cd $XDG_RUNTIME_DIR; for s in sound mic clip; do [ -S pocketop-$s.sock ] && echo $s; done; "
                           "pactl list short sinks | grep -ow pocketop | head -1; pactl list short sources | grep -ow pocketop_mic | head -1", user="ubuntu")
         check(f"desktop/{label}-sound-and-clipboard-are-open", out.split() == ["sound", "mic", "clip", "pocketop", "pocketop_mic"], out)
+        info(f"desktop/{label}-sound", vm.sh("export XDG_RUNTIME_DIR=/run/user/1000; pactl get-default-sink; pactl get-sink-mute @DEFAULT_SINK@; pactl get-sink-volume @DEFAULT_SINK@", user="ubuntu")[1].replace("\n", " "))
         # 한글: 유닛이 아니라 KWin 이 띄우는 입력기다
         code, out = vm.sh("for i in $(seq 24); do p=$(pgrep -u ubuntu -x pocketop-ime) && break; sleep 5; done; for q in $p; do ps -o comm= -p $(ps -o ppid= -p $q); done; "
                           "grep -oaz 'SKIPS_INPUT_METHOD=.*' /proc/$(pgrep -x kwin_wayland | head -1)/environ | tr -d '\\0'")
@@ -787,7 +795,7 @@ def stage_desktop():
 
 def main():
     global net
-    stages = sys.argv[1:] or ["disks", "repair", "source", "system"]
+    stages = sys.argv[1:] or ["disks", "repair", "source", "system", "installed"]
     os.makedirs(WORK, exist_ok=True)
     upstream = {h: a.split(",") for h, _, a in (x.partition("=") for x in os.environ["UPSTREAM"].split())}
     net = mirror.Mirror("/cache", "192.0.2.2", upstream)
