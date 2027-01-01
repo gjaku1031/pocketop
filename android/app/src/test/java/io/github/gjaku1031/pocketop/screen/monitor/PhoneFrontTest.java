@@ -72,4 +72,20 @@ class PhoneFrontTest {
         front.top("폰", false);
         assertEquals(List.of(true), heard);
     }
+
+    @Test void 맨_앞인_채로_창_포커스를_잃어도_듣는다() {
+        front.resumed("권한");
+        front.top("권한", true);
+        front.watch(heard::add);
+        front.blurred("권한");
+        assertTrue(front.top());
+        assertEquals(List.of(false), heard);
+    }
+
+    @Test void 가려진_화면의_창이_포커스를_잃은_것은_듣지_않는다() {
+        front.resumed("권한");
+        front.watch(heard::add);
+        front.blurred("폰");
+        assertEquals(List.of(), heard);
+    }
 }

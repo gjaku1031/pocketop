@@ -33,6 +33,12 @@ public abstract class PhoneActivity extends Activity {
         FRONT.top(this, top);
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (!has) FRONT.blurred(this);
+    }
+
     /**
      * 이 화면이 든 태스크를 그대로 맨 앞으로 부른다: 위에 뜬 화면을 닫지 않는다.
      *
