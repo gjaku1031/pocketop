@@ -612,6 +612,28 @@ class AvfSetupTest {
         assertEquals(InstallCut.Why.OTHER, setup.cut().why());
     }
 
+    @Test void 끄지_못한_채_이어서_하려다_가상_머신에_닿기_전에_안_되면_끄지_못한_까닭이_남는다() {
+        stuckOnMetered();
+        free = 100 * MB;
+        setup.begin(Job.DESKTOP, false);
+        go();
+        saysStillOn();
+
+        free = 10_000 * MB;
+        inside = w -> { throw new ShownFailure("답하지 않음"); };
+        setup.begin(Job.DESKTOP, false);
+        go();
+        saysStillOn();
+
+        inside = w -> {
+            w.said(at(1, "clock"));   // 답했다: 그 뒤에 안 된 것은 끈 뒤에 돌아온다
+            throw failed("network");
+        };
+        setup.begin(Job.DESKTOP, false);
+        go();
+        assertEquals(InstallCut.Why.NETWORK, setup.cut().why());
+    }
+
     @Test void 사람이_멈췄는데_끄지_못한_것도_다시_뜨면_끄기만_한다() {
         inside = w -> {
             made();

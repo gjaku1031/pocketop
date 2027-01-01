@@ -439,11 +439,11 @@ public final class AvfSetup extends NoSetup {
 
     private void run(Fresh f, Setup s, GuestRun mine) {
         boolean stopped = false, turningOff = false, stillOn = false;
+        // 앞서 끄지 못한 가상 머신은 거기에 닿아 보기 전에는 아직 켜져 있는 것으로 안다: 그 전에 안 된 것이 그 까닭을 덮지 않게
+        java.util.concurrent.atomic.AtomicBoolean maybeOn = new java.util.concurrent.atomic.AtomicBoolean(stillOn());
         try {
             long need = baseFree(), free = freeBytes();
             if (free < need) throw new VmInstall.Failed("space", () -> Texts.get(R.string.setup_space, (need - free + (1L << 20) - 1) >> 20));
-            if (f != Fresh.MISSING) disks.reached(null);
-            else stoppedBy("");
             disks.write(s);   // 여기부터는 앱이 죽어도 이어진다. 권한을 받는 순간 안드로이드가 앱을 내릴 수도 있다
             if (grants.missing()) {
                 said(() -> Texts.get(R.string.setup_granting), 0, 0);
@@ -455,10 +455,13 @@ public final class AvfSetup extends NoSetup {
                 turningOff = true;
                 vm.powerOff();   // 켜져 있으면 켜라는 말이 아무 일도 하지 않아 새 디스크를 만들 틈이 없다
                 turningOff = false;
-            }
+                maybeOn.set(false);
+                disks.reached(null);
+            } else if (!maybeOn.get()) stoppedBy("");
             checkStop();
             vm.install(f, new VmInstall.Watch() {
                 @Override public void said(InstallStep i) {
+                    if (maybeOn.getAndSet(false)) stoppedBy("");   // 가상 머신이 답했다
                     went(i);
                     walk = i.of() > 0 ? new Walk(i.step(), i.of()) : null;
                     AvfSetup.this.said(i::text, i.done(), i.all());
@@ -476,7 +479,7 @@ public final class AvfSetup extends NoSetup {
             stillOn = turningOff || e instanceof VmInstall.StillOn;
             Setup left = disks.setup();   // 켜는 쪽이 디스크를 만들었으면 바뀌어 있다
             if (left != null) {
-                String why = stillOn ? VmInstall.STILL_ON : cancelled ? "" : VmInstall.error(e);
+                String why = stillOn || maybeOn.get() ? VmInstall.STILL_ON : cancelled ? "" : VmInstall.error(e);
                 // 우분투의 디스크는 빈 데를 두고 만든 파일이라, 폰이 차면 우분투에는 쓰지 못하는 디스크로 보인다
                 stoppedBy(why.equals("disk-write") && freeBytes() < SPARE ? "space" : why);
                 end(left);
