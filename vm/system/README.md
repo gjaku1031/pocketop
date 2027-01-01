@@ -74,7 +74,7 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 | `percent` | 4~7 의 그 걸음에서 |
 | `bytes`, `total` | 2, 4, 6 의 받은 양과 전체 |
 | `download_mb`, `disk_mb` | 처음부터 끝까지 받을 양과 디스크에 차지할 자리. 켜기 전에는 `assets/vm/system.json` 에서 읽는다 |
-| `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림. 4 와 6 에서는 `retrying` 으로 온다: 깔지 않고 다시 받아 본다), `space`, `disk-write`, `packages`. `detail` 은 로그에만 |
+| `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림. 4 와 6 에서는 `retrying` 으로 온다: 깔지 않고 다시 받아 본다), `space`, `disk-write`, `busy`(우분투 안에서 사람이나 다른 프로그램이 apt 를 쓰고 있다. `retrying` 으로 10초마다 다시 하고, 모두 10분을 넘으면 `failed`), `packages`. `detail` 은 로그에만 |
 
 - `percent` 는 1% 가 바뀔 때마다, `bytes` 는 2 에서 1초마다 온다. 다시 이어지면 relay 가 마지막 것을 바로 한 번 보낸다.
 - 5 와 6 사이에 제어 연결이 한 번 끊긴다: initrd 의 relay 가 내려가고 우분투의 relay 가 뜬다. 가상 머신은 꺼지지 않는다. `done` 뒤에도 스스로 꺼지거나 다시 켜지지 않는다.

@@ -88,13 +88,28 @@ echo "뼈대를 까는 데 ${took[system]}ms"
 stop
 
 bad() { failed=$((failed + 1)); echo "FAIL $1 | $2"; }
-# finish <단계> <이름>: 이어 깔아 끝나는지
+# told <이름> <맞으면 0 인 명령>: 이어 깔기가 끝난 뒤의 컨테이너를 보고 치운다
+told() {
+    if run "$2"; then echo "ok   $1"; else bad "$1" "$(run 'tail -4 /root/told; tail -20 /var/log/pocketop-install.log')"; fi
+    stop
+}
+# 저장소에 없는 꾸러미를 풀어 둔다
+local_deb() {
+    run "mkdir -p /root/$1/DEBIAN; printf 'Package: $1\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.com>\nDescription: x\n${2:+$2\n}' > /root/$1/DEBIAN/control
+        dpkg-deb -b /root/$1 /root/$1.deb; dpkg --unpack /root/$1.deb" > /dev/null
+}
+# hold <초> <잠금 파일>: apt 나 dpkg 가 하듯이 그동안 쥔다 (arm64 의 struct flock)
+hold() {
+    docker exec -d "$c" perl -MFcntl -e 'open F, ">>", $ARGV[1] or die; fcntl F, F_SETLK, pack("s s x4 q q i x4", F_WRLCK, 0, 0, 0, 0) or die; open G, ">/root/held"; close G; sleep $ARGV[0]' "$1" "$2"
+    run 'until [ -e /root/held ]; do sleep .05; done'
+}
+# finish <단계> <이름> [함께 맞아야 하는 명령]: 이어 깔아 끝나는지
 finish() {
     local out r=0
     run ': > /root/told; mv /var/log/pocketop-install.log /root/before.log; :' 2> /dev/null
     docker exec "$c" /root/go "$1" > /dev/null 2>&1 || r=$?
     out=$(run "/root/whole $1" 2>&1)
-    if [ $r = 0 ] && [ -z "$out" ] && run "[ -e /var/lib/pocketop/$1 ]"; then
+    if [ $r = 0 ] && [ -z "$out" ] && run "[ -e /var/lib/pocketop/$1 ]" && { [ -z "${3:-}" ] || run "$3"; }; then
         echo "ok   $2"
     else
         failed=$((failed + 1))
@@ -146,22 +161,28 @@ states() {
     run ': > /var/lib/pocketop/doing-desktop; f=$(ls /var/cache/apt/archives/kcalc_*.deb); n=$(stat -c %s $f); head -c $n /dev/zero > $f'
     finish desktop states/bad-download
 
-    # 다른 것이 기대는 것인데 저장소에 그 판이 없을 때(사람이 더 새 판을 깐 것). 고치지는 못해도 지우지 않고, 까닭을 대고 끝낸다
+    # 사람이 저장소보다 새 판을 깔던 순간에 끊긴 때. 저장소의 판으로 돌아간다
     start system
     run ": > /var/lib/pocketop/doing-desktop; sed -i '/^Package: zlib1g\$/,/^\$/s/^Version: .*/Version: 9:99/' /var/lib/dpkg/status"
-    mark zlib1g
-    run ': > /root/told; timeout 300 /root/go desktop > /dev/null 2>&1; true'
-    if run 'apt-get --version > /dev/null && dpkg-query -W zlib1g > /dev/null && tail -1 /root/told | grep -q "state=failed.*error=packages.*zlib1g"'; then
-        echo "ok   states/needed-but-not-in-the-archive"
-    else
-        bad states/needed-but-not-in-the-archive "$(run 'tail -2 /root/told; tail -20 /var/log/pocketop-install.log')"
-    fi
-    stop
+    mark zlib1g; finish desktop states/newer-than-the-archive
+
+    # 저장소에 없고 다른 것이 기대는 것. 고치지는 못해도 지우지 않고, 까닭을 대고 끝낸다
+    start system; local_deb mine; local_deb yours "Depends: mine"; run 'dpkg --configure mine yours' > /dev/null; mark mine
+    run ': > /var/lib/pocketop/doing-desktop; : > /root/told; timeout 300 /root/go desktop > /dev/null 2>&1; true'
+    told states/needed-but-not-in-the-archive 'dpkg-query -W mine yours > /dev/null && tail -1 /root/told | grep -q "state=failed.*error=packages.*mine"'
+
+    # 사람이 apt 를 쓰는 중. 실패로 세지 않고, 알리며 기다렸다가 이어 간다. 놓지 않으면 그만둔다
+    start base; run 'mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-system'; mark libc6; hold 45 /var/lib/dpkg/lock-frontend
+    finish system states/dpkg-in-use 'grep -q "state=retrying.*error=busy" /root/told && ! grep -q error=packages /root/told'
+    start base; hold 25 /var/lib/apt/lists/lock
+    finish system states/apt-in-use 'grep -q "state=retrying.*error=busy" /root/told && ! grep -q error=network /root/told'
+    start base; hold 300 /var/lib/dpkg/lock-frontend
+    run 'sed -i s/busy_max=600/busy_max=20/ /run/pocketop/bin/pocketop-install; timeout 250 /root/go system > /dev/null 2>&1; true'
+    told states/in-use-for-too-long '[ "$(grep -c "state=retrying.*error=busy" /root/told)" = 2 ] && tail -1 /root/told | grep -q "state=failed.*error=busy"'
 
     # 저장소에 없는 것이 그렇게 끊긴 때. 네트워크가 안 된다며 끝없이 기다리지 않는다
     start system
-    run "mkdir -p /root/mine/DEBIAN; printf 'Package: mine\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.com>\nDescription: x\n' > /root/mine/DEBIAN/control
-        dpkg-deb -b /root/mine /root/mine.deb; dpkg --unpack /root/mine.deb; : > /var/lib/pocketop/doing-desktop" > /dev/null
+    local_deb mine; run ': > /var/lib/pocketop/doing-desktop'
     mark mine; finish desktop states/not-in-the-archive
 }
 

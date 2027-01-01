@@ -30,6 +30,14 @@ blame() {
     else echo network; fi
 }
 again() { tell retrying error="$1" retry_s="$2" detail="$3"; sleep "$2"; }
+# 사람이나 다른 프로그램이 apt 를 쓰는 중이면 10초 기다리고 0. 모두 10분을 넘으면 그만둔다.
+# 26.04 의 dpkg 는 "was locked by <프로그램> process with pid", apt 는 "Could not get lock … held by process" 라고 말한다
+busy=0 busy_max=600
+in_use() {
+    grep -qE 'lock.* was locked by |Could not get lock ' /tmp/pocketop-apt || return 1
+    [ $busy -lt $busy_max ] || give_up busy "$(why)"
+    busy=$((busy + 10)); again busy 10 "$(why)"
+}
 give_up() { tell failed error="$1" detail="$2"; sync; exit 1; }
 
 # apt 가 --status-fd 로 내는 줄을 진행으로. 한 자리 수가 바뀔 때만 알린다
@@ -43,7 +51,8 @@ progress() {
         if [ "$total" -gt 0 ]; then tell running percent="$pct" bytes=$((total / 100 * pct)) total="$total"; else tell running percent="$pct"; fi
     done
 }
-apt() { apt-get -q -y -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
+# 잠금은 apt 가 말없이 기다리게 두지 않는다: in_use 가 알리고 기다린다
+apt() { apt-get -q -y -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 # shown <받을 바이트 수, 깔기면 0> <apt 의 인자…>
 shown() {
     local r total=$1; shift
@@ -150,14 +159,19 @@ to_download() {
     done < <(grep "^'" "$work/uris")
     echo $total
 }
-# download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
+# 받기가 실패했다. 까닭에 따라 그만두거나 기다린다. 네트워크는 끝없이 다시 해 본다
 wait=5
-download() {
-    # 받을 것이 없던 것은 네트워크가 돌아온 것이 아니다. 기다림을 줄이지 않는다
-    if shown "${1:-0}" --download-only "${@:2}"; then [ "${1:-0}" = 0 ] || wait=5; return 0; fi
+not_now() {
+    in_use && return
     full && give_up space "$(why)"
     broken_disk && give_up disk-write "$(why)"
     again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))
+}
+# download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
+download() {
+    # 받을 것이 없던 것은 네트워크가 돌아온 것이 아니다. 기다림을 줄이지 않는다
+    if shown "${1:-0}" --download-only "${@:2}"; then [ "${1:-0}" = 0 ] || wait=5; return 0; fi
+    not_now
     return 1
 }
 
@@ -171,6 +185,7 @@ user_session() {
 
 # 깔기가 실패했다. 세 번까지 처음부터 다시 한다
 setup_failed() {
+    in_use && return
     full && give_up space "$(why)"
     broken_disk && give_up disk-write "$(why)"
     tries=$((tries + 1)); [ $tries -lt 3 ] || give_up packages "$(why)"
@@ -185,25 +200,30 @@ mend() {
     if [ ${#redo[@]} != 0 ]; then
         note "half unpacked: ${redo[*]}"
         rm -rf $debs; mkdir -p $debs
-        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없어 지운다. apt-cache 는 깔린 것이면 저장소에 없어도 있다고 답한다.
-        # 다른 것이 기대는 꾸러미면 dpkg 가 거절하게 둔다: 억지로 지우면 apt 까지 못 쓰게 될 수 있다. 그때는 아래의 install 이 까닭을 대고 끝낸다
-        local p gone=()
-        for p in "${!redo[@]}"; do apt download --print-uris "${redo[p]}" > /dev/null 2>&1 || { gone+=("${redo[p]}"); unset "redo[p]"; }; done
-        [ ${#gone[@]} = 0 ] || dpkg --remove --force-remove-reinstreq "${gone[@]}" >&4 2>&1
+        # 깔린 판이 저장소에 없으면(사람이 더 새 판을 깐 것) 저장소의 판을 그 위에 푼다. 아예 없으면(받아 온 .deb) 다시 풀 수 없어 지운다.
+        # apt-cache policy 와 show 는 저장소에 없는 것도 깔려 있으면 답한다. madison 은 저장소의 것만 답한다.
+        # 다른 것이 기대는 꾸러미면 dpkg 가 지우기를 거절하게 둔다: 억지로 지우면 apt 까지 못 쓰게 될 수 있다. 그때는 아래의 install 이 까닭을 대고 끝낸다
+        local p ver gone=()
+        for p in "${!redo[@]}"; do
+            ! apt download --print-uris "${redo[p]}" > /dev/null 2>&1 || continue
+            ver=$(apt-cache madison "${redo[p]}" 2>&4 | awk -F '|' 'NR == 1 { gsub(/ /, "", $2); print $2 }')
+            if [ -n "$ver" ]; then note "${redo[p]}: back to $ver"; redo[p]+="=$ver"
+            else gone+=("${redo[p]}"); unset "redo[p]"; fi
+        done
+        if [ ${#gone[@]} != 0 ] && ! dpkg --remove --force-remove-reinstreq "${gone[@]}" >&4 2> /tmp/pocketop-apt; then
+            cat /tmp/pocketop-apt >&4
+            ! in_use || return 1
+        fi
     fi
     if [ ${#redo[@]} != 0 ]; then
         if ! (cd $debs && apt download "${redo[@]}") >&4 2> /tmp/pocketop-apt; then
             cat /tmp/pocketop-apt >&4
-            full && give_up space "$(why)"
-            broken_disk && give_up disk-write "$(why)"
-            again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))
+            not_now
             return 1
         fi
         if ! dpkg --unpack --auto-deconfigure --force-depends --force-confdef --force-confold $debs/*.deb >&4 2> /tmp/pocketop-apt; then
             cat /tmp/pocketop-apt >&4
-            # 사람이 터미널에서 apt 를 쓰는 중이면 기다린다. 실패로 세지 않는다
-            if grep -q 'lock.* was locked by another process' /tmp/pocketop-apt; then again packages 10 "$(why)"; else setup_failed; fi
-            return 1
+            setup_failed; return 1
         fi
         rm -rf $debs
         dpkg --configure -a >&4 2>&1
@@ -250,9 +270,7 @@ while :; do
     dpkg --configure -a >&4 2>&1
     if ! apt -o APT::Update::Error-Mode=any update >&4 2> /tmp/pocketop-apt; then
         cat /tmp/pocketop-apt >&4
-        full && give_up space "$(why)"
-        broken_disk && give_up disk-write "$(why)"
-        again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2)); continue
+        not_now; continue
     fi
     [ "$stage" != desktop ] || language_pack
     mend || continue
@@ -277,7 +295,7 @@ while :; do
             total=$(to_download install --reinstall "${redo[@]}") || { cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
             download "$total" install --reinstall "${redo[@]}" || continue
             step $((at[0] + 1)) "${at[1]}-setup"
-            shown 0 --no-download install --reinstall "${redo[@]}"
+            shown 0 --no-download install --reinstall "${redo[@]}" || ! in_use || continue
             # 뒤처리만 실패하면 파일은 온전해도 덜 깔린 것이다
             bad=$(dpkg --audit 2>&1; not_installed; damaged)
         fi

@@ -772,6 +772,7 @@
 - 하나: `dpkg: error processing package … (--configure): package is in a very bad inconsistent state`. dpkg 는 꾸러미를 푸는 동안 `reinstreq` 를 적어 두고 다 풀면 지운다. 다 풀었다고 적은 뒤 지우기 전에 끊기면(`dpkg -l` 의 `iUR`) `dpkg --configure -a` 는 거절하고 apt 도 다시 풀지 않는다. 푸는 가운데 끊긴 것(`iHR`)은 apt 가 다시 푼다. 그래서 짧은 순간에만 걸린다.
 - 둘: `E: Unmet dependencies. Try 'apt --fix-broken install' with no packages`. 바탕의 꾸러미를 새 판으로 바꾸다가 `gcc-16-base` 만 새것이고 `libgcc-s1` 은 옛것일 때 끊긴 것이다. 깔기 시작하고 1초 안이다. 이때 apt 는 `--fix-broken` 에 이름을 함께 주면 풀지 않고, 이름 없이 부르면 푼다.
 - 대처: `reinstreq` 인 것은 다시 받아 그 위에 푼다. 지웠다 까는 길은 쓰지 않는다: libc6 도 이렇게 끊길 수 있다. 그다음 `apt-get check` 가 안 되면 이름 없는 `--fix-broken` 을 먼저 한다. 사람이 깐 것을 지우지 않게 `--no-remove` 를 준다.
+- 깔린 판만 저장소에 없으면(사람이 더 새 판을 깔던 순간에 끊긴 것) 저장소의 판을 그 위에 푼다. 그러지 않으면 켤 때마다 같은 자리에서 막힌다.
 - 저장소에 없는 것은 지우되 `--force-depends` 를 주지 않는다. 억지로 지우면 apt 가 기대는 것(zlib1g)까지 빠져 되살릴 수 없다. 0 바이트로 남은 `Packages` 목록이 그렇게 만든다: `apt-get update` 는 온전하다고 여기고 `--print-uris` 는 받을 곳이 없다고 답한다. 그래서 끊긴 적이 있으면 목록(`/var/lib/apt/lists`)부터 지우고 다시 받는다.
 - apt 는 받아 둔 `.deb` 를 크기로만 본다. 크기가 같고 속이 상한 것은 몇 번을 해도 다시 받지 않으므로, 깔기 전에 해시를 견주어 틀린 것만 지운다.
 - 진짜 까닭은 dpkg 에서는 오류의 다음 줄에, apt 에서는 앞의 줄에 있다. 앱에 넘기는 `detail` 에 그 줄까지 담는다.
