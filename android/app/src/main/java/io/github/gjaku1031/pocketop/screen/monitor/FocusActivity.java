@@ -32,10 +32,15 @@ public final class FocusActivity extends Activity {
         }
     }
 
-    /** 태스크가 그새 없어졌으면 정말로 뜬다: 폰을 가리지 않게 바로 닫는다 */
+    /**
+     * 태스크가 그새 없어졌으면 정말로 뜬다: 폰을 가리지 않게 바로 닫는다. 태스크의 뿌리로 떴으면 사람이 최근 앱에서 Pocketop 을 연 것이다:
+     * 안드로이드는 아이콘으로 열지 않은 태스크에 {@link #bring} 이 준 인텐트를 대표로 적어 둘 수 있고, 앱이 죽은 뒤에는 그것부터 연다
+     */
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (isTaskRoot()) startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(this, "io.github.gjaku1031.pocketop.PocketopActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         finish();
     }
 }

@@ -1317,8 +1317,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private static final long MOVE_LOOK_MS = 3_000, TOUCH_LOOK_MS = 150;
     /** 모니터를 꽂고 DeX 가 자리를 잡을 때까지 (ms) */
     private static final long SETTLE_MS = 10_000;
-    /** 모니터 창으로 간 키를 되찾는 사이 (ms): 무엇인가가 계속 가져가도 쉬지 않고 주고받지 않게 */
-    private static final long BRING_GAP_MS = 1_000;
     /** 폰에 새로 연 화면에도 세던 것이 이어지게 프로세스에 하나 */
     private static final io.github.gjaku1031.pocketop.screen.monitor.PhoneSide SIDE = new io.github.gjaku1031.pocketop.screen.monitor.PhoneSide();
 
@@ -1429,12 +1427,10 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      */
     private final java.util.function.Consumer<Boolean> frontWatcher = this::frontChanged;
     private final Runnable focusLook = this::lookFocus;
-    /** 모니터 창으로 간 키를 마지막으로 되찾은 때 */
-    private long broughtAt;
 
     private void frontChanged(boolean top) {
         if (top && waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
-        else if (needsFocus()) lookFocusSoon(top ? BRING_GAP_MS : TOUCH_LOOK_MS);   // 막 앞에 온 화면의 창은 포커스를 받기까지 조금 걸린다
+        else if (needsFocus()) lookFocusSoon(top ? io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.BRING_MS : TOUCH_LOOK_MS);   // 막 앞에 온 화면의 창은 포커스를 받기까지 조금 걸린다
     }
 
     /** 모니터 창이 키를 받기 시작했다 (안드로이드 17 에서 작업 표시줄을 숨긴 창만). 폰의 창이 포커스를 잃은 지 몇 초 뒤에 오기도 한다 */
@@ -1451,9 +1447,8 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         if (FRONT.top() && (keysOnMonitor() || !ours.hasWindowFocus())) {
             // 우리 화면을 닫을 때마다 잃으므로 횟수로 막지 않는다: 막히면 그동안 키보드가 죽는다. 폰의 화면은 움직이지 않고,
             // 포커스를 쥔 것이 폰의 알림 창이면 아무것도 바뀌지 않는다
-            long wait = broughtAt + BRING_GAP_MS - android.os.SystemClock.uptimeMillis();
+            long wait = SIDE.bring(android.os.SystemClock.uptimeMillis());
             if (wait > 0) { lookFocusSoon(wait); return; }
-            broughtAt = android.os.SystemClock.uptimeMillis();
             Log.i(TAG, "포커스를 폰 화면으로 되찾음 (맨 앞인데 창 포커스가 없음)");
             ourFront();
         } else if (focusTaken() && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS) claimFocus("모니터를 꽂은 직후 잃음");

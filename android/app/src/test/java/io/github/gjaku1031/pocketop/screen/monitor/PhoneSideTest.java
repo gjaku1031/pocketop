@@ -46,4 +46,23 @@ class PhoneSideTest {
         assertFalse(side.claim(PhoneSide.LIMIT));
         assertTrue(side.claim(PhoneSide.WINDOW_MS + 100));
     }
+
+    @Test void 화면을_닫을_때마다_잃어도_바로_되찾는다() {
+        for (long t = 0; t < 30_000; t += 3_000) assertEquals(0, side.bring(t));
+    }
+
+    @Test void 되찾자마자_잃기를_되풀이하면_사이가_늘어난다() {
+        long now = 0, last = 0;
+        int calls = 0;
+        for (; now < 600_000; now += 200) {   // 되찾으면 0.2초 만에 또 잃는다
+            if (side.bring(now) > 0) continue;
+            assertTrue(now - last <= PhoneSide.BRING_MAX_MS + 200);
+            last = now;
+            calls++;
+        }
+        assertTrue(calls < 20, "10분에 " + calls + "번");
+        assertEquals(0, side.bring(last + PhoneSide.BRING_MAX_MS * 2));
+        side.bring(last + PhoneSide.BRING_MAX_MS * 4);
+        assertEquals(0, side.bring(last + PhoneSide.BRING_MAX_MS * 4 + PhoneSide.BRING_MS));   // 지킨 뒤에는 처음 사이로
+    }
 }

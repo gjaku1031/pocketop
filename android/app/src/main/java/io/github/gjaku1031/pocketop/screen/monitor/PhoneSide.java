@@ -16,6 +16,11 @@ public final class PhoneSide {
     /** 그 안에 부를 수 있는 횟수 */
     public static final int LIMIT = 3;
 
+    /** 맨 앞인 채로 잃은 포커스를 되찾는 사이 (ms) */
+    public static final long BRING_MS = 1_000;
+    /** 되찾자마자 잃기를 되풀이할 때 그 사이가 늘어나는 끝 (ms) */
+    public static final long BRING_MAX_MS = 60_000;
+
     private static volatile boolean leads;
 
     /** 이 판은 모니터 화면을 띄우려고 폰의 앞자리를 챙긴다. 부르지 않은 판(매일 쓰는 지금 판)은 하던 대로다. 앱이 뜰 때 한 번 */
@@ -42,6 +47,9 @@ public final class PhoneSide {
     /** 이번에 모니터에 온 뒤로 이미 옮기거나 알렸다 */
     private boolean handled;
     private final java.util.ArrayDeque<Long> calls = new java.util.ArrayDeque<>();
+    private long broughtAt = Long.MIN_VALUE / 2, gap = BRING_MS;
+    /** 되찾은 뒤 {@link #gap} 이 지나기 전에 또 잃었다 */
+    private boolean again;
 
     /**
      * 앱이 지금 어느 화면에 있는지 봤다. 앞으로 올 때와 설정이 바뀔 때마다 부른다.
@@ -68,6 +76,22 @@ public final class PhoneSide {
         if (calls.size() >= LIMIT) return false;
         calls.addLast(now);
         return true;
+    }
+
+    /**
+     * 맨 앞인 채로 잃은 포커스를 되찾으려 한다. 우리 화면을 닫을 때마다 잃으므로 횟수로 막지 않는다. 되찾자마자 또 잃으면 무엇인가가 계속
+     * 가져가는 것이라 사이를 두 배씩 늘린다({@value #BRING_MAX_MS}ms 까지). 한동안 지킨 뒤에 잃으면 처음 사이로 돌아간다.
+     *
+     * @param now 지금 시각 (ms, 뒤로 가지 않는 시계)
+     * @return 0 이면 지금 되찾는다 (센다). 아니면 이만큼 뒤에 다시 본다 (ms)
+     */
+    public long bring(long now) {
+        long wait = broughtAt + gap - now;
+        if (wait > 0) { again = true; return wait; }
+        gap = again ? Math.min(gap * 2, BRING_MAX_MS) : BRING_MS;
+        again = false;
+        broughtAt = now;
+        return 0;
     }
 
     /** 앱의 화면이 닫혔다: 다시 모니터에서 열리면 새로 온 것이다. 부른 횟수는 남긴다 */
