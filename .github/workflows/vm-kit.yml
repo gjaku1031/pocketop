@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스크립트 검사
-        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/video/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/video/*.sh vm/video/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/video/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
       - name: 커널 캐시
