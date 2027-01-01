@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import android.app.ActivityManager;
+import android.content.Context;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Surface;
@@ -11,7 +12,6 @@ import io.github.gjaku1031.pocketop.vm.VmClient;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.function.Function;
 
 /**
  * 렌더러(libpocketop_venus.so) 하나와 그것이 그리는 화면. 네이티브는 {@code src/avf/cpp/desktop_jni.cpp} 다.
@@ -22,13 +22,12 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static final int LEFT = 0, PAINTED = 1, IDLE = 3;
 
     private final ActivityManager phone;
-    private final Function<RendererLink, VideoLink> videos;
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
-    /** 우분투의 영상 해독. 돌기 시작한 뒤에만 있다 */
+    /** 우분투의 영상 해독. 데스크탑이 쓸 때만 있다. 주인 스레드만 만진다 */
     private VideoLink video;
     /** 네이티브가 다 만들어졌다 */
     private volatile boolean running;
@@ -37,7 +36,6 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
      *
      * @param phone   폰에 남은 메모리를 물을 곳
-     * @param videos  돌기 시작하면 영상 해독을 이을 것. null 을 내면 없다
      * @param machine 게스트에 거는 길
      * @param owner   첫 장과 멈춤을 알릴 곳
      * @param w       게스트 화면의 너비 (px)
@@ -45,9 +43,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param hz      게스트에 알릴 주사율
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(ActivityManager phone, Function<RendererLink, VideoLink> videos, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+    RendererLink(ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
         this.phone = phone;
-        this.videos = videos;
         this.machine = machine;
         this.owner = owner;
         byte[][] why = new byte[1][];
@@ -71,7 +68,6 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         running = true;
         watcher = new Thread(this::watch, "pocketop-link");
         watcher.start();
-        video = videos.apply(this);
     }
 
     /** 렌더러가 우분투의 그림에 폰의 메모리를 얼마나 더 써도 되는지 알린다 */
@@ -107,6 +103,16 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
 
     @Override public synchronized void refresh(float hz) {
         if (handle != 0) nativeRefresh(handle, hz);
+    }
+
+    /**
+     * 우분투의 영상 해독을 잇는다. 이 이음에 이미 있으면 그대로 둔다. 주인 스레드에서.
+     *
+     * @param c      아무 Context
+     * @param codecs 데스크탑이 쓰는 코덱. 빈 글이면 쓰지 않는다
+     */
+    void decode(Context c, String codecs) {
+        if (running && video == null && !codecs.isEmpty()) video = new VideoLink(c, this, codecs);
     }
 
     /**

@@ -20,24 +20,34 @@ import java.util.Map;
  * 네이티브의 데몬에 넘기고, 데몬은 푼 그림을 렌더러({@code :gpu})가 빌려준 메모리에 바로 쓴다.
  * <p>
  * 웹의 영상은 믿을 수 없는 입력이라 화면과 가상 머신에서 가른다: 이 프로세스가 죽으면 우분투의 드라이버가 CPU 로 잇는다.
- * 데몬이 든 라이브러리(vm/video)가 APK 에 없으면 아무 일도 하지 않는다.
+ * 설정이 꺼져 있으면 뜨지 않는다 ({@link GuestVideo}). 데몬은 vm/video 가 짓는다.
  */
 public final class VideoService extends Service {
     private static final String TAG = "PocketopVideo";
-    /** 렌더러에게 자원을 빌리는 소켓을 받는다: fd. 답은 없다 */
+    /** 렌더러에게 자원을 빌리는 소켓과 이 데스크탑이 쓰는 코덱을 받는다: fd, 글. 답은 없다 */
     static final int SHARE = IBinder.FIRST_CALL_TRANSACTION;
+    /** 지금을 답한다: 코덱(아직 받지 못했으면 빈 글), 요즘의 해독기 ({@link VideoNow}) */
+    static final int STATUS = SHARE + 1;
     /** 걸어 둘 빈 연결과, 한꺼번에 맡을 연결 */
     private static final int SPARE = 4, MOST = 24;
 
     private VmClient machine;
     private RelayCalls calls;
+    private volatile String codecs = "";
 
     private final Binder binder = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            if (code == STATUS && reply != null) {
+                reply.writeString(codecs);
+                reply.writeString(codecs.isEmpty() ? "" : nativeStatus());
+                return true;
+            }
             if (code != SHARE) return super.onTransact(code, data, reply, flags);
             ParcelFileDescriptor renderer = data.readTypedObject(ParcelFileDescriptor.CREATOR);
+            String use = data.readString();
             if (renderer != null && calls != null) {
                 nativeShare(renderer.detachFd());
+                codecs = use == null ? "" : use;
                 calls.start();
             }
             return true;
@@ -68,4 +78,6 @@ public final class VideoService extends Service {
     private static native void nativeShare(int socket);
     /** 해독 하나를 맡아 끝날 때까지 돌아오지 않는다. fd 는 그대로 부른 쪽의 것이다 */
     private static native void nativeServe(int socket);
+    /** @return 요즘의 해독기 ({@link VideoNow#recent}) */
+    private static native String nativeStatus();
 }

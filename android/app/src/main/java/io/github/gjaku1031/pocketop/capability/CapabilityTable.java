@@ -40,9 +40,9 @@ public final class CapabilityTable {
         t.rows.put(Capability.LOCAL_NETWORK, r.localNetwork() ? new Verdict(State.YES, R.string.capability_why_local_network)
                 : new Verdict(State.MAYBE, R.string.capability_why_no_local_network));
         if (vm != null) {
-            // 이 둘은 폰의 드라이버를 게스트가 바로 쓰는 판의 일이다. 가상 머신은 렌더러를 거쳐 어느 폰의 GPU 나 쓴다
+            // 폰의 드라이버를 게스트가 바로 쓰는 판의 일이다. 가상 머신은 렌더러를 거쳐 어느 폰의 GPU 나 쓴다
             t.rows.remove(Capability.GPU);
-            t.rows.remove(Capability.VIDEO_DECODE);
+            t.put(Capability.VIDEO_DECODE, r.videoDecode() ? Found.YES : Found.NO, R.string.capability_why_video_chip, R.string.capability_why_no_video_chip);
             t.rows.put(Capability.VIRTUAL_MACHINE, vm);
         }
         return t;

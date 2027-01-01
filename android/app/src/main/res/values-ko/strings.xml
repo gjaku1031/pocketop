@@ -1001,8 +1001,12 @@
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
     <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>
+    <string name="video_decode_codecs">영상 하드웨어 해독 켜짐: %1$s</string>
+    <string name="video_decode_now">지금: %1$s %2$s, %3$s, %4$s장</string>
+    <string name="video_decode_last">지난 영상: %1$s %2$s, %3$s, %4$s장</string>
+    <string name="video_decode_phone_cpu">폰의 CPU로 해독(하드웨어 해독기가 멈춤)</string>
     <string name="cmd_video_decode_title">영상 하드웨어 해독 상태</string>
-    <string name="cmd_video_decode_desc">우분투 프로그램이 폰의 하드웨어 해독기로 영상을 풀 수 있는지 보인다: 꺼짐, 받는 중, 준비됨, 안 되는 이유. 켜고 끄기는 settings set videoDecode on|off</string>
+    <string name="cmd_video_decode_desc">우분투 프로그램이 폰의 하드웨어 해독기로 영상을 풀 수 있는지, 안 되면 그 이유를 보인다. 켜고 끄기는 settings set videoDecode on|off</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>
     <string name="install_gpu_empty">받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없습니다. Pocketop 업데이트 필요</string>
     <string name="install_got">받음: %1$s (%2$d B, sha256 확인)</string>
@@ -1186,6 +1190,8 @@
     <string name="capability_why_no_wifi">Wi-Fi 없음</string>
     <string name="capability_why_video_decode">이 모델에서 확인함</string>
     <string name="capability_why_no_video_decode">이 모델에서 확인하지 않음</string>
+    <string name="capability_why_video_chip">하드웨어 영상 해독기 있음</string>
+    <string name="capability_why_no_video_chip">이 폰에 하드웨어 영상 해독기 없음</string>
     <string name="capability_why_layouts">Android 13 이상</string>
     <string name="capability_why_no_layouts">Android 13부터 지원</string>
     <string name="notice_dex_title">DeX가 모니터를 사용 중</string>
@@ -1755,6 +1761,8 @@
     <string name="settings_video_decode_checking">확인 중…</string>
     <string name="settings_video_decode_waiting">지금은 영상을 CPU로 해독</string>
     <string name="settings_video_decode_sub">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 약 4MB를 받고, 데스크톱을 다시 열 때부터 적용. 끄면 받은 부품 삭제\n\nChrome 계열 브라우저는 실행 옵션 없이 사용. 720p 이상 H.264·HEVC 중 색 표시가 드문 형식(BT.601, 전범위)인 영상은 색이 조금 다를 수 있음: GitHub의 docs/UBUNTU.md ‘영상 해독’\n\n재생 중 하드웨어 해독기가 멈추면 영상이 몇 초 멈췄다 이어지거나 일부 장면이 되풀이될 수 있고, 30초 넘게 돌아오지 않으면 재생이 끊김 (새로고침하면 CPU로 재생)</string>
+    <string name="settings_video_decode_no_chip">이 폰에 하드웨어 해독기 없음</string>
+    <string name="settings_video_decode_sub_vm">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 데스크톱을 다시 열 때부터 적용\n\nChrome 계열 브라우저는 실행 옵션 없이 사용. 720p 이상 H.264·HEVC 중 색 표시가 드문 형식(BT.601, 전범위)인 영상은 색이 조금 다를 수 있음: GitHub의 docs/UBUNTU.md ‘영상 해독’\n\n재생 중 하드웨어 해독기가 멈추면 영상이 몇 초 멈췄다 이어지거나 일부 장면이 되풀이될 수 있고, 30초 넘게 돌아오지 않으면 재생이 끊김 (새로고침하면 CPU로 재생)</string>
     <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>
     <string name="phone_files_is_ending">끄는 중: Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음</string>
     <string name="phone_files_is_allowed">아직 꺼지지 않음: 안드로이드의 파일 권한이 남아 우분투의 프로그램이 폰 파일을 가리키는 링크로 읽고 지울 수 있음. 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>

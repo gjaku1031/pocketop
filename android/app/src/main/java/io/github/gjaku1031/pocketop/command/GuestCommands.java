@@ -54,7 +54,7 @@ public final class GuestCommands {
         void closeDesktop();
         /** 내린 데스크탑을 다시 띄운다 */
         void reopenDesktop();
-        /** @return 영상 하드웨어 해독의 지금 한 줄: 꺼짐·받는 중·준비됨·이 폰에서 안 되는 이유 */
+        /** @return 영상 하드웨어 해독의 지금: 꺼짐·받는 중·준비됨·이 폰에서 안 되는 이유. 가상 머신 판은 요즘 푼 영상도 줄마다 하나. 뒷 스레드에서 부른다 */
         String videoDecode();
         /** @return 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
         String busy();
@@ -170,6 +170,13 @@ public final class GuestCommands {
         cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
                 .body(call -> port.stopReplace() ? Reply.ok(Texts.get(R.string.ubuntu_replace_stopping)) : Reply.fail(Texts.get(R.string.ubuntu_replace_no_stop))));
+    }
+
+    /** 영상 하드웨어 해독의 지금. 두 판이 같은 명령을 쓴다. 넣는 차례가 판마다 달라 {@code EngineCommands} 가 부른다 */
+    static void videoDecode(Commands cs, Port port) {
+        cs.add(Command.of("video_decode_status", Texts.get(R.string.cmd_video_decode_title)).grade(Grade.ALWAYS).cli("video-decode status")
+                .desc(Texts.get(R.string.cmd_video_decode_desc))
+                .body(call -> Reply.ok(port.videoDecode())));
     }
 
     /** 지금 할 수 없는 까닭. 할 수 있으면 null */

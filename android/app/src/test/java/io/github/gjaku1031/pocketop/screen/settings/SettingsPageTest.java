@@ -54,6 +54,18 @@ class SettingsPageTest {
         assertEquals(null, row("video_decode_unable", values(Map.of(), false, false)), "데스크톱이 없으면 줄이 없다");
     }
 
+    @Test void 가상_머신_판의_영상_해독도_같은_스위치이고_이_판의_설명을_보인다() {
+        SettingsPage.Connection c = SettingsPage.Connection.NONE;
+        Row off = row("videoDecode", values(Map.of(), false, false, c, inVm(true)));
+        assertFalse(off.on(), "기본은 끔");
+        assertFalse(off.info().contains("4MB"), off.info());
+        assertEquals("이 폰에 하드웨어 해독기 없음", row("video_decode_unable", values(Map.of(), false, false, c, inVm(false))).value());
+    }
+
+    private static SettingsUbuntu.Ubuntu inVm(boolean chip) {
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, chip, null, true);
+    }
+
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
         return null;

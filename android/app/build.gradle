@@ -186,8 +186,9 @@ android {
             useLegacyPackaging true
             // avf 판에 담는 adb (tools/adb-build 가 지으면서 이미 줄였다): 다시 줄이지 않아야 APK 의 것이 지은 것과 같은지 볼 수 있다 (tools/ci/avf-adb-check.py)
             keepDebugSymbols += '**/libpocketop_adb.so'
-            // 가상 머신의 렌더러(vm/kit.sh)도 같은 까닭으로 (tools/ci/avf-vm-check.py)
+            // 가상 머신의 렌더러와 영상 해독(vm/kit.sh)도 같은 까닭으로 (tools/ci/avf-vm-check.py)
             keepDebugSymbols += '**/libpocketop_venus.so'
+            keepDebugSymbols += '**/libpocketopvideo.so'
         }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)
         // LICENSE.md 는 셋이 같은 글(Bouncy Castle 의 허가문)이라 하나를 남긴다 (1.87 부터 들어 있다)

@@ -10,26 +10,25 @@ import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
 
-import java.io.File;
 import java.io.IOException;
 
-/** 렌더러가 도는 동안 영상 해독 프로세스({@link VideoService})를 묶어 두고 자원을 빌려준다. 그 프로세스가 죽으면 안드로이드가 다시 띄우고 다시 잇는다 */
+/** 데스크탑이 영상 해독을 쓰고 렌더러가 도는 동안 그 프로세스({@link VideoService})를 묶어 두고 자원을 빌려준다. 그 프로세스가 죽으면 안드로이드가 다시 띄우고 다시 잇는다 */
 final class VideoLink implements ServiceConnection, AutoCloseable {
     private final Context app;
     private final RendererLink renderer;
-
-    /** 이 APK 에 데몬이 들어 있는지 (vm/video). 아직은 시험용으로 손으로 넣은 것에만 있다 */
-    static boolean ready(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, "libpocketopvideo.so").exists(); }
+    private final String codecs;
 
     /**
      * 묶는다.
      *
      * @param c        아무 Context
      * @param renderer 돌고 있는 렌더러
+     * @param codecs   이 데스크탑이 쓰는 코덱 ({@link GuestVideo#settle})
      */
-    VideoLink(Context c, RendererLink renderer) {
+    VideoLink(Context c, RendererLink renderer, String codecs) {
         app = c.getApplicationContext();
         this.renderer = renderer;
+        this.codecs = codecs;
         app.bindService(new Intent(app, VideoService.class), Context.BIND_AUTO_CREATE, Runnable::run, this);
     }
 
@@ -41,6 +40,7 @@ final class VideoLink implements ServiceConnection, AutoCloseable {
             ours = pair[0];
             try (ParcelFileDescriptor theirs = pair[1]) {
                 data.writeTypedObject(theirs, 0);
+                data.writeString(codecs);
                 video.transact(VideoService.SHARE, data, null, IBinder.FLAG_ONEWAY);
             }
         } catch (IOException | RemoteException e) {

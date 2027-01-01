@@ -51,14 +51,20 @@ class CapabilityTableTest {
         assertEquals(State.YES, state(off, Capability.MONITOR_PACING));
     }
 
-    @Test void 가상_머신_판은_드라이버와_해독을_빼고_가상_머신을_맨_앞에_말한다() {
+    @Test void 가상_머신_판은_드라이버를_빼고_가상_머신을_맨_앞에_말한다() {
         Verdict no = new Verdict(State.NO, io.github.gjaku1031.pocketop.R.string.capability_why_no_wifi);
         CapabilityTable t = CapabilityTable.of(NOTE20, no);
         assertNull(t.get(Capability.GPU));
-        assertNull(t.get(Capability.VIDEO_DECODE));
         assertEquals(Capability.VIRTUAL_MACHINE, t.rows().keySet().iterator().next());
         assertTrue(t.get(Capability.VIRTUAL_MACHINE).no());
         assertEquals(State.YES, t.get(Capability.WIRELESS_DEBUGGING).state());
+    }
+
+    @Test void 가상_머신_판의_영상_해독은_모델이_아니라_영상_칩이_있는지다() {
+        Verdict vm = new Verdict(State.YES, io.github.gjaku1031.pocketop.R.string.capability_why_in_vm);
+        assertEquals("이 폰에 하드웨어 영상 해독기 없음", CapabilityTable.of(NOTE20, vm).get(Capability.VIDEO_DECODE).why());
+        Readings chip = new Readings(Found.NO, Found.UNKNOWN, Found.NO, true, true, true, true, true, true);
+        assertEquals(State.YES, CapabilityTable.of(chip, vm).get(Capability.VIDEO_DECODE).state());
     }
 
     @Test void 능력마다_판정과_까닭이_한_줄씩_있다() {

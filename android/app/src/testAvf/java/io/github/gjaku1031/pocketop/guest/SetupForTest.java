@@ -24,6 +24,9 @@ public final class SetupForTest {
             @Override public VmFacts.Size size() { return new VmFacts.Size(700 << 20, 1L << 31); }
             @Override public String unable() { return null; }
             @Override public boolean alone() { return false; }
+            @Override public String videoUnable() { return null; }
+            @Override public boolean videoWanted() { return false; }
+            @Override public String video() { return null; }
         }, disks, vm, grants, new GuestWork(), worker);
     }
 }

@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.gui.VideoNow;
 import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
@@ -53,7 +54,7 @@ final class EngineParts {
     static void plug(Context app) {
         Guest.use(new AvfGuest(app));
         VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다
-        UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app));
+        UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app), () -> VideoNow.shown(app));
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
         ImportCommands.use(() -> new ImportResults(app));

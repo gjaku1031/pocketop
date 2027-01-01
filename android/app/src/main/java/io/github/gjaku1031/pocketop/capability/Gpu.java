@@ -12,9 +12,12 @@ public final class Gpu {
     public static boolean turnip() { return AndroidReadings.kgsl() != Readings.Found.NO; }
 
     /**
-     * 우분투의 영상을 폰의 하드웨어 해독기로 풀어도 되는 기기인지 (ADR-0085). 해독기의 버릇이 기기마다 달라 실기로 확인한 것만이다.
+     * 우분투의 영상을 폰의 하드웨어 해독기로 풀어도 되는 기기인지 (ADR-0085, 0087). 해독기의 버릇이 기기마다 달라 실기로 확인한 것만이다.
+     * 가상 머신의 우분투에서는 폰에 묻는다 ({@link VideoChip}).
      *
-     * @return 확인한 모델이면 true
+     * @return 확인한 모델이거나, 가상 머신 판이고 영상 칩이 있으면 true
      */
-    public static boolean videoDecode() { return CapabilityTable.videoDecode(android.os.Build.MODEL); }
+    public static boolean videoDecode() {
+        return Capabilities.inVm() ? !VideoChip.codecs().isEmpty() : CapabilityTable.videoDecode(android.os.Build.MODEL);
+    }
 }

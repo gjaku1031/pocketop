@@ -30,6 +30,9 @@ public final class Capabilities {
      */
     public static void use(VmAbility v) { vm = v; }
 
+    /** @return 우분투가 가상 머신에서 도는 판이면 true */
+    static boolean inVm() { return vm != null; }
+
     /** @return 가상 머신에 줄 수 있는 메모리 한 줄. 가상 머신을 켤 수 없거나 가상 머신에서 돌지 않는 판이면 null */
     public static String vmMemory() {
         VmAbility v = vm;

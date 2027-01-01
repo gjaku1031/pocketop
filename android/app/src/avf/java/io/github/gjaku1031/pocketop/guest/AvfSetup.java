@@ -84,6 +84,15 @@ public final class AvfSetup extends NoSetup {
 
         /** @return 다른 가상 머신을 같이 켜면 안 되는 폰이면 true */
         boolean alone();
+
+        /** @return 이 폰에서 우분투의 영상을 하드웨어로 풀 수 없는 까닭. 되면 null */
+        String videoUnable();
+
+        /** @return 설정의 영상 하드웨어 해독이 켜져 있으면 true */
+        boolean videoWanted();
+
+        /** @return 지금 데스크탑의 영상 해독을 말하는 글. 쓰지 않거나 답하지 않으면 null. 1초까지 기다린다 */
+        String video();
     }
 
     private final Phone phone;
@@ -108,9 +117,10 @@ public final class AvfSetup extends NoSetup {
      * @param app    앱
      * @param vm     가상 머신
      * @param grants 가상 머신을 켤 권한
+     * @param video  지금 데스크탑의 영상 해독을 말하는 글. 쓰지 않으면 null 을 낸다
      */
-    public AvfSetup(android.content.Context app, VmPort vm, Grants grants) {
-        this(new AndroidSetupPhone(app), io.github.gjaku1031.pocketop.vm.VmService.disks(app), vm, grants, GuestWork.PROCESS,
+    public AvfSetup(android.content.Context app, VmPort vm, Grants grants, Supplier<String> video) {
+        this(new AndroidSetupPhone(app, video), io.github.gjaku1031.pocketop.vm.VmService.disks(app), vm, grants, GuestWork.PROCESS,
                 r -> new Thread(r, "pocketop-ubuntu-setup").start());
     }
 
@@ -486,5 +496,13 @@ public final class AvfSetup extends NoSetup {
         return "Ubuntu: " + state + (active ? " · " + progress() : error == null ? "" : " · " + error());
     }
 
-    @Override public String videoDecode() { return Texts.get(R.string.setup_not_here); }
+    /** 까닭이 사람이 고칠 것일 때만 설정에 붙인다 ({@link #videoDecodeNote}): 이 판에는 그런 것이 없다 */
+    @Override public String videoDecode() {
+        String no = phone.videoUnable();
+        if (no != null) return Texts.get(R.string.capability_setting_unsupported, no);
+        if (!phone.videoWanted()) return Texts.get(R.string.video_decode_off);
+        if (!AvfGuest.state(disks).desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
+        String now = phone.video();
+        return now == null ? Texts.get(R.string.video_decode_ready) : now;
+    }
 }

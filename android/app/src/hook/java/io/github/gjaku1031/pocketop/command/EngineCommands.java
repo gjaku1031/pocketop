@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-/** 지금 판에만 있는 명령: Wine 준비와 영상 해독. 판마다 같은 이름의 것이 하나씩 있다 ({@code src/avf}) */
+/** 지금 판에만 있는 명령: Wine 준비. 영상 해독은 차례 때문에 여기서 넣는다. 판마다 같은 이름의 것이 하나씩 있다 ({@code src/avf}) */
 final class EngineCommands {
     private EngineCommands() { }
 
@@ -22,8 +22,6 @@ final class EngineCommands {
         cs.add(Command.of("ubuntu_wine_later", Texts.get(R.string.cmd_wine_later_title)).grade(Grade.DEVELOPER).cli("wine later")
                 .desc(Texts.get(R.string.cmd_wine_later_desc))
                 .body(call -> port.wineLater() ? Reply.ok(Texts.get(R.string.cmd_wine_later_done)) : Reply.fail(Texts.get(R.string.cmd_wine_later_none))));
-        cs.add(Command.of("video_decode_status", Texts.get(R.string.cmd_video_decode_title)).grade(Grade.ALWAYS).cli("video-decode status")
-                .desc(Texts.get(R.string.cmd_video_decode_desc))
-                .body(call -> Reply.ok(port.videoDecode())));
+        GuestCommands.videoDecode(cs, port);
     }
 }
