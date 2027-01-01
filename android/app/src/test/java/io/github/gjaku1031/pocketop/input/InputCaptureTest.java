@@ -17,6 +17,8 @@ class InputCaptureTest {
     private final List<String> log = new ArrayList<>();
     /** 모니터 앱: 문라이트인지, 문라이트 PC 커서 모드인지 */
     private boolean moonlight, pcCursor;
+    /** 시계 (uptime ms) */
+    private long now = 10_000;
 
     private final InputCapture.Host host = new InputCapture.Host() {
         @Override public void capturePointer() { log.add("pointer"); }
@@ -38,7 +40,7 @@ class InputCaptureTest {
         @Override public String name() { return "가짜"; }
         @Override public void set(boolean on) { log.add("keys " + (on ? "on" : "off")); }
     };
-    private final InputCapture capture = new InputCapture(host, apps, new KeyGrab.Logged(keys), () -> 0L);
+    private final InputCapture capture = new InputCapture(host, apps, new KeyGrab.Logged(keys), () -> now);
 
     {
         capture.addObserver(() -> log.add("changed"));   // 잡기가 바뀜을 듣는 쪽 (Activity 의 Pocketop 커서, 폰 화면 상태 모으기)
@@ -132,7 +134,7 @@ class InputCaptureTest {
 
     /** DeX 를 처음 쓰는 폰의 안내 (F-205): 잡은 채로는 안드로이드의 커서가 없어 단추를 누를 수 없다 */
     @Test void 모니터가_다른_창에_가려지면_마우스를_돌려주고_없어지면_다시_잡는다() {
-        capture.monitorCovered(true);
+        capture.monitorCovered(now);
         assertEquals(List.of("lift mouse", "pointer off", "changed"), log);
         assertFalse(capture.pocketopCursor(), "안드로이드의 커서와 둘이 보이지 않게");
         assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind, "키보드는 그대로");
@@ -145,26 +147,67 @@ class InputCaptureTest {
         capture.resumed();
         assertFalse(log.contains("pointer") || log.contains("refocus pointer"), log.toString());
         log.clear();
-        capture.monitorCovered(false);
+        capture.monitorUncovered();
         assertEquals(List.of("pointer", "changed"), log);
         assertTrue(capture.mouse() && capture.pocketopCursor());
     }
 
-    @Test void 가려져_있어도_사용자가_마우스를_다시_잡으면_잡는다() {
-        capture.monitorCovered(true);
-        capture.toggleMouse(InputCapture.Cause.TILE);
+    @Test void 가려져_있어도_사용자가_마우스를_한_번_누르면_잡는다() {
+        capture.monitorCovered(now);
+        assertFalse(capture.mouse(), "타일과 명령은 놓았다고 말한다");
         log.clear();
         capture.toggleMouse(InputCapture.Cause.TILE);
         assertTrue(log.contains("pointer"), log.toString());
-        assertTrue(capture.pocketopCursor());
+        assertTrue(capture.mouse() && capture.pocketopCursor());
     }
 
-    @Test void 마우스를_놓은_채면_가려졌다_없어져도_잡지_않는다() {
+    @Test void 바가_보인_뒤에_사용자가_잡은_마우스는_가려졌다고_해도_놓지_않는다() {
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        long bars = now;
+        now += 1_000;
         capture.toggleMouse(InputCapture.Cause.TILE);
         log.clear();
-        capture.monitorCovered(true);
-        capture.monitorCovered(false);
+        now += 500;
+        assertFalse(capture.monitorCovered(bars));
+        assertEquals(List.of(), log);
+        assertTrue(capture.mouse());
+        now += 60_000;
+        assertTrue(capture.monitorCovered(now), "다음에 가려지면 다시 돌려준다");
+    }
+
+    @Test void 마우스를_놓은_채면_가려졌다_없어져도_잡지_않고_알릴_것도_없다() {
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        log.clear();
+        assertFalse(capture.monitorCovered(now), "돌려준 것이 없다");
+        capture.monitorUncovered();
         assertFalse(log.contains("pointer"), log.toString());
+    }
+
+    @Test void 가려진_동안_끄면_없어져도_잡지_않는다() {
+        capture.monitorCovered(now);
+        capture.setMouse(false, InputCapture.Cause.COMMAND);
+        log.clear();
+        capture.monitorUncovered();
+        assertFalse(log.contains("pointer") || capture.mouse(), log.toString());
+    }
+
+    /** 글자판과 마우스가 한 장치면 상주는 키보드로 쥔다: 키보드도 놓아야 안드로이드의 커서가 움직인다 */
+    @Test void 가려지면_셸_길의_키보드도_놓고_다른_앱이_앞이면_쥔_채로_둔다() {
+        List<String> told = new ArrayList<>();
+        capture.shell(new InputCapture.Shell() {
+            @Override public void want(int kinds) { told.add("want " + kinds); }
+            @Override public void lift(int kinds) { told.add("lift " + kinds); }
+        });
+        int both = InputCapture.Shell.KEYBOARD | InputCapture.Shell.MOUSE;
+        capture.resumed();
+        capture.monitor(true);
+        capture.monitorCovered(now);
+        assertEquals(List.of("want " + both, "lift " + both, "want " + InputCapture.Shell.WATCH_KEYBOARD), told);
+        told.clear();
+        capture.paused();    // 치던 글이 앞에 온 앱으로 가지 않게
+        capture.resumed();
+        capture.monitorUncovered();
+        assertEquals(List.of("want " + InputCapture.Shell.KEYBOARD, "want " + InputCapture.Shell.WATCH_KEYBOARD, "want " + both), told);
     }
 
     @Test void 폰_터미널이_열려_있으면_키는_폰_터미널로() {

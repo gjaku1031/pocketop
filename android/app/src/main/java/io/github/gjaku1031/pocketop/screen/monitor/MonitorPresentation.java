@@ -180,14 +180,12 @@ public class MonitorPresentation extends Presentation {
 
     /** 숨긴 바가 이만큼 보이는 채면 다른 창이 가린 것으로 본다 (ms). 바가 숨는 움직임보다 길다 */
     private static final long COVERED_MS = 1_500;
-    /** 다른 창이 모니터를 가렸다고 알렸다 */
-    private boolean covered;
+    /** 숨긴 바가 도로 보이기 시작한 때 (uptime ms). 보이지 않으면 0 */
+    private long barsSince;
     private final Runnable onCovered = this::coveredNow;
 
     private void coveredNow() {
-        covered = true;
-        act.capture.monitorCovered(true);
-        act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.monitor_covered));
+        if (act.capture.monitorCovered(barsSince)) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.monitor_covered));
     }
 
     /**
@@ -195,14 +193,19 @@ public class MonitorPresentation extends Presentation {
      * 안내가 그렇고, 단추를 누를 때까지 우리 창 위에 남는다 (F-205). 그동안 마우스를 돌려줘 사용자가 닫을 수 있게 한다
      */
     private void lookCovered(boolean bars) {
-        root.removeCallbacks(onCovered);
-        if (bars && !covered) root.postDelayed(onCovered, COVERED_MS);
-        else if (!bars && covered) {
-            covered = false;
-            pointerCame = true;
-            act.capture.monitorCovered(false);
-            act.monitorTouched();   // 그 창을 누르는 동안 키와 마우스가 가는 화면이 모니터로 옮겨 가 있다
+        if (bars == (barsSince != 0)) return;
+        if (bars) {
+            barsSince = android.os.SystemClock.uptimeMillis();
+            root.postDelayed(onCovered, COVERED_MS);
+            return;
         }
+        boolean lasted = android.os.SystemClock.uptimeMillis() - barsSince >= COVERED_MS;
+        barsSince = 0;
+        root.removeCallbacks(onCovered);
+        if (!lasted) return;
+        pointerCame = true;
+        act.capture.monitorUncovered();
+        act.monitorTouched();   // 그 창을 누르는 동안 키와 마우스가 가는 화면이 모니터로 옮겨 가 있다
     }
 
     /** 놓아 둔 마우스의 커서가 이 모니터에 왔다: DeX 가 바를 잠깐 꺼냈을 수 있다 */
@@ -485,7 +488,7 @@ public class MonitorPresentation extends Presentation {
     protected void onStop() {
         root.removeCallbacks(recheckNotice);
         root.removeCallbacks(onCovered);
-        act.capture.monitorCovered(false);
+        act.capture.monitorUncovered();
         session.headline().removeObserver(onHeadline);
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
         closed = true;
