@@ -16,12 +16,12 @@ class VmTrialTest {
     }
 
     @Test void 낱말을_섞어_고른다() {
-        assertEquals(new VmTrial(true, -10, true, List.of("relax_domain_level=0"), List.of()), VmTrial.of(" top, nice=-10,boost,param=relax_domain_level=0 "));
-        assertEquals(new VmTrial(true, 0, false, List.of(), List.of()), VmTrial.of("top"));
+        assertEquals(new VmTrial(VmTrial.Group.TOP, -10, true, List.of("relax_domain_level=0"), List.of()), VmTrial.of(" top, nice=-10,boost,param=relax_domain_level=0 "));
+        assertEquals(new VmTrial(VmTrial.Group.BACK, 0, false, List.of(), List.of()), VmTrial.of("back"));
     }
 
     @Test void 모르는_낱말은_켠_것으로_치지_않고_남긴다() {
-        assertEquals(new VmTrial(false, 0, false, List.of(), List.of("nice=-21", "nice=5", "nice=x", "TOP", "param=")), VmTrial.of("nice=-21,nice=5,nice=x,TOP,param="));
+        assertEquals(new VmTrial(VmTrial.Group.ANY, 0, false, List.of(), List.of("nice=-21", "nice=5", "nice=x", "TOP", "param=")), VmTrial.of("nice=-21,nice=5,nice=x,TOP,param="));
     }
 
     @Test void cpu_의_묶음만_본다() {

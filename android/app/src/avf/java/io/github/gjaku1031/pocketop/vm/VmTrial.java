@@ -18,22 +18,32 @@ import java.util.List;
  * virtmgr 는 우리가 부른 스레드에서, crosvm 과 vCPU 스레드는 그 아래에서 fork 된다. 그래서 앱이 그 순간에 가진 묶음(cgroup)과 nice 를 물려받고,
  * 나중에 앱의 묶음이 바뀌어도 따라가지 않는다. virtmgr 는 {@code :vm} 프로세스가 사는 동안 하나이므로, 고르기를 바꾸면 앱을 force-stop 하고 켠다.
  *
- * @param top     {@code :vm} 이 top-app 묶음이 될 때까지 기다렸다 켠다
+ * @param group   {@code :vm} 이 이 묶음이 될 때까지 기다렸다 켠다. 이 둘을 견주려고 사람이 앱을 앞에 두거나 홈으로 나간다
  * @param nice    물려줄 nice. 0 이면 건드리지 않는다
  * @param boost   AVF 의 {@code boostUclamp} 를 켠다. 앱에는 uclamp 를 바꿀 권한이 없어 듣지 않을 것으로 보인다: 그것을 확인하는 데 쓴다
  * @param params  커널에 더 줄 말들
  * @param unknown 알아듣지 못한 낱말들
  */
-record VmTrial(boolean top, int nice, boolean boost, List<String> params, List<String> unknown) {
+record VmTrial(Group group, int nice, boolean boost, List<String> params, List<String> unknown) {
     private static final String TAG = "PocketopVm";
     private static final String PROPERTY = "debug.pocketop.vm.clock";
     private static final int MIN_NICE = -20;
-    /** 앱을 앞에 두고 켰으면 곧 top-app 이 된다. 뒤에서 켰으면 이만큼 기다리고 그냥 켠다 (ms) */
-    private static final long TOP_MS = 5_000;
+    /** 이만큼 기다려도 그 묶음이 되지 않으면 그냥 켠다 (ms) */
+    private static final long GROUP_MS = 10_000;
     private static final long LOOK_MS = 50;
 
+    /** 켤 때의 묶음 */
+    enum Group {
+        /** 그때의 것 그대로 */
+        ANY,
+        /** top-app: 앱이 앞에 있다 */
+        TOP,
+        /** top-app 이 아닌 것: 앱이 뒤에 있다 */
+        BACK
+    }
+
     /** 아무것도 고르지 않음 */
-    static final VmTrial NONE = new VmTrial(false, 0, false, List.of(), List.of());
+    static final VmTrial NONE = new VmTrial(Group.ANY, 0, false, List.of(), List.of());
 
     /** @return 지금 고른 것. 정식판이면 늘 {@link #NONE} */
     static VmTrial now() { return BuildConfig.DEBUG ? of(AndroidVmPhone.property(PROPERTY)) : NONE; }
@@ -41,22 +51,24 @@ record VmTrial(boolean top, int nice, boolean boost, List<String> params, List<S
     /**
      * 고르기를 읽는다.
      *
-     * @param said 쉼표로 나눈 낱말들: {@code top}, {@code nice=-10}, {@code boost}, {@code param=<커널에 줄 말>}. null 이면 없음
+     * @param said 쉼표로 나눈 낱말들: {@code top} 이나 {@code back}, {@code nice=-10}, {@code boost}, {@code param=<커널에 줄 말>}. null 이면 없음
      * @return 고른 것
      */
     static VmTrial of(String said) {
         if (said == null || said.isBlank()) return NONE;
-        boolean top = false, boost = false;
+        Group group = Group.ANY;
+        boolean boost = false;
         int nice = 0;
         List<String> params = new ArrayList<>(), unknown = new ArrayList<>();
         for (String w : said.trim().split("\\s*,\\s*")) {
-            if (w.equals("top")) top = true;
+            if (w.equals("top")) group = Group.TOP;
+            else if (w.equals("back")) group = Group.BACK;
             else if (w.equals("boost")) boost = true;
             else if (w.startsWith("param=") && w.length() > 6) params.add(w.substring(6));
             else if (w.matches("nice=-\\d{1,2}") && Integer.parseInt(w.substring(5)) >= MIN_NICE) nice = Integer.parseInt(w.substring(5));
             else unknown.add(w);
         }
-        return new VmTrial(top, nice, boost, List.copyOf(params), List.copyOf(unknown));
+        return new VmTrial(group, nice, boost, List.copyOf(params), List.copyOf(unknown));
     }
 
     /**
@@ -69,9 +81,9 @@ record VmTrial(boolean top, int nice, boolean boost, List<String> params, List<S
         if (!BuildConfig.DEBUG) return 0;
         int had = Process.getThreadPriority(0);
         if (!unknown.isEmpty()) Log.w(TAG, "시험: 모르는 낱말 " + unknown);
-        if (late && (top || nice != 0)) Log.w(TAG, "시험: virtmgr 가 이미 떠 있어 top 과 nice 는 바뀌지 않음. force-stop 뒤에 켠다");
-        long by = SystemClock.uptimeMillis() + TOP_MS;
-        while (top && !late && !inTopApp(groups()) && SystemClock.uptimeMillis() < by) SystemClock.sleep(LOOK_MS);
+        if (late && (group != Group.ANY || nice != 0)) Log.w(TAG, "시험: virtmgr 가 이미 떠 있어 묶음과 nice 는 바뀌지 않음. force-stop 뒤에 켠다");
+        long by = SystemClock.uptimeMillis() + GROUP_MS;
+        while (group != Group.ANY && !late && inTopApp(groups()) != (group == Group.TOP) && SystemClock.uptimeMillis() < by) SystemClock.sleep(LOOK_MS);
         if (nice != 0) try {
             Process.setThreadPriority(nice);
         } catch (RuntimeException e) {
@@ -93,7 +105,7 @@ record VmTrial(boolean top, int nice, boolean boost, List<String> params, List<S
     /**
      * 묶음이 top-app 인지 본다.
      *
-     * @param groups {@code /proc/self/cgroup} 의 줄들
+     * @param groups {@code /proc/thread-self/cgroup} 의 줄들
      * @return cpu 묶음이 top-app 이면 true
      */
     static boolean inTopApp(List<String> groups) {
@@ -106,7 +118,7 @@ record VmTrial(boolean top, int nice, boolean boost, List<String> params, List<S
 
     private static List<String> groups() {
         try {
-            return Files.readAllLines(Path.of("/proc/self/cgroup"));
+            return Files.readAllLines(Path.of("/proc/thread-self/cgroup"));
         } catch (IOException e) {
             Log.w(TAG, "시험: 묶음을 읽지 못함", e);
             return List.of();
