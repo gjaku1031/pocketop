@@ -18,6 +18,8 @@ import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.gui.VideoNow;
+import io.github.gjaku1031.pocketop.memory.MemoryHost;
+import io.github.gjaku1031.pocketop.memory.MemoryKeeper;
 import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
@@ -29,6 +31,7 @@ import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
 import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.update.Channel;
 import io.github.gjaku1031.pocketop.update.Updater;
+import io.github.gjaku1031.pocketop.vm.PhoneSpare;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 import io.github.gjaku1031.pocketop.vm.VmHints;
@@ -43,6 +46,9 @@ final class EngineParts {
     private static final long LIMITER_MS = 20_000;
     /** 데스크탑 전용 모드 */
     private static OnlyPort only;
+    /** 가상 머신이 도는 동안 폰에 남아 있어야 하는 메모리 */
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
+    private static PhoneSpare spare;
 
     private EngineParts() { }
 
@@ -88,6 +94,12 @@ final class EngineParts {
     static void serviceStarted(Context app) {
         PortCommands.use(AndroidPorts.start(app));
         only.start();
+        if (spare != null) return;   // 서비스만 다시 떴다
+        spare = new PhoneSpare(app);
+        MemoryKeeper.use(new MemoryHost() {
+            @Override public long spareMb() { return spare.mb(); }
+            @Override public boolean clearing() { return only.clearing(); }
+        });
     }
 
     /**

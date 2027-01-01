@@ -23,13 +23,13 @@ class MemoryTrimTest {
         assertEquals(2331648, r.beforeKb());
         assertEquals(4379648, r.afterKb());
         assertEquals(2000, r.gainedMb());
-        assertEquals("kill-all (모니터 붙음): MemAvailable 2277MB → 4277MB (+2000MB)", MemoryTrim.describe("모니터 붙음", r));
+        assertEquals("kill-all (기준 2560MB): MemAvailable 2277MB → 4277MB (+2000MB)", MemoryTrim.describe("기준 2560MB", r));
     }
 
     @Test
     void 줄어들면_음수로() {
         MemoryTrim.Result r = MemoryTrim.parse("MemAvailable: 4096000 kB\nsome noise\nMemAvailable: 3993600 kB\n");
-        assertEquals("kill-all (30분 주기): MemAvailable 4000MB → 3900MB (-100MB)", MemoryTrim.describe("30분 주기", r));
+        assertEquals("kill-all (기준 2560MB): MemAvailable 4000MB → 3900MB (-100MB)", MemoryTrim.describe("기준 2560MB", r));
     }
 
     @Test

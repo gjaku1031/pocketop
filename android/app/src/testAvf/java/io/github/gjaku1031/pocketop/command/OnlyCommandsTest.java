@@ -22,6 +22,7 @@ class OnlyCommandsTest {
         t.developer = true;
         OnlyCommands.use(new OnlyPort() {
             @Override public void start() { throw new AssertionError(); }
+            @Override public boolean clearing() { throw new AssertionError(); }
             @Override public String status() { return "off"; }
             @Override public void turn(boolean on) { did.add("turn " + on); }
             @Override public void keep(String pkg, boolean keep) { did.add("keep " + pkg + " " + keep); }

@@ -183,6 +183,8 @@ public final class PhoneScreenTiles {
         TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
         if (s.headline.guest == PhoneHeadline.Guest.IMPOSSIBLE) { t.sub = Texts.get(R.string.home_desktop_impossible); t.dim = true; }
+        else if (cut(s.headline)) { t.sub = s.headline.cut.tile(); t.dim = true; if (s.headline.cut.stopped()) t.source = s.headline.cut; }   // 누르면 이어서 설치. 끄지 못한 것이면 설정 › 우분투
+        else if (s.headline.guest == PhoneHeadline.Guest.INSTALLING) { t.sub = installing(s.walk); t.dim = true; }   // 누르면 진행이 보이는 설정 › 우분투
         else if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         // Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기): 도는 동안 데스크탑은 끝날 때까지 기다린다. 진행은 상시 알림에
@@ -238,13 +240,38 @@ public final class PhoneScreenTiles {
         return t;
     }
 
+    private static String installing(io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk w) {
+        return w == null ? Texts.get(R.string.home_desktop_installing) : Texts.get(R.string.home_desktop_installing_step, w.step(), w.of());
+    }
+
+    private static String noUbuntu(PhoneScreenState s) {
+        if (cut(s.headline)) return s.headline.cut.title();
+        return Texts.get(s.headline.guest == PhoneHeadline.Guest.INSTALLING ? R.string.notice_installing : R.string.favourite_no_ubuntu);
+    }
+
+    /** 이어서 할 수 있는 설치가 멈춰 있다 */
+    private static boolean cut(PhoneHeadline.State h) { return h.guest == PhoneHeadline.Guest.INTERRUPTED && h.cut != null; }
+
+    /**
+     * 머리줄을 누르면 할 일. 우분투가 없다거나 설치가 멈췄다고 말할 때만 있고, 데스크탑 타일을 누른 것과 같다.
+     * 다른 글이 함께 있으면 설정 › 우분투만 연다: 그 글을 누른 것일 수 있어 설치를 시작하지 않는다.
+     *
+     * @param h     머리줄이 읽는 값
+     * @param alone 머리줄에 그 글만 있으면 true
+     * @return 할 일. 없으면 {@link Action#NONE}
+     */
+    static Action pressHeadline(PhoneHeadline.State h, boolean alone) {
+        if (alone && cut(h) && h.cut.stopped()) return Action.of(Action.Kind.UBUNTU_CONTINUE);
+        return h.guest == PhoneHeadline.Guest.MISSING || h.guest == PhoneHeadline.Guest.INTERRUPTED ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.NONE;
+    }
+
     /** 이 타일이 지금 할 수 없는 까닭. 할 수 있으면 null. 모니터에 달린 것(단축키가 갈 곳)은 누를 때 본다 */
     static String resting(Favourite f, PhoneScreenState s) {
         switch (f.kind()) {
             case APP:
-                if (s.headline.guest.unusable()) return Texts.get(R.string.favourite_no_ubuntu);
+                if (s.headline.guest.unusable()) return noUbuntu(s);
                 return s.desktopUsable() ? null : Texts.get(R.string.favourite_desktop_missing);
-            case COMMAND: return s.headline.guest.unusable() ? Texts.get(R.string.favourite_no_ubuntu) : null;
+            case COMMAND: return s.headline.guest.unusable() ? noUbuntu(s) : null;
             case PC:
                 return s.mine.pcs().contains(f.value()) ? null : Texts.get(R.string.favourite_pc_gone);
             default: return null;
@@ -369,7 +396,7 @@ public final class PhoneScreenTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다. 즐겨찾기는 {@code key} 가 타일의 id 다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, /** 폰 출력 켜고 끄기 */ PHONE_OUTPUT, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_POCKETOP, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, /** 폰 출력 켜고 끄기 */ PHONE_OUTPUT, PICK, NOTICES, UBUNTU_SETTINGS, /** 멈춘 설치를 이어서 */ UBUNTU_CONTINUE, QUIT_DESKTOP, QUIT_POCKETOP, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -386,7 +413,7 @@ public final class PhoneScreenTiles {
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
             // 우분투·데스크탑 없음: 설치하는 곳으로
-            case "ubuntu": return t.dim ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
+            case "ubuntu": return t.source instanceof io.github.gjaku1031.pocketop.guest.InstallCut ? Action.of(Action.Kind.UBUNTU_CONTINUE) : t.dim ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.open(MonitorApp.DESKTOP, Page.DESKTOP);
             case PocketopSettings.STREAMING_TILE: return Action.open(MonitorApp.MOONLIGHT, Page.MOONLIGHT);   // 모니터에 띄우고 폰은 문라이트 페이지
             case "desktopquit": return Action.of(Action.Kind.QUIT_DESKTOP);
             case "pocketopquit": return Action.of(Action.Kind.QUIT_POCKETOP);   // 확인 없이 바로

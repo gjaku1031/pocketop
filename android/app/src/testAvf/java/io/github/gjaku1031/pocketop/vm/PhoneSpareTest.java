@@ -1,0 +1,39 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.github.gjaku1031.pocketop.vm.VmClient.State;
+
+import org.junit.jupiter.api.Test;
+
+/** 뒤 앱 정리의 기준선은 가상 머신이 도는 동안만 올라간다 */
+class PhoneSpareTest {
+    private VmClient.StatusListener to;
+
+    private final PhoneSpare spare = new PhoneSpare(new VmDesk.Remote() {
+        @Override public void watch(VmClient.StatusListener l) { to = l; }
+        @Override public void start(int memMb) { throw new AssertionError(); }
+        @Override public void install(VmDisks.Permit p) { throw new AssertionError(); }
+        @Override public void stop(boolean force) { throw new AssertionError(); }
+        @Override public void swap(SwapPlan.Choice choice) { throw new AssertionError(); }
+        @Override public void hold() { throw new AssertionError(); }
+        @Override public void close() { throw new AssertionError(); }
+    });
+
+    private void say(State s) {
+        to.status(new VmStatus(s, null, 2048, 4, true, true, 2048, 1, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE));
+    }
+
+    @Test void 켜는_중부터_다_꺼질_때까지만_바란다() {
+        assertEquals(0, spare.mb(), "아직 듣지 못했다");
+        for (State s : new State[]{State.STARTING, State.UP, State.STOPPING}) {
+            say(s);
+            assertEquals(SwapPlan.HURRY_MB, spare.mb(), s.name());
+        }
+        say(State.OFF);
+        assertEquals(0, spare.mb());
+        say(State.UP);
+        say(State.DIED);
+        assertEquals(0, spare.mb());
+    }
+}

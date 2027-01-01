@@ -54,9 +54,9 @@ public final class MemoryTrim {
     }
 
     /**
-     * 로그 한 줄로 쓴다: "kill-all (모니터 붙음): MemAvailable 2277MB → 4277MB (+2000MB)".
+     * 로그 한 줄로 쓴다: "kill-all (기준 2560MB): MemAvailable 2277MB → 4277MB (+2000MB)".
      *
-     * @param why 계기 (예: "모니터 붙음", "30분 주기")
+     * @param why 계기 (예: "기준 1938MB")
      * @param r   {@link #parse} 가 읽은 값
      * @return 로그 한 줄 (화면에 보이지 않는다)
      */

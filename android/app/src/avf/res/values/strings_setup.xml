@@ -43,6 +43,7 @@
     <string name="setup_already">Ubuntu is already installed</string>
     <string name="setup_not_here">Not available here: Ubuntu runs in a virtual machine</string>
     <string name="setup_installed">installed</string>
+    <string name="cut_todo_terminal">Continue with: pocketop ubuntu desktop install</string>
 
     <string name="guide_intro">Pocketop runs Ubuntu in a virtual machine on your phone so you can use a monitor like a computer. This guide covers permissions, wireless debugging and Ubuntu.</string>
     <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and installs it with the desktop (KDE Plasma) in a virtual machine.</string>

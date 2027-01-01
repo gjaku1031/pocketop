@@ -59,9 +59,11 @@ public final class PhoneScreenGather {
     /** Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기, {@code UbuntuSetup.Job#WINE_FINISH}): 데스크탑 타일의 부제 */
     enum Wine { NONE, PREPARING, FAILED }
 
-    /** 우분투 상태: 머리줄 값과 데스크탑이 깔렸는지, Windows 프로그램 준비 */
-    record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, Wine wine) {
+    /** 우분투 상태: 머리줄 값과 데스크탑이 깔렸는지, Windows 프로그램 준비, 멈춰 있는 설치와 도는 설치의 걸음(없으면 null) */
+    record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, Wine wine, io.github.gjaku1031.pocketop.guest.InstallCut cut,
+                 io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk) {
         Guest(PhoneHeadline.Guest headline, boolean desktopInstalled) { this(headline, desktopInstalled, Wine.NONE); }
+        Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, Wine wine) { this(headline, desktopInstalled, wine, null, null); }
     }
     /** 기준 화면: 상태, 모니터를 놓치는지, 페어링이 풀렸는지 */
     record Pacer(PacesetterStatus status, boolean missesMonitor, boolean pairingLost) { }
@@ -208,6 +210,7 @@ public final class PhoneScreenGather {
                 .capture(capture.mouse(), capture.keyboard())
                 .desktopInstalled(guest.desktopInstalled())
                 .wine(guest.wine())
+                .walk(guest.walk())
                 .desktopFailed(src.desktopFailed.read())
                 .audio(audio.target(), audio.now())
                 .mic(settings.mic(), p == PhoneScreenTiles.Page.MIC ? src.mics.read() : null)
@@ -236,7 +239,7 @@ public final class PhoneScreenGather {
 
     private PhoneHeadline.State headline(Guest guest, Capture capture, Moonlight moon, Pacer pacer) {
         return new PhoneHeadline.State(src.commandWaiting.read(), guest.headline(), pacer.status(), pacer.missesMonitor())
-                .pairingLost(pacer.pairingLost()).keyboardOff(!capture.keyboard()).wifiNap(moon.wifiNap(), moon.napMobileData()).vpnLoss(moon.vpnLoss()).media(src.media.read());
+                .pairingLost(pacer.pairingLost()).keyboardOff(!capture.keyboard()).wifiNap(moon.wifiNap(), moon.napMobileData()).vpnLoss(moon.vpnLoss()).media(src.media.read()).cut(guest.cut());
     }
 
     private MonitorSummary monitor(Settings settings) {
