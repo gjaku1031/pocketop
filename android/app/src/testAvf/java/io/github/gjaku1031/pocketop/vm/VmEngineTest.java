@@ -171,7 +171,7 @@ class VmEngineTest {
         until(State.UP);
         VmStatus s = engine.status();
         assertEquals(2048, s.memMb());
-        assertEquals(8, s.cpus());
+        assertEquals(6, s.cpus());
         assertTrue(s.network() && s.answers());
         VmSpec spec = vm.started.get(0);
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());

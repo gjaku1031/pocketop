@@ -39,7 +39,7 @@ final class VmEngine {
     static final int DEFAULT_MB = 2048;
     /** 데스크탑이 뜨지 못하는 크기를 받지 않는다 (MB) */
     static final int MIN_MB = 1024;
-    private static final int DEFAULT_CPUS = 8;
+    private static final int DEFAULT_CPUS = 6;
     /** 켠 뒤에도 폰에 남아 있어야 할 메모리 (MB) */
     static final int SPARE_MB = 2048;
     /** 도는 동안 폰의 메모리가 이보다 적으면 끈다 (MB) */
@@ -527,6 +527,15 @@ final class VmEngine {
     /** 디스크의 우분투가 다시 시작하려고 멈췄다. 우분투가 답하는 것은 부팅의 앞쪽이라 이것만으로는 부팅이 끝났는지 모른다: 되풀이는 {@link VmFiles#restartingAgain} 이 막는다 */
     private static boolean restarts(Run r, VmWhy why) { return r.reason == REBOOT && r.ubuntu && why != null && why.kind() == VmWhy.Kind.GUEST_OFF; }
 
+    /** 시험 (합치지 않음): files/vm/cpus 에 적힌 수. 없으면 평소의 수 */
+    private static int cpus(File dir) {
+        try (java.util.Scanner s = new java.util.Scanner(new File(dir, "cpus"))) {
+            return s.hasNextInt() ? s.nextInt() : DEFAULT_CPUS;
+        } catch (java.io.FileNotFoundException e) {
+            return DEFAULT_CPUS;
+        }
+    }
+
     /** 켜도 되는지 살피고 파일을 갖춘다 */
     private VmSpec prepare(int memMb) throws IOException {
         VmWhy no = phone.refusal();
@@ -539,7 +548,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(cpus(files.dir()), phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
     /**
