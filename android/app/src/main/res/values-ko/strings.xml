@@ -1001,10 +1001,6 @@
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
     <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>
-    <string name="video_decode_codecs">영상 하드웨어 해독 켜짐: %1$s</string>
-    <string name="video_decode_now">지금: %1$s %2$s, %3$s, %4$s장</string>
-    <string name="video_decode_last">지난 영상: %1$s %2$s, %3$s, %4$s장</string>
-    <string name="video_decode_phone_cpu">폰의 CPU로 해독(하드웨어 해독기가 멈춤)</string>
     <string name="cmd_video_decode_title">영상 하드웨어 해독 상태</string>
     <string name="cmd_video_decode_desc">우분투 프로그램이 폰의 하드웨어 해독기로 영상을 풀 수 있는지, 안 되면 그 이유를 보인다. 켜고 끄기는 settings set videoDecode on|off</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>

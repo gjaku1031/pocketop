@@ -1001,10 +1001,6 @@
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
-    <string name="video_decode_codecs">Hardware video decoding is on: %1$s</string>
-    <string name="video_decode_now">Now: %1$s %2$s, %3$s, %4$s frames</string>
-    <string name="video_decode_last">Earlier: %1$s %2$s, %3$s, %4$s frames</string>
-    <string name="video_decode_phone_cpu">on the phone’s CPU because the hardware decoder stopped</string>
     <string name="cmd_video_decode_title">Hardware video decoding status</string>
     <string name="cmd_video_decode_desc">Shows whether Ubuntu programs can decode video on the phone\'s hardware decoder, and why if they cannot. Turn it on or off with settings set videoDecode on|off</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
