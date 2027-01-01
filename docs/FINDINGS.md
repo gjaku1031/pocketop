@@ -19,6 +19,7 @@
 - 증상: One UI 9 의 S26 에서 모니터를 꽂은 뒤 `Presentation 실패: InvalidDisplayException … the specified display can not be found` 가 되풀이되고, 폰을 한 번 누르면 바로 뜬다. DeX 의 홈에서 앱을 열어도 같은 글이 나온다.
 - 원인: 디스플레이는 있다. 안드로이드가 거절할 때도 같은 글을 낸다. 안드로이드 17 의 규칙(`PresentationController.canPresent`, QPR2 소스)은 둘이다. 창을 띄우는 앱의 태스크가 그 모니터에 있으면 거절하고, 앱을 띄울 수 있는 모니터(DeX)이면 그 태스크가 모든 화면을 통틀어 포커스를 쥐고 있어야 한다. DeX 는 꽂히는 순간 포커스를 가져간다. 이미 떠 있는 창은 포커스를 잃어도 남는다.
 - 대처: 띄우기 전에 폰 화면을 `setLaunchDisplayId(0)` 으로 다시 불러 포커스를 되찾는다. 거절되면 횟수로 멈추지 않고 폰 화면이 맨 앞이 될 때(`onTopResumedActivityChanged`) 띄운다. 모니터 쪽에서 열린 앱은 닫고 폰에 새로 연다: 있는 화면을 옮기면 `Activity.getDisplay()` 가 옛 화면을 답하는 채로 남았다(37.2 에뮬레이터. 창에 묻는 `View.getDisplay()` 는 맞다). 폰과 DeX 가 서로 빼앗지 않게 횟수를 센다 (`PhoneSide`). 포커스는 태스크의 것이라 권한 화면이나 가이드가 위에 떠 있어도 우리 것으로 세고, 그때는 위의 화면이 닫히지 않게 `AppTask.moveToFront()` 로 되찾는다 (`PhoneFront`). 폰에서 다른 앱을 쓰거나 화면을 나눠 쓰는 중이면 되찾지 않는다. 다른 앱을 쓰던 중이면 Pocketop 으로 돌아올 때 띄운다.
+- 창이 뜬 뒤에도 키가 모니터로 넘어간다. 안드로이드 17 은 창이 떠 있는 모니터의 홈을 보이지 않는 것으로 치는데, 앱의 화면이 하나 닫히는 것처럼 대상 없이 화면을 다시 세울 때마다(`RootWindowContainer.resumeFocusedTasksTopActivities`) 보이는 것이 없는 모니터의 홈을 깨우고 그 모니터를 맨 위로 올린다. `topResumedActivity` 는 여전히 폰의 우리 화면이라 `onTopResumedActivityChanged` 가 오지 않고, `moveToFront()` 나 맨 위 화면을 다시 부르는 것도 같은 길을 지나 도로 빼앗긴다. 모니터 창이 포커스를 얻는 것으로 알아채고, 같은 태스크에 들 화면(`FocusActivity`)을 `NEW_TASK | RESET_TASK_IF_NEEDED` 로 불러 태스크와 디스플레이만 올린다. 새 화면이 생기거나 닫히지 않는다 (37.2 에뮬레이터).
 - avf 판만 이렇게 한다(`PhoneSide.lead`). 지금 판은 안드로이드 17 에서도 이 증상이 그대로다: 하던 대로 두기로 했다.
 
 <a id="f-201"></a>

@@ -482,6 +482,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         show.cancel();
         monitor.monitor().unlisten(monitorObserver);
         FRONT.unwatch(frontWatcher);
+        main.removeCallbacks(focusLook);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(inputDevices);
         keyboardLayouts.stop();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).unlisten(refreshObserver);
@@ -1407,31 +1408,53 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         return ourFront();
     }
 
-    /** 앞에 있는 우리 화면을 포커스와 함께 앞으로. 이 화면을 부르면 위에 뜬 것이 닫히므로 그때는 태스크를 부른다 */
-    private boolean ourFront() { return resumed ? toFront() : taskToFront(); }
+    /**
+     * 앞에 있는 우리 화면을 포커스와 함께 앞으로. 이 화면을 부르면 위에 뜬 것이 닫히므로 그때는 태스크를 부른다.
+     * 안드로이드가 이미 맨 앞으로 알고 있으면 둘 다 듣지 않아 따로 가져온다
+     */
+    private boolean ourFront() {
+        if (FRONT.top()) return io.github.gjaku1031.pocketop.screen.monitor.FocusActivity.bring(FRONT.resumed());
+        return resumed ? toFront() : taskToFront();
+    }
+
+    /** 키가 모니터 창으로 간다. 그 창은 키를 쓰지 않으므로 키보드와 마우스가 아무 데도 닿지 않는다 */
+    private boolean keysOnMonitor() { return presentation != null && presentation.hasKeys(); }
 
     /**
      * 모니터를 꽂으면 One UI 9 의 DeX 가 포커스를 가져간다. 그러면 모니터 창이 거절되고(F-200), 이미 떠 있는 창은 남지만 키보드와 마우스가 폰 화면에
-     * 오지 않는다. 되찾는 것은 모니터 화면을 띄운 지 {@value #SETTLE_MS}ms 안에 잃었을 때뿐이다: 그 뒤에 잃은 것은 사람이 DeX 를 쓰는 것이다
+     * 오지 않는다. 키가 모니터 창으로 가면 언제든 되찾는다. 맨 앞자리만 잃었으면 모니터 화면을 띄운 지 {@value #SETTLE_MS}ms 안일 때만 되찾는다:
+     * 그 뒤에 잃은 것은 사람이 DeX 를 쓰는 것이다
      */
     private final java.util.function.Consumer<Boolean> frontWatcher = this::frontChanged;
+    private final Runnable focusLook = this::lookFocus;
 
     private void frontChanged(boolean top) {
-        if (top) {
-            if (waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
-        } else if (needsFocus()) {
-            main.postDelayed(() -> {
-                if (focusTaken() && presentation != null && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS)
-                    claimFocus("모니터를 꽂은 직후 잃음");
-            }, TOUCH_LOOK_MS);
-        }
+        if (top && waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
+        else if (needsFocus()) lookFocusSoon(TOUCH_LOOK_MS);
+    }
+
+    /** 모니터 창이 키를 받기 시작했다 (안드로이드 17 에서 작업 표시줄을 숨긴 창만) */
+    public void monitorTookKeys() { lookFocusSoon(TOUCH_LOOK_MS); }
+
+    private void lookFocusSoon(long ms) {
+        main.removeCallbacks(focusLook);
+        main.postDelayed(focusLook, ms);
+    }
+
+    private void lookFocus() {
+        io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
+        if (presentation == null || ours == null || ours.isInMultiWindowMode() || onMonitor()) return;
+        if (keysOnMonitor()) {
+            if (!claimFocus("키가 모니터 창으로 감")) lookFocusSoon(io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.WINDOW_MS);
+        } else if (focusTaken() && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS) claimFocus("모니터를 꽂은 직후 잃음");
     }
 
     /** 모니터 화면을 손가락이나 마우스로 눌렀다: 키가 가는 화면이 모니터로 옮겨 갔으면 되돌린다. 폰에서 다른 앱을 쓰는 중이면 두고 본다 */
     public void monitorTouched() {
         main.postDelayed(() -> {
             io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
-            if (ours != null && !ours.hasWindowFocus() && !ours.isInMultiWindowMode() && !onMonitor()) ourFront();
+            if (ours == null || ours.hasWindowFocus() || ours.isInMultiWindowMode() || onMonitor()) return;
+            if (!FRONT.top() || keysOnMonitor()) ourFront();   // 맨 앞인데 포커스가 없고 모니터에도 없으면 폰의 알림 창 같은 것이 쥐고 있다
         }, TOUCH_LOOK_MS);
     }
 

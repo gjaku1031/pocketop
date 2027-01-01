@@ -182,6 +182,16 @@ public class MonitorPresentation extends Presentation {
         return super.dispatchTouchEvent(e);
     }
 
+    /** 키가 이 창으로 오기 시작했다: 키를 쓰는 곳은 폰 화면이다 */
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) act.monitorTookKeys();
+    }
+
+    /** @return 지금 키가 이 창으로 오면 true. 키가 가는 디스플레이의 포커스 창만 그렇다 */
+    public boolean hasKeys() { return getWindow().getDecorView().hasWindowFocus(); }
+
     /**
      * 모니터 모달은 창이 붙은 뒤에 켠다. 창을 붙이지 못하면(모니터가 그새 빠졌다) {@code super.show} 가 던지고 onStop 도 오지 않는다:
      * onCreate 에서 켰다면 보이지 않는 모달이 키를 쥔 채 남는다
