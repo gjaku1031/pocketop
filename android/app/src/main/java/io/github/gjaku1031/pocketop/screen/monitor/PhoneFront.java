@@ -15,7 +15,7 @@ public final class PhoneFront<A> {
     /**
      * 맨 앞이 되거나 잃을 때 들을 것. 하나뿐이라 앞의 것은 그만 듣는다.
      *
-     * @param w 맨 앞이 됐으면 true, 맨 앞자리나 창 포커스를 잃었으면 false 를 받는다
+     * @param w 맨 앞이 됐거나 맨 앞에서 창 포커스를 얻었으면 true, 어느 쪽이든 잃었으면 false 를 받는다
      */
     public void watch(Consumer<Boolean> w) { watcher = w; }
 
@@ -57,12 +57,16 @@ public final class PhoneFront<A> {
     }
 
     /**
-     * 화면의 창이 포커스를 잃었다 (onWindowFocusChanged). 맨 앞인 채로도 잃는다: 모니터의 홈이 가져갔거나(F-200) 폰의 알림 창이 열렸다.
-     * 앞에 있는 화면의 것만 알린다.
+     * 화면의 창이 포커스를 얻거나 잃었다 (onWindowFocusChanged). 맨 앞인 채로도 잃는다: 모니터의 홈이 가져갔거나(F-200) 폰의 알림 창이 열렸다.
+     * 앞에 있는 화면의 것만 알린다. 맨 앞이 아닌데 얻은 것은 알리지 않는다.
      *
-     * @param a 그 화면
+     * @param a   그 화면
+     * @param has 얻었으면 true
      */
-    public void blurred(A a) { if (resumed == a && watcher != null) watcher.accept(false); }
+    public void focus(A a, boolean has) {
+        if (resumed != a || watcher == null) return;
+        if (!has || top == a) watcher.accept(has);
+    }
 
     /** @return 앞에 있는 우리 화면. 없으면(다른 앱을 쓰는 중이면) null */
     public A resumed() { return resumed; }

@@ -1290,6 +1290,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             Log.i(MonitorPresentation.TAG, "모니터 화면 만듦: " + io.github.gjaku1031.pocketop.log.Masked.of(d.getName()) + " (" + d.getDisplayId() + ")");
             showRetries = 0;
             shownAt = android.os.SystemClock.uptimeMillis();
+            SIDE.calm();
             problem = 0;   // 이름·해상도는 설정의 모니터 묶음이 Display 에서 바로 읽는다
         } catch (Exception ex) {
             presentation = null;
@@ -1429,6 +1430,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private final Runnable focusLook = this::lookFocus;
 
     private void frontChanged(boolean top) {
+        if (top && FRONT.resumed() != null && FRONT.resumed().hasWindowFocus()) SIDE.focused();
         if (top && waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
         else if (needsFocus()) lookFocusSoon(top ? io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.BRING_MS : TOUCH_LOOK_MS);   // 막 앞에 온 화면의 창은 포커스를 받기까지 조금 걸린다
     }
@@ -1445,8 +1447,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
         if (presentation == null || ours == null || ours.isInMultiWindowMode() || onMonitor()) return;
         if (FRONT.top() && (keysOnMonitor() || !ours.hasWindowFocus())) {
-            // 우리 화면을 닫을 때마다 잃으므로 횟수로 막지 않는다: 막히면 그동안 키보드가 죽는다. 폰의 화면은 움직이지 않고,
-            // 포커스를 쥔 것이 폰의 알림 창이면 아무것도 바뀌지 않는다
+            // 폰의 화면은 움직이지 않고, 포커스를 쥔 것이 폰의 알림 창이면 아무것도 바뀌지 않는다
             long wait = SIDE.bring(android.os.SystemClock.uptimeMillis());
             if (wait > 0) { lookFocusSoon(wait); return; }
             Log.i(TAG, "포커스를 폰 화면으로 되찾음 (맨 앞인데 창 포커스가 없음)");

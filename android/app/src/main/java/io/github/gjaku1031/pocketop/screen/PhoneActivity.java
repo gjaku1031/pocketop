@@ -36,7 +36,7 @@ public abstract class PhoneActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
-        if (!has) FRONT.blurred(this);
+        FRONT.focus(this, has);
     }
 
     /**

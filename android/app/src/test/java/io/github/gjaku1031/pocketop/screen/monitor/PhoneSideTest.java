@@ -61,8 +61,56 @@ class PhoneSideTest {
             calls++;
         }
         assertTrue(calls < 20, "10분에 " + calls + "번");
-        assertEquals(0, side.bring(last + PhoneSide.BRING_MAX_MS * 2));
-        side.bring(last + PhoneSide.BRING_MAX_MS * 4);
-        assertEquals(0, side.bring(last + PhoneSide.BRING_MAX_MS * 4 + PhoneSide.BRING_MS));   // 지킨 뒤에는 처음 사이로
+    }
+
+    /** 이때들에 잃으면 되찾기까지 가장 오래 걸린 시간 (ms). 앱처럼 잃은 지 0.15초 뒤에 보고, 기다리라면 그만큼 뒤에 다시 본다 */
+    private long longest(long... lost) {
+        long worst = 0, back = 0;
+        for (long at : lost) {
+            if (at < back) continue;   // 아직 되찾지 못했다
+            long now = at + 150, wait;
+            while ((wait = side.bring(now)) > 0) now += wait;
+            worst = Math.max(worst, now - at);
+            back = now;
+        }
+        return worst;
+    }
+
+    @Test void 처음_둘만_잇달고_뒤가_뜸하면_오래_기다리지_않는다() {
+        long worst = longest(1_000, 1_600, 3_500, 7_000, 14_000, 30_000, 60_000, 66_000);
+        assertTrue(worst <= PhoneSide.BRING_MS, worst + "ms");
+    }
+
+    @Test void 사이가_늘어난_뒤에도_한동안_지켰으면_바로_되찾는다() {
+        long now = 0;
+        for (int i = 0; i < 5; i++) { long wait = side.bring(now); now += wait > 0 ? wait : 200; }
+        long held = now + 60_000;
+        assertEquals(0, side.bring(held));
+        assertEquals(0, side.bring(held + PhoneSide.SOON_MS));
+    }
+
+    @Test void 기다리는_사이에_사람이_되찾으면_처음부터_센다() {
+        side.bring(0);
+        side.bring(1_000);
+        assertTrue(side.bring(1_200) > PhoneSide.BRING_MS);   // 사이가 늘었다
+        side.focused();
+        assertEquals(0, side.bring(1_300));
+        assertTrue(side.bring(1_400) <= PhoneSide.BRING_MS);
+    }
+
+    @Test void 되찾아서_얻은_포커스는_사람이_되찾은_것이_아니다() {
+        side.bring(0);
+        side.focused();
+        side.bring(200);
+        side.bring(1_000);
+        side.focused();
+        assertTrue(side.bring(1_200) > PhoneSide.BRING_MS);
+    }
+
+    @Test void 모니터를_다시_꽂으면_처음부터_센다() {
+        for (long t = 0; t < 30_000; t += 200) side.bring(t);
+        side.calm();
+        assertEquals(0, side.bring(30_000));
+        assertTrue(side.bring(30_200) <= PhoneSide.BRING_MS);
     }
 }

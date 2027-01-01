@@ -16,8 +16,10 @@ public final class PhoneSide {
     /** 그 안에 부를 수 있는 횟수 */
     public static final int LIMIT = 3;
 
-    /** 맨 앞인 채로 잃은 포커스를 되찾는 사이 (ms) */
+    /** 되찾자마자 또 잃은 포커스를 다시 되찾기까지 처음에 두는 사이 (ms) */
     public static final long BRING_MS = 1_000;
+    /** 되찾은 지 이 안에 또 잃었으면 무엇인가가 가져간 것으로 본다 (ms). 잃은 것을 조금 뒤에 보므로 {@link #BRING_MS} 보다 길다 */
+    static final long SOON_MS = BRING_MS + 200;
     /** 되찾자마자 잃기를 되풀이할 때 그 사이가 늘어나는 끝 (ms) */
     public static final long BRING_MAX_MS = 60_000;
 
@@ -48,7 +50,7 @@ public final class PhoneSide {
     private boolean handled;
     private final java.util.ArrayDeque<Long> calls = new java.util.ArrayDeque<>();
     private long broughtAt = Long.MIN_VALUE / 2, gap = BRING_MS;
-    /** 되찾은 뒤 {@link #gap} 이 지나기 전에 또 잃었다 */
+    /** 되찾자마자 또 잃어 {@link #gap} 이 지나기를 기다린다 */
     private boolean again;
 
     /**
@@ -79,19 +81,33 @@ public final class PhoneSide {
     }
 
     /**
-     * 맨 앞인 채로 잃은 포커스를 되찾으려 한다. 우리 화면을 닫을 때마다 잃으므로 횟수로 막지 않는다. 되찾자마자 또 잃으면 무엇인가가 계속
-     * 가져가는 것이라 사이를 두 배씩 늘린다({@value #BRING_MAX_MS}ms 까지). 한동안 지킨 뒤에 잃으면 처음 사이로 돌아간다.
+     * 맨 앞인 채로 잃은 포커스를 되찾으려 한다. 우리 화면을 닫을 때마다 잃으므로 횟수로 막지 않는다: 막힌 동안에는 키보드가 먹지 않는다.
+     * 되찾은 지 {@value #SOON_MS}ms 안에 또 잃으면 무엇인가가 계속 가져가는 것이라 기다렸다 되찾고, 기다리는 시간을 두 배씩 늘린다
+     * ({@value #BRING_MAX_MS}ms 까지). 그보다 오래 지킨 뒤에 잃은 것은 기다리지 않고, 시간도 처음으로 돌아간다.
      *
      * @param now 지금 시각 (ms, 뒤로 가지 않는 시계)
      * @return 0 이면 지금 되찾는다 (센다). 아니면 이만큼 뒤에 다시 본다 (ms)
      */
     public long bring(long now) {
-        long wait = broughtAt + gap - now;
-        if (wait > 0) { again = true; return wait; }
-        gap = again ? Math.min(gap * 2, BRING_MAX_MS) : BRING_MS;
+        if (now - broughtAt < SOON_MS) again = true;
+        if (again) {
+            long wait = broughtAt + gap - now;
+            if (wait > 0) return wait;
+            gap = Math.min(gap * 2, BRING_MAX_MS);
+        } else gap = BRING_MS;
         again = false;
         broughtAt = now;
         return 0;
+    }
+
+    /** 우리 창이 포커스를 얻었다. {@link #bring} 이 기다리게 한 사이에 얻었으면 사람이 되찾은 것이라 처음부터 센다 */
+    public void focused() { if (again) calm(); }
+
+    /** 포커스 되찾기를 처음부터 센다: 모니터 화면을 새로 띄웠다 */
+    public void calm() {
+        again = false;
+        gap = BRING_MS;
+        broughtAt = Long.MIN_VALUE / 2;
     }
 
     /** 앱의 화면이 닫혔다: 다시 모니터에서 열리면 새로 온 것이다. 부른 횟수는 남긴다 */
