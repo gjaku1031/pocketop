@@ -10,6 +10,7 @@
  *     gpu     AImageReader(GPU 만)로 받고 읽지 않는다 (복사를 GPU 에 맡길 때의 바닥값: 여기에 GPU 의 복사가 더 든다)
  * fps 0 은 되는 대로 빨리. CPU 는 이 프로그램, 폰 전체(/proc/stat), 해독 서비스들을 따로 낸다.
  */
+#include <dlfcn.h>
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -196,6 +197,18 @@ static int phone_cpu(double secs)
     return 0;
 }
 
+/* 코덱은 다 된 그림을 binder 로 알린다. 앱이 아닌 셸의 프로그램에는 그것을 받을 스레드가 없어 스스로 띄운다 */
+static void binder_threads(void)
+{
+    void *lib = dlopen("libbinder_ndk.so", RTLD_NOW);
+    void (*start)(void) = lib ? (void (*)(void))dlsym(lib, "ABinderProcess_startThreadPool") : NULL;
+
+    if (start)
+        start();
+    else
+        printf("WARN binder 스레드를 못 띄움\n");
+}
+
 static int usage(void)
 {
     fprintf(stderr, "usage: vtest <file> none|copy|image|gpu [fps] [seconds]\n");
@@ -208,6 +221,7 @@ int main(int argc, char **argv)
         return usage();
     if (!strcmp(argv[1], "cpu"))
         return phone_cpu(atof(argv[2]));
+    binder_threads();
     const char *way = argv[2];
     const double fps = argc > 3 ? atof(argv[3]) : 60;
     const double secs = argc > 4 ? atof(argv[4]) : 10;
