@@ -265,7 +265,7 @@ final class AvfHypervisor implements Hypervisor {
         }
     }
 
-    private static RawEdit edit(VmSpec spec, ParcelFileDescriptor window) {
+    private static RawEdit edit(VmSpec spec, ParcelFileDescriptor window, VmTrial trial) {
         return raw -> {
             Object file = make(RAW + "CustomMemoryBackingFile");
             put(file, "file", window);
@@ -279,12 +279,29 @@ final class AvfHypervisor implements Hypervisor {
             Object cpus = make(RAW + "CpuOptions");
             put(cpus, "cpuTopology", count);
             put(raw, "cpuOptions", cpus);
+            if (trial.boost()) Log.i(TAG, "시험: boostUclamp 를 켠 자리 " + boost(raw, cpus));
         };
+    }
+
+    /**
+     * {@code boostUclamp} 를 켠다. 칸의 자리가 안드로이드마다 다르고, 없는 것도 있다.
+     *
+     * @param places 칸이 있을 만한 것들
+     * @return 켠 것의 클래스 이름. 아무 데도 없으면 null
+     */
+    static String boost(Object... places) throws ReflectiveOperationException {
+        for (Object o : places) {
+            try {
+                put(o, "boostUclamp", true);
+                return o.getClass().getSimpleName();
+            } catch (NoSuchFieldException e) { }   // 다음 자리를 본다
+        }
+        return null;
     }
 
     // ================= 켜기 =================
 
-    private Object config(Object manager, VmSpec spec) throws IOException {
+    private Object config(Object manager, VmSpec spec, VmTrial trial) throws IOException {
         String image = VM + "VirtualMachineCustomImageConfig";
         try {
             Object b = make(image + "$Builder");
@@ -292,6 +309,7 @@ final class AvfHypervisor implements Hypervisor {
             call(b, "setKernelPath", String.class, spec.kernel().getPath());
             call(b, "setInitrdPath", String.class, spec.initrd().getPath());
             for (String p : spec.params()) call(b, "addParam", String.class, p);
+            for (String p : trial.params()) call(b, "addParam", String.class, p);
             Class<?> disk = type(image + "$Disk");
             for (File f : spec.disks()) call(b, "addDisk", disk, call(null, disk, "RWDisk", new Class<?>[] {String.class}, f.getPath()));
             if (spec.network()) {
@@ -313,6 +331,16 @@ final class AvfHypervisor implements Hypervisor {
     }
 
     @Override public synchronized Machine start(VmSpec spec, Events events) throws IOException {
+        VmTrial trial = VmTrial.now();
+        int nice = trial.enter(service != null);
+        try {
+            return start(spec, events, trial);
+        } finally {
+            trial.leave(nice);
+        }
+    }
+
+    private Machine start(VmSpec spec, Events events, VmTrial trial) throws IOException {
         Object manager = manager();
         sweep(manager);
         ParcelFileDescriptor window = window(spec.sharedBytes());
@@ -322,8 +350,8 @@ final class AvfHypervisor implements Hypervisor {
         try {
             hook();
             made = null;
-            edit = edit(spec, window);
-            Object vm = call(manager, manager.getClass(), "create", new Class<?>[] {String.class, type(VM + "VirtualMachineConfig")}, name, config(manager, spec));
+            edit = edit(spec, window, trial);
+            Object vm = call(manager, manager.getClass(), "create", new Class<?>[] {String.class, type(VM + "VirtualMachineConfig")}, name, config(manager, spec, trial));
             m = new AvfMachine(vm, window, events);
             m.listen();
             try {
