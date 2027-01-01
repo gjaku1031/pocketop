@@ -39,7 +39,10 @@ final class VmEngine {
     static final int DEFAULT_MB = 2048;
     /** 데스크탑이 뜨지 못하는 크기를 받지 않는다 (MB) */
     static final int MIN_MB = 1024;
-    private static final int DEFAULT_CPUS = 6;
+    /** 우분투에 주는 코어의 수. 폰의 코어가 적으면 {@link #PHONE_CPUS} 를 남기고 준다 */
+    private static final int DEFAULT_CPUS = 8;
+    /** 우분투에 주지 않고 폰의 몫으로 남기는 코어 */
+    private static final int PHONE_CPUS = 2;
     /** 켠 뒤에도 폰에 남아 있어야 할 메모리 (MB) */
     static final int SPARE_MB = 2048;
     /** 도는 동안 폰의 메모리가 이보다 적으면 끈다 (MB) */
@@ -542,7 +545,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
     /**

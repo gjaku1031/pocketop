@@ -69,6 +69,7 @@ class VmEngineTest {
         volatile long zramFree = 9000;
         volatile long pinned = -1;
         volatile int page = 4096;
+        volatile int cores = 10;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
@@ -76,7 +77,7 @@ class VmEngineTest {
         @Override public long zramFreeMb() { return zramFree; }
         @Override public long pinnedMb() { return pinned; }
         @Override public int pageBytes() { return page; }
-        @Override public int cores() { return 8; }
+        @Override public int cores() { return cores; }
         @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
         @Override public long availableMb() { return available; }
@@ -171,12 +172,22 @@ class VmEngineTest {
         until(State.UP);
         VmStatus s = engine.status();
         assertEquals(2048, s.memMb());
-        assertEquals(6, s.cpus());
+        assertEquals(8, s.cpus());
         assertTrue(s.network() && s.answers());
         VmSpec spec = vm.started.get(0);
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
-        assertTrue(log().contains("started: 2048 MB, 6 cores, network on"), log());
+        assertTrue(log().contains("started: 2048 MB, 8 cores, network on"), log());
+    }
+
+    @Test void 폰의_몫으로_코어_둘을_남긴다() throws Exception {
+        for (int[] c : new int[][] {{12, 8}, {8, 6}, {4, 2}, {2, 1}, {1, 1}}) {
+            phone.cores = c[0];
+            on();
+            assertEquals(c[1], engine.status().cpus(), "코어가 " + c[0] + "개인 폰");
+            engine.stop(false);
+            until(State.OFF);
+        }
     }
 
     @Test void 붙이는_쪽이_던져도_우분투는_돈다() throws Exception {
