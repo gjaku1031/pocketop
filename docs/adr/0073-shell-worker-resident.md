@@ -3,7 +3,7 @@
 - 상태: 채택 (2026-12-20, 사용자가 0.6.0 에 넣기로 정함). [ADR-0025](0025-monitor-pacesetter-guest-adb.md) 결정 3 의 "고르지 않은 것" 을 뒤집는다. 무선 디버깅을 덜 쓰는 일의 하나다 (PRD 결정 125).
 
 ## 배경
-- 모니터가 꽂힌 동안 앱이 무선 디버깅에 붙어 하는 일은 셋이었다: 메모리 정리(`am kill-all`, 꽂을 때와 30분마다), 기준 화면 맞추기(`dumpsys SurfaceFlinger`·`sfdo`), 폰 사용량(`/proc/stat`·`dumpsys gpu`·`dumpsys thermalservice`). 정리 때문에 연결을 놓지 못했고, 무선 디버깅이 꺼져 있으면 셋 모두 돌지 않았다.
+- 모니터가 꽂힌 동안 앱이 무선 디버깅에 붙어 하는 일은 셋이었다: 메모리 정리(`am kill-all`, 그때는 꽂을 때와 30분마다. 0.7.2 부터는 모자랄 때만), 기준 화면 맞추기(`dumpsys SurfaceFlinger`·`sfdo`), 폰 사용량(`/proc/stat`·`dumpsys gpu`·`dumpsys thermalservice`). 정리 때문에 연결을 놓지 못했고, 무선 디버깅이 꺼져 있으면 셋 모두 돌지 않았다.
 - 셸 uid 의 상주는 이미 둘이다: 연결 순간 경주([ADR-0030](0030-connect-race-resident-shell-process.md))와 입력 상주([ADR-0037](0037-input-read-in-shell.md)). 둘 다 adb 연결이 끝나도 산다.
 
 ## 결정

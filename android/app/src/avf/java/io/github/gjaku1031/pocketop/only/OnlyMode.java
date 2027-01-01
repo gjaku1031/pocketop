@@ -99,6 +99,9 @@ final class OnlyMode {
      */
     record View(Phase phase, int stops, long before, long now, Set<String> squeezed, Set<String> left, Set<String> busy, Set<String> stuck, Problem problem) {
         static final View OFF = new View(Phase.OFF, 0, 0, 0, Set.of(), Set.of(), Set.of(), Set.of(), null);
+
+        /** @return 상주가 다른 앱을 끄고 있다 */
+        boolean clearing() { return phase != Phase.OFF && problem == null; }
     }
 
     private final Port port;
@@ -233,7 +236,7 @@ final class OnlyMode {
             // 껐다면: 상주가 새로 떴거나, 남길 앱을 정하지 못해 스스로 그만뒀다
             problem = now.on ? null : Problem.PHONE;
             if (!told || !now.on && phase == Phase.ON) tell();
-        }
+        } else if (!s.reached()) problem = Problem.SHELL;   // 상주가 죽었으면 끄는 쪽이 없다
         if (phase == Phase.SWEEPING) {
             if (now != null && now.swept) {
                 phase = Phase.ON;
