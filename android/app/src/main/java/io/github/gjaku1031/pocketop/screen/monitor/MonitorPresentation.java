@@ -158,6 +158,7 @@ public class MonitorPresentation extends Presentation {
         hideBars(getWindow().getWindowManager().getMaximumWindowMetrics().getWindowInsets());
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, in) -> {
             hideBars(in);
+            if (barsHidden) lookCovered(!in.getInsets(android.view.WindowInsets.Type.systemBars()).equals(android.graphics.Insets.NONE));
             return v.onApplyWindowInsets(in);
         });
     }
@@ -166,6 +167,8 @@ public class MonitorPresentation extends Presentation {
         int bars = android.view.WindowInsets.Type.systemBars();
         if (barsHidden || in.getInsets(bars).equals(android.graphics.Insets.NONE)) return;   // 보이는 바의 자리만 답한다
         barsHidden = true;
+        // 바 자리를 비우지 않는다: 바가 늦게 숨어도(다른 창이 가림) 데스크탑은 처음부터 모니터 크기다. 데스크탑의 크기는 이을 때 정해지고 바뀌지 않는다
+        getWindow().setDecorFitsSystemWindows(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // FLAG_ALT_FOCUSABLE_IM 은 남아 키보드(IME)와는 엮이지 않는다
         android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
         if (c != null) {
@@ -173,6 +176,55 @@ public class MonitorPresentation extends Presentation {
             c.hide(bars);
         }
         android.util.Log.i(TAG, "모니터의 시스템 바를 숨김: " + in.getInsets(bars));
+    }
+
+    /** 숨긴 바가 이만큼 보이는 채면 다른 창이 가린 것으로 본다 (ms). 바가 숨는 움직임보다 길다 */
+    private static final long COVERED_MS = 1_500;
+    /** 다른 창이 모니터를 가렸다고 알렸다 */
+    private boolean covered;
+    private final Runnable onCovered = this::coveredNow;
+
+    private void coveredNow() {
+        covered = true;
+        act.capture.monitorCovered(true);
+        act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.monitor_covered));
+    }
+
+    /**
+     * 숨긴 바가 도로 보이면 이 모니터에서 다른 앱의 창이 포커스를 쥔 것이다: 바는 포커스를 쥔 창의 말을 듣는다. DeX 를 처음 쓰는 폰의
+     * 안내가 그렇고, 단추를 누를 때까지 우리 창 위에 남는다 (F-205). 그동안 마우스를 돌려줘 사용자가 닫을 수 있게 한다
+     */
+    private void lookCovered(boolean bars) {
+        root.removeCallbacks(onCovered);
+        if (bars && !covered) root.postDelayed(onCovered, COVERED_MS);
+        else if (!bars && covered) {
+            covered = false;
+            pointerCame = true;
+            act.capture.monitorCovered(false);
+            act.monitorTouched();   // 그 창을 누르는 동안 키와 마우스가 가는 화면이 모니터로 옮겨 가 있다
+        }
+    }
+
+    /** 놓아 둔 마우스의 커서가 이 모니터에 왔다: DeX 가 바를 잠깐 꺼냈을 수 있다 */
+    private boolean pointerCame;
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (e.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) pointerCame = true;
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    /**
+     * 마우스를 다시 잡았다. 커서가 꺼낸 바는 커서가 사라지면 스스로 들어가지 않고(F-205), 잠깐 나온 바는 앱에 보인다고 오지도 않는다.
+     * 보이라고 했다가 숨기라고 하면 잠깐 나온 것이 끝난다
+     */
+    public void pointerCaptured() {
+        if (!barsHidden || !pointerCame) return;
+        pointerCame = false;
+        android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
+        if (c == null) return;
+        c.show(android.view.WindowInsets.Type.systemBars());
+        c.hide(android.view.WindowInsets.Type.systemBars());
     }
 
     /** 포커스를 받는 창을 누르면 키가 가는 화면도 모니터로 옮겨 간다: 폰 화면으로 되돌린다 */
@@ -432,6 +484,8 @@ public class MonitorPresentation extends Presentation {
     @Override
     protected void onStop() {
         root.removeCallbacks(recheckNotice);
+        root.removeCallbacks(onCovered);
+        act.capture.monitorCovered(false);
         session.headline().removeObserver(onHeadline);
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
         closed = true;

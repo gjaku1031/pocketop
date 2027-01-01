@@ -130,6 +130,43 @@ class InputCaptureTest {
         assertEquals(List.of("release"), log);
     }
 
+    /** DeX 를 처음 쓰는 폰의 안내 (F-205): 잡은 채로는 안드로이드의 커서가 없어 단추를 누를 수 없다 */
+    @Test void 모니터가_다른_창에_가려지면_마우스를_돌려주고_없어지면_다시_잡는다() {
+        capture.monitorCovered(true);
+        assertEquals(List.of("lift mouse", "pointer off", "changed"), log);
+        assertFalse(capture.pocketopCursor(), "안드로이드의 커서와 둘이 보이지 않게");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind, "키보드는 그대로");
+        log.clear();
+        capture.focus(true);
+        capture.monitorShown();
+        capture.phoneTerminal(true);
+        capture.phoneTerminal(false);
+        capture.touched();
+        capture.resumed();
+        assertFalse(log.contains("pointer") || log.contains("refocus pointer"), log.toString());
+        log.clear();
+        capture.monitorCovered(false);
+        assertEquals(List.of("pointer", "changed"), log);
+        assertTrue(capture.mouse() && capture.pocketopCursor());
+    }
+
+    @Test void 가려져_있어도_사용자가_마우스를_다시_잡으면_잡는다() {
+        capture.monitorCovered(true);
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        log.clear();
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        assertTrue(log.contains("pointer"), log.toString());
+        assertTrue(capture.pocketopCursor());
+    }
+
+    @Test void 마우스를_놓은_채면_가려졌다_없어져도_잡지_않는다() {
+        capture.toggleMouse(InputCapture.Cause.TILE);
+        log.clear();
+        capture.monitorCovered(true);
+        capture.monitorCovered(false);
+        assertFalse(log.contains("pointer"), log.toString());
+    }
+
     @Test void 폰_터미널이_열려_있으면_키는_폰_터미널로() {
         capture.phoneTerminal(true);
         assertEquals(KeyRoute.Kind.PHONE_TERMINAL, capture.route(down(KeyEvent.KEYCODE_A)).kind);

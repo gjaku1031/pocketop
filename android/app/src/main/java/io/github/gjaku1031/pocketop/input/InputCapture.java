@@ -123,6 +123,8 @@ public final class InputCapture {
     private boolean mouse = true, keyboard = true;
     /** 폰 터미널이 열려 있음: 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 */
     private boolean phoneTerminal;
+    /** 모니터에서 다른 앱의 창이 우리 창을 가렸다: 안드로이드의 마우스라야 누를 수 있어 그동안 포인터를 잡지 않는다 */
+    private boolean covered;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
     /** 모니터 모달이 떠 있다: 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
@@ -174,9 +176,10 @@ public final class InputCapture {
 
     /**
      * Pocketop 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님. 보임은 이 규칙으로만 정한다.
-     * 모니터 모달이 떠 있으면 문라이트에서도 보인다: 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
+     * 모니터 모달이 떠 있으면 문라이트에서도 보인다: 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다.
+     * 모니터가 다른 창에 가려 있으면 안드로이드의 커서가 움직이므로 우리 것은 숨긴다
      */
-    boolean pocketopCursor() { return mouse && (monitorModal || !apps.pcCursor()); }
+    boolean pocketopCursor() { return mouse && !covered && (monitorModal || !apps.pcCursor()); }
 
     /** @return 모니터 모달이 떠 있는가 */
     public boolean monitorModal() { return monitorModal; }
@@ -201,6 +204,7 @@ public final class InputCapture {
             host.liftMouse();   // 안드로이드가 주던 버튼: 포인터 캡처를 풀면 그 뗌은 폰의 것이다
         }
         mouse = !mouse;
+        if (mouse) covered = false;   // 가려졌다는 짐작보다 사용자가 잡으라고 한 것이 먼저다
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
         if (mouse) capturePointer();
         else {
@@ -266,7 +270,7 @@ public final class InputCapture {
      */
     public void resumed() {
         if (keyboard) keys.set(true);
-        if (!phoneTerminal) host.refocus(mouse);
+        if (!phoneTerminal) host.refocus(mouse && !covered);
     }
 
     /**
@@ -285,13 +289,37 @@ public final class InputCapture {
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    public void touched() { if (!phoneTerminal) host.refocus(mouse); }
+    public void touched() { if (!phoneTerminal) host.refocus(mouse && !covered); }
 
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
     public void monitorShown() { if (mouse) capturePointer(); }
 
-    /** 포인터를 잡는다. 폰 터미널이 열려 있으면 두었다가 닫을 때 잡는다 */
-    private void capturePointer() { if (!phoneTerminal) host.capturePointer(); }
+    /** 포인터를 잡는다. 폰 터미널이 열려 있거나 모니터가 가려져 있으면 두었다가 끝날 때 잡는다 */
+    private void capturePointer() { if (!phoneTerminal && !covered) host.capturePointer(); }
+
+    /**
+     * 모니터에서 다른 앱의 창이 우리 창을 가렸거나 그 창이 없어졌다 (DeX 를 처음 쓰는 폰의 안내, F-205). 가려진 동안 마우스를 안드로이드에
+     * 돌려준다: 잡은 채로는 그 창을 누를 수 없어 빠져나올 길이 없다. 키보드는 그대로 모니터 앱의 것이다.
+     * 사용자가 마우스 잡기를 껐다 켜면 가려져 있어도 다시 잡는다
+     *
+     * @param up 가렸으면 true
+     */
+    public void monitorCovered(boolean up) {
+        if (up == covered) return;
+        if (up) {
+            shell.lift(Shell.MOUSE);
+            host.liftMouse();
+        }
+        covered = up;
+        Log.i(TAG, "모니터가 다른 창에 " + (up ? "가려짐: 마우스를 안드로이드에" : "가려지지 않음: 마우스를 모니터 앱으로"));
+        if (mouse && !phoneTerminal) {
+            if (up) host.releasePointer();
+            else host.capturePointer();
+        }
+        host.updateCursor();
+        tellShell();
+        changed();
+    }
 
     /**
      * 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다.
@@ -320,7 +348,7 @@ public final class InputCapture {
         phoneTerminal = open;
         if (mouse) {
             if (open) host.releasePointer();
-            else host.capturePointer();
+            else capturePointer();
         }
         apps.releaseInput();
         tellShell();
@@ -389,7 +417,7 @@ public final class InputCapture {
         int kinds = 0;
         if (monitorUp && !phoneTerminal) {
             kinds = keyboard ? Shell.KEYBOARD : Shell.WATCH_KEYBOARD;
-            if (mouse) kinds |= Shell.MOUSE;
+            if (mouse && !covered) kinds |= Shell.MOUSE;
         }
         shell.want(kinds);
     }

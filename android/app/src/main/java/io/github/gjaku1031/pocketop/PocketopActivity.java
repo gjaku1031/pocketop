@@ -1081,6 +1081,12 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private final Runnable clipAway = () -> clips.away(!hasWindowFocus() && shellInput.alongside());
 
     @Override
+    public void onPointerCaptureChanged(boolean has) {
+        super.onPointerCaptureChanged(has);
+        if (has && presentation != null) presentation.pointerCaptured();
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
