@@ -766,6 +766,15 @@
 - 대처: 없다. KDE 의 위젯을 고쳐 싣거나 데스크탑을 그만큼 늦게 보여 줄 일은 아니다. 오래 남아 있으면 이것이 아니다: `pactl get-default-sink`, `pactl get-sink-mute pocketop` 을 본다. 처음의 값과, 사람이 음소거한 것이 다시 켜도 남는지는 `vm/session/sound/test` 의 `mute` 가 본다.
 - 아니었던 것: PipeWire 가 실시간 권한을 포털에 묻다 기다리는 것. 데스크탑이 켜지는 동안의 CPU 부족.
 
+<a id="f-204"></a>
+### F-204. 까는 가운데 전원이 끊기면 가끔 이어 깔지 못한다: dpkg 가 믿지 않는 꾸러미와, 짝의 하나만 새 판인 꾸러미
+- 증상: 다시 켜도 `error=packages` 로 끝나고, 몇 번을 켜도 같은 꾸러미에서 멈춘다. 뼈대와 데스크탑이 같은 스크립트(`pocketop-install`)라 둘 다 그렇다.
+- 하나: `dpkg: error processing package … (--configure): package is in a very bad inconsistent state`. dpkg 는 꾸러미를 푸는 동안 `reinstreq` 를 적어 두고 다 풀면 지운다. 다 풀었다고 적은 뒤 지우기 전에 끊기면(`dpkg -l` 의 `iUR`) `dpkg --configure -a` 는 거절하고 apt 도 다시 풀지 않는다. 푸는 가운데 끊긴 것(`iHR`)은 apt 가 다시 푼다. 그래서 짧은 순간에만 걸린다.
+- 둘: `E: Unmet dependencies. Try 'apt --fix-broken install' with no packages`. 바탕의 꾸러미를 새 판으로 바꾸다가 `gcc-16-base` 만 새것이고 `libgcc-s1` 은 옛것일 때 끊긴 것이다. 깔기 시작하고 1초 안이다. 이때 apt 는 `--fix-broken` 에 이름을 함께 주면 풀지 않고, 이름 없이 부르면 푼다.
+- 대처: `reinstreq` 인 것은 다시 받아 그 위에 푼다. 지웠다 까는 길은 쓰지 않는다: libc6 도 이렇게 끊길 수 있다. 그다음 `apt-get check` 가 안 되면 이름 없는 `--fix-broken` 을 먼저 한다. 사람이 깐 것을 지우지 않게 `--no-remove` 를 준다.
+- 진짜 까닭은 dpkg 에서는 오류의 다음 줄에, apt 에서는 앞의 줄에 있다. 앱에 넘기는 `detail` 에 그 줄까지 담는다.
+- 시험: `vm/system/test/cut.sh`. 앞의 자리들을 일부러 만들고, 아무 순간에나 끊어도 본다.
+
 ## Wine
 
 <a id="f-176"></a>

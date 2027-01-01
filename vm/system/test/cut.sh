@@ -1,0 +1,161 @@
+#!/bin/bash
+# 깔다 끊긴 우분투를 payload/bin/pocketop-install 이 스스로 이어서 끝내는지, 도커에서 빠르게 본다.
+#   vm/system/test/cut.sh                아래의 states 와 random
+#   vm/system/test/cut.sh states         드물게만 걸리는 끊긴 자리를 일부러 만들어서
+#   vm/system/test/cut.sh random         아무 순간에나 CUTS 번씩(기본 6) 끊어서. 같은 순간을 다시 보려면 찍힌 SEED 를 준다
+# INSTALL=<파일> 이면 그 pocketop-install 로 한다 (고치기 전의 것과 견줄 때).
+# 여기서는 컨테이너를 죽일 뿐이라 디스크에 미처 못 적은 것은 잃지 않는다. 전원이 끊긴 디스크는 run.py 의 cut 이 본다.
+# arm64 에서 돈다. 데스크탑은 통으로 깔면 오래 걸려 프로그램 둘로 줄인 목록을 쓴다: 꾸러미 300개쯤이 따라온다.
+set -Eeuo pipefail
+trap 'echo "cut.sh: $LINENO 줄에서 멈췄다: $BASH_COMMAND" >&2' ERR
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.."
+install=$(realpath "${INSTALL:-vm/system/payload/bin/pocketop-install}")
+SEED=${SEED:-$RANDOM}; RANDOM=$SEED
+CUTS=${CUTS:-6}
+# shellcheck source=/dev/null
+. vm/system/SOURCE
+tag=pocketop-cut-$$ failed=0 c=''
+work=$(mktemp -d)
+trap '[ -z "$c" ] || docker rm -f "$c" > /dev/null; docker rmi -f $tag:base $tag:system $tag:desktop > /dev/null 2>&1; rm -r "$work"' EXIT
+
+cat > "$work/go" <<'EOF'
+#!/bin/bash
+exec timeout 1200 bash /run/pocketop/bin/pocketop-install "$1"
+EOF
+# 앱 대신 사건을 적어 둔다
+cat > "$work/relay" <<'EOF'
+#!/bin/sh
+echo "$@" >> /root/told
+EOF
+# 깔린 것이 온전한지 처음부터 센다. 설치 스크립트의 셈을 쓰지 않는다 (run.py 의 whole 과 같은 것)
+cat > "$work/whole" <<'EOF'
+#!/bin/bash
+dpkg --audit
+apt-get check 2>&1 | grep '^E:'
+dpkg-query -W -f='${db:Status-Status} ${Package}\n' | grep -v '^installed ' | grep -v '^config-files '
+for p in $(sed 's/#.*//' /run/pocketop/packages/$1.list); do dpkg-query -W -f='${db:Status-Status}' $p | grep -qx installed || echo "missing $p"; done
+dpkg --verify | awk '$2 != "c"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$'
+true
+EOF
+mkdir "$work/packages"
+cp vm/system/packages/system.list "$work/packages/"
+printf 'kcalc\nkonsole\n' > "$work/packages/desktop.list"
+echo "DOWNLOAD_MB=1 DISK_MB=1 CLOCK_MIN=2020-01-01" > "$work/source"
+cp "$install" "$work/pocketop-install"
+chmod 755 "$work" "$work"/{go,relay,whole}
+
+start() { c=$(docker run -d "$tag:$1" sleep infinity); }
+run() { docker exec "$c" bash -c "$1"; }
+kill_it() { docker kill "$c" > /dev/null; docker start "$c" > /dev/null; }
+stop() { docker rm -f "$c" > /dev/null; c=''; }
+now_ms() { date +%s%3N; }
+
+# ---- 바탕: 처음 받는 그 우분투 → 뼈대 → 데스크탑의 꾸러미를 받아 둔 것 ----
+curl -fsSL --retry 5 -o "$work/base.tar.gz" "$BASE_DIR/$BASE_FILE"
+echo "$BASE_SHA256  $work/base.tar.gz" | sha256sum -c - > /dev/null
+docker import "$work/base.tar.gz" $tag:base > /dev/null
+rm "$work/base.tar.gz"
+# commit <이름> <단계>: 그 단계의 꾸러미를 받아 둔다. 끊는 시험은 깔기에서만 한다
+commit() {
+    run "apt-get update && apt-get -y install --download-only --no-install-recommends \$(sed 's/#.*//' /run/pocketop/packages/$2.list)" > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+    docker commit "$c" "$tag:$1" > /dev/null
+}
+start base
+run 'mkdir -p /run/pocketop/bin /etc/apt/apt.conf.d'
+docker cp -q "$work/packages" "$c:/run/pocketop/"
+docker cp -q "$work/source" "$c:/run/pocketop/"
+docker cp -q "$work/relay" "$c:/run/pocketop/bin/pocketop-relay"
+docker cp -q "$work/pocketop-install" "$c:/run/pocketop/bin/"
+docker cp -q "$work/go" "$c:/root/"
+docker cp -q "$work/whole" "$c:/root/"
+commit base system
+
+declare -A took
+# 깔기가 시작된 뒤 얼마나 걸리는지도 여기서 잰다
+measure() {
+    docker exec -d "$c" /root/go "$1"
+    setting_up "$1"; local t; t=$(now_ms)
+    run "until grep -q 'state=failed' /root/told || [ -e /var/lib/pocketop/$1 ]; do sleep .2; done; cat /root/told" | grep state=failed && exit 1
+    took[$1]=$(($(now_ms) - t))
+}
+setting_up() { run "until grep -q 'what=$1-setup percent=\|what=$1-setup .*percent=' /root/told 2> /dev/null; do sleep .05; done"; }
+measure system
+run 'rm /root/told'
+commit system desktop
+echo "뼈대를 까는 데 ${took[system]}ms"
+stop
+
+# finish <단계> <이름>: 이어 깔아 끝나는지
+finish() {
+    local out r=0
+    run ': > /root/told; mv /var/log/pocketop-install.log /root/before.log; :' 2> /dev/null
+    docker exec "$c" /root/go "$1" > /dev/null 2>&1 || r=$?
+    out=$(run "/root/whole $1" 2>&1)
+    if [ $r = 0 ] && [ -z "$out" ] && run "[ -e /var/lib/pocketop/$1 ]"; then
+        echo "ok   $2"
+    else
+        failed=$((failed + 1))
+        echo "FAIL $2 | rc=$r"
+        run 'grep -E "state=(retrying|failed)" /root/told; tail -30 /var/log/pocketop-install.log' || true
+        echo "${out:0:1000}"
+    fi
+    stop
+}
+# 깔기를 시작하고 그만큼 뒤에 죽인다
+cut_after() {
+    docker exec -d "$c" /root/go "$1"
+    setting_up "$1"
+    sleep "$(printf '%d.%03d' $(($2 / 1000)) $(($2 % 1000)))"
+    kill_it
+}
+left() { run 'dpkg-query -W -f="\${db:Status-Abbrev}\n" | grep -v "^ii" | sort | uniq -c | tr -s " \n" " "; dpkg-query -W -f="\${db:Status-Eflag} \${Package}\n" | sed -n "s/^reinstreq //p" | tr "\n" " "'; }
+mark() { run "sed -i '/^Package: $1\$/,/^\$/s/^Status: .*/Status: install reinstreq unpacked/' /var/lib/dpkg/status; dpkg-query -W -f='\${db:Status-Eflag}' $1 | grep -qx reinstreq"; }
+
+states() {
+    # 한 꾸러미를 다 풀고 "다시 풀어야 함" 을 지우기 바로 앞. dpkg 는 이것을 configure 하지 않는다
+    start system; cut_after desktop $((took[system] / 4))
+    run 'echo "libc6 install" | dpkg --set-selections'   # 밀린 장부(updates/)를 status 에 합친다
+    local p; p=$(run 'dpkg-query -W -f="\${db:Status-Abbrev} \${Package}\n" | sed -n "s/^iU  *//p" | grep ^lib | tail -1')
+    [ -n "$p" ] || { echo "FAIL 깔기 전이나 다 깔린 뒤에 끊겼다"; exit 1; }
+    mark "$p"; finish desktop "states/unpacked-but-not-trusted ($p)"
+
+    # 지울 수 없는 것이 그렇게 끊긴 때. 뼈대를 까는 가운데로도
+    start system; run ': > /var/lib/pocketop/doing-desktop'; mark libc6; finish desktop states/libc
+    start base; run 'mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-system'; mark libc6; finish system states/libc-in-system
+
+    # 짝이 되는 꾸러미의 하나만 새 판
+    local s
+    for s in system desktop; do
+        if [ $s = system ]; then start base; else start system; fi
+        run "mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-$s; cd /root; apt-get download gcc-16-base; dpkg --unpack --force-depends gcc-16-base_*.deb; rm *.deb" > /dev/null 2>&1
+        if run 'apt-get check' > /dev/null 2>&1; then echo "FAIL states/half-upgraded-$s | 어긋난 자리를 만들지 못했다"; failed=$((failed + 1)); stop
+        else finish $s states/half-upgraded-$s; fi
+    done
+
+    # 저장소에 없는 것이 그렇게 끊긴 때. 네트워크가 안 된다며 끝없이 기다리지 않는다
+    start system
+    run "mkdir -p /root/mine/DEBIAN; printf 'Package: mine\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.com>\nDescription: x\n' > /root/mine/DEBIAN/control
+        dpkg-deb -b /root/mine /root/mine.deb; dpkg --unpack /root/mine.deb; : > /var/lib/pocketop/doing-desktop" > /dev/null
+    mark mine; finish desktop states/not-in-the-archive
+}
+
+random() {
+    local s i t from
+    start system; measure desktop; stop
+    echo "데스크탑을 까는 데 ${took[desktop]}ms, SEED=$SEED"
+    for s in system desktop; do
+        from=base; [ $s = system ] || from=system
+        for i in $(seq "$CUTS"); do
+            # 반은 시작하고 2초 안에서: 바탕의 꾸러미를 새 판으로 바꾸는 때다
+            t=$(((RANDOM * 32768 + RANDOM) % (i % 2 ? 2000 : took[$s])))
+            start $from; cut_after $s $t
+            finish $s "random/$s-${t}ms ($(left))"
+        done
+    done
+}
+
+[ $# != 0 ] || set -- states random
+for what in "$@"; do
+    case $what in states | random) $what ;; *) echo "cut.sh: $what?" >&2; exit 2 ;; esac
+done
+[ $failed = 0 ] || { echo "$failed 개가 실패했다"; exit 1; }
