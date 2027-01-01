@@ -26,30 +26,56 @@ class MemoryNeedTest {
     }
 
     @Test void 정리해서_넉넉해졌어도_30분은_다시_하지_않는다() {
-        need.trimmed(true, 0);
+        need.trimmed(2_000, 0);
         assertEquals(30, need.restMin(0));
         assertEquals(Look.RESTING, need.look(1_000, LINE, 30 * MIN - 1));
         assertEquals(Look.ENOUGH, need.look(4_000, LINE, 10 * MIN));
         assertEquals(Look.TRIM, need.look(1_000, LINE, 30 * MIN));
     }
 
-    @Test void 정리해도_모자라면_쉬는_시간이_두_배씩_2시간까지() {
+    @Test void 늘었으면_아직_모자라도_30분만_쉰다() {
+        // 8GB 폰: 정리마다 400 → 1100MB 를 얻지만 기준선 1250MB 에는 못 미친다
+        for (long now = 0; now <= 480 * MIN; now += 30 * MIN) {
+            assertEquals(Look.TRIM, need.look(400, 1_250, now));
+            need.trimmed(700, now);
+            assertEquals(Look.RESTING, need.look(1_100, 1_250, now + MIN));
+        }
+    }
+
+    @Test void 정리해도_늘지_않으면_쉬는_시간이_두_배씩_2시간까지() {
         long now = 0;
         for (long min : new long[]{60, 120, 120}) {
-            need.trimmed(false, now);
+            need.trimmed(MemoryNeed.MEANT_MB - 1, now);
             assertEquals(min, need.restMin(now));
             now += min * MIN;
             assertEquals(Look.TRIM, need.look(1_000, LINE, now));
         }
-        need.trimmed(true, now);
+        need.trimmed(MemoryNeed.MEANT_MB, now);
         assertEquals(30, need.restMin(now), "정리가 들으면 처음으로");
     }
 
-    @Test void 셸이_없으면_30분_쉬고_늘리지_않는다() {
+    @Test void 넉넉해진_것을_보면_늘어난_쉬는_시간을_버린다() {
+        need.trimmed(0, 0);
+        need.trimmed(0, 60 * MIN);   // 180분까지 쉰다
+        assertEquals(Look.RESTING, need.look(1_500, LINE, 64 * MIN));
+        assertEquals(Look.ENOUGH, need.look(LINE + MemoryNeed.MEANT_MB - 1, LINE, 65 * MIN), "기준선 언저리에서 오르내리는 것은 세지 않는다");
+        assertEquals(Look.RESTING, need.look(1_500, LINE, 95 * MIN));
+        assertEquals(Look.ENOUGH, need.look(6_000, LINE, 96 * MIN));
+        assertEquals(Look.TRIM, need.look(1_500, LINE, 97 * MIN));
+        need.trimmed(0, 97 * MIN);
+        assertEquals(60, need.restMin(97 * MIN), "처음부터 다시 센다");
+        assertEquals(Look.ENOUGH, need.look(6_000, LINE, 100 * MIN));
+        assertEquals(Look.RESTING, need.look(1_500, LINE, 127 * MIN - 1), "그래도 마지막 정리에서 30분은 쉰다");
+        assertEquals(Look.TRIM, need.look(1_500, LINE, 127 * MIN));
+    }
+
+    @Test void 못_했으면_5분만_쉬고_정리한_것으로_치지_않는다() {
         need.failed(0);
-        need.failed(30 * MIN);
-        assertEquals(30, need.restMin(30 * MIN));
-        assertEquals(0, need.restMin(60 * MIN));
+        assertEquals(5, need.restMin(0));
+        need.failed(5 * MIN);
+        assertEquals(Look.TRIM, need.look(1_000, LINE, 10 * MIN));
+        need.trimmed(0, 10 * MIN);
+        assertEquals(60, need.restMin(10 * MIN), "못 한 것은 횟수에 들지 않는다");
     }
 
     @Test void 로그_한_줄에_남은_양과_기준이_있다() {
