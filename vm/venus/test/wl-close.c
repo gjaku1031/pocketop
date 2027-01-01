@@ -1,13 +1,16 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * wl-close <횟수>: Wayland 창에 GL 로 그리고, 마지막 장을 내자마자 창을 없애기를 되풀이한다.
+ * wl-close <횟수> [n]: Wayland 창에 GL 로 그리고, 마지막 장을 내자마자 창을 없애기를 되풀이한다.
  *
  * Qt 가 창을 닫는 차례다: eglSwapBuffers, eglDestroySurface, wl_surface.destroy. 그 뒤에 드라이버가 그 표면에 말하면 컴포지터가
  * 연결을 끊고 프로그램이 통째로 죽는다. 구멍이 둘 있었다 (docs/UPSTREAM.md U-30, U-31): 미뤄 둔 그림을 뒤늦게 내는 것과, 새 창의
  * 그림을 옛 표면에 내는 것. 뒤의 것은 새 wl_surface 가 옛 것과 같은 주소를 받아야 나므로, 창 둘에 하나는 그 주소가 나올 때까지
  * 표면을 만들어 고른다.
+ * n 을 주면 드라이버가 표면을 감쌀 때 n번에 한 번 메모리가 모자란 척한다. 그 창은 그림이 안 나와도 되지만 프로그램은 살아야 한다.
  * 끝난 값: 0 다 닫았다, 2 컴포지터가 끊었다, 1 시험을 못 했다.
  */
+#define _GNU_SOURCE
+#include <dlfcn.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -24,6 +27,24 @@ enum { WIDTH = 600, HEIGHT = 400, FRAMES = 3, TRIES = 64 };
 static struct wl_display *display;
 static struct wl_compositor *compositor;
 static char when[64] = "창을 만들기 전에";
+static int fail_every, wraps, failed;
+
+/* libwayland 의 것을 가린다: 라이브러리도 프로그램의 것을 먼저 찾는다 */
+void *wl_proxy_create_wrapper(void *proxy)
+{
+	static void *(*real)(void *);
+	Dl_info from;
+
+	if (!real)
+		real = (void *(*)(void *))dlsym(RTLD_NEXT, "wl_proxy_create_wrapper");
+	if (fail_every && !strcmp(wl_proxy_get_class(proxy), "wl_surface") &&
+	    dladdr(__builtin_return_address(0), &from) && strstr(from.dli_fname, "libvulkan_virtio") && ++wraps % fail_every == 0) {
+		failed++;
+		errno = ENOMEM;
+		return NULL;
+	}
+	return real(proxy);
+}
 
 static void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
 {
@@ -105,6 +126,7 @@ int main(int argc, char **argv)
 	uintptr_t last = 0;
 	int same = 0;
 
+	fail_every = argc > 2 ? atoi(argv[2]) : 0;
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	display = wl_display_connect(NULL);
 	if (!display) {
@@ -170,6 +192,6 @@ int main(int argc, char **argv)
 		wl_display_roundtrip(display);
 		check_cut();
 	}
-	printf("창 %d개를 닫음, 앞 창과 같은 주소 %d개\n", total, same);
+	printf("창 %d개를 닫음, 앞 창과 같은 주소 %d개, 감싸기 실패 %d번\n", total, same, failed);
 	return 0;
 }

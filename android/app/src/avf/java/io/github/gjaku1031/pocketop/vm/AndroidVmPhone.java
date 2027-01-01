@@ -141,6 +141,16 @@ final class AndroidVmPhone implements VmPhone {
         return m.availMem >> 20;
     }
 
+    @Override public long zramFreeMb() {
+        try (BufferedReader in = new BufferedReader(new FileReader("/proc/meminfo"))) {
+            for (String l; (l = in.readLine()) != null; )
+                if (l.startsWith("SwapFree:")) return Long.parseLong(l.replaceAll("\\D", "")) >> 10;
+        } catch (IOException | NumberFormatException e) {
+            Log.w(TAG, "폰의 스왑을 읽지 못함", e);
+        }
+        return -1;
+    }
+
     @Override public boolean cleared() { return VmFacts.clearedMark(app).exists(); }
 
     /** 디스크를 늘려 쓰는 것은 앱이 아니라 가상 머신이라, 다른 앱의 캐시를 비워 주는 {@code allocateBytes} 를 거치지 않는다: 지금 빈 것만 센다 */

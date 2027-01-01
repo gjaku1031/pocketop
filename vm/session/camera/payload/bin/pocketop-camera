@@ -19,6 +19,7 @@ import time
 DEVICE = "/dev/video0"
 APP = "/run/pocketop/camera.sock"
 HEAD = struct.Struct("<4sIII")      # DCAM, 가로, 세로, 바이트 수 (0 이면 그림 없이 크기만)
+BUFFERS = 6                         # 유닛의 max_buffers 와 같다. 모듈은 셋을 뺀 만큼 밀린 프로그램까지 장을 빠짐없이 준다 (vm/module/patches)
 BLACK_S = 0.1                       # 앱이 없을 때 검은 장의 틈
 LINGER_S = 1                        # 그만 쓴 뒤 앱에 끄라고 하기까지. Chrome 은 장이 1초 없으면(우분투가 잠깐 멎었을 때) 스스로 껐다 켠다: 그때마다 폰의 카메라를 다시 열지 않는다
 QUIET_S = 2                         # 앱이 이만큼 말이 없으면 검은 장을 하나 끼운다. 어두운 곳에서 카메라가 느려진 것보다는 길다
@@ -45,7 +46,8 @@ def log(msg):
 
 
 class Camera:
-    """가짜 카메라의 쓰는 쪽. 버퍼를 돌려 쓰고 마지막 하나는 늘 검다. 버퍼는 찍는 프로그램과 같은 메모리라 여기에 바로 받으면 복사가 없다"""
+    """가짜 카메라의 쓰는 쪽. 버퍼를 돌려 쓰고 마지막 하나는 늘 검다. 버퍼는 찍는 프로그램이 읽는 바로 그 메모리이고 모듈은 누가 어느 것을
+    읽는지 알려 주지 않는다. 앱의 장을 여기에 바로 받으면 밀린 프로그램이 반쯤 바뀐 장을 읽는다. 따로 다 받아 한 번에 옮긴다"""
 
     def __init__(self):
         self.fd = os.open(DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -66,11 +68,12 @@ class Camera:
             raise OSError(errno.EBUSY, "another writer holds the camera")
         self.size, self.bytes = got[2:4], got[7]
         fcntl.ioctl(self.fd, S_PARM, struct.pack("<5I", OUTPUT, 0, 0, 1, 30).ljust(204, b"\0"))
-        count = struct.unpack_from("<I", fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", 4, OUTPUT, MMAP, 0, 0)))[0]
+        count = struct.unpack_from("<I", fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", BUFFERS, OUTPUT, MMAP, 0, 0)))[0]
         for i in range(count):
             b = fcntl.ioctl(self.fd, QUERYBUF, struct.pack("<2I", i, OUTPUT).ljust(60, b"\0") + struct.pack("<I", MMAP).ljust(28, b"\0"))
             self.maps.append(mmap.mmap(self.fd, self.bytes, offset=struct.unpack_from("<I", b, 64)[0]))
         self.black = count - 1
+        self.room = bytearray(self.bytes)       # 다음 장을 받을 자리
         self.wipe()
         fcntl.ioctl(self.fd, STREAMON, struct.pack("<i", OUTPUT))
         self.show(self.black)
@@ -86,12 +89,9 @@ class Camera:
     def show(self, i):
         fcntl.ioctl(self.fd, QBUF, struct.pack("<4I", i, OUTPUT, self.bytes, 0).ljust(60, b"\0") + struct.pack("<I", MMAP).ljust(28, b"\0"))
 
-    def room(self):
-        """다음 장을 받을 자리"""
-        return self.maps[self.next]
-
     def shown(self):
         """room 에 다 받았다. 모듈은 쓴 차례만 보므로 DQBUF 로 돌려받지 않고 차례로 쓴다"""
+        self.maps[self.next][:] = self.room
         self.show(self.next)
         self.next = (self.next + 1) % self.black
 
@@ -202,7 +202,7 @@ class Feed:
         if size and not self.wanted and not self.stopping:
             raise ValueError("a picture that was not asked for")
         if size:
-            self.into = self.camera.room()
+            self.into = self.camera.room
         else:
             self.want = (w, h)
             self.ended()

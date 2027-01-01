@@ -3,10 +3,13 @@
 zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 그림의 기록이 그것을 창이 닫힌 뒤에도 쥐고 있다. 프로그램이 창을
 닫고 다시 열 때 새 wl_surface 가 같은 주소를 받으면 zink 은 옛 것을 다시 쓴다. 그 안에는 없어진 표면의 번호가 들어 있어 컴포지터가
 연결을 끊고 프로그램이 죽는다. 상류에 열려 있는 결함이다 (mesa#17092). zink 은 우분투의 꾸러미라 여기서 막는다: 그 주소의 번호가
-달라졌으면 OUT_OF_DATE 로 답하고, zink 이 스왑체인을 새로 만들 때 새 표면으로 바꿔 쥔다.
+달라졌으면 OUT_OF_DATE 로 답하고, zink 이 스왑체인을 새로 만들 때 새 표면으로 바꿔 쥔다. 메모리가 모자라 바꿔 쥐지 못하면 옛 스왑체인이
+쓰는 display 는 남기고 다음에 다시 해 본다.
 
 없앨 조건과 시험은 docs/UPSTREAM.md U-31.
 
+diff --git a/src/vulkan/wsi/wsi_common_wayland.c b/src/vulkan/wsi/wsi_common_wayland.c
+index 33a4059..63ad258 100644
 --- a/src/vulkan/wsi/wsi_common_wayland.c
 +++ b/src/vulkan/wsi/wsi_common_wayland.c
 @@ -1,4 +1,6 @@
@@ -16,7 +19,7 @@ zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 
   * Copyright © 2015 Intel Corporation
   * Copyright © 2026 NXP
   *
-@@ -2496,6 +2498,23 @@ fail:
+@@ -2496,22 +2498,53 @@ fail:
     return VK_ERROR_OUT_OF_HOST_MEMORY;
  }
  
@@ -32,7 +35,8 @@ zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 
 +static bool
 +wsi_wl_surface_is_stale(const struct wsi_wl_surface *wsi_wl_surface)
 +{
-+   return wsi_wl_surface->wayland_surface.wrapper &&
++   /* No wrapper: wrapping the new wl_surface failed, try again. */
++   return !wsi_wl_surface->wayland_surface.wrapper ||
 +          wsi_wl_surface->wayland_surface.id !=
 +          wl_proxy_get_id((struct wl_proxy *)wsi_wl_surface->base.surface);
 +}
@@ -40,14 +44,16 @@ zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 
  static VkResult wsi_wl_surface_init(struct wsi_wl_surface *wsi_wl_surface,
                                      struct wsi_device *wsi_device,
                                      const VkAllocationCallbacks *pAllocator)
-@@ -2504,14 +2523,26 @@ static VkResult wsi_wl_surface_init(struct wsi_wl_surface *wsi_wl_surface,
+ {
+    struct wsi_wayland *wsi =
        (struct wsi_wayland *)wsi_device->wsi[VK_ICD_WSI_PLATFORM_WAYLAND];
++   const bool rewrap = wsi_wl_surface->display != NULL;
     VkResult result;
  
 -   /* wsi_wl_surface has already been initialized. */
 -   if (wsi_wl_surface->display)
 -      return VK_SUCCESS;
-+   if (wsi_wl_surface->display) {
++   if (rewrap) {
 +      /* wsi_wl_surface has already been initialized. */
 +      if (!wsi_wl_surface_is_stale(wsi_wl_surface))
 +         return VK_SUCCESS;
@@ -74,7 +80,21 @@ zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 
  
     if (!loader_wayland_wrap_surface(&wsi_wl_surface->wayland_surface,
                                      wsi_wl_surface->base.surface,
-@@ -2948,7 +2979,7 @@ wsi_wl_swapchain_acquire_next_image_explicit(struct wsi_swapchain *wsi_chain,
+@@ -2536,9 +2569,12 @@ static VkResult wsi_wl_surface_init(struct wsi_wl_surface *wsi_wl_surface,
+ 
+ fail:
+    loader_wayland_surface_destroy(&wsi_wl_surface->wayland_surface);
++   wsi_wl_surface->wayland_surface.wrapper = NULL;
+ 
+-   if (wsi_wl_surface->display)
++   if (wsi_wl_surface->display && !rewrap) {
+       wsi_wl_display_destroy(wsi_wl_surface->display);
++      wsi_wl_surface->display = NULL;
++   }
+    return result;
+ }
+ 
+@@ -2948,7 +2984,7 @@ wsi_wl_swapchain_acquire_next_image_explicit(struct wsi_swapchain *wsi_chain,
     MESA_TRACE_FUNC_FLOW(&flow);
  
     /* See comments in queue_present() */
@@ -83,10 +103,19 @@ zink 은 창의 VkSurfaceKHR 을 wl_surface 의 메모리 주소로 찾고, 낸 
        return VK_ERROR_OUT_OF_DATE_KHR;
  
     STACK_ARRAY(struct wsi_image*, images, wsi_chain->image_count);
-@@ -2989,7 +3020,7 @@ wsi_wl_swapchain_acquire_next_image_implicit(struct wsi_swapchain *wsi_chain,
+@@ -2989,7 +3025,7 @@ wsi_wl_swapchain_acquire_next_image_implicit(struct wsi_swapchain *wsi_chain,
     MESA_TRACE_FUNC_FLOW(&flow);
  
     /* See comments in queue_present() */
+-   if (chain->retired)
++   if (chain->retired || wsi_wl_surface_is_stale(chain->wsi_wl_surface))
+       return VK_ERROR_OUT_OF_DATE_KHR;
+ 
+    struct wsi_wl_surface *wsi_wl_surface = chain->wsi_wl_surface;
+@@ -3306,7 +3342,7 @@ wsi_wl_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
+     * before an image from the new swapchain is ready to be presented.
+     * As usual, vkQueuePresentKHR may fail if oldSwapchain has entered a state
+     * that causes VK_ERROR_OUT_OF_DATE_KHR to be returned. */
 -   if (chain->retired)
 +   if (chain->retired || wsi_wl_surface_is_stale(chain->wsi_wl_surface))
        return VK_ERROR_OUT_OF_DATE_KHR;

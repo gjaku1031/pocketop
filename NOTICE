@@ -104,7 +104,8 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
                       vm/kernel/patches.
   pocketop_gpu.ko, pocketop_swap.ko
                       the Pocketop project, GPL-2.0-only (vm/module)
-  v4l2loopback 0.15.4 GPL-2.0-or-later
+  v4l2loopback 0.15.4 GPL-2.0-or-later, modified (the change is in
+                      vm/module/patches)
                       Copyright (C) 2005-2009 Vasily Levin,
                       2010-2023 IOhannes m zmoelnig, 2011 Stefan Diewald,
                       2012 Anton Novikov

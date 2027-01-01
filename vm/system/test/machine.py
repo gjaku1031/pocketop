@@ -88,7 +88,7 @@ class Machine:
             time.sleep(0.1)
         if swap:
             self.swap_log = f"{work}/{name}.swap"
-            self.swap_args = [f"{work}/swap-host", self.mem_file, str(off + window - area), str(self.cid), str(swap)]
+            self.swap_args = [f"{work}/swap-host", self.mem_file, str(off + window - area), str(self.cid), str(swap), "200", "0", "100"]   # 담은 지 100ms 지난 것을 이 기계의 스왑으로 보낸다
             if attach:
                 self.start_swap()
         if screen:

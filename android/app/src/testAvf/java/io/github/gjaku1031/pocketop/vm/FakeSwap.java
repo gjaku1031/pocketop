@@ -19,7 +19,9 @@ final class FakeSwap implements SwapHost {
     volatile long at;
     volatile int size;
     /** 우분투가 맡긴 것 */
-    volatile int held;
+    volatile int held, out;
+    /** 담은 지 이만큼 지난 것을 폰의 zram 으로 보내라고 들었다. 듣지 않았으면 -1 */
+    volatile int sendAfter = -1;
     private volatile boolean joined;
     private volatile String why;
     private volatile CountDownLatch end = new CountDownLatch(1);
@@ -51,7 +53,8 @@ final class FakeSwap implements SwapHost {
             }
 
             @Override public void limit(int mb) { limit = mb; }
-            @Override public Look look() { return new Look(held, joined, limit >= 0 && held >= limit); }
+            @Override public void send(int afterMs) { sendAfter = afterMs; }
+            @Override public Look look() { return new Look(held, out, joined, limit >= 0 && held >= limit); }
             @Override public void close() { closed++; }
         };
     }

@@ -12,8 +12,9 @@
  *   t + PS_SLOTS 끝났다 (쓰기·버리기는 앱이, 읽기는 게스트가 적는다) = 다음 바퀴의 "비었다"
  * 앱은 차례대로 하나씩 한다. 그래서 같은 자리를 쓰고 바로 읽어도 새 것이 온다.
  *
- * 폰의 메모리가 모자라면 앱이 host_full 을 세운다. 게스트는 새 쓰기를 넣지 않고 오류로 돌려보내고, 커널은 그 쪽을 램에 그대로 둔다:
- * 잃는 것이 없다. 이미 넣은 쓰기(많아야 PS_SLOTS 개)는 앱이 모두 받고, 읽기와 버리기는 늘 받는다.
+ * 폰의 메모리가 모자라면 앱이 host_full 을 세운다. PS_HOLD 면 게스트의 새 쓰기는 풀릴 때까지 기다린다. 앱이 정한 시간이 지나도 풀리지 않으면
+ * PS_REFUSE 로 바꾸고, 게스트는 새 쓰기를 오류로 돌려보낸다: 커널은 그 쪽을 램에 그대로 두므로 잃는 것은 없지만, 그 쪽이 스왑의 자리도 쥔 채라
+ * 오래가면 자리가 바닥난다. 이미 넣은 쓰기(많아야 PS_SLOTS 개)는 앱이 모두 받고, 읽기와 버리기는 늘 받는다.
  */
 #ifndef POCKETOP_SWAP_PROTO_H
 #define POCKETOP_SWAP_PROTO_H
@@ -28,6 +29,7 @@
 #define PS_AREA_MIN (PS_DATA + PS_SLOTS * PS_PAGE)
 
 enum { PS_WRITE = 1, PS_READ = 2, PS_DISCARD = 3 };
+enum { PS_REFUSE = 1, PS_HOLD = 2 }; /* host_full. 0 이면 받는다 */
 
 struct ps_slot {
 	__u32 seq;
@@ -39,7 +41,7 @@ struct ps_slot {
 
 struct ps_area {
 	__u32 host_waiting; /* 앱이 자려 한다. 1 을 0 으로 바꾼 쪽이 소켓으로 1바이트를 보내 깨운다 */
-	__u32 host_full;    /* 1 이면 앱이 더 담지 않는다 */
+	__u32 host_full;    /* 0, PS_REFUSE, PS_HOLD. 앱만 적는다 */
 	__u32 pad[62];
 	struct ps_slot slot[PS_SLOTS];
 };
