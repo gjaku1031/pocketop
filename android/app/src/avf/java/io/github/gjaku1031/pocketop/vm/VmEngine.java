@@ -39,7 +39,7 @@ final class VmEngine {
     static final int DEFAULT_MB = 2048;
     /** 데스크탑이 뜨지 못하는 크기를 받지 않는다 (MB) */
     static final int MIN_MB = 1024;
-    private static final int DEFAULT_CPUS = 6;
+    private static final int DEFAULT_CPUS = 8;
     /** 켠 뒤에도 폰에 남아 있어야 할 메모리 (MB) */
     static final int SPARE_MB = 2048;
     /** 도는 동안 폰의 메모리가 이보다 적으면 끈다 (MB) */
