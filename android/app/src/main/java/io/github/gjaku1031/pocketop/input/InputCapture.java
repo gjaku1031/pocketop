@@ -327,8 +327,9 @@ public final class InputCapture {
      */
     public boolean monitorCovered(long since) {
         if (covered || grabbedAt >= since) return false;
+        if (front) shell.lift(Shell.KEYBOARD);
         if (mouse) {
-            shell.lift(front ? Shell.KEYBOARD | Shell.MOUSE : Shell.MOUSE);
+            shell.lift(Shell.MOUSE);
             host.liftMouse();
         }
         setCovered(true);
@@ -426,6 +427,8 @@ public final class InputCapture {
         boolean regrabbed = chord == Chord.GRABBED;
         KeyRoute.Input app = new KeyRoute.Input();
         apps.fillRoute(app);
+        // 가려져 키보드를 상주에서 거둔 동안: 상주는 놓인 줄 알고 쥐지만, 잡고 있던 사용자가 누른 K 는 놓으라는 것이다
+        if (regrabbed && !app.moonlightApp && keyboard && letsKeyboard()) regrabbed = false;
         syncing = true;
         try {
             if (keyboard != regrabbed) toggleKeyboard(Cause.SHORTCUT);
@@ -453,9 +456,10 @@ public final class InputCapture {
 
     /**
      * 가려진 동안 셸 길의 키보드도 쥐지 않는가: 글자판과 마우스가 한 장치면 키보드로 쥔 채라 안드로이드의 커서가 움직이지 않는다.
-     * 폰 화면이 앞이면 키는 안드로이드를 거쳐 그대로 모니터 앱에 온다. 다른 앱이 앞이면 치던 글이 그 앱에 들어가므로 쥔 채로 둔다
+     * 폰 화면이 앞이면 키는 안드로이드를 거쳐 그대로 모니터 앱에 온다. 다른 앱이 앞이면 치던 글이 그 앱에 들어가므로 쥔 채로 둔다.
+     * 마우스 잡기를 꺼 두었어도 같다
      */
-    private boolean letsKeyboard() { return covered && mouse && front; }
+    private boolean letsKeyboard() { return covered && front; }
 
     // ================= 키 =================
     /**

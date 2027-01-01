@@ -171,7 +171,7 @@ public final class InputClient implements InputWire.Sink {
     // ================= 받는 쪽의 말 =================
     /**
      * 그 종류를 쥐어 달라고 상주에 말한다. 연결이 없으면 적어 두었다가 붙을 때 말한다. 같은 말은
-     * 되풀이하지 않는다. 지켜보던 키보드를 쥐려면 놓으라고 한 뒤에 말한다: 그래야 상주가 쥔다 (멈춘 앱이 사용자의 단축키를 뒤집지 못하게).
+     * 되풀이하지 않는다 (지켜보라고 한 키보드를 그사이 상주가 쥐었을 때만 다시 말한다). 지켜보던 키보드를 쥐려면 놓으라고 한 뒤에 말한다: 그래야 상주가 쥔다 (멈춘 앱이 사용자의 단축키를 뒤집지 못하게).
      *
      * @param kinds {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE}·{@link InputWire#WATCH_KEYBOARD} 비트, 0 = 모두 놓아라
      */
@@ -187,7 +187,9 @@ public final class InputClient implements InputWire.Sink {
             state = InputWire.IDLE;
             open = 0;
         }
-        if (kinds == 0 || kinds == told) return;
+        // 지켜보라고 한 키보드를 사용자가 단축키로 쥐었는데 받는 쪽은 그대로 지켜보라고 한다: 상주가 쥔 것을 놓게 다시 말한다
+        boolean unhold = (kinds & InputWire.WATCH_KEYBOARD) != 0 && state == InputWire.HOLDING;
+        if (kinds == 0 || kinds == told && !unhold) return;
         let(kinds);
         send(InputWire.HOLD, (byte) kinds);
         told = kinds;

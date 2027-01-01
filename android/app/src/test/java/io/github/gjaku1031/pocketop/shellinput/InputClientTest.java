@@ -304,6 +304,25 @@ class InputClientTest {
         assertEquals(List.of("> G3"), take(), "상주가 이미 쥐었으니 놓았다 쥐라고 하지 않는다");
     }
 
+    @Test void 지켜보라고_한_키보드를_단축키로_쥐어도_받는_쪽이_지켜보라면_다시_놓게_한다() {
+        held();
+        client.want(InputWire.WATCH_KEYBOARD);
+        InputWire.Out o = wire();
+        o.device(0, KEYS, false, "");
+        o.device(1, MICE, false, "");
+        o.state(InputWire.WATCHING, 1, 0, 0);
+        o.state(InputWire.HOLDING, 1, 0, 1);
+        o.device(0, KEYS, true, TAG);
+        o.state(InputWire.HOLDING, 1, 1, 1);
+        got(o);
+        take();
+        client.want(InputWire.WATCH_KEYBOARD);
+        assertEquals(List.of("> G4"), take());
+        assertFalse(client.holdsKeyboard());
+        client.want(InputWire.WATCH_KEYBOARD);
+        assertEquals(List.of(), take(), "놓게 한 뒤에는 되풀이하지 않는다");
+    }
+
     @Test void 키보드를_놓은_채_상주가_끊겼다_붙어도_놓은_채다() {
         held();
         InputWire.Out o = wire();

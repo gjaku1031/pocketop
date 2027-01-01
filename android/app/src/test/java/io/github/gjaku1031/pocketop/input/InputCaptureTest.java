@@ -202,7 +202,7 @@ class InputCaptureTest {
         capture.resumed();
         capture.monitor(true);
         capture.monitorCovered(now);
-        assertEquals(List.of("want " + both, "lift " + both, "want " + InputCapture.Shell.WATCH_KEYBOARD), told);
+        assertEquals(List.of("want " + both, "lift " + InputCapture.Shell.KEYBOARD, "lift " + InputCapture.Shell.MOUSE, "want " + InputCapture.Shell.WATCH_KEYBOARD), told);
         told.clear();
         capture.paused();    // 치던 글이 앞에 온 앱으로 가지 않게
         capture.resumed();
@@ -459,6 +459,44 @@ class InputCaptureTest {
         capture.toggleKeyboard(InputCapture.Cause.TILE);
         assertFalse(log.contains("lift " + KEYBOARD), "켤 때는 뗄 것이 없다");
         assertTrue(log.contains("want " + KEYBOARD));
+    }
+
+    @Test void 가려진_동안_상주가_알린_K_는_안드로이드_길처럼_뒤집는다() {
+        shellOn();
+        capture.resumed();
+        relayHolds();
+        capture.monitorCovered(now);
+        log.clear();
+        userGrabbed();   // 상주는 놓인 줄 알던 키보드를 쥐었지만, 사용자는 잡고 있던 것을 놓으려 했다
+        assertFalse(capture.keyboard());
+        assertEquals("want " + WATCH, log.get(log.size() - 1), "상주가 쥔 것도 놓게 한다: 한 장치면 커서가 멎는다");
+        userGrabbed();
+        assertTrue(capture.keyboard(), "다시 누르면 잡는다");
+        assertEquals("want " + WATCH, log.get(log.size() - 1), "잡아도 가려진 동안은 안드로이드로 받는다");
+        capture.monitorUncovered();
+        assertEquals("want " + (KEYBOARD | MOUSE), log.stream().filter(l -> l.startsWith("want")).reduce((x, y) -> y).get());
+    }
+
+    @Test void 가려진_동안_문라이트의_K_는_둘_다_잡는다() {
+        moonlight = true;
+        shellOn();
+        capture.resumed();
+        relayHolds();
+        capture.monitorCovered(now);
+        userGrabbed();
+        assertTrue(capture.keyboard() && capture.mouse(), "마우스가 놓여 있으므로 안드로이드 길의 K 도 둘 다 잡는다");
+    }
+
+    @Test void 마우스_잡기를_꺼_두었어도_가려지면_셸_길의_키보드를_놓는다() {
+        shellOn();
+        capture.resumed();
+        capture.setMouse(false, InputCapture.Cause.TILE);
+        log.clear();
+        assertFalse(capture.monitorCovered(now), "돌려준 마우스는 없다");
+        assertEquals(List.of("lift " + KEYBOARD, "want " + WATCH, "changed"), log);
+        log.clear();
+        capture.monitorUncovered();
+        assertEquals(List.of("want " + KEYBOARD, "changed"), log);
     }
 
     @Test void 폰_터미널을_열면_먼저_떼고_놓으라_하고_닫으면_다시_쥔다() {

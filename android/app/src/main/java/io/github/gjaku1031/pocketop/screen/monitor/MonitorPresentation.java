@@ -187,6 +187,7 @@ public class MonitorPresentation extends Presentation {
     private final Runnable onCovered = this::coveredNow;
 
     private void coveredNow() {
+        if (closed) return;
         if (act.capture.monitorCovered(barsSince)) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.monitor_covered));
     }
 
@@ -234,6 +235,7 @@ public class MonitorPresentation extends Presentation {
     }
 
     private void dropPulledBars(@NotShown("로그") String why) {
+        if (closed) return;
         android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
         if (c == null) return;
         android.util.Log.i(TAG, "커서가 꺼낸 바를 거둠: " + why);
@@ -399,6 +401,7 @@ public class MonitorPresentation extends Presentation {
 
     /** 상태 글 화면(idle)을 보일지와 그 글. 모니터 앱이나 문라이트 스트림의 상태가 바뀌면 부른다 */
     public void applyIdle() {
+        if (closed) return;
         if (session.apps().streamSurface()) {
             io.github.gjaku1031.pocketop.moonlight.MoonlightStream stream = session.moonlight();
             // 영상이 오는 동안만 걷는다. 그 밖(PC 없음·페어링·연결 중·끊김)에는 영상 위를 덮고 한 줄로 알린다
@@ -436,7 +439,10 @@ public class MonitorPresentation extends Presentation {
 
     /**
      * 이 화면이 닫혔다 (onStop). 닫힌 뒤에 오는 알림(그 전에 post 된 applyIdle, 배치 변경)은 커서 module 에 보내지 않는다:
-     * 그새 다음 화면이 붙었으면 그 화면의 상태를 닫힌 화면의 것으로 덮어쓴다
+     * 그새 다음 화면이 붙었으면 그 화면의 상태를 닫힌 화면의 것으로 덮어쓴다.
+     * <p>
+     * 걸어 둔 타이머도 이것을 보고 그만둔다: 안드로이드는 창을 뗀 뒤에 onStop 을 부르고, 떼어진 뷰의 {@code removeCallbacks} 는 이미 걸린
+     * 타이머를 지우지 못한다 (F-205)
      */
     private boolean closed;
 
@@ -497,9 +503,6 @@ public class MonitorPresentation extends Presentation {
 
     @Override
     protected void onStop() {
-        root.removeCallbacks(recheckNotice);
-        root.removeCallbacks(onCovered);
-        root.removeCallbacks(dropPulled);
         act.capture.monitorUncovered();
         session.headline().removeObserver(onHeadline);
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
