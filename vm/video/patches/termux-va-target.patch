@@ -678,10 +678,10 @@ index 2839682..951e7b4 100644
 +#endif
 diff --git a/daemon/tva_target.c b/daemon/tva_target.c
 new file mode 100644
-index 0000000..5bf12b5
+index 0000000..aa3f56c
 --- /dev/null
 +++ b/daemon/tva_target.c
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,338 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -690,6 +690,7 @@ index 0000000..5bf12b5
 + */
 +#include "tva_target.h"
 +
++#include <fcntl.h>
 +#include <stdlib.h>
 +#include <string.h>
 +#include <sys/mman.h>
@@ -726,7 +727,8 @@ index 0000000..5bf12b5
 +    return -1;
 +}
 +
-+static void *map_resource(uint32_t res_id, uint32_t want, int prot)
++/* @keep: where the file goes, or NULL to close it. */
++static void *map_resource(uint32_t res_id, uint32_t want, int prot, int *keep)
 +{
 +    uint64_t size = 0;
 +    const int fd = borrow(res_id, &size);
@@ -737,7 +739,10 @@ index 0000000..5bf12b5
 +    /* The renderer's memfd is sealed against shrinking; the guest's word must still agree. */
 +    if (size == want && want)
 +        ptr = mmap(NULL, want, prot, MAP_SHARED, fd, 0);
-+    close(fd);
++    if (ptr != MAP_FAILED && keep)
++        *keep = fd;
++    else
++        close(fd);
 +    return ptr == MAP_FAILED ? NULL : ptr;
 +}
 +
@@ -745,12 +750,22 @@ index 0000000..5bf12b5
 +{
 +    if (!len || offset > size || len > size - offset)
 +        return NULL;
-+    *map = map_resource(res_id, size, PROT_READ);
++    *map = map_resource(res_id, size, PROT_READ, NULL);
 +    *map_len = size;
 +    return *map ? (const uint8_t *)*map + offset : NULL;
 +}
 +
-+static uint8_t *find_map(struct tva_maps *maps, const struct tva_target *t)
++static void drop_map(struct tva_map *m)
++{
++    if (m->ptr) {
++        munmap(m->ptr, m->size);
++        close(m->fd);
++    }
++    m->ptr = NULL;
++    m->used = 0;
++}
++
++static struct tva_map *find_map(struct tva_maps *maps, const struct tva_target *t)
 +{
 +    struct tva_map *oldest = &maps->map[0];
 +
@@ -760,32 +775,27 @@ index 0000000..5bf12b5
 +        if (m->ptr && m->res_id == t->res_id) {
 +            if (m->serial == t->serial && m->size == t->size) {
 +                m->used = maps->clock;
-+                return m->ptr;
++                return m;
 +            }
 +            /* The number was used again: this one is gone. */
-+            munmap(m->ptr, m->size);
-+            m->ptr = NULL;
-+            m->used = 0;
++            drop_map(m);
 +        }
 +        if (m->used < oldest->used)
 +            oldest = m;
 +    }
-+    if (oldest->ptr)
-+        munmap(oldest->ptr, oldest->size);
++    drop_map(oldest);
 +    *oldest = (struct tva_map){ .res_id = t->res_id, .serial = t->serial, .size = t->size, .used = maps->clock };
-+    oldest->ptr = map_resource(t->res_id, t->size, PROT_READ | PROT_WRITE);
++    oldest->ptr = map_resource(t->res_id, t->size, PROT_READ | PROT_WRITE, &oldest->fd);
 +    maps->opened++;
 +    if (!oldest->ptr)
 +        oldest->used = 0;
-+    return oldest->ptr;
++    return oldest->ptr ? oldest : NULL;
 +}
 +
 +void tva_maps_close(struct tva_maps *maps)
 +{
-+    for (int i = 0; i < TVA_MAPS; i++) {
-+        if (maps->map[i].ptr)
-+            munmap(maps->map[i].ptr, maps->map[i].size);
-+    }
++    for (int i = 0; i < TVA_MAPS; i++)
++        drop_map(&maps->map[i]);
 +    memset(maps, 0, sizeof(*maps));
 +}
 +
@@ -979,10 +989,10 @@ index 0000000..5bf12b5
 +        !fits(v_at, c_row, ch, c_bytes, p->size))
 +        return false;
 +
-+    uint8_t *base = find_map(maps, t);
-+    if (!base)
++    struct tva_map *m = find_map(maps, t);
++    if (!m)
 +        return false;
-+    uint8_t *y = base + t->y_offset, *uv = base + t->uv_offset;
++    uint8_t *y = m->ptr + t->y_offset, *uv = m->ptr + t->uv_offset;
 +    copy_rows(y, t->y_stride, p->data + y_at, y_row, w, h);
 +    if (step == 2 && v_at == u_at + 1) {
 +        copy_rows(uv, t->uv_stride, p->data + u_at, c_row, 2 * cw, ch);
@@ -1001,14 +1011,21 @@ index 0000000..5bf12b5
 +    }
 +    if (t->flags & TVA_TARGET_709_601)
 +        nv12_709_to_601(y, t->y_stride, uv, t->uv_stride, w, h);
++    /* Destroyed meanwhile, or long ago: what was just written is outside the renderer's limit.  Empty the file before
++     * letting go, another session may still map it. */
++    const int seals = fcntl(m->fd, F_GET_SEALS);
++    if (seals >= 0 && seals & F_SEAL_SEAL) {
++        fallocate(m->fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, 0, lseek(m->fd, 0, SEEK_END));
++        drop_map(m);
++    }
 +    return true;
 +}
 diff --git a/daemon/tva_target.h b/daemon/tva_target.h
 new file mode 100644
-index 0000000..31255cb
+index 0000000..0974c6e
 --- /dev/null
 +++ b/daemon/tva_target.h
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,73 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -1049,7 +1066,8 @@ index 0000000..31255cb
 +    int left, top, right, bottom;      /* what is visible, inclusive */
 +};
 +
-+/* Who lends the memory: returns a memfd (the caller closes it) and its size, or -1. */
++/* Who lends the memory: returns a memfd (the caller closes it) and its size, or -1.  When the guest destroys the
++ * resource the renderer empties the file and seals it with F_SEAL_SEAL. */
 +typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
 +void tva_share_set(tva_share_fn fn, void *user);
 +bool tva_share_ready(void);
@@ -1067,6 +1085,7 @@ index 0000000..31255cb
 +        uint64_t used;
 +        size_t size;
 +        uint8_t *ptr;
++        int fd;                        /* valid while ptr is */
 +    } map[TVA_MAPS];
 +    uint64_t clock;
 +    unsigned opened;                   /* how often the renderer was asked */

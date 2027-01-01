@@ -14,6 +14,7 @@
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -21,6 +22,7 @@
 #include <stdio.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -659,6 +661,40 @@ static void outside(void)
 	others_live("창 밖의 메모리를 되풀이해 쓰는 프로그램");
 }
 
+/* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
+static void lent(void)
+{
+	const uint32_t size = 64u << 20;
+	struct stat st;
+	uint64_t said = 0;
+	uint8_t *map;
+	int fd = -1;
+
+	begin();
+	request((struct pv_req){ .type = PV_REQ_RES_CREATE, .flags = PV_REQ_F_OUTSIDE | PV_REQ_F_SHARED, .res_id = 1, .arg1 = size }, NULL);
+	for (int i = 0; i < 10000 && fd < 0; i++, usleep(500))
+		fd = pocketop_venus_share(venus, 1, &said);
+	if (fd < 0 || said != size)
+		result(false, "빌리지 못함");
+	map = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (map == MAP_FAILED)
+		result(false, "붙이지 못함");
+	memset(map, 7, size);
+	if (fstat(fd, &st) || st.st_blocks * 512ull < size || fcntl(fd, F_GET_SEALS) & F_SEAL_SEAL)
+		result(false, "살아 있는 자원이 비었거나 없앤 것으로 보임");
+	if (!ftruncate(fd, 4096))
+		result(false, "빌려 간 쪽이 크기를 줄일 수 있음");
+	request((struct pv_req){ .type = PV_REQ_RES_DESTROY, .res_id = 1 }, NULL);
+	for (int i = 0; i < 10000 && __atomic_load_n(&ctrl->freed_tail, __ATOMIC_ACQUIRE) != 1; i++)
+		usleep(500);
+	if (fstat(fd, &st) || st.st_blocks)
+		result(false, "없앤 뒤에도 %llu 바이트가 남음", st.st_blocks * 512ull);
+	if (!(fcntl(fd, F_GET_SEALS) & F_SEAL_SEAL))
+		result(false, "없앤 것을 빌려 간 쪽이 알 수 없음");
+	context_create(1);
+	others_live("빌려준 자원을 없애는 프로그램");
+}
+
 /* 스레드나 메모리가 모자라 그 프로그램만 못 뜬다 */
 static void no_room(void)
 {
@@ -710,6 +746,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
+	{ "lent", lent },
 };
 
 int main(int argc, char **argv)

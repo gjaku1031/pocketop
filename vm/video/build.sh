@@ -130,6 +130,7 @@ host() {
     "${c[@]}" -Wno-unused-function -DTVA_NO_MAIN "$here/host/video-host.c" "$here/test/lavc-mediandk.c" "$daemon"/daemon/{termux-va,tva_target}.c \
         -o "$out/video-host" -lavcodec -lavutil -lpthread
     "${c[@]}" "$here/phone/vunits.c" "$here/test/lavc-mediandk.c" "$daemon/daemon/tva_target.c" -o "$out/vunits" -lavcodec -lavutil -lpthread
+    "${c[@]}" "$here/test/maps.c" "$daemon/daemon/tva_target.c" -o "$out/maps"
 }
 
 case ${1:-all} in

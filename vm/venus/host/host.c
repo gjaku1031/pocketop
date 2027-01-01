@@ -110,8 +110,15 @@ void pv_res_unref(struct pv_res *res)
 	/* 게스트가 놓인 것을 보기 전에 뺀다: 보자마자 그만큼 다시 청한다 */
 	if (res->range.outside) {
 		munmap(res->range.ptr, res->range.size);
-		if (res->fd >= 0)
+		if (res->fd >= 0) {
+			/*
+			 * 빌려 간 쪽이 아직 붙여 두고 있어도 메모리는 지금 돌려받는다: 아래에서 한도에서 빼므로 남으면 한도를 넘는다.
+			 * 봉인은 없앴다는 표시다. 빌려 간 쪽은 쓴 뒤마다 이것을 보고 스스로 비우고 놓는다. 표시가 먼저라, 표시를 못 보고 쓴 것은 여기서 비운다
+			 */
+			fcntl(res->fd, F_ADD_SEALS, F_SEAL_SEAL);
+			fallocate(res->fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, 0, (off_t)res->range.size);
 			close(res->fd);
+		}
 		atomic_fetch_sub(&host->outside_bytes, res->range.size);
 	}
 	pthread_mutex_lock(&host->freed_mutex);
@@ -162,7 +169,7 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 			/* 크기를 못 바꾸게 잠근다: 받은 쪽이 줄이면 여기서 SIGBUS 로 죽는다 */
 			fd = memfd_create("pocketop-video", MFD_CLOEXEC | MFD_ALLOW_SEALING);
 			if (fd < 0 || ftruncate(fd, (off_t)size) ||
-			    fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL)) {
+			    fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW)) {
 				if (fd >= 0)
 					close(fd);
 				free(res);

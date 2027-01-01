@@ -99,7 +99,7 @@ pt.ways=${WAYS:-} pt.videos=${VIDEOS:-} pt.secs=${SECS:-} init=/bin/sh -- -c \"m
     if [ $n = 0 ] && ! grep -aq '놓지 못함' "$log-host.log"; then echo "PT|$name-host|PASS|렌더러가 자원을 모두 놓고 끝남"
     else echo "PT|$name-host|FAIL|렌더러가 $n 로 끝남 또는 남은 자원"; bad=1; fi
     [ -z "$daemon" ] || { kill $daemon 2> /dev/null || true; wait $daemon 2> /dev/null || true; }
-    [ "$name" != decode ] || av1_units
+    [ "$name" != decode ] || { av1_units; "$here/out/host/maps" || bad=1; }
 }
 
 # 안드로이드의 해독기가 AV1 에 바라는 것: 입력 하나에 보이는 장이 꼭 하나 (F-208). 흉내가 해독기를 닫을 때 센 것을 본다
