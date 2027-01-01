@@ -192,11 +192,14 @@ setup_failed() {
     again packages 5 "$(why)"
 }
 
+half_unpacked() { dpkg-query -W -f='${db:Status-Eflag} ${binary:Package}\n' | sed -n 's/^reinstreq //p'; }
 # 깔다 끊긴 자리를 먼저 바로잡는다. 안 되면 기다렸다가 1
 mend() {
-    local redo total debs=/var/cache/apt/pocketop-redo
+    local redo half total debs=/var/cache/apt/pocketop-redo
     # 풀다 끊긴 것(reinstreq)은 configure 도 apt 도 마무리하지 못한다. 지웠다 까는 대신 그 위에 다시 푼다: libc 처럼 지울 수 없는 것일 수 있다
-    mapfile -t redo < <(dpkg-query -W -f='${db:Status-Eflag} ${binary:Package}\n' | sed -n 's/^reinstreq //p')
+    half=$(half_unpacked)
+    mapfile -t redo <<< "$half"
+    [ -n "$half" ] || redo=()
     if [ ${#redo[@]} != 0 ]; then
         note "half unpacked: ${redo[*]}"
         rm -rf $debs; mkdir -p $debs
@@ -221,6 +224,8 @@ mend() {
             not_now
             return 1
         fi
+        # 받는 사이에 달라졌으면 끊긴 것이 아니라 사람이 깔던 것일 수 있다. 그 위에 저장소의 판을 풀지 않게 처음부터 다시 본다
+        [ "$half" = "$(half_unpacked)" ] || { rm -rf $debs; return 1; }
         if ! dpkg --unpack --auto-deconfigure --force-depends --force-confdef --force-confold $debs/*.deb >&4 2> /tmp/pocketop-apt; then
             cat /tmp/pocketop-apt >&4
             setup_failed; return 1
@@ -267,7 +272,11 @@ while :; do
     # 받기. 네트워크는 끝없이 다시 해 본다
     step "${at[@]}"
     # 지난번에 깔다 끊겼으면 먼저 마무리한다. 남은 것은 목록을 받은 뒤 mend 가 고친다
-    dpkg --configure -a >&4 2>&1
+    # 사람이 apt 를 쓰는 중이면 여기서 기다린다. 더 가면 놓을 때까지 같은 것을 되풀이해 받는다
+    if ! dpkg --configure -a >&4 2> /tmp/pocketop-apt; then
+        cat /tmp/pocketop-apt >&4
+        ! in_use || continue
+    fi
     if ! apt -o APT::Update::Error-Mode=any update >&4 2> /tmp/pocketop-apt; then
         cat /tmp/pocketop-apt >&4
         not_now; continue

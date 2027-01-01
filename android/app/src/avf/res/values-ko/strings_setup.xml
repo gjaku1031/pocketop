@@ -24,7 +24,7 @@
     <string name="setup_failed_space">저장 공간이 부족합니다. 공간을 비운 뒤 이어서 설치를 누르십시오</string>
     <string name="setup_failed_write">디스크에 쓸 수 없습니다. 폰의 저장 공간을 확인한 뒤 이어서 설치를 누르십시오</string>
     <string name="setup_failed_packages">우분투 패키지를 설치할 수 없습니다. 이어서 설치를 누르고, 또 실패하면 설정 › 우분투에서 다시 설치하십시오</string>
-    <string name="setup_failed_busy">우분투에서 다른 프로그램이 패키지를 설치하거나 업데이트하고 있습니다. 끝난 뒤 이어서 설치를 누르십시오</string>
+    <string name="setup_failed_busy">다른 설치나 업데이트가 10분 안에 끝나지 않아 우분투를 껐습니다. 이어서 설치를 누르십시오</string>
     <string name="setup_failed_disk">우분투 디스크를 쓸 수 없습니다(%1$s). 설정 › 우분투에서 다시 설치하십시오</string>
     <string name="setup_failed_other">우분투가 설치를 중단했습니다(%1$s). 이어서 설치를 눌러 다시 시도하십시오</string>
     <string name="setup_failed_quiet">우분투가 켜졌지만 응답이 없습니다. 이어서 설치를 눌러 다시 시도하십시오</string>

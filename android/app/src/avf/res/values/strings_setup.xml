@@ -24,7 +24,7 @@
     <string name="setup_failed_space">Not enough storage. Free up space, then continue the install</string>
     <string name="setup_failed_write">Couldn’t write to the disk. Check the phone’s storage, then continue the install</string>
     <string name="setup_failed_packages">Ubuntu packages couldn’t be installed. Continue the install, or reinstall in Settings › Ubuntu if it fails again</string>
-    <string name="setup_failed_busy">Another program in Ubuntu is installing or updating packages. Wait for it to finish, then continue the install</string>
+    <string name="setup_failed_busy">Another install or update in Ubuntu didn’t finish in 10 minutes, so Ubuntu was turned off. Continue the install</string>
     <string name="setup_failed_disk">The Ubuntu disk can’t be used (%1$s). Reinstall in Settings › Ubuntu</string>
     <string name="setup_failed_other">Ubuntu stopped the install (%1$s). Continue the install to try again</string>
     <string name="setup_failed_quiet">Ubuntu started but didn’t report anything. Continue the install to try again</string>

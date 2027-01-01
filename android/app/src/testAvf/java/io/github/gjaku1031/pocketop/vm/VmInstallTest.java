@@ -104,7 +104,7 @@ class VmInstallTest {
     @Test void 다른_설치를_기다리는_것을_이름이_아니라_말로_보인다() {
         hear("install", "{'state':'retrying','step':7,'of':7,'what':'desktop-setup','error':'busy','retry_s':10}");
         hear("install", "{'state':'failed','step':7,'of':7,'what':'desktop-setup','error':'busy'}");
-        assertEquals("우분투에서 다른 프로그램이 패키지를 설치하거나 업데이트하고 있습니다. 끝난 뒤 이어서 설치를 누르십시오", fails());
+        assertEquals("다른 설치나 업데이트가 10분 안에 끝나지 않아 우분투를 껐습니다. 이어서 설치를 누르십시오", fails());
         assertEquals("7/7 · 데스크톱 설치 중 · 우분투에서 다른 설치나 업데이트가 끝나기를 기다리는 중 · 10초 뒤 다시 시도", said.get(1));
     }
 

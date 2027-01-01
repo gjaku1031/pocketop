@@ -47,7 +47,7 @@ chmod 755 "$work" "$work"/{go,relay,whole}
 # 도커가 답하지 않아도 끝없이 서 있지 않는다
 docker() { timeout 1500 docker "$@"; }
 start() { c=$(docker run -d "$tag:$1" sleep infinity); }
-run() { docker exec "$c" bash -c "$1"; }
+run() { docker exec -i "$c" bash -c "$1"; }
 kill_it() { docker kill "$c" > /dev/null; docker start "$c" > /dev/null; }
 stop() { docker rm -f "$c" > /dev/null; c=''; }
 now_ms() { date +%s%3N; }
@@ -166,6 +166,17 @@ states() {
     run ": > /var/lib/pocketop/doing-desktop; sed -i '/^Package: zlib1g\$/,/^\$/s/^Version: .*/Version: 9:99/' /var/lib/dpkg/status"
     mark zlib1g; finish desktop states/newer-than-the-archive
 
+    # 끊긴 것이 아니라 사람이 더 새 판을 깔고 있던 때. 저장소의 판을 받는 사이에 끝나면 그대로 둔다. 받기가 끝난 바로 뒤에 장부를 바꿔 그때를 만든다
+    start base
+    run "mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-system; sed -i '/^Package: zlib1g\$/,/^\$/s/^Version: .*/Version: 9:99/' /var/lib/dpkg/status
+        cat > /usr/local/sbin/apt-get; chmod +x /usr/local/sbin/apt-get" << 'EOF'
+#!/bin/sh
+/usr/bin/apt-get "$@"; r=$?
+case " $* " in *" --print-uris "*) ;; *" download "*) sed -i '/^Package: zlib1g$/,/^$/s/^Status: .*/Status: install ok installed/' /var/lib/dpkg/status; : > /root/finished ;; esac
+exit $r
+EOF
+    mark zlib1g; finish system states/newer-being-installed '[ -e /root/finished ] && dpkg-query -W -f="\${Version}" zlib1g | grep -qx 9:99'
+
     # 저장소에 없고 다른 것이 기대는 것. 고치지는 못해도 지우지 않고, 까닭을 대고 끝낸다
     start system; local_deb mine; local_deb yours "Depends: mine"; run 'dpkg --configure mine yours' > /dev/null; mark mine
     run ': > /var/lib/pocketop/doing-desktop; : > /root/told; timeout 300 /root/go desktop > /dev/null 2>&1; true'
@@ -173,7 +184,7 @@ states() {
 
     # 사람이 apt 를 쓰는 중. 실패로 세지 않고, 알리며 기다렸다가 이어 간다. 놓지 않으면 그만둔다
     start base; run 'mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-system'; mark libc6; hold 45 /var/lib/dpkg/lock-frontend
-    finish system states/dpkg-in-use 'grep -q "state=retrying.*error=busy" /root/told && ! grep -q error=packages /root/told'
+    finish system states/dpkg-in-use 'grep -q "state=retrying.*error=busy" /root/told && ! grep -q error=packages /root/told && [ "$(grep -c "half unpacked" /var/log/pocketop-install.log)" = 1 ]'
     start base; hold 25 /var/lib/apt/lists/lock
     finish system states/apt-in-use 'grep -q "state=retrying.*error=busy" /root/told && ! grep -q error=network /root/told'
     start base; hold 300 /var/lib/dpkg/lock-frontend
