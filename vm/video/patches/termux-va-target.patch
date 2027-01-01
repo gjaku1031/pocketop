@@ -1,0 +1,1101 @@
+Pocketop: 그림을 가상 머신의 GPU 자원에 쓰는 데몬 (docs/adr/0087, UPSTREAM.md U-23)
+지금 판의 고침(tools/video-decode-build/patches/termux-va.patch)까지 얹은 나무에 얹는다.
+- tva_target.c: 해독기가 낸 그림을 :gpu 가 빌려준 자원에 한 번 쓴다. 게스트가 말한 크기와 자리를 자원의 것과 견준다
+- termux-va.c: 전송 방식 TARGET, 앱의 프로세스 안에서 도는 꼴, 요즘의 해독기를 답하는 tva_status
+License: GPL-3.0-or-later
+
+diff --git a/common/tva_protocol.h b/common/tva_protocol.h
+index 24ecb88..a657ba5 100644
+--- a/common/tva_protocol.h
++++ b/common/tva_protocol.h
+@@ -138,12 +138,39 @@ static inline int codec_base_id(int codec)
+  */
+ typedef enum {
+     XFER_INLINE = 0,
+-    XFER_SHM    = 1
++    XFER_SHM    = 1,
++    XFER_TARGET = 2    /* Pocketop: the daemon writes the picture into the GPU
++                        * resource named before its unit (TVA_TARGET_MARK) */
+ } XferMode;
+ 
++/*
++ * Pocketop, XFER_TARGET.  The value is also the version of what follows: a
++ * change that the other end would read wrongly takes a new value, and a daemon
++ * that does not know it refuses the decoder, so that the program uses its own.
++ * Where a length word is expected the client may send
++ * TVA_TARGET_MARK and TVA_TARGET_WORDS words: where the picture of the next
++ * unit goes.
++ *   [res_id][serial][size][width][height][y_offset][y_stride][uv_offset]
++ *   [uv_stride][flags]
++ * The daemon asks the renderer for the resource's memory once per (res_id,
++ * serial) and checks every word against the size the renderer says.
++ * For every picture it then sends a 12-byte header with TARGET_SENTINEL as the
++ * frame size, and two words: [1 = written, 0 = not][unit index].
++ *
++ * A connection that starts with READ_MAGIC instead of HELLO_MAGIC reads a
++ * resource back: [res_id][size][offset][length] -> [status 0][length] + bytes,
++ * or [status 1][0].  The next READ_MAGIC may follow on the same connection.
++ */
++#define TVA_TARGET_MARK    0xFFFFFFF0u
++#define TVA_TARGET_WORDS   10
++#define TVA_TARGET_709_601 0x1u    /* the client reads BT.709 as BT.601 */
++#define TARGET_SENTINEL    0xFFFFFFFDu
++#define READ_MAGIC         0x50565244u
++#define TVA_STATUS_BUSY    5u
++
+ /* Handshake status codes (response word 1):
+  *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
+- *   4 handshake missing.  Error responses are always a bare 12 bytes. */
++ *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
+ 
+ /* ------------------------------------------------------------------ limits */
+ 
+diff --git a/daemon/termux-va.c b/daemon/termux-va.c
+index 2839682..951e7b4 100644
+--- a/daemon/termux-va.c
++++ b/daemon/termux-va.c
+@@ -90,6 +90,7 @@
+ #include <fcntl.h>      /* open/O_*: do not rely on <sys/file.h> to pull
+                          * these in - bionic/glibc pass but musl fails to
+                          * compile without it (verified upstream 2026-08-25) */
++#include <sys/eventfd.h>
+ #include <sys/mman.h>
+ #include <sys/syscall.h>
+ #include <stddef.h>
+@@ -120,6 +121,7 @@
+ #define TVA_MF_KEY_WIDTH            "width"
+ 
+ #include "tva_protocol.h"
++#include "tva_target.h"
+ 
+ #define INPUT_TIMEOUT_US   5000000
+ #define OUTPUT_TIMEOUT_US  20000
+@@ -414,12 +416,26 @@ static int is_param_set(int codec_id, const uint8_t *b, size_t len)
+     return 0;
+ }
+ 
++/* Pocketop: an app may neither shut down nor set options on the sockets a virtual machine gives it.  Such a socket is
++ * non-blocking; the threads of a session wait for it together with an event that session_abort() raises. */
++static __thread int io_wake = -1;
++static __thread int io_read_ms = -1;   /* how long one read may take then */
++
++static int io_wait(int fd, short events, int timeout_ms)
++{
++    struct pollfd p[2] = { { .fd = fd, .events = events }, { .fd = io_wake, .events = POLLIN } };
++    const int r = poll(p, io_wake < 0 ? 1 : 2, timeout_ms);
++    if (r < 0) return errno == EINTR ? 1 : -1;
++    return r == 0 || p[1].revents ? -1 : 1;
++}
++
+ static int recv_all(int fd, void *b, size_t l)
+ {
+     char *p = b;
+     while (l > 0) {
++        if (io_wake >= 0 && io_wait(fd, POLLIN, io_read_ms) < 0) return -1;
+         ssize_t n = read(fd, p, l);
+-        if (n < 0 && errno == EINTR) continue;
++        if (n < 0 && (errno == EINTR || (errno == EAGAIN && io_wake >= 0))) continue;
+         if (n <= 0) return -1;
+         p += n; l -= n;
+     }
+@@ -454,6 +470,9 @@ static int send_all(int fd, const void *b, size_t l)
+                 dlog(2, "send_all: peer closed (%s)", strerror(errno));
+                 return SEND_PEER_GONE;
+             }
++            if ((errno == EAGAIN || errno == EWOULDBLOCK) && io_wake >= 0 &&
++                io_wait(fd, POLLOUT, 15000) > 0)
++                continue;
+             if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                 dlog(1, "send_all: receiver stalled (socket send timeout)");
+                 return -1;
+@@ -505,6 +524,7 @@ typedef struct {
+     int              encoder_slice_height;
+     int              avc_profile_verified; /* explicit profile matched an output SPS */
+     int              negotiated;       /* 1 = client completed the handshake */
++    int              counted;          /* one of the MAX_CLIENTS */
+ 
+     /* output format details (written by the output thread only) */
+     int              stride;
+@@ -514,6 +534,11 @@ typedef struct {
+     int              fmt_changes;      /* format change count (including first) */
+     int              color_format;     /* MediaCodec "color-format", -1 if absent */
+     int              output_layout;    /* enum OutputLayout; -1 until known */
++    /* Pocketop, XFER_TARGET: where the planes of the next buffer are.  A buffer's own format is asked for after
++     * every change for a few buffers, since the announced one is not always that of the buffers that follow
++     * (Exynos: 2048 bytes a row announced, 1920 in the buffer). */
++    struct tva_layout layout;
++    int              layout_checks;
+     uint8_t         *convert_buf;      /* reusable I420 -> NV12 conversion buffer */
+     size_t           convert_cap;
+ 
+@@ -547,6 +572,14 @@ typedef struct {
+      * 256 bytes is enough (1080p measured at 31+9). */
+     uint8_t          csd_keep[256];
+     size_t           csd_keep_len;
++
++    /* Pocketop, XFER_TARGET: where the picture of each unit in flight goes.
++     * The input thread writes, the output thread takes. */
++    pthread_mutex_t  target_lock;
++    struct { uint64_t unit; struct tva_target t; } target[256];
++    struct tva_maps  maps;              /* output thread only */
++    unsigned         written;
++    int              wake;              /* eventfd for a socket that cannot be shut down, or -1 */
+ } Session;
+ 
+ /*
+@@ -577,6 +610,7 @@ static inline uint8_t *shm_slot_data(Session *s, int idx)
+ static void session_abort(Session *s)
+ {
+     s->stop = 1;
++    if (s->wake >= 0) eventfd_write(s->wake, 1);
+     shutdown(s->fd, SHUT_RDWR);
+ }
+ 
+@@ -684,6 +718,23 @@ static int peer_is_us(int fd)
+     return 1;
+ }
+ 
++static int client_count = 0;
++static pthread_mutex_t count_lock = PTHREAD_MUTEX_INITIALIZER;
++/* Pocketop: a library is handed every connection, also those that only read a picture back.  It counts the
++ * decoders, and says when there are too many: a client left without an answer would try again for a while. */
++static int is_library;
++
++static int client_take(Session *s)
++{
++    pthread_mutex_lock(&count_lock);
++    if (client_count < MAX_CLIENTS) {
++        client_count++;
++        s->counted = 1;
++    }
++    pthread_mutex_unlock(&count_lock);
++    return s->counted;
++}
++
+ static int  shm_prepare(Session *s, int w, int h);
+ static int  shm_handoff(Session *s);
+ static void shm_teardown(Session *s);
+@@ -704,6 +755,23 @@ static int do_handshake(Session *s)
+     if (recv_all(s->fd, &first, 4) < 0) return -1;   /* connected then gone */
+     first = ntohl(first);
+ 
++    while (first == READ_MAGIC) {
++        /* Pocketop: a program wants a picture on its own CPU, and probably the next one too. */
++        uint32_t q[4], head[2] = { htonl(1), 0 };
++        void *map = NULL;
++        size_t map_len = 0;
++        if (recv_all(s->fd, q, sizeof(q)) < 0) return -1;
++        const uint32_t len = ntohl(q[3]);
++        const uint8_t *from = tva_target_look(ntohl(q[0]), ntohl(q[1]), ntohl(q[2]), len, &map, &map_len);
++        if (from) { head[0] = 0; head[1] = htonl(len); }
++        int sent = send_all(s->fd, head, sizeof(head));
++        if (sent == 0 && from)
++            sent = send_all(s->fd, from, len);
++        if (map) munmap(map, map_len);
++        if (sent < 0 || recv_all(s->fd, &first, 4) < 0) return -1;
++        first = ntohl(first);
++    }
++
+     if (first != HELLO_MAGIC) {
+         /* The handshake is REQUIRED: daemon and consumers ship together, and
+          * the no-handshake weak path is not kept.  Without a handshake there
+@@ -790,6 +858,9 @@ static int do_handshake(Session *s)
+         /* hardware range 96x96 .. 8192x4320 (upstream platform facts) */
+         dlog(1, "[%d] resolution out of hardware range: %ux%u", s->id, w, h);
+         status = 3;
++    } else if (is_library && !client_take(s)) {
++        dlog(1, "[%d] %d decoders already, refused", s->id, MAX_CLIENTS);
++        status = TVA_STATUS_BUSY;
+     }
+ 
+     if (status != 0) {
+@@ -812,7 +883,9 @@ static int do_handshake(Session *s)
+      * carries the abstract socket name.  The daemon picks the name - the
+      * client cannot know it is connection #N, and guessing would collide. */
+     XferMode want = XFER_INLINE;
+-    if (xfer == XFER_SHM && !s->encoder) {
++    if (xfer == XFER_TARGET && tva_share_ready()) {
++        want = XFER_TARGET;
++    } else if (xfer == XFER_SHM && !s->encoder) {
+         if (shm_prepare(s, (int)w, (int)h) == 0) {
+             want = XFER_SHM;
+         } else {
+@@ -864,7 +937,7 @@ static int do_handshake(Session *s)
+             dlog(1, "[%d] SHM handoff failed, falling back to inline", s->id);
+         }
+     } else {
+-        s->xfer = XFER_INLINE;
++        s->xfer = want;
+     }
+ 
+     /* Frame return has exactly two modes: SHM (memfd zero-copy) or inline
+@@ -882,7 +955,7 @@ static int do_handshake(Session *s)
+              s->bitrate, s->fps_num, s->fps_den);
+     else
+         dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
+-             s->id, mime, w, h, s->xfer == XFER_SHM ? "SHM" : "inline");
++             s->id, mime, w, h, s->xfer == XFER_SHM ? "SHM" : s->xfer == XFER_TARGET ? "target" : "inline");
+     return 0;
+ 
+ reply_fail:
+@@ -898,6 +971,7 @@ reply_fail:
+ static void *input_thread(void *arg)
+ {
+     Session *s = arg;
++    io_wake = s->wake;
+     uint8_t *buf = malloc(MAX_FRAME);
+     uint8_t *csd = malloc(MAX_FRAME);
+     size_t csd_len = 0;
+@@ -998,6 +1072,17 @@ static void *input_thread(void *arg)
+             continue;
+         }
+ 
++        if (sz == TVA_TARGET_MARK && s->xfer == XFER_TARGET) {
++            uint32_t w[TVA_TARGET_WORDS];
++            if (recv_all(s->fd, w, sizeof(w)) < 0) break;
++            for (int i = 0; i < TVA_TARGET_WORDS; i++) w[i] = ntohl(w[i]);
++            pthread_mutex_lock(&s->target_lock);
++            s->target[s->vcl_in % 256].unit = s->vcl_in;
++            s->target[s->vcl_in % 256].t = (struct tva_target){ w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9] };
++            pthread_mutex_unlock(&s->target_lock);
++            continue;
++        }
++
+         if (sz > MAX_FRAME) {
+             dlog(1, "[%d] illegal unit length: %u", s->id, sz);
+             session_abort(s);
+@@ -1611,6 +1696,57 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+     return shm_publish_slot(s, slot, out_len, pts);
+ }
+ 
++static void learn_layout(Session *s, ssize_t buffer)
++{
++    AMediaFormat *f = AMediaCodec_getBufferFormat(s->codec, (size_t)buffer);
++    struct tva_layout l;
++    int32_t stride = s->stride, slice = s->slice_height;
++    void *image = NULL;
++    size_t size = 0;
++
++    if (!f)
++        return;
++    AMediaFormat_getInt32(f, TVA_MF_KEY_STRIDE, &stride);
++    AMediaFormat_getInt32(f, TVA_MF_KEY_SLICE_HEIGHT, &slice);
++    const bool told = AMediaFormat_getBuffer(f, "image-data", &image, &size) && tva_layout_of_image(&l, image, size);
++    if (!told)
++        l = tva_layout_of_stride(stride, slice, s->output_layout == OUTPUT_LAYOUT_I420);
++    AMediaFormat_delete(f);
++    if (memcmp(&l, &s->layout, sizeof(l)))
++        dlog(1, "[%d] planes at %u %u %u, rows of %d and %d, chroma step %d (%s)", s->id, l.y, l.u, l.v, l.y_row, l.c_row,
++             l.c_step, told ? "image-data" : "stride and slice-height");
++    s->layout = l;
++}
++
++/* Pocketop, XFER_TARGET: from the decoder's buffer straight into the guest's resource. */
++static int send_target(Session *s, const uint8_t *data, size_t size, uint32_t unit)
++{
++    struct tva_target t = {0};
++    bool have, written = false;
++
++    pthread_mutex_lock(&s->target_lock);
++    have = s->target[unit % 256].unit == unit;
++    if (have) t = s->target[unit % 256].t;
++    pthread_mutex_unlock(&s->target_lock);
++    if (have) {
++        const struct tva_picture p = {
++            .data = data, .size = size, .at = s->layout,
++            .left = s->crop_l, .top = s->crop_t, .right = s->crop_r, .bottom = s->crop_b,
++        };
++        const int64_t wall = clock_us(CLOCK_MONOTONIC), cpu = clock_us(CLOCK_THREAD_CPUTIME_ID);
++        written = tva_target_write(&s->maps, &t, &p);
++        s->copy_us += clock_us(CLOCK_MONOTONIC) - wall;
++        s->copy_cpu_us += clock_us(CLOCK_THREAD_CPUTIME_ID) - cpu;
++        s->copy_samples++;
++        s->written += written;
++        if (!written)
++            dlog(1, "[%d] unit %u not written: resource %u size %u %ux%u", s->id, unit, t.res_id, t.size, t.width, t.height);
++    }
++    const uint32_t msg[5] = { htonl((uint32_t)s->w), htonl((uint32_t)s->h), htonl(TARGET_SENTINEL),
++                              htonl(written), htonl(unit) };
++    return send_all(s->fd, msg, sizeof(msg));
++}
++
+ /*
+  * Output thread: dequeues decoded frames and writes them back to the
+  * socket.  Fully decoupled from the input thread - sending a large frame
+@@ -1619,6 +1755,7 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+ static void *output_thread(void *arg)
+ {
+     Session *s = arg;
++    io_wake = s->wake;
+     int idle_after_eof = 0;
+ 
+     while (running && !s->stop) {
+@@ -1676,7 +1813,13 @@ static void *output_thread(void *arg)
+                          * stable and normalize the frame.  SHM delivery can
+                          * convert directly into the claimed slot to avoid a
+                          * second full-frame copy through convert_buf. */
+-                        if (i420 && s->xfer == XFER_SHM) {
++                        if (s->xfer == XFER_TARGET) {
++                            if (s->layout_checks < 8) {
++                                s->layout_checks++;
++                                learn_layout(s, oi);
++                            }
++                            rc = send_target(s, frame_data, frame_size, pts);
++                        } else if (i420 && s->xfer == XFER_SHM) {
+                             rc = send_frame_shm_i420(s, frame_data, frame_size,
+                                                      pts);
+                         } else {
+@@ -1819,6 +1962,7 @@ static void *output_thread(void *arg)
+                 s->crop_l = cl; s->crop_t = ct;
+                 s->crop_r = cr; s->crop_b = cb;
+                 AMediaFormat_delete(of);
++                s->layout_checks = 0;
+ 
+                 s->fmt_changes++;
+                 dlog(1, "[%d] output format %dx%d stride=%d slice=%d color=0x%x layout=%s crop=(%d,%d)-(%d,%d)%s",
+@@ -1856,13 +2000,11 @@ static void *output_thread(void *arg)
+ }
+ 
+ /* ------------------------------------------------- concurrent client count */
+-static int client_count = 0;
+-static pthread_mutex_t count_lock = PTHREAD_MUTEX_INITIALIZER;
+-
+-static void client_release(void)
++static void client_release(Session *s)
+ {
+     pthread_mutex_lock(&count_lock);
+-    client_count--;
++    client_count -= s->counted;
++    s->counted = 0;
+     pthread_mutex_unlock(&count_lock);
+ }
+ 
+@@ -2211,6 +2353,60 @@ static int encoder_run(Session *s)
+     return 0;
+ }
+ 
++/* Pocketop: the last decoders, for the app to show (tva_status). */
++enum { RECENT = 6 };
++static pthread_mutex_t recent_lock = PTHREAD_MUTEX_INITIALIZER;
++static struct recent {
++    Session *live;                     /* NULL: it has ended */
++    const char *mime;
++    int w, h, cpu;
++    long pictures;
++    char name[64];
++} recent[RECENT];                      /* newest first */
++
++static void recent_opened(Session *s, const char *name)
++{
++    pthread_mutex_lock(&recent_lock);
++    /* The oldest goes, one that has ended if there is any. */
++    int out = RECENT - 1;
++    for (int i = RECENT - 1; i >= 0; i--)
++        if (!recent[i].live) { out = i; break; }
++    memmove(&recent[1], &recent[0], (size_t)out * sizeof(recent[0]));
++    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software };
++    snprintf(recent[0].name, sizeof(recent[0].name), "%s", name ? name : "?");
++    pthread_mutex_unlock(&recent_lock);
++}
++
++static void recent_ended(const Session *s)
++{
++    pthread_mutex_lock(&recent_lock);
++    for (int i = 0; i < RECENT; i++)
++        if (recent[i].live == s) {
++            recent[i].pictures = s->frames_out;
++            recent[i].live = NULL;
++        }
++    pthread_mutex_unlock(&recent_lock);
++}
++
++size_t tva_status(char *out, size_t size)
++{
++    size_t n = 0;
++
++    if (!size) return 0;
++    out[0] = 0;
++    pthread_mutex_lock(&recent_lock);
++    for (int i = 0; i < RECENT && recent[i].mime && n < size; i++) {
++        const struct recent *r = &recent[i];
++        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n", r->live ? "now" : "ended", r->mime, r->w, r->h,
++                                 r->cpu ? "cpu" : "chip", r->name,
++                                 r->live ? __atomic_load_n(&r->live->frames_out, __ATOMIC_RELAXED) : r->pictures);
++        if (got < 0 || (size_t)got >= size - n) { out[n] = 0; break; }
++        n += (size_t)got;
++    }
++    pthread_mutex_unlock(&recent_lock);
++    return n;
++}
++
+ /*
+  * Session thread: creates the decoder for one client and runs the
+  * input/output threads until the session ends.
+@@ -2218,6 +2414,7 @@ static int encoder_run(Session *s)
+ static void *session_thread(void *arg)
+ {
+     Session *s = arg;
++    io_wake = s->wake;
+     AMediaFormat *fmt = NULL;
+ 
+     /* Pocketop: a peer that says nothing may not hold one of the few session
+@@ -2225,11 +2422,13 @@ static void *session_thread(void *arg)
+      * video sends nothing). */
+     struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
+     (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
++    io_read_ms = HANDSHAKE_WAIT_S * 1000;
+     /* The handshake must complete before the decoder is configured: it
+      * decides the MIME and the initial resolution */
+     if (do_handshake(s) < 0) goto out_fd;
++    io_read_ms = -1;
+     hello_wait.tv_sec = 0;
+-    if (setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait)) < 0)
++    if (setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait)) < 0 && s->wake < 0)
+         goto out_fd;
+ 
+     if (s->encoder) {
+@@ -2305,7 +2504,7 @@ static void *session_thread(void *arg)
+      * worker indefinitely. Never time out reads: an idle/paused client is
+      * allowed to keep its session without submitting new input. */
+     if (setsockopt(s->fd, SOL_SOCKET, SO_SNDTIMEO,
+-                   &send_timeout, sizeof(send_timeout)) < 0) {
++                   &send_timeout, sizeof(send_timeout)) < 0 && s->wake < 0) {
+         dlog(1, "[%d] cannot set decoder send timeout: %s", s->id, strerror(errno));
+         goto out_fd;
+     }
+@@ -2416,6 +2615,11 @@ static void *session_thread(void *arg)
+     st = AMediaCodec_start(s->codec);
+     if (st != AMEDIA_OK) { dlog(0, "[%d] start failed: %d", s->id, st); goto out_started; }
+ 
++    char *opened = NULL;
++    if (AMediaCodec_getName(s->codec, &opened) != AMEDIA_OK) opened = NULL;
++    recent_opened(s, opened);
++    if (opened) AMediaCodec_releaseName(s->codec, opened);
++
+     pthread_t tin, tout;
+     int have_in = (pthread_create(&tin, NULL, input_thread, s) == 0);
+     if (!have_in) { dlog(0, "[%d] cannot create input thread", s->id); session_abort(s); }
+@@ -2443,6 +2647,7 @@ static void *session_thread(void *arg)
+     else
+         dlog(1, "[%d] session end: %ld units in, %ld frames out",
+              s->id, s->units_in, s->frames_out);
++    recent_ended(s);
+ 
+ out_started:
+     /* configure / start failures must STILL stop the codec before deleting.
+@@ -2473,14 +2678,100 @@ out_started:
+ out_fmt:
+     AMediaFormat_delete(fmt);
+ out_fd:
++    if (s->xfer == XFER_TARGET && s->copy_samples)
++        dlog(1, "[%d] target: %u of %u pictures written, mean %.0f us (thread CPU %.0f), %u resources opened",
++             s->id, s->written, s->copy_samples, (double)s->copy_us / s->copy_samples,
++             (double)s->copy_cpu_us / s->copy_samples, s->maps.opened);
++    tva_maps_close(&s->maps);
++    pthread_mutex_destroy(&s->target_lock);
+     shm_teardown(s);
+     free(s->convert_buf);
+     close(s->fd);
++    if (s->wake >= 0) close(s->wake);
++    client_release(s);
+     free(s);
+-    client_release();
+     return NULL;
+ }
+ 
++/* A session on the connected socket, which becomes its own.  NULL: refused, and the socket is closed. */
++static Session *session_new(int cli, int id)
++{
++
++    /* The return buffer MUST be enlarged explicitly or AF_UNIX throughput
++     * collapses below realtime decode speed.
++     *
++     * Upstream measurement (same binary, same hardware, 720p30 HEVC):
++     * with the default AF_UNIX SO_SNDBUF/SO_RCVBUF of 229376 (224KB),
++     * a single NV12 frame (720p = 1.38MB, 1080p = 3.11MB) does not fit,
++     * so every frame filled the buffer over and over, blocking the
++     * output thread -> MediaCodec output buffers not recycled -> input
++     * slots exhausted -> "input buffers full" -> session abandoned
++     * (0.92x realtime).  4MB holds a full 1080p NV12 frame with
++     * headroom; the kernel doubles the SO_SNDBUF bookkeeping and caps
++     * at net.core.{w,r}mem_max, so a failed setsockopt degrades to the
++     * default and is intentionally ignored. */
++    {
++        int bufsz = 4 * 1024 * 1024;
++        (void)setsockopt(cli, SOL_SOCKET, SO_SNDBUF, &bufsz, sizeof(bufsz));
++        (void)setsockopt(cli, SOL_SOCKET, SO_RCVBUF, &bufsz, sizeof(bufsz));
++    }
++
++    Session *s = calloc(1, sizeof(Session));
++    if (!s) {
++        dlog(0, "session allocation failed");
++        close(cli);
++        return NULL;
++    }
++    if (!is_library && !client_take(s)) {
++        dlog(1, "concurrent session limit %d reached, rejecting new connection", MAX_CLIENTS);
++        close(cli);
++        free(s);
++        return NULL;
++    }
++    s->fd       = cli;
++    s->w        = 1920;   /* placeholder until the handshake / FORMAT_CHANGED */
++    s->h        = 1080;
++    s->vcl_in   = 1;      /* PTS tags start at 1: 0 is the "no PTS" sentinel */
++    s->id       = id;
++    s->codec_id = CODEC_H264;
++    s->mime     = codec_mime(CODEC_H264);
++    s->xfer     = XFER_INLINE;
++    s->shm_fd     = -1;   /* calloc zeroes; 0 is a legal fd, so set -1 here */
++    s->shm_listen = -1;
++    s->color_format = -1;
++    s->output_layout = -1;
++    pthread_mutex_init(&s->target_lock, NULL);
++    s->wake = fcntl(cli, F_GETFL) & O_NONBLOCK ? eventfd(0, EFD_CLOEXEC) : -1;
++
++    dlog(1, "[%d] client connected", s->id);
++    return s;
++}
++
++/* Takes the connected socket and runs a session on it, on a thread of its own... */
++void tva_session_start(int cli, int id)
++{
++    Session *s = session_new(cli, id);
++    pthread_t th;
++
++    if (!s) return;
++    if (pthread_create(&th, NULL, session_thread, s) != 0) {
++        dlog(0, "cannot create session thread");
++        close(cli);
++        if (s->wake >= 0) close(s->wake);
++        client_release(s);
++        free(s);
++        return;
++    }
++    pthread_detach(th);
++}
++
++/* ...or on the caller's, until it ends. */
++void tva_session_run(int cli, int id)
++{
++    Session *s = session_new(cli, id);
++    if (s) session_thread(s);
++}
++
+ /* -------------------------------------------------- endpoint resolution */
+ /*
+  * TVA: default endpoint resolution (upstream had --sock only, defaulting to
+@@ -2585,6 +2876,17 @@ static void usage(const char *prog)
+         TVA_SOCKET_DIR_NAME);
+ }
+ 
++/* For a program that takes the connections itself (Pocketop's :video process). */
++int tva_library_init(int verbosity)
++{
++    log_level = verbosity;
++    is_library = 1;
++    signal(SIGPIPE, SIG_IGN);   /* as in every app already: a guest may hang up at any time */
++    /* No Binder thread pool: an app's runs since before its first line, and asking for a smaller one aborts. */
++    return 0;
++}
++
++#ifndef TVA_NO_MAIN
+ int main(int argc, char **argv)
+ {
+     const char *sock_arg = NULL;   /* non-NULL when --sock was given */
+@@ -2894,66 +3196,7 @@ int main(int argc, char **argv)
+             continue;
+         }
+ 
+-        pthread_mutex_lock(&count_lock);
+-        int accepted = (client_count < MAX_CLIENTS);
+-        if (accepted) client_count++;
+-        pthread_mutex_unlock(&count_lock);
+-
+-        if (!accepted) {
+-            dlog(1, "concurrent session limit %d reached, rejecting new connection", MAX_CLIENTS);
+-            close(cli);
+-            continue;
+-        }
+-
+-        /* The return buffer MUST be enlarged explicitly or AF_UNIX throughput
+-         * collapses below realtime decode speed.
+-         *
+-         * Upstream measurement (same binary, same hardware, 720p30 HEVC):
+-         * with the default AF_UNIX SO_SNDBUF/SO_RCVBUF of 229376 (224KB),
+-         * a single NV12 frame (720p = 1.38MB, 1080p = 3.11MB) does not fit,
+-         * so every frame filled the buffer over and over, blocking the
+-         * output thread -> MediaCodec output buffers not recycled -> input
+-         * slots exhausted -> "input buffers full" -> session abandoned
+-         * (0.92x realtime).  4MB holds a full 1080p NV12 frame with
+-         * headroom; the kernel doubles the SO_SNDBUF bookkeeping and caps
+-         * at net.core.{w,r}mem_max, so a failed setsockopt degrades to the
+-         * default and is intentionally ignored. */
+-        {
+-            int bufsz = 4 * 1024 * 1024;
+-            (void)setsockopt(cli, SOL_SOCKET, SO_SNDBUF, &bufsz, sizeof(bufsz));
+-            (void)setsockopt(cli, SOL_SOCKET, SO_RCVBUF, &bufsz, sizeof(bufsz));
+-        }
+-
+-        Session *s = calloc(1, sizeof(Session));
+-        if (!s) {
+-            dlog(0, "session allocation failed");
+-            close(cli);
+-            client_release();
+-            continue;
+-        }
+-        s->fd       = cli;
+-        s->w        = 1920;   /* placeholder until the handshake / FORMAT_CHANGED */
+-        s->h        = 1080;
+-        s->vcl_in   = 1;      /* PTS tags start at 1: 0 is the "no PTS" sentinel */
+-        s->id       = next_id++;
+-        s->codec_id = CODEC_H264;
+-        s->mime     = codec_mime(CODEC_H264);
+-        s->xfer     = XFER_INLINE;
+-        s->shm_fd     = -1;   /* calloc zeroes; 0 is a legal fd, so set -1 here */
+-        s->shm_listen = -1;
+-        s->color_format = -1;
+-        s->output_layout = -1;
+-
+-        pthread_t th;
+-        if (pthread_create(&th, NULL, session_thread, s) != 0) {
+-            dlog(0, "cannot create session thread");
+-            close(cli);
+-            free(s);
+-            client_release();
+-            continue;
+-        }
+-        pthread_detach(th);
+-        dlog(1, "[%d] client connected", s->id);
++        tva_session_start(cli, next_id++);
+     }
+ accept_loop_done:
+ 
+@@ -2975,3 +3218,4 @@ accept_loop_done:
+     dlog(1, "termux-va exiting");
+     return 0;
+ }
++#endif
+diff --git a/daemon/tva_target.c b/daemon/tva_target.c
+new file mode 100644
+index 0000000..aa3f56c
+--- /dev/null
++++ b/daemon/tva_target.c
+@@ -0,0 +1,338 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ *
++ * tva_target.c - see tva_target.h.  Written for Pocketop; the colour conversion is the bridge's
++ * (mesa tva_bridge.c, tva_nv12_709_to_601), moved to the side that holds the pixels.
++ */
++#include "tva_target.h"
++
++#include <fcntl.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
++
++#include "tva_protocol.h"
++
++static tva_share_fn share_fn;
++static void *share_user;
++
++void tva_share_set(tva_share_fn fn, void *user)
++{
++    share_user = user;
++    share_fn = fn;
++}
++
++bool tva_share_ready(void)
++{
++    return share_fn != NULL;
++}
++
++/* The guest's request for the memory may still be on its way to the renderer. */
++static int borrow(uint32_t res_id, uint64_t *size)
++{
++    for (int i = 0; i < 400 && share_fn; i++) {
++        const int fd = share_fn(share_user, res_id, size);
++        if (fd >= 0)
++            return fd;
++        usleep(i < 20 ? 100 : 1000);
++    }
++    return -1;
++}
++
++/* @keep: where the file goes, or NULL to close it. */
++static void *map_resource(uint32_t res_id, uint32_t want, int prot, int *keep)
++{
++    uint64_t size = 0;
++    const int fd = borrow(res_id, &size);
++    void *ptr = MAP_FAILED;
++
++    if (fd < 0)
++        return NULL;
++    /* The renderer's memfd is sealed against shrinking; the guest's word must still agree. */
++    if (size == want && want)
++        ptr = mmap(NULL, want, prot, MAP_SHARED, fd, 0);
++    if (ptr != MAP_FAILED && keep)
++        *keep = fd;
++    else
++        close(fd);
++    return ptr == MAP_FAILED ? NULL : ptr;
++}
++
++const uint8_t *tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len, void **map, size_t *map_len)
++{
++    if (!len || offset > size || len > size - offset)
++        return NULL;
++    *map = map_resource(res_id, size, PROT_READ, NULL);
++    *map_len = size;
++    return *map ? (const uint8_t *)*map + offset : NULL;
++}
++
++static void drop_map(struct tva_map *m)
++{
++    if (m->ptr) {
++        munmap(m->ptr, m->size);
++        close(m->fd);
++    }
++    m->ptr = NULL;
++    m->used = 0;
++}
++
++static struct tva_map *find_map(struct tva_maps *maps, const struct tva_target *t)
++{
++    struct tva_map *oldest = &maps->map[0];
++
++    maps->clock++;
++    for (int i = 0; i < TVA_MAPS; i++) {
++        struct tva_map *m = &maps->map[i];
++        if (m->ptr && m->res_id == t->res_id) {
++            if (m->serial == t->serial && m->size == t->size) {
++                m->used = maps->clock;
++                return m;
++            }
++            /* The number was used again: this one is gone. */
++            drop_map(m);
++        }
++        if (m->used < oldest->used)
++            oldest = m;
++    }
++    drop_map(oldest);
++    *oldest = (struct tva_map){ .res_id = t->res_id, .serial = t->serial, .size = t->size, .used = maps->clock };
++    oldest->ptr = map_resource(t->res_id, t->size, PROT_READ | PROT_WRITE, &oldest->fd);
++    maps->opened++;
++    if (!oldest->ptr)
++        oldest->used = 0;
++    return oldest->ptr ? oldest : NULL;
++}
++
++void tva_maps_close(struct tva_maps *maps)
++{
++    for (int i = 0; i < TVA_MAPS; i++)
++        drop_map(&maps->map[i]);
++    memset(maps, 0, sizeof(*maps));
++}
++
++/* @rows rows of @bytes at @stride from @offset stay inside @size */
++static bool fits(uint64_t offset, uint64_t stride, uint64_t rows, uint64_t bytes, uint64_t size)
++{
++    return rows && bytes && stride >= bytes && rows <= 16384 && stride <= 65536 &&
++           offset <= size && (rows - 1) * stride + bytes <= size - offset;
++}
++
++static void copy_rows(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride, size_t bytes, size_t rows)
++{
++    if (dst_stride == src_stride) {
++        memcpy(dst, src, (rows - 1) * src_stride + bytes);
++        return;
++    }
++    for (size_t y = 0; y < rows; y++)
++        memcpy(dst + y * dst_stride, src + y * src_stride, bytes);
++}
++
++static void interleave(uint8_t *dst, const uint8_t *u, const uint8_t *v, size_t n)
++{
++    size_t x = 0;
++#if defined(__aarch64__)
++    for (; x + 16 <= n; x += 16) {
++        const uint8x16x2_t uv = { { vld1q_u8(u + x), vld1q_u8(v + x) } };
++        vst2q_u8(dst + 2 * x, uv);
++    }
++#endif
++    for (; x < n; x++) {
++        dst[2 * x] = u[x];
++        dst[2 * x + 1] = v[x];
++    }
++}
++
++/* ---- BT.709 pictures for a client that reads them as BT.601 ---- */
++
++#define CLAMP8(v) ((uint8_t)((v) < 0 ? 0 : (v) > 255 ? 255 : (v)))
++
++static void chroma_709_to_601(uint8_t *uv, int16_t *t, size_t n)
++{
++    size_t x = 0;
++#if defined(__aarch64__)
++    for (; x + 16 <= n; x += 16) {
++        uint8x16x2_t c = vld2q_u8(uv + 2 * x);
++        const int8x16_t b = vreinterpretq_s8_u8(veorq_u8(c.val[0], vdupq_n_u8(128)));
++        const int8x16_t r = vreinterpretq_s8_u8(veorq_u8(c.val[1], vdupq_n_u8(128)));
++        const int8x8_t bl = vget_low_s8(b), rl = vget_low_s8(r);
++#define TVA_MIX(kb, kr, shift, half)                                          \
++        vrshrq_n_s16(half ? vmlal_high_s8(vmull_high_s8(b, vdupq_n_s8(kb)),   \
++                                          r, vdupq_n_s8(kr))                  \
++                          : vmlal_s8(vmull_s8(bl, vdup_n_s8(kb)),             \
++                                     rl, vdup_n_s8(kr)), shift)
++        vst1q_s16(t + x, TVA_MIX(51, 98, 2, 0));
++        vst1q_s16(t + x + 8, TVA_MIX(51, 98, 2, 1));
++        c.val[0] = vsqaddq_u8(c.val[0], vnegq_s8(vuzp1q_s8(
++            vreinterpretq_s8_s16(TVA_MIX(10, 113, 10, 0)),
++            vreinterpretq_s8_s16(TVA_MIX(10, 113, 10, 1)))));
++        c.val[1] = vsqaddq_u8(c.val[1], vnegq_s8(vuzp1q_s8(
++            vreinterpretq_s8_s16(TVA_MIX(74, 17, 10, 0)),
++            vreinterpretq_s8_s16(TVA_MIX(74, 17, 10, 1)))));
++#undef TVA_MIX
++        vst2q_u8(uv + 2 * x, c);
++    }
++#endif
++    for (; x < n; x++) {
++        const int16_t b = uv[2 * x] - 128, r = uv[2 * x + 1] - 128;
++        const int16_t nb = uv[2 * x] - ((int16_t)(b * 10 + r * 113 + 512) >> 10);
++        const int16_t nr = uv[2 * x + 1] - ((int16_t)(b * 74 + r * 17 + 512) >> 10);
++        t[x] = (int16_t)(b * 51 + r * 98 + 2) >> 2;
++        uv[2 * x] = CLAMP8(nb);
++        uv[2 * x + 1] = CLAMP8(nr);
++    }
++    t[-1] = t[0];
++    t[n] = t[n - 1];
++}
++
++static void luma_709_to_601(uint8_t *y, const int16_t *here, const int16_t *near, size_t n)
++{
++    size_t x = 0;
++#if defined(__aarch64__)
++    if (n >= 16) {   /* the first load alone takes 8 */
++        int16x8_t before = vrshrq_n_s16(vmlaq_n_s16(vdupq_n_s16(near[-1]),
++                                                    vdupq_n_s16(here[-1]), 3), 2);
++        int16x8_t now = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near), vld1q_s16(here), 3), 2);
++        for (; x + 16 <= n; x += 8) {
++            const int16x8_t after = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near + x + 8),
++                                                             vld1q_s16(here + x + 8), 3), 2);
++            const int16x8_t left = vextq_s16(before, now, 7), right = vextq_s16(now, after, 1);
++            const int8x16_t a = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(left, now, 3), 9));
++            const int8x16_t b = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(right, now, 3), 9));
++            vst1q_u8(y + 2 * x, vsqaddq_u8(vld1q_u8(y + 2 * x), vtrn1q_s8(a, b)));
++            before = now;
++            now = after;
++        }
++    }
++#endif
++    for (; x < n; x++) {
++        const int16_t *h = here + x, *o = near + x;
++        const int16_t left = (int16_t)(3 * h[-1] + o[-1] + 2) >> 2;
++        const int16_t mid = (int16_t)(3 * h[0] + o[0] + 2) >> 2;
++        const int16_t right = (int16_t)(3 * h[1] + o[1] + 2) >> 2;
++        const int a = y[2 * x] + ((3 * mid + left + 256) >> 9);
++        const int b = y[2 * x + 1] + ((3 * mid + right + 256) >> 9);
++        y[2 * x] = CLAMP8(a);
++        y[2 * x + 1] = CLAMP8(b);
++    }
++}
++
++static void nv12_709_to_601(uint8_t *y, size_t y_stride, uint8_t *uv, size_t uv_stride, size_t w, size_t h)
++{
++    const size_t n = w / 2, rows = (h + 1) / 2;
++    int16_t *lines = n ? malloc(3 * (n + 2) * sizeof(*lines)) : NULL;
++    if (!lines)
++        return;
++    int16_t *above = lines + 1, *here = above + n + 2, *below = here + n + 2;
++
++    chroma_709_to_601(uv, here, n);
++    memcpy(above - 1, here - 1, (n + 2) * sizeof(*lines));
++    for (size_t row = 0; row < rows; row++) {
++        if (row + 1 < rows)
++            chroma_709_to_601(uv + (row + 1) * uv_stride, below, n);
++        else
++            memcpy(below - 1, here - 1, (n + 2) * sizeof(*lines));
++        for (size_t half = 0; half < 2 && 2 * row + half < h; half++)
++            luma_709_to_601(y + (2 * row + half) * y_stride, here, half ? below : above, n);
++        int16_t *spare = above;
++        above = here;
++        here = below;
++        below = spare;
++    }
++    free(lines);
++}
++
++/* ---- where the planes are ---- */
++
++/* MediaImage2 of Android's media/hardware/VideoAPI.h, as 32-bit words */
++enum { IMAGE_TYPE, IMAGE_PLANES, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGE_BITS, IMAGE_BITS_ALLOCATED, IMAGE_HEAD };
++enum { PLANE_OFFSET, PLANE_COL, PLANE_ROW, PLANE_HORIZ, PLANE_VERT, PLANE_WORDS };
++#define IMAGE_YUV 1
++
++bool tva_layout_of_image(struct tva_layout *l, const void *image, size_t size)
++{
++    uint32_t w[IMAGE_HEAD + 3 * PLANE_WORDS];
++
++    if (!image || size < sizeof(w))
++        return false;
++    memcpy(w, image, sizeof(w));
++    const uint32_t *y = w + IMAGE_HEAD, *u = y + PLANE_WORDS, *v = u + PLANE_WORDS;
++    if (w[IMAGE_TYPE] != IMAGE_YUV || w[IMAGE_PLANES] != 3 || w[IMAGE_BITS_ALLOCATED] != 8 || y[PLANE_COL] != 1 ||
++        u[PLANE_HORIZ] != 2 || u[PLANE_VERT] != 2 || v[PLANE_HORIZ] != 2 || v[PLANE_VERT] != 2 ||
++        u[PLANE_COL] != v[PLANE_COL] || u[PLANE_ROW] != v[PLANE_ROW] || (u[PLANE_COL] != 1 && u[PLANE_COL] != 2))
++        return false;
++    *l = (struct tva_layout){ .y = y[PLANE_OFFSET], .u = u[PLANE_OFFSET], .v = v[PLANE_OFFSET],
++                              .y_row = (int32_t)y[PLANE_ROW], .c_row = (int32_t)u[PLANE_ROW], .c_step = (int32_t)u[PLANE_COL] };
++    return true;
++}
++
++struct tva_layout tva_layout_of_stride(int stride, int slice, bool i420)
++{
++    struct tva_layout l = { .y_row = stride, .c_row = i420 ? stride / 2 : stride, .c_step = i420 ? 1 : 2 };
++
++    if (stride > 0 && slice > 0 && stride <= 65536 && slice <= 16384) {
++        l.u = (uint32_t)stride * (uint32_t)slice;
++        l.v = l.u + (i420 ? (uint32_t)l.c_row * (((uint32_t)slice + 1) / 2) : 1);
++    }
++    return l;
++}
++
++/* ---- a picture ---- */
++
++bool tva_target_write(struct tva_maps *maps, const struct tva_target *t, const struct tva_picture *p)
++{
++    const struct tva_layout *at = &p->at;
++
++    if (!t->res_id || p->left < 0 || p->top < 0 || p->right < p->left || p->bottom < p->top || p->right >= 65536 ||
++        p->bottom >= 16384 || at->y_row <= 0 || at->c_row <= 0 || (at->c_step != 1 && at->c_step != 2))
++        return false;
++
++    const size_t seen_w = (size_t)(p->right - p->left + 1), seen_h = (size_t)(p->bottom - p->top + 1);
++    const size_t w = t->width < seen_w ? t->width : seen_w, h = t->height < seen_h ? t->height : seen_h;
++    const size_t cw = (w + 1) / 2, ch = (h + 1) / 2, left = (size_t)p->left, top = (size_t)p->top;
++    const size_t y_row = (size_t)at->y_row, c_row = (size_t)at->c_row, step = (size_t)at->c_step;
++
++    if (!fits(t->y_offset, t->y_stride, h, w, t->size) || !fits(t->uv_offset, t->uv_stride, ch, 2 * cw, t->size))
++        return false;
++    /* The decoder's side is the phone's own, but its numbers have been wrong before. */
++    const size_t y_at = at->y + top * y_row + left, c_in = top / 2 * c_row + left / 2 * step;
++    const size_t u_at = at->u + c_in, v_at = at->v + c_in, c_bytes = (cw - 1) * step + 1;
++    if (!fits(y_at, y_row, h, w, p->size) || !fits(u_at, c_row, ch, c_bytes, p->size) ||
++        !fits(v_at, c_row, ch, c_bytes, p->size))
++        return false;
++
++    struct tva_map *m = find_map(maps, t);
++    if (!m)
++        return false;
++    uint8_t *y = m->ptr + t->y_offset, *uv = m->ptr + t->uv_offset;
++    copy_rows(y, t->y_stride, p->data + y_at, y_row, w, h);
++    if (step == 2 && v_at == u_at + 1) {
++        copy_rows(uv, t->uv_stride, p->data + u_at, c_row, 2 * cw, ch);
++    } else {
++        for (size_t row = 0; row < ch; row++) {
++            uint8_t *to = uv + row * t->uv_stride;
++            const uint8_t *u = p->data + u_at + row * c_row, *v = p->data + v_at + row * c_row;
++            if (step == 1)
++                interleave(to, u, v, cw);
++            else
++                for (size_t x = 0; x < cw; x++) {
++                    to[2 * x] = u[2 * x];
++                    to[2 * x + 1] = v[2 * x];
++                }
++        }
++    }
++    if (t->flags & TVA_TARGET_709_601)
++        nv12_709_to_601(y, t->y_stride, uv, t->uv_stride, w, h);
++    /* Destroyed meanwhile, or long ago: what was just written is outside the renderer's limit.  Empty the file before
++     * letting go, another session may still map it. */
++    const int seals = fcntl(m->fd, F_GET_SEALS);
++    if (seals >= 0 && seals & F_SEAL_SEAL) {
++        fallocate(m->fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, 0, lseek(m->fd, 0, SEEK_END));
++        drop_map(m);
++    }
++    return true;
++}
+diff --git a/daemon/tva_target.h b/daemon/tva_target.h
+new file mode 100644
+index 0000000..0974c6e
+--- /dev/null
++++ b/daemon/tva_target.h
+@@ -0,0 +1,73 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ *
++ * tva_target.h - writing decoded pictures into the virtual machine's GPU resources (Pocketop, XFER_TARGET).
++ *
++ * The guest names a resource by number; the renderer, another process, lends its memory as a memfd.  Everything the
++ * guest says is checked here against the size the renderer says.
++ */
++#ifndef TVA_TARGET_H
++#define TVA_TARGET_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++struct tva_target {
++    uint32_t res_id, serial, size, width, height, y_offset, y_stride, uv_offset, uv_stride, flags;
++};
++
++/* Where the planes of a decoder's output buffer are, in bytes. */
++struct tva_layout {
++    uint32_t y, u, v;                  /* their first samples */
++    int32_t y_row, c_row;              /* from one row to the next */
++    int32_t c_step;                    /* from one chroma sample to the next: 1 planar, 2 interleaved */
++};
++
++/* What MediaCodec says in "image-data" (MediaImage2).  The only description of a buffer whose color-format is
++ * YUV420Flexible.  false: not 8-bit 4:2:0. */
++bool tva_layout_of_image(struct tva_layout *l, const void *image, size_t size);
++/* From stride, slice-height and the color-format alone. */
++struct tva_layout tva_layout_of_stride(int stride, int slice, bool i420);
++
++/* A decoder's output buffer. */
++struct tva_picture {
++    const uint8_t *data;
++    size_t size;
++    struct tva_layout at;
++    int left, top, right, bottom;      /* what is visible, inclusive */
++};
++
++/* Who lends the memory: returns a memfd (the caller closes it) and its size, or -1.  When the guest destroys the
++ * resource the renderer empties the file and seals it with F_SEAL_SEAL. */
++typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
++void tva_share_set(tva_share_fn fn, void *user);
++bool tva_share_ready(void);
++
++/* The last few decoders, newest first, one per line:
++ *   now|ended <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
++ * Returns the length, whole lines only. */
++size_t tva_status(char *out, size_t size);
++
++/* The resources one session has open. */
++#define TVA_MAPS 48
++struct tva_maps {
++    struct tva_map {
++        uint32_t res_id, serial;
++        uint64_t used;
++        size_t size;
++        uint8_t *ptr;
++        int fd;                        /* valid while ptr is */
++    } map[TVA_MAPS];
++    uint64_t clock;
++    unsigned opened;                   /* how often the renderer was asked */
++};
++
++/* Writes the visible part of @p into @t.  false: nothing usable was written. */
++bool tva_target_write(struct tva_maps *maps, const struct tva_target *t, const struct tva_picture *p);
++void tva_maps_close(struct tva_maps *maps);
++
++/* A part of a resource for a READ_MAGIC connection: a fresh read-only map in *@map (munmap @map_len), or NULL. */
++const uint8_t *tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len, void **map, size_t *map_len);
++
++#endif

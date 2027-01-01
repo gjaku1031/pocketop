@@ -7,17 +7,25 @@ import android.os.Looper;
 import android.system.ErrnoException;
 import android.system.Os;
 
+import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.capability.Capability;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.vm.Net;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 
 import java.io.File;
+import java.util.function.Supplier;
 
 /** {@link AvfSetup.Phone} 을 이 폰에서 한다 */
 final class AndroidSetupPhone implements AvfSetup.Phone {
     private final Context app;
+    private final Supplier<String> video;
     private VmFacts.Size size;
 
-    AndroidSetupPhone(Context app) { this.app = app; }
+    AndroidSetupPhone(Context app, Supplier<String> video) {
+        this.app = app;
+        this.video = video;
+    }
 
     @Override public void keepAlive() { ((UbuntuSetup.Host) app.getApplicationContext()).keepAlive(); }
 
@@ -47,4 +55,12 @@ final class AndroidSetupPhone implements AvfSetup.Phone {
     @Override public String unable() { return VmFacts.unable(app); }
 
     @Override public boolean alone() { return VmFacts.alone(); }
+
+    @Override public String videoUnable() { return Capabilities.of(app).unsupported(Capability.VIDEO_DECODE); }
+
+    @Override public boolean videoWanted() {
+        return "on".equals(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(PocketopSettings.VIDEO_DECODE, "off"));
+    }
+
+    @Override public String video() { return video.get(); }
 }

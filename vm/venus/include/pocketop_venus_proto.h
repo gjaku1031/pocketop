@@ -99,6 +99,12 @@ enum pv_req_type {
  */
 #define PV_REQ_F_OUTSIDE 0x4u
 
+/*
+ * RES_CREATE: 앱의 다른 프로세스(영상 해독)도 쓰는 자원. 늘 OUTSIDE 와 함께 온다: 창은 나눠 줄 수 없다. 앱은 나눌 수 있는 메모리로
+ * 잡고, 이 표시가 있는 자원만 번호로 내준다. 앱이 PV_HELLO_F_SHARE 라고 한 이음에서만 보낸다.
+ */
+#define PV_REQ_F_SHARED 0x8u
+
 /* 요청 머리 40바이트. 몸통은 바로 뒤, 전체는 8의 배수로 채운다. */
 struct pv_req {
 	__u32 size;	/* 머리와 채움까지 */
@@ -144,6 +150,9 @@ struct pv_hello {
  * 렌더러가 그 버퍼에 쓰는 제출을 놓일 때까지 붙잡는다.
  */
 #define PV_HELLO_F_DIRECT 0x1u
+
+/* 앱이 PV_REQ_F_SHARED 를 안다. 없으면 게스트는 그런 자원을 만들어 주지 않고, 영상은 프로그램이 스스로 푼다 */
+#define PV_HELLO_F_SHARE 0x2u
 
 /* 게스트의 답. 이 뒤로 소켓에는 깨우는 1바이트만 오간다. */
 struct pv_hello_reply {

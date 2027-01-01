@@ -853,6 +853,10 @@ def stage_desktop():
                           "grep -oaz 'SKIPS_INPUT_METHOD=.*' /proc/$(pgrep -x kwin_wayland | head -1)/environ | tr -d '\\0'")
         check(f"desktop/{label}-kwin-runs-our-input-method", "kwin_wayland" in out and "Pocketop keyboard" in out, out)
 
+    # 영상을 폰의 칩으로 푸는 설정 (vm/session/video). 앱처럼 세션을 켜기 직전에 부른다
+    video = "/run/pocketop/bin/pocketop-video"
+    with_video = "for p in $(pgrep -u ubuntu); do { tr '\\0' '\\n' < /proc/$p/environ; } 2>/dev/null | grep -qE '^(LIBVA|TERMUX_VA)_' && ps -o comm= -p $p; done; ls -d /run/pocketop/video.conf /run/pocketop/video/*.so 2>/dev/null; echo end"
+
     def start(vm, label):
         vm.events.clear()
         check(f"desktop/{label}-start", vm.sh("systemctl start --no-block pocketop-desktop.service")[0] == 0)
@@ -883,6 +887,8 @@ def stage_desktop():
     check("desktop/terminal-before-the-desktop", out.split() == LOGGED_IN, out)
     before = used_mb(vm)
     terminal = Terminal(vm)
+    code, out = vm.sh(f"{video} h264 av1")
+    check("desktop/video-on", code == 0 and out == "h264 av1", out)
     if start(vm, "first"):
         info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
         # 에뮬레이션에서는 KWin 이 첫 장을 그리는 데만 1분이 넘어, KDE 가 유닛에 둔 90초를 넘기는 것이 있다. 시간이 모자란 사용자 유닛은 적기만 한다
@@ -894,6 +900,8 @@ def stage_desktop():
         check("desktop/no-failed-units", not bad, (bad, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if bad else ""))
         session_parts(vm, "first")
         wallet_ok(vm)
+        code, out = vm.sh(f"{video}; {with_video}")   # 떠 있는 동안 끄라고 해도 뜰 때의 것을 답하고 아무것도 바꾸지 않는다
+        check("desktop/programs-know-the-video-driver", out.startswith("h264 av1\n") and {"plasmashell", "/run/pocketop/video.conf", "/run/pocketop/video/pocketop_drv_video.so"} <= set(out.split("\n")), out)
         out = terminal.ask(LOGIN)
         check("desktop/terminal-with-the-desktop", out.split() == LOGGED_IN, out)
         vm.shoot("desktop-settled")   # 첫 장의 소리 아이콘은 잠시 음소거로 보인다 (F-196)
@@ -951,7 +959,11 @@ def stage_desktop():
         vm.sh("systemctl stop pocketop-desktop.service")
         out = terminal.ask(LOGIN)
         check("desktop/terminal-after-the-desktop", out.split() == LOGGED_IN, out)
+        code, out = vm.sh(video)
+        check("desktop/video-off", code == 0 and out == "", out)
         start(vm, "with-a-terminal-open")
+        code, out = vm.sh(with_video)
+        check("desktop/video-off-leaves-nothing", out == "end", out)
         out = terminal.ask(LOGIN)
         check("desktop/terminal-with-the-next-desktop", out.split() == LOGGED_IN, out)
         terminal.close()

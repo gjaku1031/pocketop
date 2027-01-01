@@ -1,0 +1,280 @@
+면의 offset 을 무시하는 드라이버에서는 그림 대신 메모리에 묶는 자리를 옮긴다.
+
+Xclipse(SUMD)는 VkImageDrmFormatModifierExplicitCreateInfoEXT 의 pPlaneLayouts[].offset 을 읽지 않는다. 되물으면 0 이라고 답하고,
+NV12 의 색 면을 들인 그림이 자원의 맨 앞(밝기 면)을 읽는다: 해독한 영상이 초록이 된다. 만든 그림에 되물어 달라는 것과 다를 때만 offset 0 으로
+다시 만들고 vkBindImageMemory 의 memoryOffset 으로 옮긴다. 옮길 수 없으면 틀린 자리를 읽느니 못 만든다고 답한다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-35.
+
+--- a/src/virtio/vulkan/vn_image.h	2027-01-02 00:32:19.566718289 +0900
++++ b/src/virtio/vulkan/vn_image.h	2027-01-02 00:32:19.593131363 +0900
+@@ -2,6 +2,8 @@
+  * Copyright 2019 Google LLC
+  * SPDX-License-Identifier: MIT
+  *
++ * Pocketop 이 고친 파일
++ *
+  * based in part on anv and radv which are:
+  * Copyright © 2015 Intel Corporation
+  * Copyright © 2016 Red Hat.
+@@ -53,6 +55,9 @@
+    bool deferred;
+    bool deferred_initialized;
+ 
++   /* Pocketop: 면의 offset 을 무시하는 폰에서, 그림 대신 메모리에 묶는 자리로 옮긴 만큼 (vn_image_init_with_plane_offsets) */
++   VkDeviceSize moved_offset;
++
+    struct {
+       bool is_prime_blit_src;
+ 
+--- a/src/virtio/vulkan/vn_image.c	2027-01-02 00:32:19.566670729 +0900
++++ b/src/virtio/vulkan/vn_image.c	2027-01-02 00:32:19.593027082 +0900
+@@ -2,6 +2,8 @@
+  * Copyright 2019 Google LLC
+  * SPDX-License-Identifier: MIT
+  *
++ * Pocketop 이 고친 파일
++ *
+  * based in part on anv and radv which are:
+  * Copyright © 2015 Intel Corporation
+  * Copyright © 2016 Red Hat.
+@@ -377,11 +379,142 @@
+    }
+ }
+ 
++struct vn_image_create_info {
++   VkImageCreateInfo create;
++   VkExternalMemoryImageCreateInfo external;
++   VkImageFormatListCreateInfo format_list;
++   VkImageStencilUsageCreateInfo stencil;
++   VkImageDrmFormatModifierListCreateInfoEXT modifier_list;
++   VkImageDrmFormatModifierExplicitCreateInfoEXT modifier_explicit;
++};
++
++static const VkImageCreateInfo *
++vn_image_fix_create_info(
++   const VkImageCreateInfo *create_info,
++   const VkExternalMemoryHandleTypeFlagBits renderer_handle_type,
++   struct vn_image_create_info *local_info)
++{
++   local_info->create = *create_info;
++   VkBaseOutStructure *cur = (void *)&local_info->create;
++
++   vk_foreach_struct_const(src, create_info->pNext) {
++      void *next = NULL;
++      switch (src->sType) {
++      case VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO:
++         memcpy(&local_info->external, src, sizeof(local_info->external));
++         local_info->external.handleTypes = renderer_handle_type;
++         next = &local_info->external;
++         break;
++      case VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO:
++         memcpy(&local_info->format_list, src,
++                sizeof(local_info->format_list));
++         next = &local_info->format_list;
++         break;
++      case VK_STRUCTURE_TYPE_IMAGE_STENCIL_USAGE_CREATE_INFO:
++         memcpy(&local_info->stencil, src, sizeof(local_info->stencil));
++         next = &local_info->stencil;
++         break;
++      case VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT:
++         memcpy(&local_info->modifier_list, src,
++                sizeof(local_info->modifier_list));
++         next = &local_info->modifier_list;
++         break;
++      case VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT:
++         memcpy(&local_info->modifier_explicit, src,
++                sizeof(local_info->modifier_explicit));
++         next = &local_info->modifier_explicit;
++         break;
++      default:
++         break;
++      }
++
++      if (next) {
++         cur->pNext = next;
++         cur = next;
++      }
++   }
++
++   cur->pNext = NULL;
++
++   return &local_info->create;
++}
++
++/* Pocketop: 면의 offset 을 무시하는 폰의 드라이버(Xclipse)가 있다. 그 그림을 그대로 쓰면 NV12 의 색 면 자리에서 밝기 면을 읽는다.
++ * 만든 그림에 offset 을 되물어 달라는 것과 다르면, offset 0 으로 다시 만들고 메모리에 묶는 자리를 그만큼 옮긴다.
++ * 옮길 수 없으면(면이 여럿이거나 맞춤이 안 맞음) 틀린 자리를 읽느니 못 만든다고 답한다.
++ */
++static VkResult
++vn_image_init_with_plane_offsets(
++   struct vn_device *dev,
++   const VkImageCreateInfo *create_info,
++   const VkImageDrmFormatModifierExplicitCreateInfoEXT *explicit_info,
++   struct vn_image *img)
++{
++   VkDevice device = vn_device_to_handle(dev);
++   VkImage image = vn_image_to_handle(img);
++
++   VkResult result = vn_call_vkCreateImage(dev->primary_ring, device,
++                                           create_info, NULL, &image);
++   if (result != VK_SUCCESS)
++      return result;
++
++   bool kept = true;
++   for (uint32_t i = 0; i < explicit_info->drmFormatModifierPlaneCount; i++) {
++      const VkImageSubresource plane = {
++         .aspectMask = VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT << i,
++      };
++      VkSubresourceLayout got = { 0 };
++      vn_call_vkGetImageSubresourceLayout(dev->primary_ring, device, image,
++                                          &plane, &got);
++      kept &= got.offset == explicit_info->pPlaneLayouts[i].offset;
++   }
++   vn_image_init_memory_requirements(img, dev, 1);
++   if (kept)
++      return VK_SUCCESS;
++
++   vn_async_vkDestroyImage(dev->primary_ring, device, image, NULL);
++
++   VkSubresourceLayout layout = explicit_info->pPlaneLayouts[0];
++   const VkDeviceSize offset = layout.offset;
++   if (explicit_info->drmFormatModifierPlaneCount != 1 ||
++       offset % img->requirements[0].memory.memoryRequirements.alignment)
++      return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
++
++   struct vn_image_create_info local_info;
++   create_info = vn_image_fix_create_info(
++      create_info, dev->physical_device->external_memory.renderer_handle_type,
++      &local_info);
++   layout.offset = 0;
++   local_info.modifier_explicit.pPlaneLayouts = &layout;
++   result = vn_call_vkCreateImage(dev->primary_ring, device, create_info,
++                                  NULL, &image);
++   if (result != VK_SUCCESS)
++      return result;
++
++   /* 메모리는 옮긴 자리까지 덮어야 한다. 전용 메모리는 0 에만 묶을 수 있으므로 바라지 않는다. */
++   vn_image_init_memory_requirements(img, dev, 1);
++   img->requirements[0].memory.memoryRequirements.size += offset;
++   img->requirements[0].dedicated.prefersDedicatedAllocation = VK_FALSE;
++   img->requirements[0].dedicated.requiresDedicatedAllocation = VK_FALSE;
++   img->moved_offset = offset;
++   return VK_SUCCESS;
++}
++
+ static VkResult
+ vn_image_init(struct vn_device *dev,
+               const VkImageCreateInfo *create_info,
+               struct vn_image *img)
+ {
++   const VkImageDrmFormatModifierExplicitCreateInfoEXT *explicit_info =
++      vk_find_struct_const(create_info->pNext,
++                           IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT);
++   for (uint32_t i = 0;
++        explicit_info && i < explicit_info->drmFormatModifierPlaneCount; i++) {
++      if (explicit_info->pPlaneLayouts[i].offset)
++         return vn_image_init_with_plane_offsets(dev, create_info,
++                                                 explicit_info, img);
++   }
++
+    VkDevice device = vn_device_to_handle(dev);
+    VkImage image = vn_image_to_handle(img);
+    VkResult result = VK_SUCCESS;
+@@ -470,66 +603,6 @@
+    return VK_SUCCESS;
+ }
+ 
+-struct vn_image_create_info {
+-   VkImageCreateInfo create;
+-   VkExternalMemoryImageCreateInfo external;
+-   VkImageFormatListCreateInfo format_list;
+-   VkImageStencilUsageCreateInfo stencil;
+-   VkImageDrmFormatModifierListCreateInfoEXT modifier_list;
+-   VkImageDrmFormatModifierExplicitCreateInfoEXT modifier_explicit;
+-};
+-
+-static const VkImageCreateInfo *
+-vn_image_fix_create_info(
+-   const VkImageCreateInfo *create_info,
+-   const VkExternalMemoryHandleTypeFlagBits renderer_handle_type,
+-   struct vn_image_create_info *local_info)
+-{
+-   local_info->create = *create_info;
+-   VkBaseOutStructure *cur = (void *)&local_info->create;
+-
+-   vk_foreach_struct_const(src, create_info->pNext) {
+-      void *next = NULL;
+-      switch (src->sType) {
+-      case VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO:
+-         memcpy(&local_info->external, src, sizeof(local_info->external));
+-         local_info->external.handleTypes = renderer_handle_type;
+-         next = &local_info->external;
+-         break;
+-      case VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO:
+-         memcpy(&local_info->format_list, src,
+-                sizeof(local_info->format_list));
+-         next = &local_info->format_list;
+-         break;
+-      case VK_STRUCTURE_TYPE_IMAGE_STENCIL_USAGE_CREATE_INFO:
+-         memcpy(&local_info->stencil, src, sizeof(local_info->stencil));
+-         next = &local_info->stencil;
+-         break;
+-      case VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT:
+-         memcpy(&local_info->modifier_list, src,
+-                sizeof(local_info->modifier_list));
+-         next = &local_info->modifier_list;
+-         break;
+-      case VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT:
+-         memcpy(&local_info->modifier_explicit, src,
+-                sizeof(local_info->modifier_explicit));
+-         next = &local_info->modifier_explicit;
+-         break;
+-      default:
+-         break;
+-      }
+-
+-      if (next) {
+-         cur->pNext = next;
+-         cur = next;
+-      }
+-   }
+-
+-   cur->pNext = NULL;
+-
+-   return &local_info->create;
+-}
+-
+ VKAPI_ATTR VkResult VKAPI_CALL
+ vn_CreateImage(VkDevice device,
+                const VkImageCreateInfo *pCreateInfo,
+@@ -730,8 +803,15 @@
+          return vn_image_bind_wsi_memory(dev, bindInfoCount, pBindInfos);
+    }
+ 
++   STACK_ARRAY(VkBindImageMemoryInfo, local_infos, bindInfoCount);
++   typed_memcpy(local_infos, pBindInfos, bindInfoCount);
++   for (uint32_t i = 0; i < bindInfoCount; i++)
++      local_infos[i].memoryOffset +=
++         vn_image_from_handle(pBindInfos[i].image)->moved_offset;
++
+    vn_async_vkBindImageMemory2(dev->primary_ring, device, bindInfoCount,
+-                               pBindInfos);
++                               local_infos);
++   STACK_ARRAY_FINISH(local_infos);
+ 
+    for (uint32_t i = 0; i < bindInfoCount; i++) {
+       const VkBindMemoryStatus *bind_status =
+@@ -800,6 +880,7 @@
+    /* TODO local cache */
+    vn_call_vkGetImageSubresourceLayout(dev->primary_ring, device, image,
+                                        pSubresource, pLayout);
++   pLayout->offset += img->moved_offset;
+ }
+ 
+ /* image view commands */
+@@ -1087,4 +1168,5 @@
+    /* TODO local cache */
+    vn_call_vkGetImageSubresourceLayout2(dev->primary_ring, device, image,
+                                         pSubresource, pLayout);
++   pLayout->subresourceLayout.offset += img->moved_offset;
+ }

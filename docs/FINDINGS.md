@@ -735,6 +735,23 @@
 - 보지 못한 것: 증상이 처음 보인 페이지에서 무엇이 그 순서를 만들었는지. 모니터에 띄운 Chrome, 해독 칩으로 푸는 영상, Wine 의 게임에서 끈 뒤의 속도.
 - 시험: `tools/debug/zink-desync.sh` (폰 없이, 컨테이너에서).
 
+<a id="f-207"></a>
+### F-207. 가상 머신의 Chrome 에서 폰이 해독한 영상이 통째로 초록이다: 폰의 Vulkan 이 그림의 offset 을 읽지 않는다
+- 증상: 영상 칩의 해독은 돈다(`VaapiVideoDecoder`, 데몬의 기록도 모두 씀). 밝기 무늬는 맞는데 색이 온통 초록이다 (01-02 S26, Xclipse 960). QEMU 에서는 맞게 나온다.
+- 원인: 영상 한 장은 자원 하나에 밝기 면과 색 면이 이어져 있고, 색 면은 `VkImageDrmFormatModifierExplicitCreateInfoEXT` 의 `offset` 으로 가리킨다. Xclipse 는 이 값을 무시한다. 되물으면 0 이라고 답하고, 색 면을 들인 그림이 자원의 맨 앞(밝기 면)을 100% 그대로 읽는다. 들이는 크기를 늘려도 같다.
+- 대처: 게스트의 Venus 가 그림을 만든 뒤 offset 을 되묻고, 달라는 것과 다르면 offset 0 으로 다시 만들어 `vkBindImageMemory` 의 자리로 옮긴다. 옮길 수 없으면 못 만든다고 답한다. 폰 이름으로 가르지 않는다. 걷는 조건은 [UPSTREAM](UPSTREAM.md) 의 U-35.
+- 확인: S26 에서 색 면 읽기 네 가지와 EGL 의 NV12 가 모두 맞고, VP9 4K 가 제 색으로 나온다.
+- 카메라와 화면 공유는 이 길을 쓰지 않는다: 카메라는 CPU 로 넘기고, KWin 이 내주는 화면은 한 면짜리 RGB 다 (짜임으로 본 것이고, 이 일로 따로 재지는 않았다).
+
+<a id="f-208"></a>
+### F-208. 가상 머신의 Chrome 에서 AV1 이 열몇 장 뒤 멈춘다: 안드로이드의 AV1 해독기는 입력마다 그림이 하나씩 나와야 한다
+- 증상: AV1 만 17장쯤에서 멎고, 1.5초 뒤 폰의 CPU 해독기로 바뀐 것도 일곱 장쯤에서 멎는다 (01-02 S26, Exynos). H.264, HEVC, VP9 는 된다. libavcodec 으로 흉내 낸 QEMU 에서는 드러나지 않았다.
+- 원인: 안드로이드의 해독기는 그림이 나오지 않은 입력의 자리를 돌려주지 않는다. Chrome 이 VA-API 로 넘기는 꼴 그대로 장마다 입력 하나를 만들면 AV1 의 안 보이는 장(뒤의 장이 참조하기만 하는 것)도 입력 하나를 쓴다. 자리가 칩은 16개, 안드로이드의 dav1d 는 6개라 곧 다 찬다. VP9 는 안 보이는 장이 이어져도 괜찮았다: AV1 만의 일이다.
+- 또 Exynos 는 한 입력 안에서 보이는 장 뒤에 `show_existing_frame` 이 붙어 있으면 그것에는 답하지 않는다.
+- 대처: 드라이버가 입력 하나에 보이는 장이 꼭 하나 들게 묶는다 (`vm/video/patches/mesa-window.patch`): `[TD][안 보이는 장들][보이는 장]` 하나, 이미 푼 장을 보이라는 것은 `[TD][show_existing_frame]` 으로 따로.
+- 확인: S26 에서 182개 입력에 182장이 CPU 해독과 같고, Chrome 이 1080p 2063장과 4K 를 끝까지 냈다.
+- 시험: QEMU 의 흉내(`vm/video/test/lavc-mediandk.c`)가 그 자리를 세고 같은 규칙으로 멎는다. `vm/video/test-qemu.sh decode` 의 `av1-units` 가 입력마다 그림이 하나씩인지 본다. 폰에서는 `vm/video/phone/vunits.c`.
+
 <a id="f-203"></a>
 ### F-203. 가상 머신의 데스크탑이 통째로 언다: 공유 창이 차 KWin 이 GPU 장치를 잃고, 그것을 치우다 끝나지 않는다
 - 증상: 화면 공유를 되풀이하던 중 화면이 멎고 KWin 이 CPU 를 90% 쓴다. 죽지 않으므로 아무도 다시 띄우지 않는다 (01-01 S26, 화면 1920x1024, 공유 창 384MB). 기록은 `zink: couldn't allocate memory: heap=0 size=7864320` 다음에 `GL_CONTEXT_LOST`.

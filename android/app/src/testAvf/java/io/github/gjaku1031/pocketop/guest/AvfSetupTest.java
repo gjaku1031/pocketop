@@ -50,7 +50,8 @@ class AvfSetupTest {
     private Runnable whileOff = () -> { };
     /** 설치에 건네진 허락 */
     private Fresh permitted;
-    private String unable;
+    private String unable, noChip, video;
+    private boolean videoOn;
     private long free = 10_000 * MB, used;
     private VmDisks disks;
     private AvfSetup setup;
@@ -71,6 +72,9 @@ class AvfSetupTest {
         @Override public VmFacts.Size size() { return new VmFacts.Size(700 * MB, 3000 * MB); }
         @Override public String unable() { return unable; }
         @Override public boolean alone() { return alone; }
+        @Override public String videoUnable() { return noChip; }
+        @Override public boolean videoWanted() { return videoOn; }
+        @Override public String video() { return video; }
     }
 
     private final class Vm implements VmPort {
@@ -131,6 +135,20 @@ class AvfSetupTest {
     }
 
     private GuestState state() { return AvfGuest.state(disks); }
+
+    @Test void 영상_해독의_지금은_안_되는_까닭_꺼짐_데스크탑_없음_준비됨_쓰는_중의_차례로_답한다() throws IOException {
+        noChip = "해독기 없음";
+        assertTrue(setup.videoDecode().contains("해독기 없음"), setup.videoDecode());
+        noChip = null;
+        assertEquals("영상 하드웨어 해독 꺼짐", setup.videoDecode());
+        videoOn = true;
+        assertEquals("영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중", setup.videoDecode());
+        have();
+        String ready = setup.videoDecode();
+        assertTrue(ready.contains("다시 열 때부터"), ready);
+        video = "쓰는 중";
+        assertEquals("쓰는 중", setup.videoDecode());
+    }
 
     @Test void 처음_깔면_권한을_받고_켜고_다_되면_표시를_지운다() {
         granted = false;

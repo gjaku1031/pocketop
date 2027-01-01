@@ -592,7 +592,7 @@ int pv_dumb_create(struct drm_file *file, struct drm_device *drm, struct drm_mod
 	args->size = ALIGN((u64)args->pitch * args->height, pv->align);
 	if (!args->size || args->size > pv->win_size)
 		return -EINVAL;
-	bo = pv_bo_create(pv, args->size, false, false);
+	bo = pv_bo_create(pv, args->size, false, false, false);
 	if (IS_ERR(bo))
 		return PTR_ERR(bo);
 	ret = drm_gem_handle_create(file, &bo->base, &args->handle);

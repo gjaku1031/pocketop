@@ -110,6 +110,15 @@ void pv_res_unref(struct pv_res *res)
 	/* 게스트가 놓인 것을 보기 전에 뺀다: 보자마자 그만큼 다시 청한다 */
 	if (res->range.outside) {
 		munmap(res->range.ptr, res->range.size);
+		if (res->fd >= 0) {
+			/*
+			 * 빌려 간 쪽이 아직 붙여 두고 있어도 메모리는 지금 돌려받는다: 아래에서 한도에서 빼므로 남으면 한도를 넘는다.
+			 * 봉인은 없앴다는 표시다. 빌려 간 쪽은 쓴 뒤마다 이것을 보고 스스로 비우고 놓는다. 표시가 먼저라, 표시를 못 보고 쓴 것은 여기서 비운다
+			 */
+			fcntl(res->fd, F_ADD_SEALS, F_SEAL_SEAL);
+			fallocate(res->fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, 0, (off_t)res->range.size);
+			close(res->fd);
+		}
 		atomic_fetch_sub(&host->outside_bytes, res->range.size);
 	}
 	pthread_mutex_lock(&host->freed_mutex);
@@ -135,14 +144,18 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 {
 	const uint64_t offset = req->arg0, size = req->arg1;
 	const bool outside = req->flags & PV_REQ_F_OUTSIDE;
+	const bool shared = req->flags & PV_REQ_F_SHARED;
 	const uint64_t outside_max = host->config.outside_max;
 	void *ptr = host->win + offset;
+	int fd = -1;
 
 	if (!req->res_id || req->res_id >= PV_RES_MAX || host->res[req->res_id])
 		return "자원 번호가 틀림";
 	if (outside && (offset || !size || (size & (host->align - 1)) || size > outside_max ||
 			atomic_load(&host->outside_bytes) > outside_max - size))
 		return "창 밖의 자원이 한도를 넘거나 크기가 틀림";
+	if (shared && !outside)
+		return "창 안의 자원을 나눠 달라고 함";
 	if (!outside && (offset < PV_OFF_DATA || offset > host->config.window_size || !size ||
 	    size > host->config.window_size - offset || ((offset | size) & (host->align - 1))))
 		return "자원의 자리가 틀림";
@@ -152,8 +165,21 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 		return "메모리가 모자람";
 	if (outside) {
 		/* 늘 새 쪽이라 다른 프로그램의 내용이 없다. 창과 같은 종류(나누는 쪽)로 둔다: 드라이버가 들일 수 있는 것이 확인된 것이다 */
-		ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+		if (shared) {
+			/* 크기를 못 바꾸게 잠근다: 받은 쪽이 줄이면 여기서 SIGBUS 로 죽는다 */
+			fd = memfd_create("pocketop-video", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+			if (fd < 0 || ftruncate(fd, (off_t)size) ||
+			    fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW)) {
+				if (fd >= 0)
+					close(fd);
+				free(res);
+				return "나눌 메모리를 잡지 못함";
+			}
+		}
+		ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE | (shared ? 0 : MAP_ANONYMOUS), fd, 0);
 		if (ptr == MAP_FAILED) {
+			if (fd >= 0)
+				close(fd);
 			free(res);
 			return "창 밖의 메모리를 잡지 못함";
 		}
@@ -162,6 +188,7 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 	res->range = (struct vkr_host_range){
 		.ptr = ptr, .size = size, .outside = outside, .dmabuf_fd = -1, .ref = range_ref, .unref = range_unref,
 	};
+	res->fd = fd;
 	res->lent = -1;
 	if ((req->flags & PV_REQ_F_SCANOUT) && host->display)
 		res->lent = pv_display_lend(host->display, size, &res->range.dmabuf_fd);
@@ -181,6 +208,25 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 	atomic_fetch_add(&host->live_res, 1);
 	atomic_fetch_add(&host->resource_bytes, size);
 	return NULL;
+}
+
+int pocketop_venus_share(struct pocketop_venus *venus, uint32_t res_id, uint64_t *size)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	int fd = -1;
+
+	pthread_mutex_lock(&host->live_mutex);
+	for (struct pv_res *res = host->live; res; res = res->next) {
+		if (res->id != res_id)
+			continue;
+		if (res->fd >= 0) {
+			fd = fcntl(res->fd, F_DUPFD_CLOEXEC, 0);
+			*size = res->range.size;
+		}
+		break;
+	}
+	pthread_mutex_unlock(&host->live_mutex);
+	return fd;
 }
 
 /* 처음 붙인 프로그램의 몫으로 센다: 만든 프로그램이 늘 먼저 붙인다 */
@@ -548,6 +594,7 @@ static int say_hello(struct pv_host *host)
 		.align = host->align,
 		.capset_size = (uint32_t)capset_size,
 		.outside_max = host->config.outside_max,
+		.flags = PV_HELLO_F_SHARE,
 	};
 	const struct pocketop_venus_display *display = host->config.display;
 	struct pv_hello_reply reply;
@@ -558,7 +605,7 @@ static int say_hello(struct pv_host *host)
 		hello.width = display->width;
 		hello.height = display->height;
 		hello.refresh_mhz = display->refresh_mhz;
-		hello.flags = pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
+		hello.flags |= pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
 	}
 	/* 메모리는 늘 게스트가 창에서 나누고 앱은 그 자리를 들인다 */
 	vkr_get_capset(capset, VIRGL_RENDERER_USE_GUEST_VRAM);

@@ -20,6 +20,7 @@ ssize_t AMediaCodec_dequeueOutputBuffer(AMediaCodec *, AMediaCodecBufferInfo *, 
 uint8_t *AMediaCodec_getOutputBuffer(AMediaCodec *, size_t, size_t *);
 media_status_t AMediaCodec_releaseOutputBuffer(AMediaCodec *, size_t, bool);
 AMediaFormat *AMediaCodec_getOutputFormat(AMediaCodec *);
+AMediaFormat *AMediaCodec_getBufferFormat(AMediaCodec *, size_t);
 AMediaFormat *AMediaCodec_getInputFormat(AMediaCodec *);
 media_status_t AMediaCodec_getName(AMediaCodec *, char **);
 void AMediaCodec_releaseName(AMediaCodec *, char *);

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- pocketop video-decode status 의 답 (gui/VideoNow) -->
+    <string name="video_decode_codecs">Hardware video decoding is on: %1$s</string>
+    <string name="video_decode_now">Now: %1$s %2$s, %3$s, %4$s frames</string>
+    <string name="video_decode_last">Earlier: %1$s %2$s, %3$s, %4$s frames</string>
+    <string name="video_decode_phone_cpu">on the phone’s CPU because the hardware decoder stopped</string>
+</resources>

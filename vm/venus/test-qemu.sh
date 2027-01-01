@@ -30,16 +30,7 @@ all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
-    guest=$(image guest) build=$(image build)
-    if [ "$(cat "$rootfs.id" 2> /dev/null)" != "$guest" ]; then
-        # 파일의 주인을 지키려고 컨테이너 안의 root 로 푼다
-        mkdir -p "$vm/build"
-        c=$(docker create "$guest")
-        docker export "$c" | docker run --rm -i --volume "$vm/build:/b" "$build" sh -c \
-            'mkdir /r && tar -C /r -xf - && rm -f /b/guest.ext4 && mke2fs -q -t ext4 -d /r /b/guest.ext4 1600M && chmod 644 /b/guest.ext4'
-        docker rm "$c" > /dev/null
-        echo "$guest" > "$rootfs.id"
-    fi
+    guest_disk guest 1600M
     # seccomp·apparmor: 도커의 기본 틀은 둘 다 AF_VSOCK 을 막는다. udmabuf: lavapipe 가 dmabuf 확장을 내는 데 쓴다.
     in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 3g \
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \

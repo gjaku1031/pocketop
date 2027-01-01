@@ -43,6 +43,8 @@ public:
     pocketop_venus_stats stats();
     // 공유 창 밖에 지금보다 더 잡아도 되는 메모리
     void spare(uint64_t bytes);
+    // 게스트의 자원 하나의 메모리를 영상 해독과 나눠 쓸 파일로 빌려준다. 받은 쪽이 닫는다. 나눌 수 없거나 아직 없으면 -1
+    int share(uint32_t resource, uint64_t& size);
     // GPU 메모리를 무엇이 얼마나 쓰는지. 여러 줄
     std::string describe();
 

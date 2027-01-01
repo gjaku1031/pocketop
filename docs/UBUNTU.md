@@ -43,7 +43,7 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 
 ## 영상 해독
 
-우분투의 프로그램은 영상을 CPU 로 푼다. 설정 › 우분투 › '우분투 영상 하드웨어 해독' 을 켜면 폰의 해독 칩으로 풀 수 있다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고, 확인한 폰(지금은 갤럭시 S24 Ultra SM-S928N)에서만 켜진다. 데스크톱을 다시 열 때부터 듣는다. 명령으로는 `pocketop settings set videoDecode on`, 지금 상태는 `pocketop video-decode status`.
+우분투의 프로그램은 영상을 CPU 로 푼다. 설정 › 우분투 › '우분투 영상 하드웨어 해독' 을 켜면 폰의 해독 칩으로 풀 수 있다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고, 확인한 폰(지금은 갤럭시 S24 Ultra SM-S928N)에서만 켜진다. avf 판은 하드웨어 해독기가 있는 폰이면 켤 수 있고, 아래의 색과 주의는 두 판이 같다 ([ADR-0087](adr/0087-vm-video-decode.md)). 데스크톱을 다시 열 때부터 듣는다. 명령으로는 `pocketop settings set videoDecode on`, 지금 상태는 `pocketop video-decode status`.
 
 Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해독 칩을 쓰고, 색은 드라이버가 맞춘다 ([F-183](FINDINGS.md#f-183)).
 

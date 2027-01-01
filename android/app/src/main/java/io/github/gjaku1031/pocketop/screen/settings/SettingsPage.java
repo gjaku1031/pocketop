@@ -184,7 +184,7 @@ public final class SettingsPage {
                 break;
             case UBUNTU:
                 out.addAll(SettingsUbuntu.rows(v.ubuntu));
-                if (v.ubuntu.desktopDone() && !v.ubuntu.inVm()) out.add(videoDecode(v));
+                if (v.ubuntu.desktopDone()) out.add(videoDecode(v));
                 break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
@@ -260,11 +260,12 @@ public final class SettingsPage {
         return on ? c.inputFailure : null;
     }
 
-    /** 영상 하드웨어 해독: 확인한 폰에서만 스위치다 (ADR-0085). 데스크톱을 다시 열어야 바뀌는 것과 브라우저의 옵션은 ⓘ 에 */
+    /** 영상 하드웨어 해독: 되는 폰에서만 스위치다 (ADR-0085, 0087). 데스크톱을 다시 열어야 바뀌는 것과 브라우저의 옵션은 ⓘ 에 */
     private static Row videoDecode(Values v) {
         Row r = toggle(PocketopSettings.VIDEO_DECODE, v);
-        String info = Texts.get(R.string.settings_video_decode_sub);
-        if (!v.ubuntu.videoDecode()) return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(R.string.settings_video_decode_unable), null, false).explain(info);
+        String info = Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_sub_vm : R.string.settings_video_decode_sub);
+        if (!v.ubuntu.videoDecode())
+            return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_no_chip : R.string.settings_video_decode_unable), null, false).explain(info);
         UbuntuSetup.Note note = r.on ? v.ubuntu.videoNote() : null;
         if (note == null) return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
         String sub = Texts.get(note.checking() ? R.string.settings_video_decode_checking : R.string.settings_video_decode_waiting);

@@ -116,6 +116,14 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
                       Copyright 2019-2026 Google LLC and the Mesa authors
                       (licenses/mesa-MIT.txt). The changes are in
                       vm/venus/patches.
+  Video decoding (vm/video): the VA-API driver pocketop_drv_video.so, built
+                      from Mesa (MIT and others) as published in
+                      n2ray/mesa-for-android-container with the patches of
+                      n2ray/xdesk (GPL-3.0), and the daemon
+                      libpocketopvideo.so, built from termux-va
+                      (GPL-3.0-or-later, Copyright (C) 2026 lfdevs). Both are
+                      modified. The changes are in
+                      tools/video-decode-build/patches and vm/video/patches.
   Ubuntu 26.04 programs in the initrd (vm/system), not modified: busybox
                       (GPL-2.0), e2fsprogs (GPL-2.0, LGPL-2.0), gpgv
                       (GPL-3.0-or-later), glibc, libgcrypt, libgpg-error
@@ -125,7 +133,8 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
                       (licenses/initrd.txt, licenses/GPL-2.0.txt,
                       licenses/LGPL-2.1.txt)
   They run as separate programs in the virtual machine, except virglrenderer,
-  which is linked into libpocketop_venus.so of the app. The complete
+  which is linked into libpocketop_venus.so of the app, and
+  libpocketopvideo.so, which the app loads in a process of its own. The complete
   corresponding source of all of them is in the file
   pocketop-avf-<number>-source.tar.gz of the same release (vm/ and vm/dl/).
 

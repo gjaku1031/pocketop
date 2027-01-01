@@ -39,6 +39,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private static final long QUIT_MS = 45_000;
 
     private final ActivityManager phone;
+    private final Context app;
+    private final GuestVideo video;
     private final VmClient machine;
     private final MainReports reports = new MainReports();
     private final ScreenOwner<Surface> screen;
@@ -56,7 +58,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
 
     VmDesktop(Context c) {
         phone = c.getSystemService(ActivityManager.class);
+        app = c.getApplicationContext();
         machine = new VmClient(c);
+        video = new GuestVideo(machine, () -> GuestVideo.wanted(app));
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
             @Override public void text(String s, boolean secret) { reports.clipboard(s, secret); }
@@ -151,6 +155,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(phone, machine, screen, w, h, hz); }
 
     @Override public void session(boolean on) throws IOException {
+        if (on) link.decode(app, video.settle());   // 세션보다 먼저: 프로그램은 뜰 때의 환경만 안다
         RelayProcess p = new Relay(machine).start(new RelayCommand("systemctl", on ? "start" : "stop", on ? "--no-block" : "--quiet", SESSION).user("root").mergeErrors());
         try {
             if (!p.waitFor(SESSION_SECONDS, TimeUnit.SECONDS)) throw new IOException("systemctl is still running");

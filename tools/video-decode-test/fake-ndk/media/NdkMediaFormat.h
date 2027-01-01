@@ -11,3 +11,4 @@ void AMediaFormat_setFloat(AMediaFormat *, const char *, float);
 void AMediaFormat_setString(AMediaFormat *, const char *, const char *);
 bool AMediaFormat_getInt32(AMediaFormat *, const char *, int32_t *);
 bool AMediaFormat_getRect(AMediaFormat *, const char *, int32_t *, int32_t *, int32_t *, int32_t *);
+bool AMediaFormat_getBuffer(AMediaFormat *, const char *, void **, size_t *);

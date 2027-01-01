@@ -1002,7 +1002,7 @@
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
     <string name="cmd_video_decode_title">Hardware video decoding status</string>
-    <string name="cmd_video_decode_desc">Shows whether Ubuntu programs can decode video on the phone\'s hardware decoder: off, downloading, ready, or why not. Turn it on or off with settings set videoDecode on|off</string>
+    <string name="cmd_video_decode_desc">Shows whether Ubuntu programs can decode video on the phone\'s hardware decoder, and why if they cannot. Turn it on or off with settings set videoDecode on|off</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
@@ -1186,6 +1186,8 @@
     <string name="capability_why_no_wifi">no Wi-Fi</string>
     <string name="capability_why_video_decode">tested on this model</string>
     <string name="capability_why_no_video_decode">not tested on this model</string>
+    <string name="capability_why_video_chip">this phone has a hardware video decoder</string>
+    <string name="capability_why_no_video_chip">this phone has no hardware video decoder</string>
     <string name="capability_why_layouts">Android 13 or later</string>
     <string name="capability_why_no_layouts">needs Android 13</string>
     <string name="notice_dex_title">DeX took the monitor</string>
@@ -1755,6 +1757,8 @@
     <string name="settings_video_decode_checking">Checking…</string>
     <string name="settings_video_decode_waiting">For now, videos decode on the CPU</string>
     <string name="settings_video_decode_sub">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Downloads about 4 MB and applies the next time the desktop opens. Turning it off removes the parts.\n\nChrome-based browsers need no launch options. In 720p and larger H.264 and HEVC videos with less common color formats (BT.601, full range), colors can look slightly off. See “Video decoding” in docs/UBUNTU.md on GitHub.\n\nIf the hardware decoder stops during a video, the picture can freeze for a few seconds or some frames can repeat. If the decoder is gone for more than 30 seconds, playback stops. Reload the page to play it on the CPU</string>
+    <string name="settings_video_decode_no_chip">No hardware decoder on this phone</string>
+    <string name="settings_video_decode_sub_vm">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Applies the next time the desktop opens.\n\nChrome-based browsers need no launch options. In 720p and larger H.264 and HEVC videos with less common color formats (BT.601, full range), colors can look slightly off. See “Video decoding” in docs/UBUNTU.md on GitHub.\n\nIf the hardware decoder stops during a video, the picture can freeze for a few seconds or some frames can repeat. If the decoder is gone for more than 30 seconds, playback stops. Reload the page to play it on the CPU</string>
     <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal. Applies when you reopen the desktop or open a new terminal.\n\nTurning it off finishes when you quit Pocketop and open it again. Until then, programs in Ubuntu can still read and delete phone files through links to them. To block access right away, turn off the file permission in Android settings › Apps › Pocketop › Permissions: Pocketop closes.\n\nFiles saved to /sdcard while this is off stay in Ubuntu, not on the phone, and are deleted when you reinstall Ubuntu</string>
     <string name="phone_files_is_ending">Turning off: quit Pocketop and open it again to finish. Until then, programs in Ubuntu can still read and delete phone files through links to them</string>
     <string name="phone_files_is_allowed">Not fully off: the Android file permission is still allowed, so programs in Ubuntu can read and delete phone files through links to them. Turn it off in Android settings › Apps › Pocketop › Permissions</string>

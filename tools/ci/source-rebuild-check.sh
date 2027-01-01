@@ -15,6 +15,7 @@ kernel/build.sh
 module/build.sh
 venus/build.sh android
 venus/build.sh mesa
+video/build.sh
 system/build.sh
 ./kit.sh collect > /dev/null
 diff "$kit" out/kit.json || { echo "::error::소스 묶음에서 지은 것이 APK 에 담은 것과 다르다"; exit 1; }

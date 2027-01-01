@@ -81,6 +81,7 @@ struct pv_dev {
 	struct pv_disp *disp;
 	u64 outside_max; /* 앱이 창 밖에 잡아 줄 가장 큰 총량. 이을 때 정해진다 */
 	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때 정해진다 */
+	bool share; /* 앱이 영상 해독과 나눠 쓸 자원을 안다. 이을 때 정해진다 */
 
 	/* 앱과의 이음. up, gen, sock 은 ring_lock 아래에서 바뀐다. */
 	struct task_struct *thread;
@@ -122,6 +123,7 @@ struct pv_mem {
 	struct drm_mm_node node;
 	u64 size;
 	bool outside;
+	bool shared; /* 앱의 영상 해독도 쓴다. 창 밖에만 있을 수 있다 */
 	/* 잡은 프로그램. 무엇이 얼마를 쓰는지 보이는 데만 쓴다 */
 	pid_t owner;
 	char comm[TASK_COMM_LEN];
@@ -170,7 +172,7 @@ static inline struct pv_bo *to_bo(struct drm_gem_object *obj)
 /* gpu.c */
 int pv_send(struct pv_dev *pv, u32 gen, struct pv_req *req, const void *body);
 void pv_arm(struct pv_dev *pv);
-struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside);
+struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside, bool shared);
 struct pv_fence *pv_to_fence(struct pv_dev *pv, struct dma_fence *f);
 
 /* display.c */

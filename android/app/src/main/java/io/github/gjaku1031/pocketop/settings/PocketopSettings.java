@@ -90,7 +90,7 @@ public final class PocketopSettings {
      */
     public static final String PHONE_FILES = "phoneFiles";
     /**
-     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 확인한 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을 부른다
+     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 되는 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을, 가상 머신 판에서는 {@code gui.GuestVideo.wanted} 를 부른다
      */
     public static final String VIDEO_DECODE = "videoDecode";
     /**
