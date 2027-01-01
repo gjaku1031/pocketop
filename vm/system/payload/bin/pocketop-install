@@ -50,8 +50,13 @@ shown() {
     { apt -o APT::Status-Fd=3 "$@" 3>&1 >&4 2> >(tee /tmp/pocketop-apt >&4) | progress "$total"; } ; r=${PIPESTATUS[0]}
     return "$r"
 }
-# 마지막 실패의 까닭 한 줄
-why() { grep -m1 -E '^(E|W|dpkg):' /tmp/pocketop-apt | cut -c1-300; }
+# 마지막 실패의 까닭 한 줄. 경고(W:)는 오류가 없을 때만. dpkg 는 까닭을 다음 줄에, apt 는 어긋난 꾸러미를 앞의 줄에 들여 적는다
+why() {
+    local kind='^(E|dpkg):'
+    grep -qE "$kind" /tmp/pocketop-apt || kind='^W:'
+    awk -v kind="$kind" '/^ .* : / && !dep { dep = $0 } $0 ~ kind { if (on) exit; on = 1; print; next } on && /^ / { print; next } on { exit }
+        END { if (dep) print dep }' /tmp/pocketop-apt | tr -s ' \n' ' ' | cut -c1-300
+}
 full() { grep -q 'No space left' /tmp/pocketop-apt || [ "$(df --output=avail -k / | tail -1)" -lt 51200 ]; }
 broken_disk() { ! { : > $state/.write; } 2> /dev/null || grep -q 'Read-only file system\|Input/output error' /tmp/pocketop-apt; }
 
@@ -67,7 +72,7 @@ wait_clock() {
 # 목록에서 아직 준 적이 없는 것을 list 에. 한 번 깐 것을 사람이 지웠으면 다시 깔지 않는다 (결정 104).
 # 셈은 파일로 한다: 가운데 하나가 실패하면 빈 목록이 "깔 것이 없음" 으로 보인다
 work=$(mktemp -d) || exit 1
-trap 'rm -f "$work"/*; rmdir "$work"' EXIT
+trap 'rm -rf "$work"' EXIT
 read_list() {
     sed 's/#.*//' "$ours/packages/$stage.list" | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u > "$work/wanted"
     [ -s "$work/wanted" ] || give_up packages "no package list"
@@ -122,8 +127,29 @@ damaged() {
 }
 owners() { xargs -d '\n' -r dpkg -S 2> /dev/null; }
 
-# 받을 바이트 수
-to_download() { apt --print-uris -qq "$@" 2> /tmp/pocketop-apt | awk '/^\x27/ { n += $3 } END { printf "%d", n }'; }
+# 받을 바이트 수. apt 는 받아 둔 .deb 를 크기로만 보아, 크기가 같고 속이 상한 것은 몇 번을 해도 다시 받지 않는다.
+# 그래서 아무것도 받지 않은 셈으로 물어 해시까지 얻고, 받아 둔 것 가운데 틀린 것은 지운다
+to_download() {
+    local file size sum have total=0 archives=/var/cache/apt/archives
+    : > /tmp/pocketop-apt
+    mkdir -p "$work/none/partial"
+    apt --print-uris -qq -o Dir::Cache::Archives="$work/none" "$@" > "$work/uris" 2>> /tmp/pocketop-apt || { grep -v "^'" "$work/uris" >> /tmp/pocketop-apt; return 1; }
+    while read -r _ file size sum; do
+        if [ -e "$archives/$file" ]; then
+            case $sum in
+                MD5Sum:*) have=$(md5sum < "$archives/$file") ;; # install 은 이것으로 답한다. 상한 것을 찾을 뿐이고, 서명은 apt 가 받을 때 본다
+                SHA512:*) have=$(sha512sum < "$archives/$file") ;;
+                SHA256:*) have=$(sha256sum < "$archives/$file") ;;
+                *) have=${sum#*:} ;;
+            esac
+            [ "${have%% *}" != "${sum#*:}" ] || continue
+            note "bad download: $file"
+            rm -f "$archives/$file"
+        fi
+        total=$((total + size))
+    done < <(grep "^'" "$work/uris")
+    echo $total
+}
 # download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
 wait=5
 download() {
@@ -141,6 +167,57 @@ user_session() {
     [ -S /run/user/1000/bus ] || return 0
     local u=(setpriv --reuid=1000 --regid=1000 --init-groups env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user)
     "${u[@]}" daemon-reload; "${u[@]}" reload dbus.service; "${u[@]}" reset-failed; "${u[@]}" start --no-block default.target
+}
+
+# 깔기가 실패했다. 세 번까지 처음부터 다시 한다
+setup_failed() {
+    full && give_up space "$(why)"
+    broken_disk && give_up disk-write "$(why)"
+    tries=$((tries + 1)); [ $tries -lt 3 ] || give_up packages "$(why)"
+    again packages 5 "$(why)"
+}
+
+# 깔다 끊긴 자리를 먼저 바로잡는다. 안 되면 기다렸다가 1
+mend() {
+    local redo total debs=/var/cache/apt/pocketop-redo
+    # 풀다 끊긴 것(reinstreq)은 configure 도 apt 도 마무리하지 못한다. 지웠다 까는 대신 그 위에 다시 푼다: libc 처럼 지울 수 없는 것일 수 있다
+    mapfile -t redo < <(dpkg-query -W -f='${db:Status-Eflag} ${binary:Package}\n' | sed -n 's/^reinstreq //p')
+    if [ ${#redo[@]} != 0 ]; then
+        note "half unpacked: ${redo[*]}"
+        rm -rf $debs; mkdir -p $debs
+        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없어 지운다. apt-cache 는 깔린 것이면 저장소에 없어도 있다고 답한다.
+        # 다른 것이 기대는 꾸러미면 dpkg 가 거절하게 둔다: 억지로 지우면 apt 까지 못 쓰게 될 수 있다. 그때는 아래의 install 이 까닭을 대고 끝낸다
+        local p gone=()
+        for p in "${!redo[@]}"; do apt download --print-uris "${redo[p]}" > /dev/null 2>&1 || { gone+=("${redo[p]}"); unset "redo[p]"; }; done
+        [ ${#gone[@]} = 0 ] || dpkg --remove --force-remove-reinstreq "${gone[@]}" >&4 2>&1
+    fi
+    if [ ${#redo[@]} != 0 ]; then
+        if ! (cd $debs && apt download "${redo[@]}") >&4 2> /tmp/pocketop-apt; then
+            cat /tmp/pocketop-apt >&4
+            full && give_up space "$(why)"
+            broken_disk && give_up disk-write "$(why)"
+            again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))
+            return 1
+        fi
+        if ! dpkg --unpack --auto-deconfigure --force-depends --force-confdef --force-confold $debs/*.deb >&4 2> /tmp/pocketop-apt; then
+            cat /tmp/pocketop-apt >&4
+            # 사람이 터미널에서 apt 를 쓰는 중이면 기다린다. 실패로 세지 않는다
+            if grep -q 'lock.* was locked by another process' /tmp/pocketop-apt; then again packages 10 "$(why)"; else setup_failed; fi
+            return 1
+        fi
+        rm -rf $debs
+        dpkg --configure -a >&4 2>&1
+    fi
+    # 짝이 되는 꾸러미의 하나만 새 판이면(libgcc-s1 과 gcc-16-base) apt 는 이름을 준 install 을 받지 않는다. 이름 없이 먼저 맞춘다.
+    # 사람이 깐 것을 지워야만 맞으면 두고, 아래의 install 에 맡긴다
+    ! apt check > /dev/null 2>&1 || return 0
+    local fix=(install --no-install-recommends --fix-broken --no-remove)
+    total=$(to_download "${fix[@]}") || { cat /tmp/pocketop-apt >&4; return 0; }
+    note "mending broken dependencies"
+    download "$total" "${fix[@]}" || return 1
+    step $((at[0] + 1)) "${at[1]}-setup"
+    shown 0 --no-download "${fix[@]}" || { setup_failed; return 1; }
+    step "${at[@]}"
 }
 
 case $stage in
@@ -164,10 +241,12 @@ step "${at[@]}"
 wait_clock
 extra=''
 tries=0
+# 끊긴 apt 목록은 비었거나 반쪽일 수 있다. 빈 것은 update 가 온전하다고 여겨 저장소에 아무것도 없는 것이 되므로 처음부터 다시 받는다
+[ -z "$cut" ] || { find /var/lib/apt/lists -type f ! -name lock -delete; rm -f /var/cache/apt/*.bin; }
 while :; do
     # 받기. 네트워크는 끝없이 다시 해 본다
     step "${at[@]}"
-    # 지난번에 깔다 끊겼으면 먼저 마무리한다. 기대는 것이 아직 없는 꾸러미는 아래의 apt 가 고친다
+    # 지난번에 깔다 끊겼으면 먼저 마무리한다. 남은 것은 목록을 받은 뒤 mend 가 고친다
     dpkg --configure -a >&4 2>&1
     if ! apt -o APT::Update::Error-Mode=any update >&4 2> /tmp/pocketop-apt; then
         cat /tmp/pocketop-apt >&4
@@ -176,22 +255,15 @@ while :; do
         again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2)); continue
     fi
     [ "$stage" != desktop ] || language_pack
-    # 반쯤 풀려 다시 풀어야 하는 것
-    mapfile -t redo < <(dpkg-query -W -f='${db:Status-Eflag} ${Package}\n' | sed -n 's/^reinst-required //p')
-    [ ${#redo[@]} = 0 ] || dpkg --remove --force-remove-reinstreq --force-depends "${redo[@]}" >&4 2>&1
-    install=(install --no-install-recommends --fix-broken "${list[@]}" "${redo[@]}" ${extra:+"$extra"})
+    mend || continue
+    install=(install --no-install-recommends --fix-broken "${list[@]}" ${extra:+"$extra"})
     total=$(to_download "${install[@]}") || {
         # 받기 전에 셈부터 안 된다: 목록의 이름이 저장소에 없거나 기대는 것이 어긋났다
         cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
     download "$total" "${install[@]}" || continue
 
     step $((at[0] + 1)) "${at[1]}-setup"
-    if ! shown 0 --no-download "${install[@]}"; then
-        full && give_up space "$(why)"
-        broken_disk && give_up disk-write "$(why)"
-        tries=$((tries + 1)); [ $tries -lt 3 ] || give_up packages "$(why)"
-        again packages 5 "$(why)"; continue
-    fi
+    shown 0 --no-download "${install[@]}" || { setup_failed; continue; }
 
     # 다 깔렸는지: 장부가 모두 온전하고, 목록이 모두 깔렸고, 끊긴 적이 있으면 파일의 내용까지
     bad=$(dpkg --audit 2>&1; not_installed)

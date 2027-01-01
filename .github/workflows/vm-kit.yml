@@ -122,6 +122,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # 깔다 끊긴 우분투가 스스로 이어 깔리는 것: 드문 자리를 만들어서와, 아무 순간에나 끊어서. 도커에서 도므로 지은 것이 없어도 된다
+  cut:
+    if: ${{ !inputs.build_only }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [states, random]
+    steps:
+      - uses: actions/checkout@v4
+      - run: vm/system/test/cut.sh ${{ matrix.what }}
+
   # 우분투가 빈 디스크에 깔리는 것. 데스크탑까지 가는 것은 몇 시간이라 손으로 돌리는 vm-system.yml 에 있다
   system:
     needs: build
