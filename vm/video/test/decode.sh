@@ -10,7 +10,7 @@ for f in h264.mp4 hevc.mp4 vp9.webm av1.mp4; do
 done
 # 되읽는 연결은 하나를 계속 쓴다. 오래 쉬면 데몬이 닫으므로, 다시 이어 읽는지도 본다
 timeout 300 ffmpeg -v error -nostdin -init_hw_device vaapi=v:/dev/dri/renderD128 -hwaccel vaapi -hwaccel_device v -hwaccel_output_format vaapi -stream_loop 3 -i /pt/vp9.webm \
-  -vf hwdownload,format=nv12 -f framemd5 - 2>/tmp/err | grep --line-buffered -v '^#' | awk '{print $NF; fflush()}' > /tmp/m & t=$!
+  -vf hwdownload,format=nv12 -flush_packets 1 -f framemd5 - 2>/tmp/err | grep --line-buffered -v '^#' | awk '{print $NF; fflush()}' > /tmp/m & t=$!
 for i in $(seq 200); do [ "$(wc -l < /tmp/m)" -gt 120 ] && break; sleep 0.1; done
 n=$(wc -l < /tmp/m) conns=$(ls -l /proc/$(pgrep -x ffmpeg)/fd | grep -c socket); pkill -STOP -x ffmpeg; sleep 12; pkill -CONT -x ffmpeg; wait $t
 same=$(for i in 1 2 3 4; do cat /pt/vp9.webm.md5; done | paste -d' ' - /tmp/m | awk '$1==$2' | wc -l)

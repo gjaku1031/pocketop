@@ -7,14 +7,14 @@ set -euo pipefail
 A=${VIDEO_WORK:-$HOME/.cache/pocketop/avf-video} V=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd) # V 는 저장소의 vm/
 if [ -z "${IN:-}" ]; then
   name=${NAME:-$(basename "${1%.sh}")}; out=$A/out/$name; rm -rf "$out"; mkdir -p "$out"
-  exec docker run --rm --init --name "avf-video-$name" --user "$(id -u):$(id -g)" -e IN=1 -e HOME=/tmp -e ROOT="${ROOT:-guest.ext4}" -e KILL_AFTER -e WINDOW_MB -e OUTSIDE_MB -e LAVC_LAYOUT -e LAVC_MAX -e DISK_MB -e SCREEN \
+  exec docker run --rm --init --name "avf-video-$name" --user "$(id -u):$(id -g)" -e IN=1 -e HOME=/tmp -e ROOT="${ROOT:-guest.ext4}" -e KILL_AFTER -e WINDOW_MB -e OUTSIDE_MB -e LAVC_LAYOUT -e LAVC_MAX -e DRV -e LAVC_EXYNOS -e LAVC_STOP -e LAVC_DUMP -e DISK_MB -e SCREEN \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 4g --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
     --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" -v "$V:/vm:ro" -v "$A:/a:ro" -v "${CLIPS:-$A/clips}:/base:ro" \
     -v "${RELAY:-$V/relay/out/arm64}:/relay:ro" -v "$out:/out" pocketop-avf-video-host:1 bash /vm/video/test/run.sh "/vm/video/test/$(basename "$1")" "${2:-1024}" "${3:-}"
 fi
 MB=$((1024 * 1024)) ram=$(($2 * 1024 * 1024)) window=$((${WINDOW_MB:-256} * 1024 * 1024)) base=$((0x40000000))
 off=$((ram - 2 * MB - window)) mem=/dev/shm/guest-ram cid=$((RANDOM + 10000))
-mkdir -p /tmp/d; cp /vm/module/out/*.ko /relay/pocketop-relay /a/work/drv/pocketop_drv_video.so /tmp/d/; cp /a/clips/* /tmp/d/; cp -R /vm/venus/out/mesa /tmp/d/mesa
+mkdir -p /tmp/d; cp /vm/module/out/*.ko /relay/pocketop-relay "/a/work/${DRV:-drv}/pocketop_drv_video.so" /tmp/d/; cp /a/clips/* /tmp/d/; cp -R /vm/venus/out/mesa /tmp/d/mesa
 cp /vm/video/test/init.sh /tmp/d/init; cp "$1" /tmp/d/steps.sh; cp /vm/video/test/{cr.py,hog.py,page.html} /vm/venus/out/tests/* /tmp/d/; chmod +x /tmp/d/init
 mke2fs -q -t ext4 -d /tmp/d /tmp/pt.ext4 "${DISK_MB:-96}M"
 export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
