@@ -51,7 +51,7 @@ index 24ecb88..a657ba5 100644
  /* ------------------------------------------------------------------ limits */
  
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 2839682..951e7b4 100644
+index 2839682..29db143 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -90,6 +90,7 @@
@@ -151,7 +151,7 @@ index 2839682..951e7b4 100644
      shutdown(s->fd, SHUT_RDWR);
  }
  
-@@ -684,6 +718,23 @@ static int peer_is_us(int fd)
+@@ -684,10 +718,44 @@ static int peer_is_us(int fd)
      return 1;
  }
  
@@ -175,23 +175,42 @@ index 2839682..951e7b4 100644
  static int  shm_prepare(Session *s, int w, int h);
  static int  shm_handoff(Session *s);
  static void shm_teardown(Session *s);
-@@ -704,6 +755,23 @@ static int do_handshake(Session *s)
+ 
++/* Pocketop: a part of a file, without mapping it (tva_target_look). */
++static int send_part(int to, int from, off_t at, size_t left)
++{
++    uint8_t piece[64 * 1024];
++
++    while (left > 0) {
++        const ssize_t n = pread(from, piece, left < sizeof(piece) ? left : sizeof(piece), at);
++        if (n < 0 && errno == EINTR) continue;
++        if (n <= 0) return -1;
++        const int sent = send_all(to, piece, (size_t)n);
++        if (sent != 0) return sent;
++        at += n;
++        left -= (size_t)n;
++    }
++    return 0;
++}
++
+ /*
+  * Handshake.  Reads the first 4 bytes:
+  *   equal to the magic -> read the remaining base fields (plus the
+@@ -704,6 +772,21 @@ static int do_handshake(Session *s)
      if (recv_all(s->fd, &first, 4) < 0) return -1;   /* connected then gone */
      first = ntohl(first);
  
 +    while (first == READ_MAGIC) {
 +        /* Pocketop: a program wants a picture on its own CPU, and probably the next one too. */
 +        uint32_t q[4], head[2] = { htonl(1), 0 };
-+        void *map = NULL;
-+        size_t map_len = 0;
 +        if (recv_all(s->fd, q, sizeof(q)) < 0) return -1;
 +        const uint32_t len = ntohl(q[3]);
-+        const uint8_t *from = tva_target_look(ntohl(q[0]), ntohl(q[1]), ntohl(q[2]), len, &map, &map_len);
-+        if (from) { head[0] = 0; head[1] = htonl(len); }
++        const int from = tva_target_look(ntohl(q[0]), ntohl(q[1]), ntohl(q[2]), len);
++        if (from >= 0) { head[0] = 0; head[1] = htonl(len); }
 +        int sent = send_all(s->fd, head, sizeof(head));
-+        if (sent == 0 && from)
-+            sent = send_all(s->fd, from, len);
-+        if (map) munmap(map, map_len);
++        if (sent == 0 && from >= 0)
++            sent = send_part(s->fd, from, ntohl(q[2]), len);
++        if (from >= 0) close(from);
 +        if (sent < 0 || recv_all(s->fd, &first, 4) < 0) return -1;
 +        first = ntohl(first);
 +    }
@@ -199,7 +218,7 @@ index 2839682..951e7b4 100644
      if (first != HELLO_MAGIC) {
          /* The handshake is REQUIRED: daemon and consumers ship together, and
           * the no-handshake weak path is not kept.  Without a handshake there
-@@ -790,6 +858,9 @@ static int do_handshake(Session *s)
+@@ -790,6 +873,9 @@ static int do_handshake(Session *s)
          /* hardware range 96x96 .. 8192x4320 (upstream platform facts) */
          dlog(1, "[%d] resolution out of hardware range: %ux%u", s->id, w, h);
          status = 3;
@@ -209,7 +228,7 @@ index 2839682..951e7b4 100644
      }
  
      if (status != 0) {
-@@ -812,7 +883,9 @@ static int do_handshake(Session *s)
+@@ -812,7 +898,9 @@ static int do_handshake(Session *s)
       * carries the abstract socket name.  The daemon picks the name - the
       * client cannot know it is connection #N, and guessing would collide. */
      XferMode want = XFER_INLINE;
@@ -220,7 +239,7 @@ index 2839682..951e7b4 100644
          if (shm_prepare(s, (int)w, (int)h) == 0) {
              want = XFER_SHM;
          } else {
-@@ -864,7 +937,7 @@ static int do_handshake(Session *s)
+@@ -864,7 +952,7 @@ static int do_handshake(Session *s)
              dlog(1, "[%d] SHM handoff failed, falling back to inline", s->id);
          }
      } else {
@@ -229,7 +248,7 @@ index 2839682..951e7b4 100644
      }
  
      /* Frame return has exactly two modes: SHM (memfd zero-copy) or inline
-@@ -882,7 +955,7 @@ static int do_handshake(Session *s)
+@@ -882,7 +970,7 @@ static int do_handshake(Session *s)
               s->bitrate, s->fps_num, s->fps_den);
      else
          dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
@@ -238,7 +257,7 @@ index 2839682..951e7b4 100644
      return 0;
  
  reply_fail:
-@@ -898,6 +971,7 @@ reply_fail:
+@@ -898,6 +986,7 @@ reply_fail:
  static void *input_thread(void *arg)
  {
      Session *s = arg;
@@ -246,7 +265,7 @@ index 2839682..951e7b4 100644
      uint8_t *buf = malloc(MAX_FRAME);
      uint8_t *csd = malloc(MAX_FRAME);
      size_t csd_len = 0;
-@@ -998,6 +1072,17 @@ static void *input_thread(void *arg)
+@@ -998,6 +1087,17 @@ static void *input_thread(void *arg)
              continue;
          }
  
@@ -264,7 +283,7 @@ index 2839682..951e7b4 100644
          if (sz > MAX_FRAME) {
              dlog(1, "[%d] illegal unit length: %u", s->id, sz);
              session_abort(s);
-@@ -1611,6 +1696,57 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+@@ -1611,6 +1711,57 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
      return shm_publish_slot(s, slot, out_len, pts);
  }
  
@@ -322,7 +341,7 @@ index 2839682..951e7b4 100644
  /*
   * Output thread: dequeues decoded frames and writes them back to the
   * socket.  Fully decoupled from the input thread - sending a large frame
-@@ -1619,6 +1755,7 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+@@ -1619,6 +1770,7 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
  static void *output_thread(void *arg)
  {
      Session *s = arg;
@@ -330,7 +349,7 @@ index 2839682..951e7b4 100644
      int idle_after_eof = 0;
  
      while (running && !s->stop) {
-@@ -1676,7 +1813,13 @@ static void *output_thread(void *arg)
+@@ -1676,7 +1828,13 @@ static void *output_thread(void *arg)
                           * stable and normalize the frame.  SHM delivery can
                           * convert directly into the claimed slot to avoid a
                           * second full-frame copy through convert_buf. */
@@ -345,7 +364,7 @@ index 2839682..951e7b4 100644
                              rc = send_frame_shm_i420(s, frame_data, frame_size,
                                                       pts);
                          } else {
-@@ -1819,6 +1962,7 @@ static void *output_thread(void *arg)
+@@ -1819,6 +1977,7 @@ static void *output_thread(void *arg)
                  s->crop_l = cl; s->crop_t = ct;
                  s->crop_r = cr; s->crop_b = cb;
                  AMediaFormat_delete(of);
@@ -353,7 +372,7 @@ index 2839682..951e7b4 100644
  
                  s->fmt_changes++;
                  dlog(1, "[%d] output format %dx%d stride=%d slice=%d color=0x%x layout=%s crop=(%d,%d)-(%d,%d)%s",
-@@ -1856,13 +2000,11 @@ static void *output_thread(void *arg)
+@@ -1856,13 +2015,11 @@ static void *output_thread(void *arg)
  }
  
  /* ------------------------------------------------- concurrent client count */
@@ -370,7 +389,7 @@ index 2839682..951e7b4 100644
      pthread_mutex_unlock(&count_lock);
  }
  
-@@ -2211,6 +2353,60 @@ static int encoder_run(Session *s)
+@@ -2211,6 +2368,60 @@ static int encoder_run(Session *s)
      return 0;
  }
  
@@ -431,7 +450,7 @@ index 2839682..951e7b4 100644
  /*
   * Session thread: creates the decoder for one client and runs the
   * input/output threads until the session ends.
-@@ -2218,6 +2414,7 @@ static int encoder_run(Session *s)
+@@ -2218,6 +2429,7 @@ static int encoder_run(Session *s)
  static void *session_thread(void *arg)
  {
      Session *s = arg;
@@ -439,7 +458,7 @@ index 2839682..951e7b4 100644
      AMediaFormat *fmt = NULL;
  
      /* Pocketop: a peer that says nothing may not hold one of the few session
-@@ -2225,11 +2422,13 @@ static void *session_thread(void *arg)
+@@ -2225,11 +2437,13 @@ static void *session_thread(void *arg)
       * video sends nothing). */
      struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
      (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
@@ -454,7 +473,7 @@ index 2839682..951e7b4 100644
          goto out_fd;
  
      if (s->encoder) {
-@@ -2305,7 +2504,7 @@ static void *session_thread(void *arg)
+@@ -2305,7 +2519,7 @@ static void *session_thread(void *arg)
       * worker indefinitely. Never time out reads: an idle/paused client is
       * allowed to keep its session without submitting new input. */
      if (setsockopt(s->fd, SOL_SOCKET, SO_SNDTIMEO,
@@ -463,7 +482,7 @@ index 2839682..951e7b4 100644
          dlog(1, "[%d] cannot set decoder send timeout: %s", s->id, strerror(errno));
          goto out_fd;
      }
-@@ -2416,6 +2615,11 @@ static void *session_thread(void *arg)
+@@ -2416,6 +2630,11 @@ static void *session_thread(void *arg)
      st = AMediaCodec_start(s->codec);
      if (st != AMEDIA_OK) { dlog(0, "[%d] start failed: %d", s->id, st); goto out_started; }
  
@@ -475,7 +494,7 @@ index 2839682..951e7b4 100644
      pthread_t tin, tout;
      int have_in = (pthread_create(&tin, NULL, input_thread, s) == 0);
      if (!have_in) { dlog(0, "[%d] cannot create input thread", s->id); session_abort(s); }
-@@ -2443,6 +2647,7 @@ static void *session_thread(void *arg)
+@@ -2443,6 +2662,7 @@ static void *session_thread(void *arg)
      else
          dlog(1, "[%d] session end: %ld units in, %ld frames out",
               s->id, s->units_in, s->frames_out);
@@ -483,7 +502,7 @@ index 2839682..951e7b4 100644
  
  out_started:
      /* configure / start failures must STILL stop the codec before deleting.
-@@ -2473,14 +2678,100 @@ out_started:
+@@ -2473,14 +2693,100 @@ out_started:
  out_fmt:
      AMediaFormat_delete(fmt);
  out_fd:
@@ -585,7 +604,7 @@ index 2839682..951e7b4 100644
  /* -------------------------------------------------- endpoint resolution */
  /*
   * TVA: default endpoint resolution (upstream had --sock only, defaulting to
-@@ -2585,6 +2876,17 @@ static void usage(const char *prog)
+@@ -2585,6 +2891,17 @@ static void usage(const char *prog)
          TVA_SOCKET_DIR_NAME);
  }
  
@@ -603,7 +622,7 @@ index 2839682..951e7b4 100644
  int main(int argc, char **argv)
  {
      const char *sock_arg = NULL;   /* non-NULL when --sock was given */
-@@ -2894,66 +3196,7 @@ int main(int argc, char **argv)
+@@ -2894,66 +3211,7 @@ int main(int argc, char **argv)
              continue;
          }
  
@@ -671,17 +690,17 @@ index 2839682..951e7b4 100644
      }
  accept_loop_done:
  
-@@ -2975,3 +3218,4 @@ accept_loop_done:
+@@ -2975,3 +3233,4 @@ accept_loop_done:
      dlog(1, "termux-va exiting");
      return 0;
  }
 +#endif
 diff --git a/daemon/tva_target.c b/daemon/tva_target.c
 new file mode 100644
-index 0000000..aa3f56c
+index 0000000..6b8a9fc
 --- /dev/null
 +++ b/daemon/tva_target.c
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,333 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -716,43 +735,38 @@ index 0000000..aa3f56c
 +}
 +
 +/* The guest's request for the memory may still be on its way to the renderer. */
-+static int borrow(uint32_t res_id, uint64_t *size)
++static int borrow(uint32_t res_id, uint32_t want)
 +{
 +    for (int i = 0; i < 400 && share_fn; i++) {
-+        const int fd = share_fn(share_user, res_id, size);
-+        if (fd >= 0)
++        uint64_t size = 0;
++        const int fd = share_fn(share_user, res_id, &size);
++        /* The renderer's memfd is sealed against shrinking; the guest's word must still agree. */
++        if (fd >= 0 && size == want && want)
 +            return fd;
++        if (fd >= 0) {
++            close(fd);
++            return -1;
++        }
 +        usleep(i < 20 ? 100 : 1000);
 +    }
 +    return -1;
 +}
 +
-+/* @keep: where the file goes, or NULL to close it. */
-+static void *map_resource(uint32_t res_id, uint32_t want, int prot, int *keep)
++static void *map_resource(uint32_t res_id, uint32_t want, int *fd)
 +{
-+    uint64_t size = 0;
-+    const int fd = borrow(res_id, &size);
-+    void *ptr = MAP_FAILED;
-+
-+    if (fd < 0)
++    *fd = borrow(res_id, want);
++    if (*fd < 0)
 +        return NULL;
-+    /* The renderer's memfd is sealed against shrinking; the guest's word must still agree. */
-+    if (size == want && want)
-+        ptr = mmap(NULL, want, prot, MAP_SHARED, fd, 0);
-+    if (ptr != MAP_FAILED && keep)
-+        *keep = fd;
-+    else
-+        close(fd);
-+    return ptr == MAP_FAILED ? NULL : ptr;
++    void *ptr = mmap(NULL, want, PROT_READ | PROT_WRITE, MAP_SHARED, *fd, 0);
++    if (ptr != MAP_FAILED)
++        return ptr;
++    close(*fd);
++    return NULL;
 +}
 +
-+const uint8_t *tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len, void **map, size_t *map_len)
++int tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len)
 +{
-+    if (!len || offset > size || len > size - offset)
-+        return NULL;
-+    *map = map_resource(res_id, size, PROT_READ, NULL);
-+    *map_len = size;
-+    return *map ? (const uint8_t *)*map + offset : NULL;
++    return !len || offset > size || len > size - offset ? -1 : borrow(res_id, size);
 +}
 +
 +static void drop_map(struct tva_map *m)
@@ -785,7 +799,7 @@ index 0000000..aa3f56c
 +    }
 +    drop_map(oldest);
 +    *oldest = (struct tva_map){ .res_id = t->res_id, .serial = t->serial, .size = t->size, .used = maps->clock };
-+    oldest->ptr = map_resource(t->res_id, t->size, PROT_READ | PROT_WRITE, &oldest->fd);
++    oldest->ptr = map_resource(t->res_id, t->size, &oldest->fd);
 +    maps->opened++;
 +    if (!oldest->ptr)
 +        oldest->used = 0;
@@ -1022,10 +1036,10 @@ index 0000000..aa3f56c
 +}
 diff --git a/daemon/tva_target.h b/daemon/tva_target.h
 new file mode 100644
-index 0000000..0974c6e
+index 0000000..0ffb8df
 --- /dev/null
 +++ b/daemon/tva_target.h
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,74 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -1095,7 +1109,8 @@ index 0000000..0974c6e
 +bool tva_target_write(struct tva_maps *maps, const struct tva_target *t, const struct tva_picture *p);
 +void tva_maps_close(struct tva_maps *maps);
 +
-+/* A part of a resource for a READ_MAGIC connection: a fresh read-only map in *@map (munmap @map_len), or NULL. */
-+const uint8_t *tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len, void **map, size_t *map_len);
++/* The file of a resource a READ_MAGIC connection wants a part of (the caller closes it), or -1.  Read it with pread, not
++ * through a map: the guest may destroy the resource meanwhile, and a map takes memory again for what was emptied. */
++int tva_target_look(uint32_t res_id, uint32_t size, uint32_t offset, uint32_t len);
 +
 +#endif
