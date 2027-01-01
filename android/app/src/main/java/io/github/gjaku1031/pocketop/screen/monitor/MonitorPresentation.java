@@ -165,7 +165,8 @@ public class MonitorPresentation extends Presentation {
 
     private void hideBars(android.view.WindowInsets in) {
         int bars = android.view.WindowInsets.Type.systemBars();
-        if (barsHidden || in.getInsets(bars).equals(android.graphics.Insets.NONE)) return;   // 보이는 바의 자리만 답한다
+        // 커서가 꺼내 둔 바는 이 창에 안 보인다고 온다: 보이는지와 상관없이 바가 있는지를 묻는다
+        if (barsHidden || in.getInsetsIgnoringVisibility(bars).equals(android.graphics.Insets.NONE)) return;
         barsHidden = true;
         // 바 자리를 비우지 않는다: 바가 늦게 숨어도(다른 창이 가림) 데스크탑은 처음부터 모니터 크기다. 데스크탑의 크기는 이을 때 정해지고 바뀌지 않는다
         getWindow().setDecorFitsSystemWindows(false);
@@ -175,7 +176,8 @@ public class MonitorPresentation extends Presentation {
             c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             c.hide(bars);
         }
-        android.util.Log.i(TAG, "모니터의 시스템 바를 숨김: " + in.getInsets(bars));
+        android.util.Log.i(TAG, "모니터의 시스템 바를 숨김: " + in.getInsetsIgnoringVisibility(bars) + ", 보이는 자리 " + in.getInsets(bars));
+        root.postDelayed(dropPulled, FOCUSED_MS);
     }
 
     /** 숨긴 바가 이만큼 보이는 채면 다른 창이 가린 것으로 본다 (ms). 바가 숨는 움직임보다 길다 */
@@ -210,6 +212,10 @@ public class MonitorPresentation extends Presentation {
 
     /** 놓아 둔 마우스의 커서가 이 모니터에 왔다: DeX 가 바를 잠깐 꺼냈을 수 있다 */
     private boolean pointerCame;
+    /** 창이 붙은 뒤 모니터의 포커스를 받을 때까지 (ms). 바는 포커스를 쥔 창의 말만 듣는다 */
+    private static final long FOCUSED_MS = 500;
+    /** 앞 창 때 커서가 꺼낸 바는 새 창이 떠도 남는다 */
+    private final Runnable dropPulled = () -> dropPulledBars("새 창");
 
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
@@ -224,8 +230,13 @@ public class MonitorPresentation extends Presentation {
     public void pointerCaptured() {
         if (!barsHidden || !pointerCame) return;
         pointerCame = false;
+        dropPulledBars("마우스를 다시 잡음");
+    }
+
+    private void dropPulledBars(String why) {
         android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
         if (c == null) return;
+        android.util.Log.i(TAG, "커서가 꺼낸 바를 거둠: " + why);
         c.show(android.view.WindowInsets.Type.systemBars());
         c.hide(android.view.WindowInsets.Type.systemBars());
     }
@@ -488,6 +499,7 @@ public class MonitorPresentation extends Presentation {
     protected void onStop() {
         root.removeCallbacks(recheckNotice);
         root.removeCallbacks(onCovered);
+        root.removeCallbacks(dropPulled);
         act.capture.monitorUncovered();
         session.headline().removeObserver(onHeadline);
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다
