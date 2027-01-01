@@ -16,10 +16,13 @@
     <string name="setup_retry">trying again in %1$d s</string>
     <string name="setup_wait_clock">waiting for the time</string>
     <string name="setup_wait_network">no network</string>
+    <string name="setup_wait_held">the phone app hasn’t opened the network for Ubuntu yet. Check the phone’s internet connection</string>
+    <string name="setup_wait_blocked">Android is blocking the network for Pocketop. Check the phone’s VPN and data saver settings</string>
     <string name="setup_wait_signature">the download doesn’t match the original</string>
     <string name="setup_wait_busy">waiting for another install or update in Ubuntu</string>
     <string name="setup_failed_clock">The clock in Ubuntu couldn’t be set. Continue the install to try again</string>
     <string name="setup_failed_network">No network. Check the connection, then continue the install</string>
+    <string name="setup_failed_blocked">Android is blocking the network for Pocketop. Check the phone’s VPN and data saver settings, then continue the install</string>
     <string name="setup_failed_signature">The download doesn’t match the original. Continue the install on another network</string>
     <string name="setup_failed_space">Not enough storage. Free up space, then continue the install</string>
     <string name="setup_failed_write">Couldn’t write to the disk. Check the phone’s storage, then continue the install</string>

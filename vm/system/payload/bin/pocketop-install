@@ -24,10 +24,26 @@ tell() {
 step() { now=$1 what=$2; tell running "${@:3}"; }
 # apt 가 받은 목록을 믿지 못한 것이면 네트워크 탓이 아니다. 시계가 조금 늦어도 목록이 "아직 유효하지 않다" 고 한다. 깔지 않고 다시 해 보는 것은 같다
 blame() {
-    if grep -q 'is not valid yet' /tmp/pocketop-apt; then echo clock
+    if no_way; then : # 받는 가운데 막혔다
+    elif grep -q 'is not valid yet' /tmp/pocketop-apt; then echo clock
     elif grep -q NOSPLIT /tmp/pocketop-apt; then echo network # 와이파이의 로그인 화면이 대신 답했다
     elif grep -qE 'NO_PUBKEY|BADSIG|signatures (were|could)|is not signed' /tmp/pocketop-apt; then echo signature
     else echo network; fi
+}
+# 밖으로 나가는 길이 막혀 있으면 까닭. 네트워크가 느리거나 끊긴 것과 다르다: 우리 규칙이 막고 있어 기다려도 오지 않는다 (vm/relay/net.go).
+#   held: 앱이 아직 길을 말하지 않았다, blocked: 안드로이드가 앱을 막고 있다
+no_way() {
+    local t; t=$(nft list table inet pocketop_out 2> /dev/null) && [[ $t != *redirect* ]] || return 1
+    if [[ $t == *'comment "held"'* ]]; then echo held; else echo blocked; fi
+}
+# 길이 열릴 때까지 기다린다. 막힌 채로 apt 를 부르면 말없이 몇 분을 기다린다. 켜진 바로 뒤의 잠깐은 알리지 않는다
+wait_way() {
+    local i=0 e
+    while e=$(no_way); do
+        [ $((i % 10)) != 0 ] || [ $i = 0 ] || tell retrying error="$e" retry_s=10
+        i=$((i + 1)); sleep 1
+    done
+    [ $i -le 10 ] || step "${at[@]}"
 }
 again() { tell retrying error="$1" retry_s="$2" detail="$3"; sleep "$2"; }
 # 사람이나 다른 프로그램이 apt 를 쓰는 중이면 10초 기다리고 0. 모두 10분을 넘으면 그만둔다.
@@ -271,6 +287,7 @@ tries=0
 while :; do
     # 받기. 네트워크는 끝없이 다시 해 본다
     step "${at[@]}"
+    wait_way
     # 지난번에 깔다 끊겼으면 먼저 마무리한다. 남은 것은 목록을 받은 뒤 mend 가 고친다
     # 사람이 apt 를 쓰는 중이면 여기서 기다린다. 더 가면 놓을 때까지 같은 것을 되풀이해 받는다
     if ! dpkg --configure -a >&4 2> /tmp/pocketop-apt; then

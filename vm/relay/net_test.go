@@ -41,6 +41,10 @@ func TestOutgoingRules(t *testing.T) {
 	if err != nil || strings.Contains(rules, "redirect") {
 		t.Errorf("none 은 아무것도 돌리지 않는다: %v", err)
 	}
+	// pocketop-install 의 no_way 가 이 글로 막힌 까닭을 가린다
+	if held := heldMark(rules); strings.Count(held, "\tcomment \"held\"\n") != 1 || strings.Contains(rules, `"held"`) {
+		t.Error("앱이 말하기 전에 막은 것만 표시한다")
+	}
 	// 규칙을 바꾸지 못하면 앱이 안다. 규칙이 정말 막고 돌리는지는 vm/session/net/test 가 본다
 	o := &outward{nft: func(string) error { return errors.New("nft: no") }}
 	if o.set(netMode{Via: "none"}) == nil {

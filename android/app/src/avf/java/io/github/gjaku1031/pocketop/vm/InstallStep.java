@@ -76,6 +76,8 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
         return switch (error) {
             case "clock" -> Texts.get(R.string.setup_wait_clock);
             case "network" -> Texts.get(R.string.setup_wait_network);
+            case "held" -> Texts.get(R.string.setup_wait_held);
+            case "blocked" -> Texts.get(R.string.setup_wait_blocked);
             case "signature" -> Texts.get(R.string.setup_wait_signature);
             case "busy" -> Texts.get(R.string.setup_wait_busy);
             default -> error;
@@ -91,7 +93,8 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
     static String failure(String error) {
         return switch (error) {
             case "clock" -> Texts.get(R.string.setup_failed_clock);
-            case "network" -> Texts.get(R.string.setup_failed_network);
+            case "network", "held" -> Texts.get(R.string.setup_failed_network);   // 폰이 오프라인이면 앱이 길을 정하지 못해 held 로 남는다
+            case "blocked" -> Texts.get(R.string.setup_failed_blocked);
             case "signature" -> Texts.get(R.string.setup_failed_signature);
             case "space" -> Texts.get(R.string.setup_failed_space);
             case "disk-write" -> Texts.get(R.string.setup_failed_write);

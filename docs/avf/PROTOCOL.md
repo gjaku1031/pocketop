@@ -113,7 +113,7 @@ relay 는 64KB 쯤 모아 돌려주므로 글자를 칠 때는 `창` 이 오지 
 | `app` | TCP, UDP, 이름 찾기는 앱이 대신 연다(7004 의 [`net`](#대신-열기-net)). 나머지는 모두 막는다. `v4`, `v6` 이 거짓이면 그 주소로 거는 것은 바로 거절된다 |
 | `none` | 아무 데도 |
 
-커널 인자 `pocketop.net=held` 로 켜면 앱이 처음 `net` 을 보낼 때까지 `none` 이다. `nftables` 가 깔리기 전에는 `direct` 만 되고 나머지는 `failed` 다.
+커널 인자 `pocketop.net=held` 로 켜면 앱이 처음 `net` 을 보낼 때까지 `none` 이다. 그때의 표에는 `comment "held"` 가 있어 앱이 정한 `none` 과 가려진다. `nftables` 가 깔리기 전에는 `direct` 만 되고 나머지는 `failed` 다.
 
 ### `file`
 

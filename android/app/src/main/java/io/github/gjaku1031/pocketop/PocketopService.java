@@ -53,8 +53,22 @@ public class PocketopService extends Service {
 
     /** 이 서비스는 뜨면서 첫 알림 채널을 만든다: 설치 가이드가 알림의 까닭을 보일 때까지 띄우지 않는다 ({@link Guide#holdsNotices}) */
     private static void launch(Context c, Intent i) {
-        if (Guide.of(c).holdsNotices()) Log.i(TAG, "설치 가이드의 권한 단계 전이라 띄우지 않음");
-        else c.startForegroundService(i);
+        if (Guide.of(c).holdsNotices()) {
+            Log.i(TAG, "설치 가이드의 권한 단계 전이라 띄우지 않음");
+            resumeCut(c.getApplicationContext());   // 서비스를 기다리지 않는다: 명령으로 깔던 우분투일 수 있다
+        } else c.startForegroundService(i);
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean resumed = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** 앞 프로세스가 하다 죽은 일을 차례로 잇는다. 우분투 일이 먼저다. 프로세스에 한 번만 한다 */
+    private static void resumeCut(Context app) {
+        if (!resumed.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            UbuntuSetup.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
+            PocketopCommands.get(app).resumeCut();
+            EngineParts.resumed(app);
+        }, "pocketop-resume-cut").start();
     }
 
     /**
@@ -122,12 +136,7 @@ public class PocketopService extends Service {
         PocketopCommands.get(app).start();
         // 앱 로그는 늘 파일로 돌려 가며 쓴다: 문제 보고가 지난 일을 담는다
         io.github.gjaku1031.pocketop.report.AndroidReport.keepLog(app);
-        // 앞 프로세스가 하다 죽은 일을 차례로 잇는다. 우분투 일이 먼저다
-        new Thread(() -> {
-            UbuntuSetup.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
-            PocketopCommands.get(app).resumeCut();
-            EngineParts.resumed(app);
-        }, "pocketop-resume-cut").start();
+        resumeCut(app);
         // 게스트 웹캠: 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Pocketop 알림

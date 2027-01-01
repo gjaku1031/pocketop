@@ -2,17 +2,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- 백업에서 옮겨 오기와 이 판의 백업. 앞의 일곱은 src/main 의 글을 이 판에 맞게 덮는다: 우분투를 통째로 담거나 바꾸지 않는다 -->
     <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on), the Ubuntu home, the list of packages you installed and your apt repositories as one password-encrypted file in Download/Pocketop on the phone. The rest of Ubuntu isn’t included: a new install has it. Closes every program running in Ubuntu, this terminal too. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
-    <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too
-
-Unsaved work is lost. The Ubuntu home is read-only during the backup</string>
+    <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too\n\nUnsaved work is lost. The Ubuntu home is read-only during the backup</string>
     <string name="backup_import_desc">Import settings, app files and the Ubuntu home from a Pocketop backup file (.pocketopbak). The current home stays in the recovered-home folder of the new one, and pocketop backup packages installs your packages afterwards. Closes every program running in Ubuntu and restarts Pocketop. Nothing is replaced until everything has been copied, so a failure before that leaves everything as it was, and running it again with the same file continues. If it fails later, the message says that the home was replaced and where the previous one is. The backup file isn’t deleted. The user enters the password in a window in Pocketop on the phone.</string>
-    <string name="backup_import_warn">Importing from: %1$s
-
-Replaced: the Ubuntu home and app settings. The current home stays in the recovered-home folder of the new one
-Closes: every program running in Ubuntu
-Last backup: %2$s
-
-Nothing is replaced until everything is copied. The backup file isn’t deleted</string>
+    <string name="backup_import_warn">Importing from: %1$s\n\nReplaced: the Ubuntu home and app settings. The current home stays in the recovered-home folder of the new one\nCloses: every program running in Ubuntu\nLast backup: %2$s\n\nNothing is replaced until everything is copied. The backup file isn’t deleted</string>
     <string name="settings_ubuntu_backup_sub">The Ubuntu home, app settings and the list of installed packages in one encrypted file. Every Ubuntu program closes meanwhile</string>
     <string name="settings_ubuntu_restore_sub">Replaces the home and settings with a backup</string>
     <string name="guide_restore_text">Have a Pocketop backup? Import its home, settings and packages into this Ubuntu</string>
@@ -43,8 +35,7 @@ Nothing is replaced until everything is copied. The backup file isn’t deleted<
     <string name="cmd_import_packages_desc">Install the packages listed in the imported backup and add the apt repositories it had, with their keys. Packages from a repository are installed with administrator rights: the window on the phone shows every address. Skips what is already installed, so it can be run again after a failure.</string>
     <string name="cmd_import_packages_skip">Addresses of repositories to leave out (quote several, separated by spaces)</string>
     <string name="import_packages_warn">Packages to install (%1$d): %2$s</string>
-    <string name="import_sources_warn">Repositories to add. Their packages are installed with administrator rights, and later updates come from them too
-%1$s</string>
+    <string name="import_sources_warn">Repositories to add. Their packages are installed with administrator rights, and later updates come from them too\n%1$s</string>
     <string name="import_install">Install packages</string>
     <string name="import_installing">Installing…</string>
     <string name="import_sources_title">Repositories to add</string>

@@ -12,19 +12,12 @@ import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.NetworkRequest;
-import android.os.Handler;
-import android.os.HandlerThread;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.relay.Relay;
-import io.github.gjaku1031.pocketop.relay.RelayCommand;
-import io.github.gjaku1031.pocketop.relay.RelayProcess;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
-import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -33,11 +26,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** {@link PhonePorts} 의 폰 쪽: 우분투의 포트를 듣고, 바깥에 연 동안 알림을 두고, 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 */
+/** {@link PhonePorts} 의 폰 쪽: 우분투의 포트를 듣고, 바깥에 연 동안 알림을 둔다. 뜨면서 알림 채널을 만든다 */
 public final class AndroidPorts implements PhonePorts.Phone {
     /** 앱 로그의 태그 */
     public static final String TAG = PhonePorts.TAG;
@@ -55,13 +47,8 @@ public final class AndroidPorts implements PhonePorts.Phone {
     private static final int NOTICE = 0x7e50, NOTICE_SHUT = 0x7e51;
     private static final String KEPT = "outside";
     private static final long RETRY_MS = 10_000;
-    /** 네트워크가 바뀐 뒤 우분투의 것을 살피는 때 (ms). 안드로이드가 가상 머신의 네트워크를 새로 만드는 데 몇 초가 걸릴 수 있다 */
-    private static final int[] LOOK_MS = {3_000, 20_000};
-    /** 살피기의 한도 (초). 넘으면 우분투가 답하지 않는 것이라 다음 번에 다시 본다 */
-    private static final int LOOK_S = 60;
 
     private static PhonePorts ports;
-    private static AndroidOutgoing outgoing;
 
     private final Context app;
     private final NotificationManager notices;
@@ -88,20 +75,7 @@ public final class AndroidPorts implements PhonePorts.Phone {
         VmClient machine = new VmClient(phone.app);   // 이 프로세스가 사는 동안 쥔다
         ports = new PhonePorts(machine::dial, phone, PhonePorts.read(phone.prefs.getString(KEPT, "")), RETRY_MS);
         machine.listenPorts(ports::heard);
-        outgoing = new AndroidOutgoing(phone.app, machine);
-        phone.followNetworks(new Relay(machine::dial));
         return ports;
-    }
-
-    /**
-     * 우분투가 밖으로 거는 연결의 길을 말한다.
-     *
-     * @return 사람이 읽을 한 줄. 가상 머신이 꺼져 있거나 아직 정하지 못했으면 null
-     */
-    public static synchronized String way() {
-        Way w = outgoing == null ? null : outgoing.way();
-        if (w == null) return null;
-        return Texts.get(w.byApp() ? R.string.port_way_vpn : w.equals(Way.NONE) ? R.string.port_way_blocked : R.string.port_way_direct);
     }
 
     /** 밀어 지운 알림을 다시 띄운다. 알림을 꺼 두었으면 문을 닫고, 다시 켰으면 연다 */
@@ -210,49 +184,5 @@ public final class AndroidPorts implements PhonePorts.Phone {
             Log.w(TAG, "폰의 주소를 읽지 못함", e);
         }
         return l;
-    }
-
-    // ================= 네트워크가 바뀔 때 =================
-
-    /**
-     * 폰의 네트워크가 바뀔 때마다 우분투의 네트워크를 살피게 한다. 안드로이드는 새 와이파이의 주소가 가상 머신에 준 것과 겹치면 가상 머신의 네트워크를
-     * 다른 주소로 다시 만드는데, 우분투는 그것을 모른 채 받은 주소를 한 시간까지 쓴다 (vm/session/net).
-     */
-    private void followNetworks(Relay relay) {
-        HandlerThread t = new HandlerThread("pocketop-net");
-        t.start();
-        Handler h = new Handler(t.getLooper());
-        Runnable look = () -> look(relay);
-        networks.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
-                new ConnectivityManager.NetworkCallback() {
-                    @Override public void onAvailable(Network n) { changed(); }
-
-                    @Override public void onLost(Network n) { changed(); }
-
-                    private void changed() {
-                        h.removeCallbacks(look);
-                        for (int ms : LOOK_MS) h.postDelayed(look, ms);
-                    }
-                }, h);
-    }
-
-    private static void look(Relay relay) {
-        try {
-            RelayProcess p = relay.start(new RelayCommand("/run/pocketop/bin/pocketop-net-check").user("root").mergeErrors());
-            p.getOutputStream().close();
-            if (!p.waitFor(LOOK_S, TimeUnit.SECONDS)) {
-                p.destroy();
-                Log.w(TAG, "우분투의 네트워크를 살피다 그만둠: " + LOOK_S + "초 안에 끝나지 않음");
-                return;
-            }
-            StringBuilder said = new StringBuilder();
-            byte[] b = new byte[1024];
-            for (int n; (n = p.getInputStream().read(b)) > 0; ) said.append(new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8));
-            if (said.length() > 0) Log.i(TAG, "우분투의 네트워크: " + said.toString().trim());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException e) {
-            Log.i(TAG, "우분투의 네트워크를 살피지 않음: " + e.getMessage());   // 꺼져 있다
-        }
     }
 }
