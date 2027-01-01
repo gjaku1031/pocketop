@@ -191,6 +191,13 @@ EOF
     run 'sed -i s/busy_max=600/busy_max=20/ /run/pocketop/bin/pocketop-install; timeout 250 /root/go system > /dev/null 2>&1; true'
     told states/in-use-for-too-long '[ "$(grep -c "state=retrying.*error=busy" /root/told)" = 2 ] && tail -1 /root/told | grep -q "state=failed.*error=busy"'
 
+    # 밖으로 나가는 길이 막힌 채. 말없이 apt 를 기다리지 않고 까닭을 알리다가, 열리면 바로 이어 간다. nft 는 앱 대신 파일로 흉내 낸다
+    start base
+    run 'printf "#!/bin/sh\ncat /root/way 2> /dev/null\n" > /usr/local/sbin/nft; chmod +x /usr/local/sbin/nft
+        printf "table inet pocketop_out {\n\tcomment \"held\"\n\tchain turn {\n\t}\n}\n" > /root/way'
+    docker exec -d "$c" sh -c 'sleep 25; sed -i /comment/d /root/way; sleep 20; rm /root/way'
+    finish system states/no-way-out 'grep -q "state=retrying.*error=held" /root/told && grep -q "state=retrying.*error=blocked" /root/told && ! grep -q error=network /root/told'
+
     # 저장소에 없는 것이 그렇게 끊긴 때. 네트워크가 안 된다며 끝없이 기다리지 않는다
     start system
     local_deb mine; run ': > /var/lib/pocketop/doing-desktop'

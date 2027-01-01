@@ -150,7 +150,12 @@ func holdNet() error {
 	if err != nil {
 		return err
 	}
-	return runNft(rules)
+	return runNft(heldMark(rules))
+}
+
+// heldMark 는 앱이 아직 말하지 않아 막은 것이라고 표에 적는다. 안드로이드가 막아서 앱이 none 이라 한 것과 가려, 까닭을 보일 때 쓴다 (pocketop-install).
+func heldMark(rules string) string {
+	return strings.Replace(rules, "table inet "+outTable+" {\n", "table inet "+outTable+" {\n\tcomment \"held\"\n", 1)
 }
 
 func (o *outward) set(m netMode) error {

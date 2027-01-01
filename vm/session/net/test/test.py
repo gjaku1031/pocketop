@@ -614,6 +614,9 @@ except OSError as e:
     RELAY = relay()
     run("nft", "delete", "table", "inet", "pocketop_out", ns="guest")
     until("앱이 말하기 전에도 다시 선 규칙", lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest", check=False).returncode == 0)
+    # pocketop-install 의 no_way 가 이 글로 까닭을 가린다
+    table = lambda: run("nft", "list", "table", "inet", "pocketop_out", ns="guest").stdout
+    assert 'comment "held"' in table() and "redirect" not in table()
     leaked()
     assert get("192.0.2.2", 3201)[0] == 7
     assert leaked() == 0

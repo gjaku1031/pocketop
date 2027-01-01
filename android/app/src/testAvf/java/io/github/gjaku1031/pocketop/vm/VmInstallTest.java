@@ -108,6 +108,15 @@ class VmInstallTest {
         assertEquals("7/7 · 데스크톱 설치 중 · 우분투에서 다른 설치나 업데이트가 끝나기를 기다리는 중 · 10초 뒤 다시 시도", said.get(1));
     }
 
+    @Test void 길이_막힌_것과_네트워크가_안_되는_것을_가려_보인다() throws Exception {
+        hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','error':'held','retry_s':10}");
+        hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','error':'blocked','retry_s':10}");
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals("6/7 · 데스크톱 받는 중 · 폰 앱이 아직 우분투의 네트워크를 열지 않음. 폰의 인터넷 연결 확인 필요 · 10초 뒤 다시 시도", said.get(1));
+        assertEquals("6/7 · 데스크톱 받는 중 · 안드로이드가 Pocketop의 네트워크를 막고 있음. 폰의 VPN과 데이터 절약 설정 확인 필요 · 10초 뒤 다시 시도", said.get(2));
+    }
+
     @Test void 우분투가_안_된다고_하면_끄고_할_일을_말한다() {
         hear("install", "{'state':'failed','error':'packages','detail':'E: x'}");
         assertTrue(fails().startsWith("우분투 패키지를 설치할 수 없습니다"));

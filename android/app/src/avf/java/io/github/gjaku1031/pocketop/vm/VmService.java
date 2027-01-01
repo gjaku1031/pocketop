@@ -68,6 +68,7 @@ public final class VmService extends Service {
     private boolean foreground;
     private VmHolder holder;
     private VmAwake awake;
+    private WayHold way;
     private DisplayManager displays;
     /** 듣는 쪽에 마지막으로 알린 것. 메인 스레드에서만 */
     private VmStatus toldStatus;
@@ -138,6 +139,7 @@ public final class VmService extends Service {
                 Log.i(TAG, "폰을 재워도 됨");
             }
         });
+        way = new WayHold(this);
         displays = getSystemService(DisplayManager.class);
         displays.registerDisplayListener(monitors, main);
         monitors.onDisplayChanged(0);
@@ -238,6 +240,7 @@ public final class VmService extends Service {
         toldEvents = events;
         if (!same) Log.i(TAG, "상태: " + s);
         awake.state(s.state());
+        way.live(s.live());
         // 듣는 쪽에 알리기 전에: 살아 있는 화면 쪽은 꺼진 것을 듣고 이 알림을 거둔 뒤 제가 말한다
         if (!same && !s.live() && s.why() != null && s.why().kind() == VmWhy.Kind.METERED)
             getSystemService(NotificationManager.class).notify(STOPPED, stopped(s.why().text()));

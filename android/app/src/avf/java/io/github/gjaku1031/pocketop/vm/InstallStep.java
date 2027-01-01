@@ -76,6 +76,8 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
         return switch (error) {
             case "clock" -> Texts.get(R.string.setup_wait_clock);
             case "network" -> Texts.get(R.string.setup_wait_network);
+            case "held" -> Texts.get(R.string.setup_wait_held);
+            case "blocked" -> Texts.get(R.string.setup_wait_blocked);
             case "signature" -> Texts.get(R.string.setup_wait_signature);
             case "busy" -> Texts.get(R.string.setup_wait_busy);
             default -> error;
