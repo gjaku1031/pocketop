@@ -620,6 +620,7 @@
     <string name="monitor_retrying">Trying the monitor again…</string>
     <string name="monitor_show_failed">Couldn’t show anything on the monitor (check the cable)</string>
     <string name="monitor_app_on_monitor">Pocketop is open on the monitor. Open it on the phone screen</string>
+    <string name="monitor_covered">Another window is open on the monitor. Click its button with the mouse to close it</string>
     <string name="monitor_needs_phone">Tap Pocketop on the phone screen to show it on the monitor</string>
 
     <!-- 케이블 안내: 모니터가 안 잡힐 때 확인할 차례 (CableHelp, #143) -->

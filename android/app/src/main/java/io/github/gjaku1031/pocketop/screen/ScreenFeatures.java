@@ -258,9 +258,9 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String capture(boolean keyboard, Boolean on) {
         return withScreen(a -> {
             boolean now = keyboard ? a.capture.keyboard() : a.capture.mouse();
-            if (on != null && on == now) return null;
+            if (keyboard && on != null && on == now) return null;
             if (keyboard) a.capture.toggleKeyboard(InputCapture.Cause.COMMAND);
-            else a.capture.toggleMouse(InputCapture.Cause.COMMAND);
+            else a.capture.setMouse(on == null ? !now : on, InputCapture.Cause.COMMAND);
             return null;
         });
     }

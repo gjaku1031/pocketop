@@ -123,6 +123,12 @@ public final class InputCapture {
     private boolean mouse = true, keyboard = true;
     /** 폰 터미널이 열려 있음: 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 */
     private boolean phoneTerminal;
+    /** 모니터에서 다른 앱의 창이 우리 창을 가렸다: 안드로이드의 마우스라야 누를 수 있어 그동안 포인터를 잡지 않는다 */
+    private boolean covered;
+    /** 사용자가 마우스를 마지막으로 잡은 때 ({@link #clock}) */
+    private long grabbedAt = Long.MIN_VALUE;
+    /** 폰 화면이 앞에 있다 ({@link #resumed} 부터 {@link #paused} 까지) */
+    private boolean front;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
     /** 모니터 모달이 떠 있다: 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
@@ -167,16 +173,17 @@ public final class InputCapture {
     private void changed() { for (Runnable r : observers) r.run(); }
 
     // ================= 읽기 =================
-    /** @return 마우스 잡기가 켜져 있는가 */
-    public boolean mouse() { return mouse; }
+    /** @return 마우스를 잡고 있는가. 잡기를 켜 두었어도 모니터가 다른 창에 가려 돌려준 동안에는 false ({@link #monitorCovered}) */
+    public boolean mouse() { return mouse && !covered; }
     /** @return 키보드 잡기가 켜져 있는가 */
     public boolean keyboard() { return keyboard; }
 
     /**
      * Pocketop 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님. 보임은 이 규칙으로만 정한다.
-     * 모니터 모달이 떠 있으면 문라이트에서도 보인다: 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
+     * 모니터 모달이 떠 있으면 문라이트에서도 보인다: 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다.
+     * 모니터가 다른 창에 가려 있으면 안드로이드의 커서가 움직이므로 우리 것은 숨긴다
      */
-    boolean pocketopCursor() { return mouse && (monitorModal || !apps.pcCursor()); }
+    boolean pocketopCursor() { return mouse() && (monitorModal || !apps.pcCursor()); }
 
     /** @return 모니터 모달이 떠 있는가 */
     public boolean monitorModal() { return monitorModal; }
@@ -185,24 +192,38 @@ public final class InputCapture {
     /** 키보드·마우스를 잡은 상태로 (꺼져 있던 것만 켠다) */
     void grab(Cause why) {
         if (!keyboard) toggleKeyboard(why);
-        if (!mouse) toggleMouse(why);
+        if (!mouse) setMouse(true, why);
     }
 
     /**
-     * 마우스 잡기를 뒤집는다. 바꾸기 전 키 갈래 셈과 바꾼 까닭을 로그에 남긴다.
+     * 마우스를 잡고 있으면 놓고, 아니면 잡는다.
      *
      * @param why 무엇이 바꿨나 (로그)
      */
-    public void toggleMouse(Cause why) {
+    public void toggleMouse(Cause why) { setMouse(!mouse(), why); }
+
+    /**
+     * 마우스 잡기를 켜거나 끈다. 바꾸기 전 키 갈래 셈과 바꾼 까닭을 로그에 남긴다. 모니터가 가려 돌려준 동안에 켜면 가려져 있어도 잡고
+     * (가려졌다는 짐작보다 사용자의 말이 먼저다), 끄면 가린 창이 없어져도 잡지 않는다.
+     *
+     * @param on  잡으려면 true
+     * @param why 무엇이 바꿨나 (로그)
+     */
+    public void setMouse(boolean on, Cause why) {
+        if (on ? mouse() : !mouse) return;
         logRoutes(routeTally.flush(clock.getAsLong()));   // 바꾸기 전 키가 어디로 갔는지가 바꾼 줄 바로 앞에
         // 끄기 전에: 셸 길로 누르고 있던 버튼의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤에는 받지 않는다)
-        if (mouse) {
+        if (!on) {
             shell.lift(Shell.MOUSE);
             host.liftMouse();   // 안드로이드가 주던 버튼: 포인터 캡처를 풀면 그 뗌은 폰의 것이다
         }
-        mouse = !mouse;
+        mouse = on;
+        if (on && why != Cause.AUTO) {
+            covered = false;
+            grabbedAt = clock.getAsLong();
+        }
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
-        if (mouse) capturePointer();
+        if (on) capturePointer();
         else {
             host.stopCircle("마우스 잡기 끔");
             host.releasePointer();
@@ -233,9 +254,9 @@ public final class InputCapture {
 
     /** 문라이트의 Ctrl+Alt+Shift+K: 키보드와 마우스를 함께 놓거나 잡는다. 하나라도 놓여 있으면 둘 다 잡는다 */
     void toggleBoth(Cause why) {
-        boolean grab = !(keyboard && mouse);
+        boolean grab = !(keyboard && mouse());
         if (keyboard != grab) toggleKeyboard(why);
-        if (mouse != grab) toggleMouse(why);
+        setMouse(grab, why);
         Log.i(TAG, "문라이트 단축키 K → 키보드·마우스 " + (grab ? "잡음" : "놓음"));
     }
 
@@ -251,6 +272,8 @@ public final class InputCapture {
     public void paused() {
         keys.set(false);
         liftAndroid();
+        front = false;
+        if (covered) tellShell();
     }
 
     /** 안드로이드가 주던 키와 버튼의 뗌이 오지 않게 됐다: 눌러 둔 것을 뗀다. 상주가 쥔 종류는 그 길로 뗌이 오니 둔다 */
@@ -266,7 +289,9 @@ public final class InputCapture {
      */
     public void resumed() {
         if (keyboard) keys.set(true);
-        if (!phoneTerminal) host.refocus(mouse);
+        if (!phoneTerminal) host.refocus(mouse());
+        front = true;
+        if (covered) tellShell();
     }
 
     /**
@@ -285,13 +310,46 @@ public final class InputCapture {
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    public void touched() { if (!phoneTerminal) host.refocus(mouse); }
+    public void touched() { if (!phoneTerminal) host.refocus(mouse()); }
 
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
     public void monitorShown() { if (mouse) capturePointer(); }
 
-    /** 포인터를 잡는다. 폰 터미널이 열려 있으면 두었다가 닫을 때 잡는다 */
-    private void capturePointer() { if (!phoneTerminal) host.capturePointer(); }
+    /** 포인터를 잡는다. 폰 터미널이 열려 있거나 모니터가 가려져 있으면 두었다가 끝날 때 잡는다 */
+    private void capturePointer() { if (!phoneTerminal && !covered) host.capturePointer(); }
+
+    /**
+     * 모니터에서 다른 앱의 창이 우리 창을 가렸다 (DeX 를 처음 쓰는 폰의 안내, F-205). {@link #monitorUncovered} 까지 마우스를 안드로이드에
+     * 돌려준다: 잡은 채로는 그 창을 누를 수 없어 빠져나올 길이 없다. 키보드 잡기는 그대로다.
+     *
+     * @param since 가려지기 시작한 때 (uptime ms). 그 뒤에 사용자가 마우스를 잡았으면 그대로 둔다
+     * @return 잡고 있던 마우스를 돌려줬으면 true
+     */
+    public boolean monitorCovered(long since) {
+        if (covered || grabbedAt >= since) return false;
+        if (front) shell.lift(Shell.KEYBOARD);
+        if (mouse) {
+            shell.lift(Shell.MOUSE);
+            host.liftMouse();
+        }
+        setCovered(true);
+        return mouse;
+    }
+
+    /** 모니터를 가린 창이 없어졌거나 모니터 화면이 닫혔다: 잡기가 켜져 있으면 마우스를 다시 잡는다 */
+    public void monitorUncovered() { if (covered) setCovered(false); }
+
+    private void setCovered(boolean up) {
+        covered = up;
+        Log.i(TAG, "모니터가 다른 창에 " + (up ? "가려짐" : "가려지지 않음") + (mouse ? up ? ": 마우스를 안드로이드에" : ": 마우스를 모니터 앱으로" : ""));
+        if (mouse && !phoneTerminal) {
+            if (up) host.releasePointer();
+            else host.capturePointer();
+        }
+        host.updateCursor();
+        tellShell();
+        changed();
+    }
 
     /**
      * 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다.
@@ -320,7 +378,7 @@ public final class InputCapture {
         phoneTerminal = open;
         if (mouse) {
             if (open) host.releasePointer();
-            else host.capturePointer();
+            else capturePointer();
         }
         apps.releaseInput();
         tellShell();
@@ -369,10 +427,12 @@ public final class InputCapture {
         boolean regrabbed = chord == Chord.GRABBED;
         KeyRoute.Input app = new KeyRoute.Input();
         apps.fillRoute(app);
+        // 가려져 키보드를 상주에서 거둔 동안: 상주는 놓인 줄 알고 쥐지만, 잡고 있던 사용자가 누른 K 는 놓으라는 것이다
+        if (regrabbed && !app.moonlightApp && keyboard && letsKeyboard()) regrabbed = false;
         syncing = true;
         try {
             if (keyboard != regrabbed) toggleKeyboard(Cause.SHORTCUT);
-            if (app.moonlightApp && mouse != regrabbed) toggleMouse(Cause.SHORTCUT);
+            if (app.moonlightApp) setMouse(regrabbed, Cause.SHORTCUT);
         } finally {
             syncing = false;
         }
@@ -388,11 +448,18 @@ public final class InputCapture {
         if (syncing) return;
         int kinds = 0;
         if (monitorUp && !phoneTerminal) {
-            kinds = keyboard ? Shell.KEYBOARD : Shell.WATCH_KEYBOARD;
-            if (mouse) kinds |= Shell.MOUSE;
+            kinds = keyboard && !letsKeyboard() ? Shell.KEYBOARD : Shell.WATCH_KEYBOARD;
+            if (mouse()) kinds |= Shell.MOUSE;
         }
         shell.want(kinds);
     }
+
+    /**
+     * 가려진 동안 셸 길의 키보드도 쥐지 않는가: 글자판과 마우스가 한 장치면 키보드로 쥔 채라 안드로이드의 커서가 움직이지 않는다.
+     * 폰 화면이 앞이면 키는 안드로이드를 거쳐 그대로 모니터 앱에 온다. 다른 앱이 앞이면 치던 글이 그 앱에 들어가므로 쥔 채로 둔다.
+     * 마우스 잡기를 꺼 두었어도 같다
+     */
+    private boolean letsKeyboard() { return covered && front; }
 
     // ================= 키 =================
     /**
@@ -414,7 +481,7 @@ public final class InputCapture {
         in.monitorModal = monitorModal;
         in.heldSinceModal = !monitorModal && modalKeys.contains(k);
         if (in.action == KeyEvent.ACTION_UP) modalKeys.remove(k);
-        in.mouseCapture = mouse;
+        in.mouseCapture = mouse();
         in.keyboardCapture = keyboard;
         in.phoneTerminal = phoneTerminal;
         apps.fillRoute(in);
