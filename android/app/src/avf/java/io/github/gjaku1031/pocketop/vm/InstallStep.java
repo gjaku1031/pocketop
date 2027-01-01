@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.vm;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Locale;
@@ -30,6 +32,20 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
                 "retrying".equals(e.optString("state")) ? Math.max(1, e.optInt("retry_s", 1)) : 0, e.optString("error"));
     }
 
+    /** @return 아무 걸음도 하지 않은 것 */
+    public static InstallStep none() { return new InstallStep("", 0, 0, -1, 0, 0, 0, ""); }
+
+    /**
+     * 멈춘 까닭만 바꾼 것.
+     *
+     * @param why 까닭의 이름. 없으면 빈 글
+     * @return 걸음은 그대로이고 그 걸음에서 한 양은 없는 것
+     */
+    public InstallStep stopped(String why) { return new InstallStep(what, step, of, -1, 0, 0, 0, why); }
+
+    /** {@link #of(JSONObject)} 로 되읽는 꼴. 걸음과 까닭만 */
+    JSONObject json() throws JSONException { return new JSONObject().put("what", what).put("step", step).put("of", of).put("error", error); }
+
     /** @return 네트워크로 받는 걸음이면 true */
     public boolean downloads() {
         return switch (what) {
@@ -55,20 +71,27 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
         return b.toString();
     }
 
-    private String name() {
-        return switch (what) {
-            case "start" -> Texts.get(R.string.vm_starting);
-            case "check" -> Texts.get(R.string.setup_check);
-            case "clock" -> Texts.get(R.string.setup_clock);
-            case "ubuntu" -> Texts.get(R.string.setup_ubuntu);
-            case "unpack" -> Texts.get(R.string.setup_unpack);
-            case "system" -> Texts.get(R.string.setup_system);
-            case "system-setup" -> Texts.get(R.string.setup_system_setup);
-            case "desktop" -> Texts.get(R.string.setup_desktop);
-            case "desktop-setup" -> Texts.get(R.string.setup_desktop_setup);
-            case "system-check", "desktop-check" -> Texts.get(R.string.setup_files_check);
-            default -> what.isEmpty() ? Texts.get(R.string.job_name_base) : what;
+    /** @return 하는 일의 글. 모르는 이름이면 null */
+    public ShownText doing() {
+        int id = switch (what) {
+            case "start" -> R.string.vm_starting;
+            case "check" -> R.string.setup_check;
+            case "clock" -> R.string.setup_clock;
+            case "ubuntu" -> R.string.setup_ubuntu;
+            case "unpack" -> R.string.setup_unpack;
+            case "system" -> R.string.setup_system;
+            case "system-setup" -> R.string.setup_system_setup;
+            case "desktop" -> R.string.setup_desktop;
+            case "desktop-setup" -> R.string.setup_desktop_setup;
+            case "system-check", "desktop-check" -> R.string.setup_files_check;
+            default -> what.isEmpty() ? R.string.job_name_base : 0;
         };
+        return id == 0 ? null : ShownText.of(id);
+    }
+
+    private String name() {
+        ShownText t = doing();
+        return t == null ? what : t.get();
     }
 
     /** @return 무엇이 문제인지 짧게 */

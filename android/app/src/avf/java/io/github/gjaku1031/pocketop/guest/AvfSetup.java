@@ -150,6 +150,18 @@ public final class AvfSetup extends NoSetup {
     /** 우분투가 스스로 하는 일이라 언제든 끄고 이어서 할 수 있다 */
     @Override public boolean replaceStoppable() { return active && !cancelled; }
 
+    @Override public InstallCut cut() {
+        if (active || disks.setup() == null) return null;
+        InstallStep r = disks.reached();
+        return r == null ? new InstallCut(0, 0, null, InstallCut.Why.OTHER) : new InstallCut(r.step(), r.of(), r.doing(), switch (r.error()) {
+            case "space" -> InstallCut.Why.SPACE;
+            case "network", "held" -> InstallCut.Why.NETWORK;
+            case "blocked" -> InstallCut.Why.BLOCKED;
+            case "metered" -> InstallCut.Why.METERED;
+            default -> InstallCut.Why.OTHER;
+        });
+    }
+
     @Override public Job job() { return active || last != null || error != null ? Job.BASE : null; }
 
     @Override public String step() { return step.get(); }
@@ -326,6 +338,7 @@ public final class AvfSetup extends NoSetup {
             int why = cut == null ? 0 : whyNot(cut);
             if (cut != null && cancelled) end(cut);   // 끄는 사이 사람이 멈췄다: 이어도 되게 됐어도 잇지 않는다
             else if (why != 0) {
+                stoppedBy(why == R.string.setup_metered ? "metered" : "");
                 end(cut);
                 text = () -> Texts.get(why);
                 Log.w(TAG, "끊긴 설치를 잇지 않음: " + cut);
@@ -337,6 +350,7 @@ public final class AvfSetup extends NoSetup {
         }
         if (disks.installed()) users(GuestUsers::installed);   // 그사이 켜려다 거절된 데스크탑이 다시 해 보게
         error = text;
+        changes.incrementAndGet();   // 끄는 동안은 도는 것으로 읽혔다
         release(text == null ? null : text.get());
         changed();
         return text == null ? null : Job.BASE.title() + ": " + text.get();
@@ -408,7 +422,9 @@ public final class AvfSetup extends NoSetup {
         boolean stopped = false, stillOn = false;
         try {
             long need = baseFree(), free = freeBytes();
-            if (free < need) throw new ShownFailure(() -> Texts.get(R.string.setup_space, (need - free + (1L << 20) - 1) >> 20));
+            if (free < need) throw new VmInstall.Failed("space", () -> Texts.get(R.string.setup_space, (need - free + (1L << 20) - 1) >> 20));
+            if (f != Fresh.MISSING) disks.reached(null);
+            else stoppedBy("");
             disks.write(s);   // 여기부터는 앱이 죽어도 이어진다. 권한을 받는 순간 안드로이드가 앱을 내릴 수도 있다
             if (grants.missing()) {
                 said(() -> Texts.get(R.string.setup_granting), 0, 0);
@@ -421,7 +437,10 @@ public final class AvfSetup extends NoSetup {
             }
             checkStop();
             vm.install(f, new VmInstall.Watch() {
-                @Override public void said(InstallStep i) { AvfSetup.this.said(i::text, i.done(), i.all()); }
+                @Override public void said(InstallStep i) {
+                    went(i);
+                    AvfSetup.this.said(i::text, i.done(), i.all());
+                }
 
                 @Override public IOException stop(InstallStep i) { return enough(s, i); }
 
@@ -434,7 +453,12 @@ public final class AvfSetup extends NoSetup {
             error = () -> FailureText.text(e);
             stillOn = e instanceof VmInstall.StillOn;
             Setup left = disks.setup();   // 켜는 쪽이 디스크를 만들었으면 바뀌어 있다
-            if (left != null) end(left);
+            if (left != null) {
+                String why = cancelled ? "" : VmInstall.error(e);
+                // 우분투의 디스크는 빈 데를 두고 만든 파일이라, 폰이 차면 우분투에는 쓰지 못하는 디스크로 보인다
+                stoppedBy(why.equals("disk-write") && freeBytes() < SPARE ? "space" : why);
+                end(left);
+            }
         }
         changes.incrementAndGet();
         if (stopped) users(GuestUsers::resume);
@@ -457,6 +481,18 @@ public final class AvfSetup extends NoSetup {
         }
     }
 
+    /** 더 간 걸음만 적는다: 이어서 하면 앞 걸음부터 다시 말하고, 상한 꾸러미를 받으러 돌아가기도 한다 */
+    private void went(InstallStep i) {
+        InstallStep far = disks.reached();
+        if (i.step() > (far == null ? 0 : far.step())) disks.reached(i.stopped(""));
+    }
+
+    /** 멈춘 까닭을 적는다. 간 걸음은 그대로 둔다 */
+    private void stoppedBy(String why) {
+        InstallStep far = disks.reached();
+        disks.reached((far == null ? InstallStep.none() : far).stopped(why));
+    }
+
     private void checkStop() throws IOException {
         if (cancelled) throw new ShownFailure(() -> Texts.get(R.string.install_stopped));
     }
@@ -465,7 +501,7 @@ public final class AvfSetup extends NoSetup {
     private IOException enough(Setup s, InstallStep i) {
         if (cancelled) return new ShownFailure(() -> Texts.get(R.string.install_stopped));
         // 와이파이로 시작했는데 끊겨 모바일 데이터로 바뀌었다: 사람이 허락한 적이 없다
-        return i.downloads() && !s.metered() && phone.net() == Net.METERED ? new ShownFailure(() -> Texts.get(R.string.setup_metered)) : null;
+        return i.downloads() && !s.metered() && phone.net() == Net.METERED ? new VmInstall.Failed("metered", () -> Texts.get(R.string.setup_metered)) : null;
     }
 
     /** 게스트를 쓰는 화면에 알리고 다 할 때까지 기다린다. 메인 스레드가 답하지 않으면 5초 뒤에 이어 간다 */
@@ -493,7 +529,11 @@ public final class AvfSetup extends NoSetup {
         GuestState g = AvfGuest.state(disks);
         String state = Texts.get(active ? R.string.job_doing : g.stage1Interrupted() ? R.string.install_interrupted
                 : g.installed ? R.string.setup_installed : R.string.install_missing);
-        return "Ubuntu: " + state + (active ? " · " + progress() : error == null ? "" : " · " + error());
+        InstallCut cut = cut();
+        if (cut == null) return "Ubuntu: " + state + (active ? " · " + progress() : error == null ? "" : " · " + error());
+        StringBuilder b = new StringBuilder("Ubuntu: " + state);
+        for (String s : new String[] {cut.reached(), error == null ? cut.reason() : error(), Texts.get(R.string.cut_todo_terminal)}) if (!s.isEmpty()) b.append(" · ").append(s);
+        return b.toString();
     }
 
     /** 까닭이 사람이 고칠 것일 때만 설정에 붙인다 ({@link #videoDecodeNote}): 이 판에는 그런 것이 없다 */

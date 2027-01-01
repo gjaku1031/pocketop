@@ -918,6 +918,19 @@
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
     <string name="install_missing">missing</string>
     <string name="install_interrupted">interrupted</string>
+    <string name="install_cut">Install interrupted</string>
+    <string name="cut_line">%1$s — %2$s</string>
+    <string name="cut_reached">%1$d/%2$d (%3$s)</string>
+    <string name="cut_why_space">not enough storage</string>
+    <string name="cut_why_network">no network</string>
+    <string name="cut_why_blocked">Android is blocking Pocketop’s network</string>
+    <string name="cut_why_metered">stopped before using mobile data</string>
+    <string name="cut_todo">tap to continue</string>
+    <string name="cut_todo_space">free up space, then tap to continue</string>
+    <string name="cut_todo_network">connect, then tap to continue</string>
+    <string name="cut_todo_blocked">check VPN and data saver, then tap to continue</string>
+    <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
+    <string name="cut_todo_terminal">Continue with: pocketop ubuntu desktop install</string>
     <string name="install_old_way">old-style</string>
     <string name="install_status_running">" running=%1$s [%2$s]"</string>
     <string name="install_status_last">" last=%1$s"</string>

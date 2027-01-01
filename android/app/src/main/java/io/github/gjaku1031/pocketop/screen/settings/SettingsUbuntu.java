@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
+import io.github.gjaku1031.pocketop.guest.InstallCut;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -33,10 +34,11 @@ public final class SettingsUbuntu {
      * @param videoNote   켰지만 아직 쓰지 못하는 이유나 진행 (없으면 null)
      * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
      * @param only        데스크톱 전용 모드. 이 판에 없으면 null
+     * @param cut         멈춰 있는 설치. 없으면 null
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only) {
+                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null, false);
@@ -48,11 +50,17 @@ public final class SettingsUbuntu {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, videoNote, inVm, null);
         }
 
+        Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
+               String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
+               boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, videoNote, inVm, only, null);
+        }
+
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
     }
 
-    public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
-    private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
+    public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import", DESKTOP = "ubuntu_desktop_install";
+    private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state",
             DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
             STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size", ONLY = "desktop_only", ONLY_APPS = "desktop_only_apps";
 
@@ -65,7 +73,7 @@ public final class SettingsUbuntu {
         boolean cut = u.inVm && u.old;
         out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu),
                 !u.installed ? Texts.get(R.string.install_missing) : cut ? Texts.get(R.string.install_interrupted) : ("Ubuntu " + u.version).trim(),
-                u.installed && !u.inVm ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
+                u.installed && !u.inVm ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : cut && u.cut != null && !u.cut.note().isEmpty() ? u.cut.note() : null, false));
         if (u.inVm) {
             if (cut && u.doing == null) out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.guide_ubuntu_continue), null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
         } else if (u.installed) {

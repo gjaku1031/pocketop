@@ -65,7 +65,7 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup gi = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     PhoneScreenGather.Wine wine = gi.wineFinishing() ? PhoneScreenGather.Wine.PREPARING
                             : gi.wineFinishNeeded() ? PhoneScreenGather.Wine.FAILED : PhoneScreenGather.Wine.NONE;
-                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), wine);
+                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), wine, gi.cut());
                 }, c -> {
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = install.onGuestChanged(c);

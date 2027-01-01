@@ -234,6 +234,13 @@ public interface UbuntuSetup {
      */
     default String caution() { return null; }
 
+    /**
+     * 끝나지 못하고 멈춰 있는 설치. {@link Job#DESKTOP} 으로 이어서 한다. 디스크를 읽는다.
+     *
+     * @return 멈춘 설치. 없거나 지금 돌고 있거나 이 판이 가리지 못하면 null
+     */
+    default InstallCut cut() { return null; }
+
     /** 일을 시작하면 지워지는 사람의 것 */
     enum Loss {
         /** 없다 */

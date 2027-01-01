@@ -48,6 +48,9 @@ class MonitorNoticeTest {
         s.ubuntuInterrupted = true;
         assertEquals(MonitorNotice.Kind.NO_UBUNTU, MonitorNotice.of(s).kind);
         assertEquals("우분투 설치 중단됨", MonitorNotice.of(s).title);
+        s.cut = io.github.gjaku1031.pocketop.headline.PhoneHeadline.State.fake("cut").cut;
+        assertEquals("우분투 설치 중단됨", MonitorNotice.of(s).title);
+        assertEquals("6/7(우분투 설치) · 저장 공간 부족\n폰 홈의 ‘우분투 데스크톱’ 타일을 누르면 이어서 설치", MonitorNotice.of(s).message);
     }
 
     @Test

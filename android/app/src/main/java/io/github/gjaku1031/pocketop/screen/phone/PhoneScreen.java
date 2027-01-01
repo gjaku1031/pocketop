@@ -471,9 +471,13 @@ public class PhoneScreen implements TileGrid.Listener {
     /**
      * 머리줄을 그린다: 머리줄 module 의 한 목록 그대로 ({@link PhoneHeadline#parts}). 잠깐 알림 → 카메라·마이크 아이콘 → 알릴 것,
      * 없으면 빈 줄. 글은 회색·주황, 카메라·마이크는 아이콘 (사용자 12-06): 켜짐 초록, 골라서 끔(빗금) 흰색, 막힘 노랑.
-     * 글리프는 아이콘 글꼴(내장 Nerd)에 있다. 넘치면 옆으로 흐른다. 누르면 아무 일 없다
+     * 글리프는 아이콘 글꼴(내장 Nerd)에 있다. 넘치면 옆으로 흐른다. 우분투가 없거나 설치가 멈췄다고 말할 때만
+     * 눌린다 ({@link PhoneScreenTiles#pressHeadline})
      */
     private void refreshHeadline(PhoneHeadline.State s) {
+        PhoneScreenTiles.Action press = PhoneScreenTiles.pressHeadline(s);
+        status.setOnClickListener(press == PhoneScreenTiles.Action.NONE ? null : v -> act(press));
+        status.setClickable(press != PhoneScreenTiles.Action.NONE);
         List<PhoneHeadline.Part> parts = session.headline().parts(s);
         if (parts.equals(shownHeadline)) return;
         shownHeadline = parts;
@@ -582,12 +586,12 @@ public class PhoneScreen implements TileGrid.Listener {
         for (String w : DEBUG_WORDS) d.detach(w);
     }
 
-    /** 디버그 {@code debug headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off}: 머리줄·타일을 그 경우로. 답 */
+    /** 디버그 {@code debug headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|cut|refresh|all|off}: 머리줄·타일을 그 경우로. 답 */
     @NotShown("디버그 인텐트의 답")
     String fakeHeadline(String what) {
         boolean off = what.equals("off");
         PhoneHeadline.State f = off ? null : PhoneHeadline.State.fake(what);
-        if (!off && f == null) return "쓰는 법: headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off";
+        if (!off && f == null) return "쓰는 법: headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|cut|refresh|all|off";
         gather.fakeHeadline(f);   // 바뀜으로 다시 그린다
         return "머리줄: " + (off ? "진짜 값" : what) + " — " + headlineText();
     }
@@ -621,6 +625,7 @@ public class PhoneScreen implements TileGrid.Listener {
             case PAGE: show(a.page()); break;
             case NOTICES: openNotices(); break;
             case UBUNTU_SETTINGS: settingsView.open(SettingsPage.Group.UBUNTU); show(Page.SETTINGS); break;
+            case UBUNTU_CONTINUE: continueUbuntu(); break;
             case QUIT_DESKTOP: act.quitDesktop(); break;
             case QUIT_POCKETOP:
                 if (QuitLater.of(act).run(act)) break;   // '나중에' 로 미룬 우분투 일부터
@@ -638,6 +643,13 @@ public class PhoneScreen implements TileGrid.Listener {
         }
         // 다시 그리기는 바뀜이 한다 (설정 반영 표·잡기·모니터 앱·무선 디버깅 관찰자, 페이지는 show): 예전엔 여기서 한 번 더 그렸다
         act.recapture();
+    }
+
+    /** 멈춘 설치를 잇는다. 먼저 풀 것(무선 디버깅 페어링)이 있으면 그것을 하는 설치 가이드로, 아니면 진행이 보이는 설정 › 우분투를 열고 그 화면의 '이어서 설치' 와 같은 명령을 부른다 */
+    private void continueUbuntu() {
+        if (io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act).before() != null) { act.showGuide(); return; }
+        act(PhoneScreenTiles.Action.of(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS));
+        command(SettingsUbuntu.DESKTOP, java.util.Map::of);
     }
 
     private static android.graphics.drawable.Drawable round(int color) { return TileGrid.card(color, 18); }
