@@ -855,7 +855,7 @@ def stage_desktop():
 
     # 영상을 폰의 칩으로 푸는 설정 (vm/session/video). 앱처럼 세션을 켜기 직전에 부른다
     video = "/run/pocketop/bin/pocketop-video"
-    with_video = "for p in $(pgrep -u ubuntu); do tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -qE '^(LIBVA|TERMUX_VA)_' && ps -o comm= -p $p; done; ls -d /run/pocketop/video.conf /run/pocketop/video/*.so 2>/dev/null; echo end"
+    with_video = "for p in $(pgrep -u ubuntu); do { tr '\\0' '\\n' < /proc/$p/environ; } 2>/dev/null | grep -qE '^(LIBVA|TERMUX_VA)_' && ps -o comm= -p $p; done; ls -d /run/pocketop/video.conf /run/pocketop/video/*.so 2>/dev/null; echo end"
 
     def start(vm, label):
         vm.events.clear()
