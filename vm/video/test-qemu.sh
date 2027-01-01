@@ -77,7 +77,12 @@ pt.ways=${WAYS:-} pt.videos=${VIDEOS:-} pt.secs=${SECS:-} init=/bin/sh -- -c \"m
     renderer=$!
     daemon=''; [ "$DAEMON" = none ] || video
     while kill -0 $qemu 2> /dev/null; do
-        for p in $renderer $daemon; do kill -0 "$p" 2> /dev/null || { echo "PT|$name|FAIL|렌더러나 데몬이 먼저 끝남"; bad=1; kill $qemu; break; }; done
+        for p in $renderer $daemon; do
+            ! kill -0 "$p" 2> /dev/null || continue
+            # 게스트가 마치고 전원을 내리면 렌더러가 QEMU 보다 조금 먼저 끝난다. 어떻게 끝났는지는 아래의 wait 가 본다
+            [ "$p" != "$renderer" ] || ! grep -aqs '^PT|done' "$log-console.log" || continue
+            echo "PT|$name|FAIL|렌더러나 데몬이 먼저 끝남"; bad=1; kill $qemu; break
+        done
         if [ -n "${KILL_AFTER:-}" ] && grep -aqs "handshake ok" "$log-video.log"; then
             sleep "$KILL_AFTER"; kill -9 $daemon; echo "==== 데몬을 죽임 $(date +%T)" >> "$log-video.log"; sleep 2; video; echo "==== 다시 띄움" >> "$log-video.log"; KILL_AFTER=
         fi
