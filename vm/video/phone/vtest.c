@@ -6,6 +6,7 @@
  *   vtest cpu <초>      폰 전체가 쓴 CPU 와, 많이 쓴 프로세스 (앱과 가상 머신도 든다)
  * 길: none    그림을 읽지 않고 돌려준다 (칩과 안드로이드만의 몫)
  *     copy    바이트 버퍼에서 memfd 로 한 번 쓴다 (고른 길)
+ *     color   copy 에 더해 BT.709 를 BT.601 로 바꾸며 쓴다. 크롬이 들여온 그림을 늘 601 로 읽어, 보통의 HD 영상은 모두 이 길이다
  *     image   AImageReader(CPU 로 읽음)에서 memfd 로 한 번 쓴다
  *     gpu     AImageReader(GPU 만)로 받고 읽지 않는다 (복사를 GPU 에 맡길 때의 바닥값: 여기에 GPU 의 복사가 더 든다)
  * fps 0 은 되는 대로 빨리. CPU 는 이 프로그램, 폰 전체(/proc/stat), 해독 서비스들을 따로 낸다.
@@ -114,11 +115,13 @@ static int64_t write_us, write_cpu_us;
 static int written, failed;
 static int width, height;
 
+static uint32_t target_flags;
+
 static struct tva_target target_of(int n)
 {
     const uint32_t stride = ((uint32_t)width + 255) & ~255u, uv = (stride * (uint32_t)height + 4095) & ~4095u;
     return (struct tva_target){ .res_id = (uint32_t)(n % 16 + 1), .serial = 1, .size = (uint32_t)pool_size, .width = (uint32_t)width,
-                                .height = (uint32_t)height, .y_stride = stride, .uv_offset = uv, .uv_stride = stride };
+                                .height = (uint32_t)height, .y_stride = stride, .uv_offset = uv, .uv_stride = stride, .flags = target_flags };
 }
 
 static void put(const struct tva_picture *p)
@@ -211,7 +214,7 @@ static void binder_threads(void)
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: vtest <file> none|copy|image|gpu [fps] [seconds]\n");
+    fprintf(stderr, "usage: vtest <file> none|copy|color|image|gpu [fps] [seconds]\n");
     return 2;
 }
 
@@ -225,10 +228,11 @@ int main(int argc, char **argv)
     const char *way = argv[2];
     const double fps = argc > 3 ? atof(argv[3]) : 60;
     const double secs = argc > 4 ? atof(argv[4]) : 10;
-    const bool to_reader = !strcmp(way, "image") || !strcmp(way, "gpu"), copy = !strcmp(way, "copy");
+    const bool to_reader = !strcmp(way, "image") || !strcmp(way, "gpu"), copy = !strcmp(way, "copy") || !strcmp(way, "color");
     if (!to_reader && !copy && strcmp(way, "none"))
         return usage();
     setvbuf(stdout, NULL, _IOLBF, 0);
+    target_flags = strcmp(way, "color") ? 0 : TVA_TARGET_709_601;
 
     const int fd = open(argv[1], O_RDONLY);
     struct stat st;
