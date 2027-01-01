@@ -2,7 +2,7 @@
 # 가상 머신의 initrd 를 짓는다: 디스크를 살피고 우분투를 까는 것, 커널 모듈, Venus 드라이버, relay, 우리 유닛과 설정.
 #   vm/system/build.sh                 → vm/system/out/initrd (몇 초)
 # vm/system/out/system.json 은 앱이 켜기 전에 읽는 것: 처음에 받을 양과 디스크에 차지할 자리 (MB)
-# 먼저: vm/kernel, vm/module, vm/venus 의 build.sh (vm/kit.sh build 가 차례로 한다). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>)
+# 먼저: vm/kernel, vm/module, vm/venus, vm/video 의 build.sh (vm/kit.sh build 가 차례로 한다). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>)
 # 뒤 카드가 세션에 더하는 것은 vm/session/<기능>/ 에 이 폴더와 같은 이름으로 둔다: payload, units, user-units, disk, udev, packages/desktop.list.
 # 지금 판과 같은 파일을 쓰면 사본 대신 저장소 안을 가리키는 링크를 둔다: 담을 때 내용으로 바뀐다. .wants 의 링크는 쓰지 못하니 드롭인의 Wants= 로
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
 here=$vm/system
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
-    [ -f "$vm/module/out/pocketop_gpu.ko" ] && [ -d "$vm/venus/out/mesa" ] || die "모듈과 드라이버가 없다. vm/kit.sh build 를 먼저 돌린다"
+    [ -f "$vm/module/out/pocketop_gpu.ko" ] && [ -d "$vm/venus/out/mesa" ] && [ -f "$vm/video/out/guest/pocketop_drv_video.so" ] || die "모듈과 드라이버가 없다. vm/kit.sh build 를 먼저 돌린다"
     # 커밋되지 않을 파일이 담기면 여기서만 되고 저장소의 것은 안 되는 initrd 가 된다 (.gitignore 에 가린 것)
     if git -C "$vm" rev-parse 2> /dev/null; then
         hidden=$(cd "$vm" && git ls-files -o -i --exclude-standard -- system session ':!system/out' ':!*/__pycache__/*')
@@ -49,6 +49,9 @@ cp "$vm/venus/out/mesa/libvulkan_virtio.so" "$root/payload/mesa/"
 cp "$vm"/module/out/*.ko "$root/payload/modules/"
 cp "$here"/packages/*.list "$root/payload/packages/"
 install -D -m 755 "$vm/relay/out/arm64/pocketop-relay" "$root/payload/bin/pocketop-relay"
+# 켠 사람의 것만 푼다 (session/video). 늘 램에 있는 것은 이 2MB 다
+mkdir "$root/payload/video"
+gzip -9n < "$vm/video/out/guest/pocketop_drv_video.so" > "$root/payload/video/pocketop_drv_video.so.gz"
 for from in "$here" "$vm"/session/*/; do
     for part in payload units user-units disk udev network conf; do
         [ ! -d "$from/$part" ] || cp -RL "$from/$part/." "$root/$part/"
@@ -70,8 +73,8 @@ for u in getty@.service serial-getty@.service console-getty.service systemd-netw
 chmod -R u+rwX,go+rX,go-w "$root"
 chmod a+x "$root"/payload/bin/*
 chmod 440 "$root"/disk/etc/sudoers.d/*
-# 유닛이 읽거나 돌리는 우리 파일이 모두 담겼는지. 하나라도 없으면 systemd 는 그 유닛을 말없이 띄우지 않는다
-find "$root/units" "$root/user-units" -type f -exec sed -nE 's/^(EnvironmentFile|Exec[A-Za-z]+)=[-+!:@]*([^ ]+).*/\2/p' {} + | sort -u | while read -r f; do
+# 유닛이 읽거나 돌리는 우리 파일이 모두 담겼는지. 하나라도 없으면 systemd 는 그 유닛을 말없이 띄우지 않는다. EnvironmentFile=- 는 없어도 되는 것이다
+find "$root/units" "$root/user-units" -type f -exec sed -nE '/^EnvironmentFile=-/d; s/^(EnvironmentFile|Exec[A-Za-z]+)=[-+!:@]*([^ ]+).*/\2/p' {} + | sort -u | while read -r f; do
     case $f in /run/pocketop/*) [ -s "$root/payload/${f#/run/pocketop/}" ] || die "유닛이 쓰는 파일이 없다: $f" ;; esac
 done
 mkdir -p "$here/out"

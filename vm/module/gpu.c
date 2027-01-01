@@ -272,6 +272,7 @@ static int pv_link_up(struct pv_dev *pv, struct socket *sock)
 		pv->align = hello.align;
 		pv->capset_size = hello.capset_size;
 		pv->direct = hello.flags & PV_HELLO_F_DIRECT;
+		pv->share = hello.flags & PV_HELLO_F_SHARE;
 		pv->outside_max = hello.outside_max;
 		bitmap_zero(pv->slot_used, PV_CTX_MAX);
 		__set_bit(0, pv->slot_used);
@@ -1113,7 +1114,7 @@ static int pv_create_blob_ioctl(struct drm_device *drm, void *data, struct drm_f
 	    args->blob_flags & ~(VIRTGPU_BLOB_FLAG_USE_MAPPABLE | VIRTGPU_BLOB_FLAG_USE_SHAREABLE |
 				 VIRTGPU_BLOB_FLAG_USE_CROSS_DEVICE))
 		return -EINVAL;
-	if (shared && (args->blob_flags & VIRTGPU_BLOB_FLAG_USE_MAPPABLE || args->cmd_size || !pv->outside_max))
+	if (shared && (args->blob_flags & VIRTGPU_BLOB_FLAG_USE_MAPPABLE || args->cmd_size || !pv->outside_max || !pv->share))
 		return -EINVAL;
 	if (!args->size || args->size > max_t(u64, pv->win_size, pv->outside_max) || !IS_ALIGNED(args->size, pv->align) ||
 	    args->cmd_size % 4)

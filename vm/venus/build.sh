@@ -21,8 +21,6 @@ here=$vm/venus work=$vm/build/venus
     case ${1:-all} in all|initrd) in_docker guest -- venus/build.sh initrd ;; esac
     exit; }
 
-# 안드로이드 15. NDK 27.1 이 아는 가장 새 판이고, 더 새 안드로이드에서도 그대로 돈다
-API=35
 # -Db_ndebug 와 최적화만 다른 두 벌이 같은 설정을 쓴다
 virgl_options=(-Dvenus=true -Dvrend=false -Drender-server-mode=thread -Drender-server-worker=thread
     -Dplatforms=[] -Ddefault_library=static -Db_staticpic=true)
@@ -78,23 +76,18 @@ asan() {
         -Wl,-rpath,'$ORIGIN' -Wl,--no-as-needed -lm
 }
 
-# NDK 의 컴파일러는 x64 전용이라, 머리 파일·라이브러리만 꺼내 우분투의 clang 으로 짓는다 (tools/adb-build 와 같은 방식)
 android() {
     virgl
-    local b=$work/meson-virgl-android out=$here/out/android ndk=$work/ndk llvm sys rt lib needed exported
-    llvm=android-ndk-r27b/toolchains/llvm/prebuilt/linux-x86_64
-    [ -d "$ndk" ] || { ndk; rm -rf "$ndk.new"; unzip -q "$dl/${NDK_URL##*/}" "$llvm/sysroot/*" "$llvm/lib/clang/*" -d "$ndk.new"; mv "$ndk.new" "$ndk"; }
-    sys=$ndk/$llvm/sysroot rt=$(echo "$ndk/$llvm"/lib/clang/*)
-    printf '#!/bin/sh\nexec clang --target=aarch64-linux-android%s --sysroot=%s "$@"\n' "$API" "$sys" > "$work/android-cc"
-    chmod +x "$work/android-cc"
+    android_cc
+    local b=$work/meson-virgl-android out=$here/out/android lib needed exported
     cat > "$work/android.ini" <<EOF
 [binaries]
-c = '$work/android-cc'
+c = '$android_cc'
 ar = 'llvm-ar'
 strip = 'llvm-strip'
 pkg-config = 'false'
 [built-in options]
-c_link_args = ['-resource-dir', '$rt', '-fuse-ld=lld', '--rtlib=compiler-rt', '--unwindlib=none']
+c_link_args = ['-resource-dir', '$android_rt', '-fuse-ld=lld', '--rtlib=compiler-rt', '--unwindlib=none']
 [host_machine]
 system = 'android'
 cpu_family = 'aarch64'
@@ -108,9 +101,8 @@ EOF
         { tail -30 "$b.log"; exit 1; }
     ninja -C "$b" -j"$jobs" --quiet src/libvirglrenderer.a src/mesa/libmesa.a
     # 16KB 쪽을 쓰는 기기에서도 열리게 맞춘다
-    # 링크할 때의 compiler-rt 는 안드로이드용인 NDK 의 것을, 컴파일할 때의 머리 파일은 컴파일러와 짝인 우분투의 것을 쓴다
-    LINK_ARGS="-resource-dir $rt -fuse-ld=lld --rtlib=compiler-rt --unwindlib=none -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1 -llog -lnativewindow -lm -ldl" \
-        "$here/host/link.sh" "$src" "$b" "$out" "$work/android-cc" -DVK_USE_PLATFORM_ANDROID_KHR -DNDEBUG
+    LINK_ARGS="-resource-dir $android_rt -fuse-ld=lld --rtlib=compiler-rt --unwindlib=none -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1 -llog -lnativewindow -lm -ldl" \
+        "$here/host/link.sh" "$src" "$b" "$out" "$android_cc" -DVK_USE_PLATFORM_ANDROID_KHR -DNDEBUG
     lib=$out/libpocketop_venus.so
     # 기호가 든 것은 폰에서 죽은 자리를 풀 때 쓴다. 앱에는 넣지 않는다
     mv "$lib" "$out/libpocketop_venus.debug.so"

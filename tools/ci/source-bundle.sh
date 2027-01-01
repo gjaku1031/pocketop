@@ -166,13 +166,13 @@ including the Linux kernel, its modules, the GPU renderer and the programs in
 the initrd.
 
 - 앱을 짓는 법: CONTRIBUTING.md
-- 가상 머신에 드는 것(커널, 모듈, 렌더러, initrd)을 짓는 법: vm/README.md. 상류와 우분투의 소스가 vm/dl/ 에 있어 다시 받지 않는다.
+- 가상 머신에 드는 것(커널, 모듈, 렌더러, 영상 해독, initrd)을 짓는 법: vm/README.md. 상류와 우분투의 소스가 vm/dl/ 에 있어 다시 받지 않는다.
   docker 가 있는 arm64 리눅스와 Go(vm/relay/go.mod 의 버전)가 있어야 하고, 받는 것은 짓는 도구뿐이다
   (\`vm/Dockerfile\` 의 이미지, \`vm/venus/build.sh ndk\`):
 
       vm/venus/build.sh ndk && VM_OFFLINE=1 vm/kit.sh build
 
-  나온 vm/out/kit.json 의 sha256 이 APK 에 든 assets/vm/Image, assets/vm/initrd, libpocketop_venus.so 의 것과 같다
+  나온 vm/out/kit.json 의 sha256 이 APK 에 든 assets/vm/Image, assets/vm/initrd, libpocketop_venus.so, libpocketopvideo.so 의 것과 같다
 - initrd 에 든 우분투 프로그램의 소스 꾸러미: vm/system/sources.txt 의 차례로 vm/dl/ 에
 - OpenSSL: $ssl/ 의 tar.gz 와 build.sh (있으면 다시 받지 않는다)
 - 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md

@@ -1,11 +1,11 @@
-# Chrome 이 네 코덱을 어느 해독기로 푸는지, 그림이 CPU 해독과 같은지, GPU 프로세스의 울타리가 켜져 있는지 (ROOT=chrome.ext4, 게스트 2048MB)
-say() { echo "PT|$1|$2|$3"; }
-sed 's#"library_path": *"[^"]*"#"library_path": "/pt/mesa/libvulkan_virtio.so"#' /pt/mesa/virtio_icd.json > /run/icd.json
+# shellcheck shell=bash
+# Chrome 이 네 코덱을 어느 해독기로 푸는지, 그림이 CPU 해독과 같은지, GPU 프로세스의 울타리가 켜져 있는지
+icd
 chmod 666 /dev/dri/renderD128; chmod 755 /run /pt; mkdir -p /run/u /run/shots; chown 1000:1000 /run/u /run/shots; chmod 700 /run/u; chmod 1777 /tmp /dev/shm
-export XDG_RUNTIME_DIR=/run/u WAYLAND_DISPLAY=pt VK_DRIVER_FILES=/run/icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1 DBUS_SESSION_BUS_ADDRESS=disabled: XDG_SESSION_TYPE=wayland
+export XDG_RUNTIME_DIR=/run/u WAYLAND_DISPLAY=pt DBUS_SESSION_BUS_ADDRESS=disabled: XDG_SESSION_TYPE=wayland
 as() { setpriv --reuid 1000 --regid 1000 --clear-groups env HOME=/run/u "$@"; }
 as weston --backend=headless --renderer=gl --socket=pt --width=1280 --height=720 --idle-time=0 --log=/run/u/weston.log > /run/u/weston.out 2>&1 & w=$!
-for i in $(seq 300); do [ -S /run/u/pt ] && break; sleep 0.2; done
+for _ in $(seq 300); do [ -S /run/u/pt ] && break; sleep 0.2; done
 grep -i "renderer:\|error\|fail" /run/u/weston.log | head -5
 # hw 는 켠 것, cpu 는 드라이버가 없는 것 (지금 판). 커널 인자 pt.ways=cpu, pt.videos=vp9.webm 으로 고른다
 arg() { sed -n "s/.*pt\.$1=\([^ ]*\).*/\1/p" /proc/cmdline | tr , ' '; }

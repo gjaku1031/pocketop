@@ -14,7 +14,7 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 | `init` | initrd 의 첫 프로그램: 디스크를 살피고, 없으면 우분투를 받아 풀고, systemd 로 넘어간다 |
 | `SOURCE` | 처음 받는 우분투의 판과 해시, 받을 양 |
 | `packages/` | 까는 꾸러미. `system.list` 는 뼈대, `desktop.list` 는 데스크탑 |
-| `payload/` | 켤 때마다 `/run/pocketop` 이 된다. 모듈, Venus 드라이버, relay 도 여기로 간다 |
+| `payload/` | 켤 때마다 `/run/pocketop` 이 된다. 모듈, Venus 드라이버, 영상 해독의 드라이버(gzip), relay 도 여기로 간다 |
 | `units/` `user-units/` `network/` `udev/` `conf/` | 켤 때마다 `/run/systemd` 와 `/run/udev` 에 놓는다 |
 | `disk/` | 디스크에 놓는 설정. 사람이 고친 것은 우리 것이 바뀔 때까지 그대로 둔다 |
 

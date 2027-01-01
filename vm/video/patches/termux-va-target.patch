@@ -1,8 +1,14 @@
+Pocketop: 그림을 가상 머신의 GPU 자원에 쓰는 데몬 (docs/adr/0087, UPSTREAM.md U-23)
+지금 판의 고침(tools/video-decode-build/patches/termux-va.patch)까지 얹은 나무에 얹는다.
+- tva_target.c: 해독기가 낸 그림을 :gpu 가 빌려준 자원에 한 번 쓴다. 게스트가 말한 크기와 자리를 자원의 것과 견준다
+- termux-va.c: 전송 방식 TARGET, 앱의 프로세스 안에서 도는 꼴, 요즘의 해독기를 답하는 tva_status
+License: GPL-3.0-or-later
+
 diff --git a/common/tva_protocol.h b/common/tva_protocol.h
-index 24ecb88..bb8be3f 100644
+index 24ecb88..a657ba5 100644
 --- a/common/tva_protocol.h
 +++ b/common/tva_protocol.h
-@@ -138,12 +138,36 @@ static inline int codec_base_id(int codec)
+@@ -138,12 +138,39 @@ static inline int codec_base_id(int codec)
   */
  typedef enum {
      XFER_INLINE = 0,
@@ -13,7 +19,10 @@ index 24ecb88..bb8be3f 100644
  } XferMode;
  
 +/*
-+ * Pocketop, XFER_TARGET.  Where a length word is expected the client may send
++ * Pocketop, XFER_TARGET.  The value is also the version of what follows: a
++ * change that the other end would read wrongly takes a new value, and a daemon
++ * that does not know it refuses the decoder, so that the program uses its own.
++ * Where a length word is expected the client may send
 + * TVA_TARGET_MARK and TVA_TARGET_WORDS words: where the picture of the next
 + * unit goes.
 + *   [res_id][serial][size][width][height][y_offset][y_stride][uv_offset]
@@ -42,7 +51,7 @@ index 24ecb88..bb8be3f 100644
  /* ------------------------------------------------------------------ limits */
  
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 2839682..5c3660e 100644
+index 2839682..951e7b4 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -90,6 +90,7 @@
@@ -361,7 +370,68 @@ index 2839682..5c3660e 100644
      pthread_mutex_unlock(&count_lock);
  }
  
-@@ -2218,6 +2360,7 @@ static int encoder_run(Session *s)
+@@ -2211,6 +2353,60 @@ static int encoder_run(Session *s)
+     return 0;
+ }
+ 
++/* Pocketop: the last decoders, for the app to show (tva_status). */
++enum { RECENT = 6 };
++static pthread_mutex_t recent_lock = PTHREAD_MUTEX_INITIALIZER;
++static struct recent {
++    Session *live;                     /* NULL: it has ended */
++    const char *mime;
++    int w, h, cpu;
++    long pictures;
++    char name[64];
++} recent[RECENT];                      /* newest first */
++
++static void recent_opened(Session *s, const char *name)
++{
++    pthread_mutex_lock(&recent_lock);
++    /* The oldest goes, one that has ended if there is any. */
++    int out = RECENT - 1;
++    for (int i = RECENT - 1; i >= 0; i--)
++        if (!recent[i].live) { out = i; break; }
++    memmove(&recent[1], &recent[0], (size_t)out * sizeof(recent[0]));
++    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software };
++    snprintf(recent[0].name, sizeof(recent[0].name), "%s", name ? name : "?");
++    pthread_mutex_unlock(&recent_lock);
++}
++
++static void recent_ended(const Session *s)
++{
++    pthread_mutex_lock(&recent_lock);
++    for (int i = 0; i < RECENT; i++)
++        if (recent[i].live == s) {
++            recent[i].pictures = s->frames_out;
++            recent[i].live = NULL;
++        }
++    pthread_mutex_unlock(&recent_lock);
++}
++
++size_t tva_status(char *out, size_t size)
++{
++    size_t n = 0;
++
++    if (!size) return 0;
++    out[0] = 0;
++    pthread_mutex_lock(&recent_lock);
++    for (int i = 0; i < RECENT && recent[i].mime && n < size; i++) {
++        const struct recent *r = &recent[i];
++        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n", r->live ? "now" : "ended", r->mime, r->w, r->h,
++                                 r->cpu ? "cpu" : "chip", r->name,
++                                 r->live ? __atomic_load_n(&r->live->frames_out, __ATOMIC_RELAXED) : r->pictures);
++        if (got < 0 || (size_t)got >= size - n) { out[n] = 0; break; }
++        n += (size_t)got;
++    }
++    pthread_mutex_unlock(&recent_lock);
++    return n;
++}
++
+ /*
+  * Session thread: creates the decoder for one client and runs the
+  * input/output threads until the session ends.
+@@ -2218,6 +2414,7 @@ static int encoder_run(Session *s)
  static void *session_thread(void *arg)
  {
      Session *s = arg;
@@ -369,7 +439,7 @@ index 2839682..5c3660e 100644
      AMediaFormat *fmt = NULL;
  
      /* Pocketop: a peer that says nothing may not hold one of the few session
-@@ -2225,11 +2368,13 @@ static void *session_thread(void *arg)
+@@ -2225,11 +2422,13 @@ static void *session_thread(void *arg)
       * video sends nothing). */
      struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
      (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
@@ -384,7 +454,7 @@ index 2839682..5c3660e 100644
          goto out_fd;
  
      if (s->encoder) {
-@@ -2305,7 +2450,7 @@ static void *session_thread(void *arg)
+@@ -2305,7 +2504,7 @@ static void *session_thread(void *arg)
       * worker indefinitely. Never time out reads: an idle/paused client is
       * allowed to keep its session without submitting new input. */
      if (setsockopt(s->fd, SOL_SOCKET, SO_SNDTIMEO,
@@ -393,7 +463,27 @@ index 2839682..5c3660e 100644
          dlog(1, "[%d] cannot set decoder send timeout: %s", s->id, strerror(errno));
          goto out_fd;
      }
-@@ -2473,14 +2618,100 @@ out_started:
+@@ -2416,6 +2615,11 @@ static void *session_thread(void *arg)
+     st = AMediaCodec_start(s->codec);
+     if (st != AMEDIA_OK) { dlog(0, "[%d] start failed: %d", s->id, st); goto out_started; }
+ 
++    char *opened = NULL;
++    if (AMediaCodec_getName(s->codec, &opened) != AMEDIA_OK) opened = NULL;
++    recent_opened(s, opened);
++    if (opened) AMediaCodec_releaseName(s->codec, opened);
++
+     pthread_t tin, tout;
+     int have_in = (pthread_create(&tin, NULL, input_thread, s) == 0);
+     if (!have_in) { dlog(0, "[%d] cannot create input thread", s->id); session_abort(s); }
+@@ -2443,6 +2647,7 @@ static void *session_thread(void *arg)
+     else
+         dlog(1, "[%d] session end: %ld units in, %ld frames out",
+              s->id, s->units_in, s->frames_out);
++    recent_ended(s);
+ 
+ out_started:
+     /* configure / start failures must STILL stop the codec before deleting.
+@@ -2473,14 +2678,100 @@ out_started:
  out_fmt:
      AMediaFormat_delete(fmt);
  out_fd:
@@ -495,7 +585,7 @@ index 2839682..5c3660e 100644
  /* -------------------------------------------------- endpoint resolution */
  /*
   * TVA: default endpoint resolution (upstream had --sock only, defaulting to
-@@ -2585,6 +2816,17 @@ static void usage(const char *prog)
+@@ -2585,6 +2876,17 @@ static void usage(const char *prog)
          TVA_SOCKET_DIR_NAME);
  }
  
@@ -513,7 +603,7 @@ index 2839682..5c3660e 100644
  int main(int argc, char **argv)
  {
      const char *sock_arg = NULL;   /* non-NULL when --sock was given */
-@@ -2894,66 +3136,7 @@ int main(int argc, char **argv)
+@@ -2894,66 +3196,7 @@ int main(int argc, char **argv)
              continue;
          }
  
@@ -581,7 +671,7 @@ index 2839682..5c3660e 100644
      }
  accept_loop_done:
  
-@@ -2975,3 +3158,4 @@ accept_loop_done:
+@@ -2975,3 +3218,4 @@ accept_loop_done:
      dlog(1, "termux-va exiting");
      return 0;
  }
@@ -915,10 +1005,10 @@ index 0000000..5bf12b5
 +}
 diff --git a/daemon/tva_target.h b/daemon/tva_target.h
 new file mode 100644
-index 0000000..34daec4
+index 0000000..31255cb
 --- /dev/null
 +++ b/daemon/tva_target.h
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,71 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -963,6 +1053,11 @@ index 0000000..34daec4
 +typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
 +void tva_share_set(tva_share_fn fn, void *user);
 +bool tva_share_ready(void);
++
++/* The last few decoders, newest first, one per line:
++ *   now|ended <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
++ * Returns the length, whole lines only. */
++size_t tva_status(char *out, size_t size);
 +
 +/* The resources one session has open. */
 +#define TVA_MAPS 48

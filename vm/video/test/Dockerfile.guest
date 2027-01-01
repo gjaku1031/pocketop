@@ -1,3 +1,0 @@
-# QEMU 안에서 도는 우분투: vm 의 guest 이미지에 VA-API 와 ffmpeg 를 더한다
-FROM pocketop-vm-guest:6c21a888aee2
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg vainfo libva2 libva-drm2 libva-wayland2 python3 > /dev/null && rm -rf /var/lib/apt/lists/*

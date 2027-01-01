@@ -12,7 +12,7 @@
 enum { SLOTS = 8, IN = 8 << 20, CONFIG = 2, END = 4, OUTS = 64 };
 struct AMediaFormat { int32_t w, h, row, slice, color; uint32_t image[6 + 4 * 5]; int at[3], crow, step, size; };
 struct AMediaCodec {
-  pthread_mutex_t m; pthread_cond_t c; int cpu, lost, w, h, busy[SLOTS]; uint8_t *in[SLOTS];
+  pthread_mutex_t m; pthread_cond_t c; int cpu, lost, fed, many, w, h, busy[SLOTS]; uint8_t *in[SLOTS];
   AVCodecContext *av; AVPacket *pkt; AVFrame *fr; FILE *dump; uint8_t *head; int headlen;
   struct { AMediaCodecBufferInfo i; uint8_t *p; int w, h; } q[OUTS]; unsigned rd, wr; int told_w, told_h;
 };
@@ -45,12 +45,12 @@ AMediaCodec *AMediaCodec_createDecoderByType(const char *mime) {
   const AVCodec *k = avcodec_find_decoder_by_name(n); fprintf(stderr, "lavc: %s -> %s\n", mime, k ? k->name : "없음"); if (!k) return NULL;
   c->av = avcodec_alloc_context3(k); c->av->thread_count = 1; c->av->flags |= AV_CODEC_FLAG_COPY_OPAQUE; c->pkt = av_packet_alloc(); c->fr = av_frame_alloc();
   if (avcodec_open2(c->av, k, NULL) < 0) return NULL;
-  static int opened; char path[64]; snprintf(path, sizeof path, "/out/units-%d.bin", ++opened); if (getenv("LAVC_DUMP")) c->dump = fopen(path, "wb");
+  static int opened; char path[256]; snprintf(path, sizeof path, "%s/units-%d.bin", getenv("LAVC_OUT") ? getenv("LAVC_OUT") : ".", ++opened); if (getenv("LAVC_DUMP")) c->dump = fopen(path, "wb");
   return c;
 }
 AMediaCodec *AMediaCodec_createCodecByName(const char *n) { AMediaCodec *c = AMediaCodec_createDecoderByType(n); if (c && strstr(n, "android")) c->cpu = 1; return c; }
-/* LAVC_EXYNOS: 한 단위 안에서 장 뒤에 붙은 show_existing_frame(OBU 3)을 칩이 못 본 척한다. LAVC_STOP=<장>: 칩이 그만큼 내고 멎는다. 둘 다 폰의 CPU 해독기에는 없다.
- * LAVC_EXYNOS 이면 그림을 내지 않는 AV1 단위가 자리를 먹고 돌려주지 않는다 (칩 16, CPU 6: S26 에서 잰 것). LAVC_DUMP 는 받은 단위를 /out/units-<번호>.bin 에 [길이][바이트]로 남긴다 */
+/* 칩이 안 지켜진 입력에 하는 그대로 한다 (S26 의 Exynos 에서 잰 것, F-208. LAVC_LAX=1 이면 끈다): 한 단위 안에서 장 뒤에 붙은 show_existing_frame(OBU 3)을 칩이 못 본 척한다. 그림을 내지 않는 AV1 단위는 자리를 먹고 돌려주지 않는다 (칩 16, 폰의 CPU 6).
+ * 닫을 때 그런 입력의 수를 적는다: test-qemu.sh 의 av1_units 가 본다. LAVC_STOP=<장>: 칩이 그만큼 내고 멎는다. LAVC_DUMP 는 받은 단위를 $LAVC_OUT/units-<번호>.bin 에 [길이][바이트]로 남긴다 */
 static size_t exynos(const uint8_t *d, size_t n) {
   for (size_t p = 0, seen = 0; p < n;) { size_t at = p, size = 0; int type = d[p] >> 3 & 15; p += d[p] & 4 ? 2 : 1;
     for (int s = 0; p < n && s < 56; s += 7) { size |= (size_t)(d[p] & 127) << s; if (!(d[p++] & 128)) break; }
@@ -58,7 +58,7 @@ static size_t exynos(const uint8_t *d, size_t n) {
     seen |= type == 6; p += size; }
   return n; }
 AMediaCodec *AMediaCodec_createEncoderByType(const char *m) { (void)m; return NULL; }
-media_status_t AMediaCodec_delete(AMediaCodec *c) { __atomic_sub_fetch(&codecs, 1, __ATOMIC_RELAXED); for (int i = 0; i < SLOTS; i++) free(c->in[i]); if (c->dump) fclose(c->dump); avcodec_free_context(&c->av); av_packet_free(&c->pkt); av_frame_free(&c->fr); free(c); return AMEDIA_OK; }
+media_status_t AMediaCodec_delete(AMediaCodec *c) { if (c->fed && !strcmp(c->av->codec->name, "libdav1d")) fprintf(stderr, "lavc: av1 입력 %d, 그림 없는 입력 %d, 둘 넘는 입력 %d\n", c->fed, c->lost, c->many); __atomic_sub_fetch(&codecs, 1, __ATOMIC_RELAXED); for (int i = 0; i < SLOTS; i++) free(c->in[i]); if (c->dump) fclose(c->dump); avcodec_free_context(&c->av); av_packet_free(&c->pkt); av_frame_free(&c->fr); free(c); return AMEDIA_OK; }
 media_status_t AMediaCodec_configure(AMediaCodec *c, const AMediaFormat *f, void *s, void *d, uint32_t g) { (void)s; (void)d; (void)g; c->w = f->w; c->h = f->h; return AMEDIA_OK; }
 media_status_t AMediaCodec_start(AMediaCodec *c) { (void)c; return AMEDIA_OK; }
 media_status_t AMediaCodec_stop(AMediaCodec *c) { (void)c; return AMEDIA_OK; }
@@ -81,12 +81,12 @@ static void take(AMediaCodec *c) {
 media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *c, size_t i, off_t o, size_t size, uint64_t pts, uint32_t fl) {
   (void)o; pthread_mutex_lock(&c->m);
   if (fl & CONFIG) { c->head = realloc(c->head, c->headlen + size); memcpy(c->head + c->headlen, c->in[i], size); c->headlen += size; }
-  else { const bool strict = getenv("LAVC_EXYNOS") && !strcmp(c->av->codec->name, "libdav1d"); const unsigned had = c->wr;
+  else { const bool strict = !getenv("LAVC_LAX") && !strcmp(c->av->codec->name, "libdav1d"); const unsigned had = c->wr;
     if (c->dump && size) { const uint32_t n = size; fwrite(&n, 4, 1, c->dump); fwrite(c->in[i], 1, size, c->dump); fflush(c->dump); }
     if (strict && !c->cpu) size = exynos(c->in[i], size);
     if (!c->cpu && getenv("LAVC_STOP") && c->wr >= atoi(getenv("LAVC_STOP"))) size = 0;
     if (size) { av_new_packet(c->pkt, c->headlen + size); memcpy(c->pkt->data, c->head, c->headlen); memcpy(c->pkt->data + c->headlen, c->in[i], size); c->headlen = 0;
-      c->pkt->pts = pts; int r = avcodec_send_packet(c->av, c->pkt); if (r < 0) fprintf(stderr, "lavc: send %d\n", r); av_packet_unref(c->pkt); take(c); c->lost += strict && c->wr == had; }
+      c->pkt->pts = pts; int r = avcodec_send_packet(c->av, c->pkt); if (r < 0) fprintf(stderr, "lavc: send %d\n", r); av_packet_unref(c->pkt); take(c); c->fed++; c->lost += strict && c->wr == had; c->many += strict && c->wr - had > 1; }
     if (fl & END) { avcodec_send_packet(c->av, NULL); take(c); c->q[c->wr % OUTS].i = (AMediaCodecBufferInfo){0, 0, (int64_t)pts, END}; c->q[c->wr % OUTS].p = NULL; c->q[c->wr % OUTS].w = c->w; c->q[c->wr % OUTS].h = c->h; c->wr++; } }
   c->busy[i] = 0; pthread_cond_broadcast(&c->c); pthread_mutex_unlock(&c->m); return AMEDIA_OK; }
 ssize_t AMediaCodec_dequeueOutputBuffer(AMediaCodec *c, AMediaCodecBufferInfo *info, int64_t us) {

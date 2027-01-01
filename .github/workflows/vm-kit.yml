@@ -8,7 +8,7 @@ permissions:
 
 on:
   pull_request:
-    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
+    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/video/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'tools/video-decode-build/**', 'tools/video-decode-test/fake-ndk/**', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
   push:
     branches: [avf, main]
     paths: *paths
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스크립트 검사
-        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/video/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
       - name: 커널 캐시
@@ -72,6 +72,18 @@ jobs:
       - name: 모듈과 Venus
         if: steps.venus.outputs.cache-hit != 'true'
         run: vm/module/build.sh && vm/venus/build.sh
+
+      - name: 영상 해독 캐시
+        id: video
+        if: ${{ !inputs.scratch }}
+        uses: actions/cache@v4
+        with:
+          path: vm/video/out
+          key: vm-video-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/venus/SOURCE', 'vm/video/SOURCE', 'vm/video/build.sh', 'vm/video/host/video_jni.c', 'vm/video/patches/**', 'tools/video-decode-build/build.sh', 'tools/video-decode-build/patches/**', 'android/app/src/main/cpp/pocketop_jni.h') }}
+
+      - name: 영상 해독의 드라이버와 데몬
+        if: steps.video.outputs.cache-hit != 'true'
+        run: vm/video/build.sh
 
       - uses: actions/setup-go@v5
         with:
@@ -111,6 +123,11 @@ jobs:
         if: ${{ !inputs.build_only }}
         run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy crowd phone
 
+      # chrome 단계는 손으로 돌린다: 브라우저를 받아야 하고 30분쯤 걸린다
+      - name: QEMU 시험 (영상 해독)
+        if: ${{ !inputs.build_only }}
+        run: vm/video/build.sh host && vm/video/test-qemu.sh
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -118,6 +135,7 @@ jobs:
           path: |
             vm/build/test-kernel/*/console
             vm/build/test-venus/*.log
+            vm/build/test-video/*.log
             vm/build/test-host/*
           if-no-files-found: ignore
           retention-days: 3

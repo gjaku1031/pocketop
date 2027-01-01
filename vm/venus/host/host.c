@@ -587,6 +587,7 @@ static int say_hello(struct pv_host *host)
 		.align = host->align,
 		.capset_size = (uint32_t)capset_size,
 		.outside_max = host->config.outside_max,
+		.flags = PV_HELLO_F_SHARE,
 	};
 	const struct pocketop_venus_display *display = host->config.display;
 	struct pv_hello_reply reply;
@@ -597,7 +598,7 @@ static int say_hello(struct pv_host *host)
 		hello.width = display->width;
 		hello.height = display->height;
 		hello.refresh_mhz = display->refresh_mhz;
-		hello.flags = pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
+		hello.flags |= pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
 	}
 	/* 메모리는 늘 게스트가 창에서 나누고 앱은 그 자리를 들인다 */
 	vkr_get_capset(capset, VIRGL_RENDERER_USE_GUEST_VRAM);

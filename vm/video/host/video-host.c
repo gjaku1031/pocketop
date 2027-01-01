@@ -3,10 +3,11 @@
  *
  * 앱의 :video 프로세스 노릇: 게스트의 relay(7004)에 "video" 를 받는 빈 연결을 걸어 두고, 부름이 오면 그 연결로 해독 세션을 연다.
  * 자원의 메모리는 렌더러(:gpu, 여기서는 venus-host 의 PV_SHARE)에게 파일로 빌린다.
- *   video-host <게스트 CID> <PV_SHARE 의 이름>
+ *   video-host <게스트 CID> <PV_SHARE 의 이름>      SIGTERM 이면 tva_status 를 적고 끝난다
  */
 #include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,12 +106,24 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s <cid> <share socket>\n", argv[0]);
         return 2;
     }
+    sigset_t term;
+    sigemptyset(&term);
+    sigaddset(&term, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &term, NULL);
     cid = (unsigned)strtoul(argv[1], NULL, 0);
     setvbuf(stdout, NULL, _IOLBF, 0);
     tva_library_init(1);
     tva_share_set(share, argv[2]);
     for (int i = 0; i < 4; i++)
         pthread_create(&t, NULL, line, NULL);
-    pause();
+    /* 시험이 끝낼 때: 앱이 보일 상태를 남긴다 */
+    sigset_t end;
+    int which;
+    sigemptyset(&end);
+    sigaddset(&end, SIGTERM);
+    sigwait(&end, &which);
+    char text[1024];
+    tva_status(text, sizeof(text));
+    printf("status:\n%s", text);
     return 0;
 }

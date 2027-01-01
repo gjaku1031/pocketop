@@ -81,6 +81,7 @@ struct pv_dev {
 	struct pv_disp *disp;
 	u64 outside_max; /* 앱이 창 밖에 잡아 줄 가장 큰 총량. 이을 때 정해진다 */
 	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때 정해진다 */
+	bool share; /* 앱이 영상 해독과 나눠 쓸 자원을 안다. 이을 때 정해진다 */
 
 	/* 앱과의 이음. up, gen, sock 은 ring_lock 아래에서 바뀐다. */
 	struct task_struct *thread;

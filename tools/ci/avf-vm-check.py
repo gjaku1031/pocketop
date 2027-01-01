@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""avf 판의 APK 에 가상 머신의 커널과 렌더러가 지은 그대로 들어 있는지 본다 (vm/README.md).
+"""avf 판의 APK 에 가상 머신의 커널과 렌더러, 영상 해독이 지은 그대로 들어 있는지 본다 (vm/README.md).
 
 usage: tools/ci/avf-vm-check.py <apk> <vm/kit.sh 의 출력 폴더 vm/out>
        tools/ci/avf-vm-check.py --selftest
@@ -19,6 +19,7 @@ PLACES = {
     "assets/vm/initrd": "assets/vm/initrd",
     "assets/vm/system.json": "assets/vm/system.json",
     "jniLibs/arm64-v8a/libpocketop_venus.so": "lib/arm64-v8a/libpocketop_venus.so",
+    "jniLibs/arm64-v8a/libpocketopvideo.so": "lib/arm64-v8a/libpocketopvideo.so",
 }
 
 
@@ -65,4 +66,4 @@ if __name__ == "__main__":
     elif wrong := check(sys.argv[1], sys.argv[2]):
         sys.exit("\n".join("::error::" + w for w in wrong))
     else:
-        print("avf-vm-check: APK 의 커널, initrd, 렌더러가 지은 것과 같음")
+        print("avf-vm-check: APK 의 커널, initrd, 렌더러, 영상 해독이 지은 것과 같음")

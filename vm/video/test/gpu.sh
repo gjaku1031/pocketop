@@ -1,7 +1,6 @@
-export VK_DRIVER_FILES=/pt/mesa/virtio_icd.json
-cat /pt/mesa/virtio_icd.json; 
-sed 's#"library_path": *"[^"]*"#"library_path": "/pt/mesa/libvulkan_virtio.so"#' /pt/mesa/virtio_icd.json > /run/icd.json; export VK_DRIVER_FILES=/run/icd.json
-say() { echo "PT|$1|$2|$3"; }
+# shellcheck shell=bash
+# GPU 가 읽은 그림이 CPU 로 푼 것과 같은지
+icd
 for f in h264.mp4 vp9.webm; do
   s=$(date +%s%N)
   timeout 400 ffmpeg -v warning -nostdin -init_hw_device vaapi=v:/dev/dri/renderD128 -init_hw_device vulkan=vk -filter_hw_device vk -hwaccel vaapi -hwaccel_device v -hwaccel_output_format vaapi -i /pt/$f \

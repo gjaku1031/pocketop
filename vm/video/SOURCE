@@ -1,0 +1,5 @@
+# 우분투의 VA 드라이버와 앱의 데몬이 묶는 상류. 커밋은 여기 적지 않는다: 지금 판의 부품(tools/video-decode-build/build.sh)과 같은 소스에
+# 같은 고침을 얹고, 그 위에 patches/ 를 더한다. git 의 커밋 번호가 곧 내용의 해시다.
+VA_MESA_URL=https://github.com/n2ray/mesa-for-android-container.git
+VA_XDESK_URL=https://github.com/n2ray/xdesk.git
+TERMUX_VA_URL=https://github.com/n2ray/termux-va.git

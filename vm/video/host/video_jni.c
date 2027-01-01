@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * 앱의 gui.VideoService 의 짝: 데몬(termux-va + patches/termux-va-target.patch)을 라이브러리로 돌리고, 자원의 메모리를 :gpu 에게 빌린다.
- * 지으면 libpocketopvideo.so (phone/build.sh).
+ * 앱의 gui.VideoService 의 짝: 데몬(termux-va + vm/video/patches)을 라이브러리로 돌리고, 자원의 메모리를 :gpu 에게 빌린다.
+ * 지으면 libpocketopvideo.so (vm/video/build.sh android).
  */
 #include <android/log.h>
 #include <jni.h>
@@ -71,9 +71,9 @@ static void once(void)
     tva_share_set(share, NULL);
 }
 
-#define JNI(name) JNIEXPORT void JNICALL POCKETOP_JNI(gui_VideoService_##name)
+#define JNI(type, name) JNIEXPORT type JNICALL POCKETOP_JNI(gui_VideoService_##name)
 
-JNI(nativeShare)(JNIEnv *env, jclass c, jint socket)
+JNI(void, nativeShare)(JNIEnv *env, jclass c, jint socket)
 {
     static pthread_once_t started = PTHREAD_ONCE_INIT;
 
@@ -87,7 +87,7 @@ JNI(nativeShare)(JNIEnv *env, jclass c, jint socket)
     pthread_once(&started, once);
 }
 
-JNI(nativeServe)(JNIEnv *env, jclass c, jint socket)
+JNI(void, nativeServe)(JNIEnv *env, jclass c, jint socket)
 {
     static int ids;
     const int own = dup(socket);
@@ -96,4 +96,14 @@ JNI(nativeServe)(JNIEnv *env, jclass c, jint socket)
     (void)c;
     if (own >= 0)
         tva_session_run(own, __atomic_add_fetch(&ids, 1, __ATOMIC_RELAXED));
+}
+
+/* 요즘의 해독기들, 줄마다 하나 (tva_status). 아스키뿐이다 */
+JNI(jstring, nativeStatus)(JNIEnv *env, jclass c)
+{
+    char text[1024];
+
+    (void)c;
+    tva_status(text, sizeof(text));
+    return (*env)->NewStringUTF(env, text);
 }
