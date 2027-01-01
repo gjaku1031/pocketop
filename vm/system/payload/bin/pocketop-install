@@ -165,9 +165,9 @@ mend() {
     if [ ${#redo[@]} != 0 ]; then
         note "half unpacked: ${redo[*]}"
         rm -rf $debs; mkdir -p $debs
-        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없다. 이것만 지운다
+        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없다. 이것만 지운다. apt-cache 는 깔린 것이면 저장소에 없어도 있다고 답한다
         local p gone=()
-        for p in "${!redo[@]}"; do [ -n "$(apt-cache show "${redo[p]}" 2> /dev/null)" ] || { gone+=("${redo[p]}"); unset "redo[p]"; }; done
+        for p in "${!redo[@]}"; do apt download --print-uris "${redo[p]}" > /dev/null 2>&1 || { gone+=("${redo[p]}"); unset "redo[p]"; }; done
         [ ${#gone[@]} = 0 ] || dpkg --remove --force-remove-reinstreq --force-depends "${gone[@]}" >&4 2>&1
     fi
     if [ ${#redo[@]} != 0 ]; then
