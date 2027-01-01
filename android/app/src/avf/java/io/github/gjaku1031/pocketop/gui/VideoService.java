@@ -3,9 +3,12 @@ package io.github.gjaku1031.pocketop.gui;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.Process;
 import android.os.RemoteException;
 import android.util.Log;
 
@@ -20,7 +23,7 @@ import java.util.Map;
  * 네이티브의 데몬에 넘기고, 데몬은 푼 그림을 렌더러({@code :gpu})가 빌려준 메모리에 바로 쓴다.
  * <p>
  * 웹의 영상은 믿을 수 없는 입력이라 화면과 가상 머신에서 가른다: 이 프로세스가 죽으면 우분투의 드라이버가 CPU 로 잇는다.
- * 설정이 꺼져 있으면 뜨지 않는다 ({@link GuestVideo}). 데몬은 vm/video 가 짓는다.
+ * 설정이 꺼져 있으면 뜨지 않고 ({@link GuestVideo}), 데스크탑을 닫으면 곧 스스로 끝난다 ({@link #LEAVE_MS}). 데몬은 vm/video 가 짓는다.
  */
 public final class VideoService extends Service {
     private static final String TAG = "PocketopVideo";
@@ -30,6 +33,14 @@ public final class VideoService extends Service {
     static final int STATUS = SHARE + 1;
     /** 걸어 둘 빈 연결과, 한꺼번에 맡을 연결 */
     private static final int SPARE = 4, MOST = 24;
+    /**
+     * 쓰는 데스크탑이 없어진 뒤 이 프로세스를 끝내기까지 (ms). 안드로이드는 서비스만 없애고 프로세스는 남겨 두며, 그동안 다시 묶으면 여기에 새
+     * 인스턴스를 만든다 (F-62). 바로 끝내면 그 새것이 함께 죽는다: 데스크탑을 곧바로 다시 열거나 렌더러만 다시 이을 때
+     * ({@link ScreenOwner#AGAIN_MS}) 보던 영상까지 끊기지 않게 잠깐 둔다. 캐시된 프로세스가 얼려지는 10초보다는 짧다
+     */
+    private static final long LEAVE_MS = 3_000;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final Runnable LEAVE = () -> Process.killProcess(Process.myPid());
 
     private VmClient machine;
     private RelayCalls calls;
@@ -56,6 +67,7 @@ public final class VideoService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        MAIN.removeCallbacks(LEAVE);
         try {
             System.loadLibrary("pocketopvideo");
         } catch (UnsatisfiedLinkError e) {
@@ -71,6 +83,7 @@ public final class VideoService extends Service {
     @Override public void onDestroy() {
         if (calls != null) calls.stop();
         if (machine != null) machine.close();
+        MAIN.postDelayed(LEAVE, LEAVE_MS);
         super.onDestroy();
     }
 
