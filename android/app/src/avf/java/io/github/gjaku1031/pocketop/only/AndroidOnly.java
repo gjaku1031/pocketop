@@ -234,6 +234,8 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         });
     }
 
+    @Override public boolean clearing() { return mode.view().clearing(); }
+
     @Override public String status() { return OnlyStatus.text(look(), mode.view(), chosen().size()); }
 
     private String names(Set<String> apps) { return apps.stream().map(p -> label(p) + " (" + p + ")").collect(Collectors.joining(", ")); }

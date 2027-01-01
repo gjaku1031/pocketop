@@ -338,6 +338,20 @@ class OnlyModeTest {
         assertNull(phone.mode.view().problem());
     }
 
+    @Test void 켜진_뒤_상주가_죽으면_끄고_있다고_하지_않는다() {
+        assertFalse(phone.mode.view().clearing());
+        phone.desktop();
+        assertTrue(phone.mode.view().clearing());
+        shell = false;
+        phone.run(OnlyMode.TICK_MS);
+        assertEquals(Problem.SHELL, phone.mode.view().problem());
+        assertFalse(phone.mode.view().clearing());
+        shell = true;
+        phone.run(OnlyMode.TICK_MS);
+        assertNull(phone.mode.view().problem());
+        assertTrue(phone.mode.view().clearing());
+    }
+
     @Test void 상주에_다시_닿을_때마다_묻기가_겹쳐_늘지_않는다() {
         phone.desktop();
         phone.run(OnlyMode.TICK_MS);
