@@ -34,6 +34,7 @@ while kill -0 $q 2>/dev/null; do
   sleep 0.5
 done
 grep -a '^PT|' /out/console.log | tr -d '\r' || true
+for n in $(grep -ao "^PNG-BEGIN [^ ]*" /out/console.log | tr -d "\r" | cut -d" " -f2); do sed -n "/^PNG-BEGIN $n\r*\$/,/^PNG-END/{//!p}" /out/console.log | tr -d "\r" | base64 -d > "/out/$n"; done
 wait $h || echo "렌더러 끝 값 $?"
 grep -a '^STATS' /out/host.log | tail -1
 tail -4 /out/video.log

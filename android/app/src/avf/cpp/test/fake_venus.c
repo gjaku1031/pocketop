@@ -64,6 +64,14 @@ void pocketop_venus_get_stats(struct pocketop_venus *v, struct pocketop_venus_st
 	v->config.stopped(v->config.user, "게스트가 끊음");
 }
 
+int pocketop_venus_share(struct pocketop_venus *venus, uint32_t res_id, uint64_t *size)
+{
+	(void)venus;
+	(void)res_id;
+	(void)size;
+	return -1;
+}
+
 void pocketop_venus_set_spare(struct pocketop_venus *v, uint64_t bytes) { note(v, "spare", bytes, 0); }
 
 void pocketop_venus_describe(struct pocketop_venus *v, char *out, size_t size)

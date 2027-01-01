@@ -18,6 +18,8 @@
         </service>
         <!-- 폰의 파일을 우분투에 내는 프로세스. 안드로이드는 저장소를 뗄 때 그 파일을 연 프로세스를 죽이므로 :vm 과 가른다 (phonefiles/FilesService) -->
         <service android:name=".phonefiles.FilesService" android:process=":files" android:exported="false" />
+        <!-- 우분투의 영상을 폰의 영상 칩으로 푸는 프로세스. 웹의 영상은 믿을 수 없는 입력이라 화면(:gpu)과 가상 머신(:vm)에서 가른다 (gui/VideoService) -->
+        <service android:name=".gui.VideoService" android:process=":video" android:exported="false" />
         <!-- 우분투가 밖으로 거는 길을 알려 주는 쪽. 가상 머신이 켜져 있는 동안 :vm 이 묶는다 (vm/WayHold) -->
         <service android:name=".net.WayService" android:exported="false" />
         <!-- 바깥에 연 SSH 의 알림 (net/AndroidPorts): 닫기, 지웠을 때 다시 보이기. 안드로이드가 알리는 둘은 알림을 껐을 때 문도 닫으려고 듣는다 -->

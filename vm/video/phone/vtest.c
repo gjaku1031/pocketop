@@ -1,0 +1,309 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * vtest - 폰의 영상 칩이 푼 그림을 나르는 길마다 한 장에 얼마가 드는지 잰다 (셸에서 돈다, 앱도 가상 머신도 필요 없다).
+ *   vtest <영상 파일> <길> [fps] [초]
+ * 길: none    그림을 읽지 않고 돌려준다 (칩과 안드로이드만의 몫)
+ *     copy    바이트 버퍼에서 memfd 로 한 번 쓴다 (고른 길)
+ *     image   AImageReader(CPU 로 읽음)에서 memfd 로 한 번 쓴다
+ *     gpu     AImageReader(GPU 만)로 받고 읽지 않는다 (복사를 GPU 에 맡길 때의 바닥값: 여기에 GPU 의 복사가 더 든다)
+ * fps 0 은 되는 대로 빨리. CPU 는 이 프로그램, 폰 전체(/proc/stat), 해독 서비스들을 따로 낸다.
+ */
+#include <errno.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+
+#include <android/hardware_buffer.h>
+#include <media/NdkImageReader.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaExtractor.h>
+
+#include "tva_protocol.h"
+#include "tva_target.h"
+
+static int64_t now_us(clockid_t c)
+{
+    struct timespec t;
+    clock_gettime(c, &t);
+    return t.tv_sec * 1000000ll + t.tv_nsec / 1000;
+}
+
+/* ---- 자원 흉내: 번호마다 memfd 하나 ---- */
+static int pool[32];
+static uint64_t pool_size;
+
+static int lend(void *user, uint32_t id, uint64_t *size)
+{
+    (void)user;
+    *size = pool_size;
+    return id && id <= 32 ? fcntl(pool[id - 1], F_DUPFD_CLOEXEC, 0) : -1;
+}
+
+/* ---- CPU ---- */
+struct cpu { double all; double idle; struct { int pid; char name[48]; double t; } p[64]; int n; };
+
+/* 폰 전체와, 이름에 media·codec 이 든 프로세스. 셸은 남의 프로세스를 못 볼 수도 있다 */
+static void cpu_now(struct cpu *c)
+{
+    const double hz = sysconf(_SC_CLK_TCK);
+    unsigned long long v[8] = { 0 };
+    FILE *f = fopen("/proc/stat", "r");
+    memset(c, 0, sizeof(*c));
+    if (f) {
+        if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) == 8) {
+            c->all = (v[0] + v[1] + v[2] + v[5] + v[6]) / hz;
+            c->idle = (v[3] + v[4]) / hz;
+        }
+        fclose(f);
+    }
+    DIR *d = opendir("/proc");
+    for (struct dirent *e; d && (e = readdir(d)) && c->n < 64;) {
+        char path[64], text[512];
+        const int pid = atoi(e->d_name);
+        if (pid <= 0)
+            continue;
+        snprintf(path, sizeof(path), "/proc/%d/stat", pid);
+        if (!(f = fopen(path, "r")))
+            continue;
+        const size_t got = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[got] = 0;
+        char *open = strchr(text, '('), *close = strrchr(text, ')');
+        unsigned long long ut, st;
+        if (!open || !close || sscanf(close + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &ut, &st) != 2)
+            continue;
+        *close = 0;
+        if (!strstr(open, "media") && !strstr(open, "codec") && !strstr(open, "c2") && !strstr(open, "Codec"))
+            continue;
+        c->p[c->n].pid = pid;
+        snprintf(c->p[c->n].name, sizeof(c->p[c->n].name), "%s", open + 1);
+        c->p[c->n++].t = (ut + st) / hz;
+    }
+    if (d)
+        closedir(d);
+}
+
+/* ---- AImageReader ---- */
+static AImageReader *reader;
+static int images;
+static struct tva_maps maps;
+static int64_t write_us, write_cpu_us;
+static int written, failed;
+static int width, height;
+
+static struct tva_target target_of(int n)
+{
+    const uint32_t stride = ((uint32_t)width + 255) & ~255u, uv = (stride * (uint32_t)height + 4095) & ~4095u;
+    return (struct tva_target){ .res_id = (uint32_t)(n % 16 + 1), .serial = 1, .size = (uint32_t)pool_size, .width = (uint32_t)width,
+                                .height = (uint32_t)height, .y_stride = stride, .uv_offset = uv, .uv_stride = stride };
+}
+
+static void put(const struct tva_picture *p)
+{
+    const struct tva_target t = target_of(written + failed);
+    const int64_t w = now_us(CLOCK_MONOTONIC), c = now_us(CLOCK_THREAD_CPUTIME_ID);
+    const bool ok = tva_target_write(&maps, &t, p);
+    write_us += now_us(CLOCK_MONOTONIC) - w;
+    write_cpu_us += now_us(CLOCK_THREAD_CPUTIME_ID) - c;
+    written += ok;
+    failed += !ok;
+}
+
+static void on_image(void *cookie, AImageReader *r)
+{
+    const bool read = cookie != NULL;
+    AImage *image = NULL;
+    if (AImageReader_acquireNextImage(r, &image) != AMEDIA_OK || !image)
+        return;
+    images++;
+    if (images == 1) {
+        AHardwareBuffer *b = NULL;
+        AHardwareBuffer_Desc d = { 0 };
+        if (AImage_getHardwareBuffer(image, &b) == AMEDIA_OK)
+            AHardwareBuffer_describe(b, &d);
+        printf("IMAGE ahb %ux%u format 0x%x usage 0x%llx stride %u\n", d.width, d.height, d.format, (unsigned long long)d.usage, d.stride);
+    }
+    if (read) {
+        uint8_t *y = NULL, *u = NULL, *v = NULL;
+        int yl = 0, ul = 0, vl = 0, ys = 0, us = 0, ps = 0;
+        AImage_getPlaneData(image, 0, &y, &yl);
+        AImage_getPlaneData(image, 1, &u, &ul);
+        AImage_getPlaneData(image, 2, &v, &vl);
+        AImage_getPlaneRowStride(image, 0, &ys);
+        AImage_getPlaneRowStride(image, 1, &us);
+        AImage_getPlanePixelStride(image, 1, &ps);
+        if (images == 1)
+            printf("IMAGE planes y stride %d len %d, u stride %d pixel %d len %d, u-y %td v-u %td\n", ys, yl, us, ps, ul, u && y ? u - y : 0, v && u ? v - u : 0);
+        /* 한 덩어리의 NV12 일 때만 같은 함수로 쓸 수 있다. 아니면 면을 따로 옮긴 시간만 잰다 */
+        const struct tva_picture p = { .data = y, .size = u && y ? (size_t)(u - y) + (size_t)ul + 1 : 0, .stride = ys, .slice = ys ? (int)((u - y) / ys) : 0,
+                                       .right = width - 1, .bottom = height - 1 };
+        if (y && u && v && ps == 2 && v == u + 1 && ys == us && u > y && (u - y) % ys == 0)
+            put(&p);
+        else
+            failed++;
+    }
+    AImage_delete(image);
+}
+
+static int usage(void)
+{
+    fprintf(stderr, "usage: vtest <file> none|copy|image|gpu [fps] [seconds]\n");
+    return 2;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 3)
+        return usage();
+    const char *way = argv[2];
+    const double fps = argc > 3 ? atof(argv[3]) : 60;
+    const double secs = argc > 4 ? atof(argv[4]) : 10;
+    const bool to_reader = !strcmp(way, "image") || !strcmp(way, "gpu"), copy = !strcmp(way, "copy");
+    if (!to_reader && !copy && strcmp(way, "none"))
+        return usage();
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
+    const int fd = open(argv[1], O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st)) {
+        perror(argv[1]);
+        return 1;
+    }
+    AMediaExtractor *ex = AMediaExtractor_new();
+    if (AMediaExtractor_setDataSourceFd(ex, fd, 0, st.st_size) != AMEDIA_OK) {
+        printf("FAIL 영상을 열지 못함\n");
+        return 1;
+    }
+    AMediaFormat *fmt = NULL;
+    const char *mime = NULL;
+    for (size_t i = 0; i < AMediaExtractor_getTrackCount(ex); i++) {
+        fmt = AMediaExtractor_getTrackFormat(ex, i);
+        if (AMediaFormat_getString(fmt, "mime", &mime) && !strncmp(mime, "video/", 6)) {
+            AMediaExtractor_selectTrack(ex, i);
+            break;
+        }
+        fmt = NULL;
+    }
+    if (!fmt) {
+        printf("FAIL 영상 트랙이 없음\n");
+        return 1;
+    }
+    AMediaFormat_getInt32(fmt, "width", &width);
+    AMediaFormat_getInt32(fmt, "height", &height);
+    const struct tva_target shape = target_of(0);
+    pool_size = (uint64_t)shape.uv_offset + (uint64_t)shape.uv_stride * (uint32_t)((height + 1) / 2);
+    pool_size = (pool_size + 4095) & ~4095ull;
+    for (int i = 0; i < 16; i++) {
+        pool[i] = (int)syscall(__NR_memfd_create, "vtest", 1u);
+        if (ftruncate(pool[i], (off_t)pool_size))
+            return 1;
+    }
+    tva_share_set(lend, NULL);
+
+    ANativeWindow *window = NULL;
+    if (to_reader) {
+        const uint64_t use = !strcmp(way, "image") ? AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN : AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
+        const int32_t format = !strcmp(way, "image") ? AIMAGE_FORMAT_YUV_420_888 : AIMAGE_FORMAT_PRIVATE;
+        if (AImageReader_newWithUsage(width, height, format, use, 4, &reader) != AMEDIA_OK || AImageReader_getWindow(reader, &window) != AMEDIA_OK) {
+            printf("FAIL AImageReader\n");
+            return 1;
+        }
+        AImageReader_ImageListener l = { .context = !strcmp(way, "image") ? (void *)1 : NULL, .onImageAvailable = on_image };
+        AImageReader_setImageListener(reader, &l);
+    } else {
+        AMediaFormat_setInt32(fmt, "color-format", 0x7f420888); /* YUV420Flexible */
+    }
+    AMediaFormat_setInt32(fmt, "priority", 0);
+    AMediaFormat_setFloat(fmt, "operating-rate", fps > 0 ? (float)fps : 240.f);
+    AMediaCodec *codec = AMediaCodec_createDecoderByType(mime);
+    if (!codec || AMediaCodec_configure(codec, fmt, window, NULL, 0) != AMEDIA_OK || AMediaCodec_start(codec) != AMEDIA_OK) {
+        printf("FAIL 코덱을 열지 못함: %s\n", mime);
+        return 1;
+    }
+    char *name = NULL;
+    AMediaCodec_getName(codec, &name);
+    printf("VTEST %s %dx%d %s 길 %s, %s\n", mime, width, height, name ? name : "?", way, fps > 0 ? argv[3] ? argv[3] : "60" : "되는 대로");
+
+    struct cpu a, b;
+    int in = 0, out = 0, formats = 0, late = 0;
+    bool eof = false;
+    int32_t stride = width, slice = height, color = 0, l = 0, t = 0, r = width - 1, bo = height - 1;
+    int64_t latency = 0, sent[256] = { 0 };
+    cpu_now(&a);
+    const int64_t start = now_us(CLOCK_MONOTONIC), own = now_us(CLOCK_PROCESS_CPUTIME_ID);
+    while (now_us(CLOCK_MONOTONIC) - start < (int64_t)(secs * 1e6)) {
+        const int64_t due = fps > 0 ? start + (int64_t)(in * 1e6 / fps) : 0;
+        if (!eof && now_us(CLOCK_MONOTONIC) >= due) {
+            const ssize_t i = AMediaCodec_dequeueInputBuffer(codec, 0);
+            if (i >= 0) {
+                size_t cap;
+                uint8_t *buf = AMediaCodec_getInputBuffer(codec, (size_t)i, &cap);
+                ssize_t n = AMediaExtractor_readSampleData(ex, buf, cap);
+                if (n < 0) { /* 처음으로 */
+                    AMediaExtractor_seekTo(ex, 0, AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC);
+                    n = AMediaExtractor_readSampleData(ex, buf, cap);
+                }
+                if (n < 0) {
+                    eof = true;
+                    AMediaCodec_queueInputBuffer(codec, (size_t)i, 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                } else {
+                    sent[in % 256] = now_us(CLOCK_MONOTONIC);
+                    AMediaCodec_queueInputBuffer(codec, (size_t)i, 0, (size_t)n, (uint64_t)in * 1000, 0);
+                    in++;
+                    AMediaExtractor_advance(ex);
+                }
+            }
+        }
+        AMediaCodecBufferInfo info;
+        const ssize_t o = AMediaCodec_dequeueOutputBuffer(codec, &info, 2000);
+        if (o == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+            AMediaFormat *f = AMediaCodec_getOutputFormat(codec);
+            AMediaFormat_getInt32(f, "stride", &stride);
+            AMediaFormat_getInt32(f, "slice-height", &slice);
+            AMediaFormat_getInt32(f, "color-format", &color);
+            AMediaFormat_getRect(f, "crop", &l, &t, &r, &bo);
+            printf("FORMAT %d번째 %s\n", ++formats, AMediaFormat_toString(f));
+            AMediaFormat_delete(f);
+        } else if (o >= 0) {
+            size_t size = 0;
+            latency += now_us(CLOCK_MONOTONIC) - sent[info.presentationTimeUs / 1000 % 256];
+            if (copy) {
+                const uint8_t *data = AMediaCodec_getOutputBuffer(codec, (size_t)o, &size);
+                const struct tva_picture p = { .data = data + info.offset, .size = size - (size_t)info.offset, .stride = stride, .slice = slice,
+                                               .left = l, .top = t, .right = r, .bottom = bo, .i420 = color == 0x13 };
+                put(&p);
+            }
+            AMediaCodec_releaseOutputBuffer(codec, (size_t)o, to_reader);
+            out++;
+        } else if (o != AMEDIACODEC_INFO_TRY_AGAIN_LATER && o != AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) {
+            printf("FAIL 출력 %zd\n", o);
+            break;
+        }
+    }
+    const double wall = (now_us(CLOCK_MONOTONIC) - start) / 1e6, mine = (now_us(CLOCK_PROCESS_CPUTIME_ID) - own) / 1e6;
+    cpu_now(&b);
+    printf("RESULT %s %dx%d %s: 넣음 %d 나옴 %d (%.1ffps) 평균 지연 %.1fms, 장당 CPU: 나 %.2fms, 폰 전체 %.2fms (폰 전체 %.2f코어)\n", mime, width, height, way, in, out,
+           out / wall, out ? latency / 1e3 / out : 0, out ? mine * 1e3 / out : 0, out ? (b.all - a.all) * 1e3 / out : 0, (b.all - a.all) / wall);
+    if (written + failed)
+        printf("WRITE 쓴 장 %d, 못 쓴 장 %d, 한 장 %.2fms (이 실의 CPU %.2fms)\n", written, failed, write_us / 1e3 / (written + failed), write_cpu_us / 1e3 / (written + failed));
+    for (int i = 0; i < b.n; i++)
+        for (int j = 0; j < a.n; j++)
+            if (a.p[j].pid == b.p[i].pid && b.p[i].t - a.p[j].t > 0.02)
+                printf("PROC %s 장당 %.2fms\n", b.p[i].name, out ? (b.p[i].t - a.p[j].t) * 1e3 / out : 0);
+    (void)late;
+    AMediaCodec_stop(codec);
+    AMediaCodec_delete(codec);
+    if (reader)
+        AImageReader_delete(reader);
+    return 0;
+}

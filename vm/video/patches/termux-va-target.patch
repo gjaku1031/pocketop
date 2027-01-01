@@ -36,10 +36,18 @@ index 24ecb88..06ac106 100644
   *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
   *   4 handshake missing.  Error responses are always a bare 12 bytes. */
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 2839682..21081a5 100644
+index 2839682..0862af1 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
-@@ -120,6 +120,7 @@
+@@ -90,6 +90,7 @@
+ #include <fcntl.h>      /* open/O_*: do not rely on <sys/file.h> to pull
+                          * these in - bionic/glibc pass but musl fails to
+                          * compile without it (verified upstream 2026-08-25) */
++#include <sys/eventfd.h>
+ #include <sys/mman.h>
+ #include <sys/syscall.h>
+ #include <stddef.h>
+@@ -120,6 +121,7 @@
  #define TVA_MF_KEY_WIDTH            "width"
  
  #include "tva_protocol.h"
@@ -47,7 +55,45 @@ index 2839682..21081a5 100644
  
  #define INPUT_TIMEOUT_US   5000000
  #define OUTPUT_TIMEOUT_US  20000
-@@ -547,6 +548,13 @@ typedef struct {
+@@ -414,12 +416,26 @@ static int is_param_set(int codec_id, const uint8_t *b, size_t len)
+     return 0;
+ }
+ 
++/* Pocketop: an app may neither shut down nor set options on the sockets a virtual machine gives it.  Such a socket is
++ * non-blocking; the threads of a session wait for it together with an event that session_abort() raises. */
++static __thread int io_wake = -1;
++static __thread int io_read_ms = -1;   /* how long one read may take then */
++
++static int io_wait(int fd, short events, int timeout_ms)
++{
++    struct pollfd p[2] = { { .fd = fd, .events = events }, { .fd = io_wake, .events = POLLIN } };
++    const int r = poll(p, io_wake < 0 ? 1 : 2, timeout_ms);
++    if (r < 0) return errno == EINTR ? 1 : -1;
++    return r == 0 || p[1].revents ? -1 : 1;
++}
++
+ static int recv_all(int fd, void *b, size_t l)
+ {
+     char *p = b;
+     while (l > 0) {
++        if (io_wake >= 0 && io_wait(fd, POLLIN, io_read_ms) < 0) return -1;
+         ssize_t n = read(fd, p, l);
+-        if (n < 0 && errno == EINTR) continue;
++        if (n < 0 && (errno == EINTR || (errno == EAGAIN && io_wake >= 0))) continue;
+         if (n <= 0) return -1;
+         p += n; l -= n;
+     }
+@@ -454,6 +470,9 @@ static int send_all(int fd, const void *b, size_t l)
+                 dlog(2, "send_all: peer closed (%s)", strerror(errno));
+                 return SEND_PEER_GONE;
+             }
++            if ((errno == EAGAIN || errno == EWOULDBLOCK) && io_wake >= 0 &&
++                io_wait(fd, POLLOUT, 15000) > 0)
++                continue;
+             if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                 dlog(1, "send_all: receiver stalled (socket send timeout)");
+                 return -1;
+@@ -547,6 +566,14 @@ typedef struct {
       * 256 bytes is enough (1080p measured at 31+9). */
      uint8_t          csd_keep[256];
      size_t           csd_keep_len;
@@ -58,10 +104,19 @@ index 2839682..21081a5 100644
 +    struct { uint64_t unit; struct tva_target t; } target[256];
 +    struct tva_maps  maps;              /* output thread only */
 +    unsigned         written;
++    int              wake;              /* eventfd for a socket that cannot be shut down, or -1 */
  } Session;
  
  /*
-@@ -704,6 +712,21 @@ static int do_handshake(Session *s)
+@@ -577,6 +604,7 @@ static inline uint8_t *shm_slot_data(Session *s, int idx)
+ static void session_abort(Session *s)
+ {
+     s->stop = 1;
++    if (s->wake >= 0) eventfd_write(s->wake, 1);
+     shutdown(s->fd, SHUT_RDWR);
+ }
+ 
+@@ -704,6 +732,21 @@ static int do_handshake(Session *s)
      if (recv_all(s->fd, &first, 4) < 0) return -1;   /* connected then gone */
      first = ntohl(first);
  
@@ -83,7 +138,7 @@ index 2839682..21081a5 100644
      if (first != HELLO_MAGIC) {
          /* The handshake is REQUIRED: daemon and consumers ship together, and
           * the no-handshake weak path is not kept.  Without a handshake there
-@@ -812,7 +835,9 @@ static int do_handshake(Session *s)
+@@ -812,7 +855,9 @@ static int do_handshake(Session *s)
       * carries the abstract socket name.  The daemon picks the name - the
       * client cannot know it is connection #N, and guessing would collide. */
      XferMode want = XFER_INLINE;
@@ -94,7 +149,7 @@ index 2839682..21081a5 100644
          if (shm_prepare(s, (int)w, (int)h) == 0) {
              want = XFER_SHM;
          } else {
-@@ -864,7 +889,7 @@ static int do_handshake(Session *s)
+@@ -864,7 +909,7 @@ static int do_handshake(Session *s)
              dlog(1, "[%d] SHM handoff failed, falling back to inline", s->id);
          }
      } else {
@@ -103,7 +158,7 @@ index 2839682..21081a5 100644
      }
  
      /* Frame return has exactly two modes: SHM (memfd zero-copy) or inline
-@@ -882,7 +907,7 @@ static int do_handshake(Session *s)
+@@ -882,7 +927,7 @@ static int do_handshake(Session *s)
               s->bitrate, s->fps_num, s->fps_den);
      else
          dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
@@ -112,7 +167,15 @@ index 2839682..21081a5 100644
      return 0;
  
  reply_fail:
-@@ -998,6 +1023,17 @@ static void *input_thread(void *arg)
+@@ -898,6 +943,7 @@ reply_fail:
+ static void *input_thread(void *arg)
+ {
+     Session *s = arg;
++    io_wake = s->wake;
+     uint8_t *buf = malloc(MAX_FRAME);
+     uint8_t *csd = malloc(MAX_FRAME);
+     size_t csd_len = 0;
+@@ -998,6 +1044,17 @@ static void *input_thread(void *arg)
              continue;
          }
  
@@ -130,7 +193,7 @@ index 2839682..21081a5 100644
          if (sz > MAX_FRAME) {
              dlog(1, "[%d] illegal unit length: %u", s->id, sz);
              session_abort(s);
-@@ -1616,6 +1652,35 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+@@ -1616,9 +1673,39 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
   * socket.  Fully decoupled from the input thread - sending a large frame
   * never blocks unit reception or decoder feeding.
   */
@@ -166,7 +229,11 @@ index 2839682..21081a5 100644
  static void *output_thread(void *arg)
  {
      Session *s = arg;
-@@ -1676,7 +1741,9 @@ static void *output_thread(void *arg)
++    io_wake = s->wake;
+     int idle_after_eof = 0;
+ 
+     while (running && !s->stop) {
+@@ -1676,7 +1763,9 @@ static void *output_thread(void *arg)
                           * stable and normalize the frame.  SHM delivery can
                           * convert directly into the claimed slot to avoid a
                           * second full-frame copy through convert_buf. */
@@ -177,7 +244,39 @@ index 2839682..21081a5 100644
                              rc = send_frame_shm_i420(s, frame_data, frame_size,
                                                       pts);
                          } else {
-@@ -2473,6 +2540,12 @@ out_started:
+@@ -2218,6 +2307,7 @@ static int encoder_run(Session *s)
+ static void *session_thread(void *arg)
+ {
+     Session *s = arg;
++    io_wake = s->wake;
+     AMediaFormat *fmt = NULL;
+ 
+     /* Pocketop: a peer that says nothing may not hold one of the few session
+@@ -2225,11 +2315,13 @@ static void *session_thread(void *arg)
+      * video sends nothing). */
+     struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
+     (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
++    io_read_ms = HANDSHAKE_WAIT_S * 1000;
+     /* The handshake must complete before the decoder is configured: it
+      * decides the MIME and the initial resolution */
+     if (do_handshake(s) < 0) goto out_fd;
++    io_read_ms = -1;
+     hello_wait.tv_sec = 0;
+-    if (setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait)) < 0)
++    if (setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait)) < 0 && s->wake < 0)
+         goto out_fd;
+ 
+     if (s->encoder) {
+@@ -2305,7 +2397,7 @@ static void *session_thread(void *arg)
+      * worker indefinitely. Never time out reads: an idle/paused client is
+      * allowed to keep its session without submitting new input. */
+     if (setsockopt(s->fd, SOL_SOCKET, SO_SNDTIMEO,
+-                   &send_timeout, sizeof(send_timeout)) < 0) {
++                   &send_timeout, sizeof(send_timeout)) < 0 && s->wake < 0) {
+         dlog(1, "[%d] cannot set decoder send timeout: %s", s->id, strerror(errno));
+         goto out_fd;
+     }
+@@ -2473,14 +2565,105 @@ out_started:
  out_fmt:
      AMediaFormat_delete(fmt);
  out_fd:
@@ -190,12 +289,14 @@ index 2839682..21081a5 100644
      shm_teardown(s);
      free(s->convert_buf);
      close(s->fd);
-@@ -2481,6 +2554,72 @@ out_fd:
++    if (s->wake >= 0) close(s->wake);
+     free(s);
+     client_release();
      return NULL;
  }
  
-+/* Takes the connected socket and runs a session on it. */
-+void tva_session_start(int cli, int id)
++/* A session on the connected socket, which becomes its own.  NULL: refused, and the socket is closed. */
++static Session *session_new(int cli, int id)
 +{
 +    pthread_mutex_lock(&count_lock);
 +    int accepted = (client_count < MAX_CLIENTS);
@@ -205,7 +306,7 @@ index 2839682..21081a5 100644
 +    if (!accepted) {
 +        dlog(1, "concurrent session limit %d reached, rejecting new connection", MAX_CLIENTS);
 +        close(cli);
-+        return;
++        return NULL;
 +    }
 +
 +    /* The return buffer MUST be enlarged explicitly or AF_UNIX throughput
@@ -232,7 +333,7 @@ index 2839682..21081a5 100644
 +        dlog(0, "session allocation failed");
 +        close(cli);
 +        client_release();
-+        return;
++        return NULL;
 +    }
 +    s->fd       = cli;
 +    s->w        = 1920;   /* placeholder until the handshake / FORMAT_CHANGED */
@@ -247,23 +348,41 @@ index 2839682..21081a5 100644
 +    s->color_format = -1;
 +    s->output_layout = -1;
 +    pthread_mutex_init(&s->target_lock, NULL);
++    s->wake = fcntl(cli, F_GETFL) & O_NONBLOCK ? eventfd(0, EFD_CLOEXEC) : -1;
 +
++    dlog(1, "[%d] client connected", s->id);
++    return s;
++}
++
++/* Takes the connected socket and runs a session on it, on a thread of its own... */
++void tva_session_start(int cli, int id)
++{
++    Session *s = session_new(cli, id);
 +    pthread_t th;
++
++    if (!s) return;
 +    if (pthread_create(&th, NULL, session_thread, s) != 0) {
 +        dlog(0, "cannot create session thread");
 +        close(cli);
++        if (s->wake >= 0) close(s->wake);
 +        free(s);
 +        client_release();
 +        return;
 +    }
 +    pthread_detach(th);
-+    dlog(1, "[%d] client connected", s->id);
++}
++
++/* ...or on the caller's, until it ends. */
++void tva_session_run(int cli, int id)
++{
++    Session *s = session_new(cli, id);
++    if (s) session_thread(s);
 +}
 +
  /* -------------------------------------------------- endpoint resolution */
  /*
   * TVA: default endpoint resolution (upstream had --sock only, defaulting to
-@@ -2585,6 +2724,16 @@ static void usage(const char *prog)
+@@ -2585,6 +2768,16 @@ static void usage(const char *prog)
          TVA_SOCKET_DIR_NAME);
  }
  
@@ -280,7 +399,7 @@ index 2839682..21081a5 100644
  int main(int argc, char **argv)
  {
      const char *sock_arg = NULL;   /* non-NULL when --sock was given */
-@@ -2894,66 +3043,7 @@ int main(int argc, char **argv)
+@@ -2894,66 +3087,7 @@ int main(int argc, char **argv)
              continue;
          }
  
@@ -348,17 +467,17 @@ index 2839682..21081a5 100644
      }
  accept_loop_done:
  
-@@ -2975,3 +3065,4 @@ accept_loop_done:
+@@ -2975,3 +3109,4 @@ accept_loop_done:
      dlog(1, "termux-va exiting");
      return 0;
  }
 +#endif
 diff --git a/daemon/tva_target.c b/daemon/tva_target.c
 new file mode 100644
-index 0000000..3887e68
+index 0000000..877c5a1
 --- /dev/null
 +++ b/daemon/tva_target.c
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,278 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -504,11 +623,35 @@ index 0000000..3887e68
 +
 +static void chroma_709_to_601(uint8_t *uv, int16_t *t, size_t n)
 +{
-+    for (size_t x = 0; x < n; x++) {
-+        const int b = uv[2 * x] - 128, r = uv[2 * x + 1] - 128;
-+        const int nb = uv[2 * x] - ((b * 10 + r * 113 + 512) >> 10);
-+        const int nr = uv[2 * x + 1] - ((b * 74 + r * 17 + 512) >> 10);
-+        t[x] = (int16_t)((b * 51 + r * 98 + 2) >> 2);
++    size_t x = 0;
++#if defined(__aarch64__)
++    for (; x + 16 <= n; x += 16) {
++        uint8x16x2_t c = vld2q_u8(uv + 2 * x);
++        const int8x16_t b = vreinterpretq_s8_u8(veorq_u8(c.val[0], vdupq_n_u8(128)));
++        const int8x16_t r = vreinterpretq_s8_u8(veorq_u8(c.val[1], vdupq_n_u8(128)));
++        const int8x8_t bl = vget_low_s8(b), rl = vget_low_s8(r);
++#define TVA_MIX(kb, kr, shift, half)                                          \
++        vrshrq_n_s16(half ? vmlal_high_s8(vmull_high_s8(b, vdupq_n_s8(kb)),   \
++                                          r, vdupq_n_s8(kr))                  \
++                          : vmlal_s8(vmull_s8(bl, vdup_n_s8(kb)),             \
++                                     rl, vdup_n_s8(kr)), shift)
++        vst1q_s16(t + x, TVA_MIX(51, 98, 2, 0));
++        vst1q_s16(t + x + 8, TVA_MIX(51, 98, 2, 1));
++        c.val[0] = vsqaddq_u8(c.val[0], vnegq_s8(vuzp1q_s8(
++            vreinterpretq_s8_s16(TVA_MIX(10, 113, 10, 0)),
++            vreinterpretq_s8_s16(TVA_MIX(10, 113, 10, 1)))));
++        c.val[1] = vsqaddq_u8(c.val[1], vnegq_s8(vuzp1q_s8(
++            vreinterpretq_s8_s16(TVA_MIX(74, 17, 10, 0)),
++            vreinterpretq_s8_s16(TVA_MIX(74, 17, 10, 1)))));
++#undef TVA_MIX
++        vst2q_u8(uv + 2 * x, c);
++    }
++#endif
++    for (; x < n; x++) {
++        const int16_t b = uv[2 * x] - 128, r = uv[2 * x + 1] - 128;
++        const int16_t nb = uv[2 * x] - ((int16_t)(b * 10 + r * 113 + 512) >> 10);
++        const int16_t nr = uv[2 * x + 1] - ((int16_t)(b * 74 + r * 17 + 512) >> 10);
++        t[x] = (int16_t)(b * 51 + r * 98 + 2) >> 2;
 +        uv[2 * x] = CLAMP8(nb);
 +        uv[2 * x + 1] = CLAMP8(nr);
 +    }
@@ -518,11 +661,31 @@ index 0000000..3887e68
 +
 +static void luma_709_to_601(uint8_t *y, const int16_t *here, const int16_t *near, size_t n)
 +{
-+    for (size_t x = 0; x < n; x++) {
++    size_t x = 0;
++#if defined(__aarch64__)
++    if (n >= 16) {   /* the first load alone takes 8 */
++        int16x8_t before = vrshrq_n_s16(vmlaq_n_s16(vdupq_n_s16(near[-1]),
++                                                    vdupq_n_s16(here[-1]), 3), 2);
++        int16x8_t now = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near), vld1q_s16(here), 3), 2);
++        for (; x + 16 <= n; x += 8) {
++            const int16x8_t after = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near + x + 8),
++                                                             vld1q_s16(here + x + 8), 3), 2);
++            const int16x8_t left = vextq_s16(before, now, 7), right = vextq_s16(now, after, 1);
++            const int8x16_t a = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(left, now, 3), 9));
++            const int8x16_t b = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(right, now, 3), 9));
++            vst1q_u8(y + 2 * x, vsqaddq_u8(vld1q_u8(y + 2 * x), vtrn1q_s8(a, b)));
++            before = now;
++            now = after;
++        }
++    }
++#endif
++    for (; x < n; x++) {
 +        const int16_t *h = here + x, *o = near + x;
-+        const int left = (3 * h[-1] + o[-1] + 2) >> 2, mid = (3 * h[0] + o[0] + 2) >> 2;
-+        const int right = (3 * h[1] + o[1] + 2) >> 2;
-+        const int a = y[2 * x] + ((3 * mid + left + 256) >> 9), b = y[2 * x + 1] + ((3 * mid + right + 256) >> 9);
++        const int16_t left = (int16_t)(3 * h[-1] + o[-1] + 2) >> 2;
++        const int16_t mid = (int16_t)(3 * h[0] + o[0] + 2) >> 2;
++        const int16_t right = (int16_t)(3 * h[1] + o[1] + 2) >> 2;
++        const int a = y[2 * x] + ((3 * mid + left + 256) >> 9);
++        const int b = y[2 * x + 1] + ((3 * mid + right + 256) >> 9);
 +        y[2 * x] = CLAMP8(a);
 +        y[2 * x + 1] = CLAMP8(b);
 +    }

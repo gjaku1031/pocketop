@@ -1,0 +1,3 @@
+# QEMU 를 돌리는 쪽: vm 의 build 이미지에 libavcodec 을 더한다 (앱의 해독 프로세스 흉내)
+FROM pocketop-vm-build:6c21a888aee2
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libavcodec-dev libavutil-dev > /dev/null && rm -rf /var/lib/apt/lists/*

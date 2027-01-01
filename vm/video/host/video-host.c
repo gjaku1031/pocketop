@@ -5,6 +5,7 @@
  * 자원의 메모리는 렌더러(:gpu, 여기서는 venus-host 의 PV_SHARE)에게 파일로 빌린다.
  *   video-host <게스트 CID> <PV_SHARE 의 이름>
  */
+#include <fcntl.h>
 #include <pthread.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -75,6 +76,7 @@ static int park(void)
     while (c != '\n')
         if (read(s, &c, 1) != 1)
             goto fail;
+    fcntl(s, F_SETFL, O_NONBLOCK);   /* 앱이 받는 소켓의 꼴 (relay.FdLink) */
     return s;
 fail:
     close(s);

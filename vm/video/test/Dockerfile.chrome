@@ -1,0 +1,4 @@
+# QEMU 안에서 도는 우분투 + Chrome 159: 앞 시제품의 이미지에 VA-API 를 더한다
+FROM pocketop-avf-zink-kde:2
+USER root
+RUN usermod -l ubuntu pocketop && mkdir -p /pt && apt-get update -qq && apt-get install -y -qq --no-install-recommends vainfo libva2 libva-drm2 python3 > /dev/null && rm -rf /var/lib/apt/lists/* && dpkg -l | grep -E 'google-chrome|libva|mesa-libgallium' 

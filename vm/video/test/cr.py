@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""cr.py <결과 폴더> <이름> <초> <영상>…: Chrome 을 파이프로 몰아 영상마다 재생하고, 정한 자리에서 화면을 찍고, 어느 해독기였는지와 GPU 프로세스의 모습을 낸다.
+환경 변수 ARGS 는 Chrome 의 인자에 더한다."""
+import base64, json, os, select, signal, subprocess, sys, time
+out, tag, secs, files = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4:]
+here = os.path.dirname(os.path.abspath(__file__))
+args = ["/opt/google/chrome/chrome", "--user-data-dir=/tmp/prof-" + tag, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--password-store=basic",
+        "--disable-background-networking", "--disable-component-update", "--disable-sync", "--allow-file-access-from-files", "--autoplay-policy=no-user-gesture-required",
+        "--enable-logging=stderr", "--vmodule=*vaapi*=1,*video_decoder_pipeline*=1,*sandbox_linux*=1", *os.environ.get("ARGS", "").split(), f"--app=file://{here}/page.html"]
+r3, w3 = os.pipe(); r4, w4 = os.pipe()
+def pre():
+    os.setsid(); os.dup2(r3, 50); os.dup2(w4, 51); os.dup2(50, 3); os.dup2(51, 4); os.close(50); os.close(51)
+log = open(f"{out}/{tag}.log", "wb")
+p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=log, stderr=log, close_fds=False, preexec_fn=pre)
+os.close(r3); os.close(w4)
+buf, mid, media = b"", 0, {}
+def pump(want=None, to=600):
+    global buf
+    end = time.time() + to
+    while time.time() < end:
+        while b"\0" in buf:
+            x, buf = buf.split(b"\0", 1); m = json.loads(x)
+            if want is not None and m.get("id") == want: return m
+            if m.get("method") == "Media.playerPropertiesChanged":
+                for q in m["params"]["properties"]: media[q["name"]] = q["value"]
+        if select.select([r4], [], [], .1)[0]:
+            d = os.read(r4, 1 << 20)
+            if not d: raise SystemExit("Chrome 이 끝남")
+            buf += d
+    return {"error": "timeout"}
+def call(m, params=None, s=None):
+    global mid
+    mid += 1; q = {"id": mid, "method": m, "params": params or {}}
+    if s: q["sessionId"] = s
+    os.write(w3, json.dumps(q).encode() + b"\0"); r = pump(mid); return r.get("result", r)
+def js(e, s):
+    r = call("Runtime.evaluate", {"expression": e, "awaitPromise": True, "returnByValue": True}, s); return r.get("result", {}).get("value", r)
+def tree():
+    """Chrome 의 프로세스: {pid: (종류, 쓴 CPU 초)}"""
+    found = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit(): continue
+        try:
+            cmd = open(f"/proc/{d}/cmdline", "rb").read().replace(b"\0", b" ").decode(errors="replace")
+            st = open(f"/proc/{d}/stat").read().rsplit(")", 1)[1].split()
+        except OSError: continue
+        if "/opt/google/chrome/chrome" in cmd:
+            kind = cmd.split("--type=")[1].split()[0] if "--type=" in cmd else "browser"
+            if "video_capture" not in cmd and "--utility-sub-type=" in cmd: kind = cmd.split("--utility-sub-type=")[1].split()[0]
+            found[int(d)] = (kind, (int(st[11]) + int(st[12])) / 100)
+    return found
+def gpu_status():
+    for pid, (kind, _) in tree().items():
+        if kind == "gpu-process" or kind == "zygote":
+            fds = []
+            try:
+                for f in os.listdir(f"/proc/{pid}/fd"):
+                    try: fds.append(os.readlink(f"/proc/{pid}/fd/{f}"))
+                    except OSError: pass
+                st = dict(l.split(":", 1) for l in open(f"/proc/{pid}/status"))
+                names = sorted(open(f"/proc/{pid}/task/{t}/comm").read().strip() for t in os.listdir(f"/proc/{pid}/task"))
+            except OSError as e: print("gpu-status", pid, e); continue
+            print("gpu-status", tag, pid, kind, "Seccomp", st["Seccomp"].strip(), "NoNewPrivs", st["NoNewPrivs"].strip(), "Threads", st["Threads"].strip(),
+                  "render-fds", sum("renderD" in f for f in fds), "va", sum("drv_video" in l for l in open(f"/proc/{pid}/maps")) if os.access(f"/proc/{pid}/maps", os.R_OK) else "?", ",".join(names)[:300], flush=True)
+try:
+    s = None
+    for _ in range(600):
+        t = [t for t in call("Target.getTargets").get("targetInfos", []) if t["type"] == "page"]
+        if t: s = call("Target.attachToTarget", {"targetId": t[0]["targetId"], "flatten": True})["sessionId"]; break
+        pump(None, .3)
+    call("Media.enable", {}, s)
+    for _ in range(600):
+        if js("typeof go", s) == "function": break
+        pump(None, .3)
+    g = call("SystemInfo.getInfo").get("gpu", {})
+    print("gpu", tag, g.get("auxAttributes", {}).get("glRenderer"), g.get("featureStatus", {}).get("video_decode"), [x.get("profile") for x in g.get("videoDecoding", [])], flush=True)
+    for f in files:
+        media.clear(); b = tree(); t0 = time.time(); r = js(f"go('file://{here}/{f}')", s); pump(None, secs)
+        q = js("q()", s); e = tree(); wall = time.time() - t0
+        cpu = {}
+        for pid, (kind, c) in e.items(): cpu[kind] = round(cpu.get(kind, 0) + c - b.get(pid, (kind, 0))[1], 2)
+        print("play", tag, f, media.get("kVideoDecoderName"), "platform", media.get("kIsPlatformVideoDecoder"), r, json.dumps(q), "wall", round(wall, 1), "cpu", json.dumps({k: v for k, v in cpu.items() if v}), flush=True)
+        gpu_status()
+        for when in (0.5, 1.5):
+            t = js(f"at({when})", s)
+            x = call("Page.captureScreenshot", {"format": "png"}, s)
+            if "data" in x: open(f"{out}/{tag}-{f}-{when}.png", "wb").write(base64.b64decode(x["data"]))
+finally:
+    try: os.write(w3, json.dumps({"id": 99999, "method": "Browser.close"}).encode() + b"\0")
+    except OSError: pass
+    try: p.wait(20)
+    except Exception: os.killpg(p.pid, signal.SIGKILL)

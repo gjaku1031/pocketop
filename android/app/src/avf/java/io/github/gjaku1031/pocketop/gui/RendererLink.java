@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import android.app.ActivityManager;
+import android.content.Context;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Surface;
@@ -20,19 +21,22 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     /** {@link #nativeNext} 의 답 */
     private static final int LEFT = 0, PAINTED = 1, IDLE = 3;
 
+    private final Context app;
     private final ActivityManager phone;
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
+    /** 우분투의 영상 해독. 돌기 시작한 뒤에만 있다 */
+    private VideoLink video;
     /** 네이티브가 다 만들어졌다 */
     private volatile boolean running;
 
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
      *
-     * @param phone   폰에 남은 메모리를 물을 곳
+     * @param c       아무 Context
      * @param machine 게스트에 거는 길
      * @param owner   첫 장과 멈춤을 알릴 곳
      * @param w       게스트 화면의 너비 (px)
@@ -40,8 +44,9 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param hz      게스트에 알릴 주사율
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
-        this.phone = phone;
+    RendererLink(Context c, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+        app = c;
+        phone = c.getSystemService(ActivityManager.class);
         this.machine = machine;
         this.owner = owner;
         byte[][] why = new byte[1][];
@@ -65,6 +70,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         running = true;
         watcher = new Thread(this::watch, "pocketop-link");
         watcher.start();
+        if (VideoLink.ready(app)) video = new VideoLink(app, this);
     }
 
     /** 렌더러가 우분투의 그림에 폰의 메모리를 얼마나 더 써도 되는지 알린다 */
@@ -102,10 +108,20 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         if (handle != 0) nativeRefresh(handle, hz);
     }
 
+    /**
+     * 해독된 그림을 쓸 쪽({@link VideoService})에 우분투의 자원을 빌려준다. 상대가 끊거나 렌더러가 멈출 때까지 돌아오지 않는다.
+     *
+     * @param socket 그쪽과 이어진 소켓. 부른 쪽이 닫는다
+     */
+    void lend(ParcelFileDescriptor socket) {
+        if (running) nativeLend(handle, socket.getFd());
+    }
+
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
     synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
 
     @Override public boolean close() {
+        if (video != null) video.close();
         if (watcher != null) {
             nativeLeave(handle);
             boolean interrupted = false;
@@ -133,6 +149,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, int socket, boolean[] outLate);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native void nativeRefresh(long handle, float hz);
+    private static native void nativeLend(long handle, int socket);
     private static native void nativeSpare(long handle, long bytes);
     private static native int nativeNext(long handle);
     private static native byte[] nativeStopped(long handle);

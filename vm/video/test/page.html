@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>t</title>
+<style>body{margin:0;background:#000}video{width:100vw;height:100vh;display:block}</style>
+<video id="v" muted loop playsinline></video>
+<script>
+const v=document.getElementById('v');let shown=0,last=0,gap=0,err=null;
+v.addEventListener('error',()=>err=v.error&&v.error.message);
+function tick(n){if(last)gap=Math.max(gap,n-last);last=n;shown++;v.requestVideoFrameCallback(tick)}
+v.requestVideoFrameCallback(tick);
+function go(u){err=null;gap=0;last=0;shown=0;v.src=u;return v.play().then(()=>'ok',e=>String(e))}
+function q(){const x=v.getVideoPlaybackQuality();return{total:x.totalVideoFrames,drop:x.droppedVideoFrames,shown,gap:Math.round(gap),t:v.currentTime,err}}
+function at(t){return new Promise(r=>{v.pause();v.onseeked=()=>setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(v.currentTime))),1500);v.currentTime=t})}
+</script>

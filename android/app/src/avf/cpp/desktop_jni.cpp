@@ -3,6 +3,7 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -11,6 +12,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 
 #include "pocketop_jni.h"
@@ -44,6 +46,8 @@ struct Link {
     std::condition_variable changed;
     bool painted = false, told = false, leaving = false;
     std::string stopped;  // 렌더러가 스스로 멈춘 까닭
+    std::set<int> lends;  // lend 가 읽고 있는 소켓
+    bool lent = false;    // 더 빌려주지 않는다
 
     ~Link() {
         screen.reset();
@@ -53,6 +57,12 @@ struct Link {
     // 거짓이면 렌더러가 멈추지 않는다: 이 객체를 없애지 않는다
     bool stop() {
         if (!venus) return true;
+        {
+            std::unique_lock lock(mutex);
+            lent = true;
+            for (int s : lends) shutdown(s, SHUT_RDWR);
+            changed.wait(lock, [this] { return lends.empty(); });
+        }
         screen->attach(nullptr);
         return venus->stop();
     }
@@ -74,6 +84,44 @@ struct Link {
         sink.venus = venus.get();
         screen->attach(&sink);
         return "";
+    }
+
+    // 영상 해독 프로세스가 번호로 묻는 자원의 메모리를 빌려준다. 상대가 끊거나 렌더러가 멈출 때까지 돌아오지 않는다.
+    // [자원 번호 4] → [상태 4][0 4][크기 8] 과, 상태가 0 이면 파일 하나
+    void lend(int socket) {
+        {
+            std::lock_guard lock(mutex);
+            if (lent || !venus) return;
+            lends.insert(socket);
+        }
+        struct Reply {
+            int32_t status;
+            uint32_t zero;
+            uint64_t size;
+        };
+        for (uint32_t resource; recv(socket, &resource, sizeof(resource), MSG_WAITALL) == sizeof(resource);) {
+            Reply reply{};
+            const int fd = venus->share(resource, reply.size);
+            reply.status = fd < 0 ? -1 : 0;
+            iovec iov{&reply, sizeof(reply)};
+            alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))] = {};
+            msghdr msg{};
+            msg.msg_iov = &iov;
+            msg.msg_iovlen = 1;
+            if (fd >= 0) {
+                msg.msg_control = control;
+                msg.msg_controllen = sizeof(control);
+                cmsghdr* c = CMSG_FIRSTHDR(&msg);
+                c->cmsg_level = SOL_SOCKET;
+                c->cmsg_type = SCM_RIGHTS;
+                c->cmsg_len = CMSG_LEN(sizeof(int));
+                memcpy(CMSG_DATA(c), &fd, sizeof(fd));
+            }
+            const ssize_t sent = sendmsg(socket, &msg, MSG_NOSIGNAL);
+            if (fd >= 0) close(fd);
+            if (sent != sizeof(reply)) break;
+        }
+        set([&] { lends.erase(socket); });
     }
 
     template <typename F>
@@ -126,6 +174,9 @@ JNI(void, nativeShow)(JNIEnv* env, jclass, jlong handle, jobject surface, jint l
 
 // 공유 창 밖에 지금보다 더 잡아도 되는 메모리 (바이트). 도는 동안만 부른다
 JNI(void, nativeSpare)(JNIEnv*, jclass, jlong handle, jlong bytes) { link(handle)->venus->spare(static_cast<uint64_t>(bytes)); }
+
+// 상대가 끊거나 렌더러가 멈출 때까지 돌아오지 않는다
+JNI(void, nativeLend)(JNIEnv*, jclass, jlong handle, jint socket) { link(handle)->lend(socket); }
 
 JNI(void, nativeRefresh)(JNIEnv*, jclass, jlong handle, jfloat hz) { link(handle)->screen->refresh(hz); }
 
