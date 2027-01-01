@@ -100,8 +100,8 @@ local_deb() {
 }
 # hold <초> <잠금 파일>: apt 나 dpkg 가 하듯이 그동안 쥔다 (arm64 의 struct flock)
 hold() {
-    docker exec -d "$c" perl -MFcntl -e 'open F, ">>", $ARGV[1] or die; fcntl F, F_SETLK, pack("s s x4 q q i x4", F_WRLCK, 0, 0, 0, 0) or die; open G, ">/root/held"; close G; sleep $ARGV[0]' "$1" "$2"
-    run 'until [ -e /root/held ]; do sleep .05; done'
+    docker exec -d "$c" perl -MFcntl -e 'open F, ">>", $ARGV[1] or die; my $l = pack "s s x4 q q i x4", F_WRLCK, 0, 0, 0, 0; fcntl F, F_SETLK, $l or die; open G, ">/root/held"; close G; sleep $ARGV[0]' "$1" "$2"
+    run 'for i in $(seq 200); do [ ! -e /root/held ] || exit 0; sleep .05; done; exit 1'
 }
 # finish <단계> <이름> [함께 맞아야 하는 명령]: 이어 깔아 끝나는지
 finish() {
