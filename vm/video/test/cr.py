@@ -71,7 +71,9 @@ def outside():
 def loglines(): return sum(b.count(b"\n") for b in iter(lambda f=open(log.name, "rb"): f.read(1 << 20), b""))
 def shots(f, s):
     for when in 0.5, 1.5:
-        js(f"at({when})", s); x = call("Page.captureScreenshot", {"format": "png"}, s)
+        t = js(f"at({when})", s)
+        if isinstance(t, str): print("seek", tag, f, when, t, js("JSON.stringify(q())", s), flush=True)
+        x = call("Page.captureScreenshot", {"format": "png"}, s)
         if "data" in x: open(f"{out}/{tag}-{f}-{when}.png", "wb").write(base64.b64decode(x["data"]))
 def decoders(): return [p.get("kVideoDecoderName") for p in players.values() if p.get("kVideoDecoderName")]
 def url(f): return json.dumps(f"file://{here}/{f}")

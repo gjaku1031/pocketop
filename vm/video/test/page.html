@@ -15,7 +15,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const play=(x,u)=>{x.src=u;return x.play().then(()=>'ok',e=>String(e))};
 function go(u){main.clear();return play(v,u)}
 function q(){return main.state()}
-function at(t){return new Promise(r=>{v.pause();v.onseeked=()=>setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(v.currentTime))),1500);v.currentTime=t})}
+// t 로 옮겨 그려질 때까지. 못 옮기면 까닭을 답한다
+function at(t){return Promise.race([new Promise(r=>{v.pause();v.onseeked=()=>setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(v.currentTime))),1500);if(v.error)r('오류');v.addEventListener('error',()=>r('오류'),{once:true});v.currentTime=t}),sleep(30000).then(()=>'멎음')])}
 function stop(){for(const x of document.querySelectorAll('video')){x.pause();x.removeAttribute('src');x.load();if(x!==v)x.remove()}more.length=0;v.style='';return 'ok'}
 // 여럿을 함께: 격자로 놓고 모두 돌린다
 async function multi(...files){stop();const n=Math.ceil(Math.sqrt(files.length)),w=[];
