@@ -3,8 +3,8 @@ package io.github.gjaku1031.pocketop.memory;
 /**
  * 뒤 앱을 지금 정리할지의 판단: 남은 메모리가 기준선 아래일 때만, 그리고 앞 정리에서 쉬는 시간이 지났을 때만.
  * <p>
- * 여유가 있을 때 죽인 앱은 안드로이드가 곧 다시 띄워 CPU 와 배터리만 쓴다. 정리해도 기준선을 넘지 못하면 메모리를 쥔 것이 쉬는 앱이 아니라는 뜻이라
- * 쉬는 시간을 두 배씩 늘린다. 쉬는 시간은 모니터를 뺐다 꽂아도 이어진다. 스레드 하나에서만 부른다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
+ * 여유가 있을 때 죽인 앱은 안드로이드가 곧 다시 띄워 CPU 와 배터리만 쓴다. 정리해도 뜻 있게 늘지 않으면 메모리를 쥔 것이 쉬는 앱이 아니라는 뜻이라
+ * 쉬는 시간을 두 배씩 늘리고, 그 뒤 넉넉해진 것을 보면 늘린 몫을 버린다: 쥐고 있던 것이 놓았으니 다음 정리는 다시 들을 수 있다. 쉬는 시간은 모니터를 뺐다 꽂아도 이어진다. 스레드 하나에서만 부른다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
 final class MemoryNeed {
     /**
@@ -20,8 +20,12 @@ final class MemoryNeed {
     static final int ANDROID_TIMES = 2;
     /** 정리한 뒤 쉬는 시간. 0.7.1 까지의 주기(30분)와 같아, 모자란 채여도 전보다 자주 죽이지 않는다 */
     static final long REST_MS = 30 * 60_000;
-    /** 정리해도 모자랄 때 늘어나는 쉬는 시간의 끝 */
+    /** 정리해도 늘지 않을 때 길어지는 쉬는 시간의 끝 */
     static final long MAX_REST_MS = 4 * REST_MS;
+    /** 상주도 셸도 없어 정리하지 못했을 때 쉬는 시간. 모니터를 꽂은 직후에는 상주가 아직 없다가 곧 뜬다. 1분마다 무선 디버깅에 붙어 보지는 않게 한다 */
+    static final long FAILED_REST_MS = 5 * 60_000;
+    /** 이만큼은 달라져야 뜻이 있다: 정리로 는 양과, 넉넉해졌다고 볼 때 기준선에서 떨어진 양. 그보다 작은 것은 정리와 상관없이 오르내린다 */
+    static final long MEANT_MB = 256;
 
     /** 본 결과 */
     enum Look { /** 넉넉하다 */ ENOUGH, /** 모자라지만 앞 정리에서 쉬는 중 */ RESTING, /** 정리한다 */ TRIM }
@@ -29,6 +33,8 @@ final class MemoryNeed {
     private long rest = REST_MS;
     /** 이때까지 쉰다 (단조 시계, ms) */
     private long until = Long.MIN_VALUE;
+    /** 마지막으로 정리한 때. 쉬는 시간이 늘어난 뒤에만 읽는다 */
+    private long trimmedAt;
 
     /**
      * 이 폰의 기준선.
@@ -42,7 +48,7 @@ final class MemoryNeed {
     }
 
     /**
-     * 지금 정리할지.
+     * 지금 정리할지. 넉넉한 것을 보면 늘어난 쉬는 시간을 처음으로 돌린다.
      *
      * @param availableMb 남은 메모리
      * @param lineMb      {@link #lineMb}
@@ -50,27 +56,32 @@ final class MemoryNeed {
      * @return 할 일. {@link Look#TRIM} 이면 해 보고 {@link #trimmed} 나 {@link #failed} 를 부른다
      */
     Look look(long availableMb, long lineMb, long now) {
+        if (rest > REST_MS && availableMb >= lineMb + MEANT_MB) {
+            rest = REST_MS;
+            until = Math.min(until, trimmedAt + REST_MS);
+        }
         if (availableMb >= lineMb) return Look.ENOUGH;
         return now < until ? Look.RESTING : Look.TRIM;
     }
 
     /**
-     * 정리했다.
+     * 정리했다. 기준선을 넘지 못했어도 늘었으면 들은 것이다.
      *
-     * @param enough 정리한 뒤 남은 메모리가 기준선을 넘었다
-     * @param now    지금
+     * @param gainedMb 정리로 늘어난 메모리 (MB). 모르면 0
+     * @param now      지금
      */
-    void trimmed(boolean enough, long now) {
-        rest = enough ? REST_MS : Math.min(MAX_REST_MS, rest * 2);
+    void trimmed(long gainedMb, long now) {
+        rest = gainedMb >= MEANT_MB ? REST_MS : Math.min(MAX_REST_MS, rest * 2);
+        trimmedAt = now;
         until = now + rest;
     }
 
     /**
-     * 셸 권한이 없어 정리하지 못했다: 1분마다 무선 디버깅에 붙어 보지 않게 쉰다.
+     * 정리하지 못했다 (상주도 셸도 없음, 실패). 정리한 것으로 치지 않고 짧게만 쉰다.
      *
      * @param now 지금
      */
-    void failed(long now) { until = now + REST_MS; }
+    void failed(long now) { until = now + FAILED_REST_MS; }
 
     /**
      * 다음에 정리할 수 있을 때까지.

@@ -87,6 +87,7 @@ public final class MemoryKeeper {
     synchronized void monitor(boolean lit) {
         if (lit == (timer != null)) return;
         if (lit) {
+            worker.execute(() -> logged = null);   // 꽂을 때마다 처음 본 것을 한 번은 적는다
             timer = worker.scheduleWithFixedDelay(this::look, FIRST_DELAY_SEC, PERIOD_SEC, TimeUnit.SECONDS);
             Log.i(TAG, "모니터 켜짐: 남은 메모리를 " + PERIOD_SEC + "초마다 본다");
         } else {
@@ -163,21 +164,21 @@ public final class MemoryKeeper {
         if (w.reached()) {
             Log.i(TAG, byWorker(why, w));
             if (w.limited() || w.busy()) return;   // 하지 않았다: 다음에 볼 때 다시
-            done(w.ok(), w.out(), line);
+            done(w.ok(), w.out());
             return;
         }
         PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);
         MemoryTrim.Result m = MemoryTrim.parse(r.out());
         if (!r.ran()) Log.i(TAG, "kill-all 건너뜀 (" + why + "): " + r.why());
         else Log.i(TAG, m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + r.out().trim());
-        done(r.ran(), r.out(), line);
+        done(r.ran(), r.out());
     }
 
     /** 정리의 끝. 남은 메모리를 못 읽었으면 늘지 않은 것으로 본다 */
-    private void done(boolean ran, String out, long line) {
+    private void done(boolean ran, String out) {
         long now = SystemClock.elapsedRealtime();
         MemoryTrim.Result m = MemoryTrim.parse(out);
-        if (ran) need.trimmed(m != null && m.afterKb() / 1024 >= line, now);
+        if (ran) need.trimmed(m == null ? 0 : m.gainedMb(), now);
         else need.failed(now);
         Log.i(TAG, "다음 정리는 빨라도 " + need.restMin(now) + "분 뒤");
     }
