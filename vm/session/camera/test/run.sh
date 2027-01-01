@@ -1,5 +1,5 @@
 #!/bin/bash
-# 카메라 데몬의 시험: 우리 커널과 v4l2loopback 이 든 QEMU 에서, 앱과 카메라를 쓰는 프로그램 노릇을 한다. 폰도 진짜 카메라도 필요 없다. 5분쯤.
+# 카메라 데몬의 시험: 우리 커널과 v4l2loopback 이 든 QEMU 에서, 앱과 카메라를 쓰는 프로그램 노릇을 한다. 폰도 진짜 카메라도 필요 없다. 6분쯤.
 # usage: vm/session/camera/test/run.sh [시험 이름…]     이름은 test.py 의 test_ 뒤
 # 먼저: vm/kernel/build.sh, vm/module/build.sh. 필요한 것: docker. 기록: vm/build/test-camera/console
 set -euo pipefail
