@@ -9,8 +9,8 @@ for f in h264.mp4 hevc.mp4 vp9.webm av1.mp4 av1-live.mp4; do
   s=$(date +%s%N)
   timeout 300 ffmpeg -v error -nostdin -init_hw_device vaapi=v:/dev/dri/renderD128 -hwaccel vaapi -hwaccel_device v -hwaccel_output_format vaapi -i /pt/$f \
     -vf hwdownload,format=nv12 -f framemd5 - 2>/tmp/err | grep -v '^#' | awk '{print $NF}' > /tmp/m
-  same=$(paste -d' ' /pt/$f.md5 /tmp/m | awk '$1==$2' | wc -l) all=$(wc -l < /pt/$f.md5)
-  say "$f" "$([ "$same" = "$all" ] && echo PASS || echo FAIL)" "같은 장 $same/$all, $((($(date +%s%N) - s) / 1000000))ms"
+  same=$(paste -d' ' /pt/$f.md5 /tmp/m | awk '$1==$2' | wc -l) got=$(wc -l < /tmp/m)
+  say "$f" "$([ "$same" = 90 ] && [ "$got" = 90 ] && echo PASS || echo FAIL)" "같은 장 $same/90, 푼 장 $got, $((($(date +%s%N) - s) / 1000000))ms"
   head -5 /tmp/err
 done
 # 되읽는 연결은 하나를 계속 쓴다. 오래 쉬면 데몬이 닫으므로, 다시 이어 읽는지도 본다

@@ -23,6 +23,8 @@
 enum { W = 1920, H = 1080, PITCH = 2048, ROWS = 1088, UV = PITCH * ROWS, SIZE = UV + PITCH * ROWS / 2 };
 #define NV12 0x3231564eu
 
+static int bad; /* 틀린 것의 수. 하나라도 있으면 끝난 값이 1 이다 */
+
 static PFN_vkGetInstanceProcAddr gip;
 static VkInstance inst;
 static VkPhysicalDevice phys;
@@ -95,7 +97,7 @@ static void end(VkCommandBuffer c)
     D(vkEndCommandBuffer)(c);
     VkResult r = D(vkQueueSubmit)(queue, 1, &si, VK_NULL_HANDLE);
     if (!r) r = D(vkQueueWaitIdle)(queue);
-    if (r) printf("FAIL submit %d\n", r);
+    if (r) { bad++; printf("FAIL submit %d\n", r); }
 }
 
 static VkBuffer shared; /* 자원 전체를 버퍼로 */
@@ -112,7 +114,7 @@ static void image_case(const char *name, VkFormat f, uint32_t w, uint32_t h, uin
         .samples = 1, .tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT, .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT };
     const uint32_t bpp = f == VK_FORMAT_R8_UNORM ? 1 : 2;
     VkImage img; VkDeviceMemory m; VkResult r = D(vkCreateImage)(dev, &ci, NULL, &img);
-    if (r) { printf("%s: 이미지를 못 만듦 %d\n", name, r); return; }
+    if (r) { bad++; printf("%s: FAIL 이미지를 못 만듦 %d\n", name, r); return; }
     VkMemoryDedicatedRequirements dr = { .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS };
     VkMemoryRequirements2 q = { .sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, .pNext = &dr };
     D(vkGetImageMemoryRequirements2)(dev, &(VkImageMemoryRequirementsInfo2){ .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2, .image = img }, &q);
@@ -121,7 +123,7 @@ static void image_case(const char *name, VkFormat f, uint32_t w, uint32_t h, uin
     const VkDeviceSize need = q.memoryRequirements.size, size = full ? SIZE : need;
     r = import(q.memoryRequirements.memoryTypeBits, size, ded ? img : VK_NULL_HANDLE, &m);
     if (!r) r = D(vkBindImageMemory)(dev, img, m, bind ? at : 0);
-    if (r) { printf("%s: 못 들임 %d (크기 %llu)\n", name, r, (unsigned long long)size); return; }
+    if (r) { bad++; printf("%s: FAIL 못 들임 %d (크기 %llu)\n", name, r, (unsigned long long)size); return; }
     memset(map, 0xee, SIZE);
     VkCommandBuffer c = begin();
     const VkImageMemoryBarrier b = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT, .oldLayout = VK_IMAGE_LAYOUT_GENERAL, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
@@ -132,6 +134,7 @@ static void image_case(const char *name, VkFormat f, uint32_t w, uint32_t h, uin
     size_t same = 0, zero = 0, first = 0, all = (size_t)w * h * bpp;
     for (size_t y = 0, i = 0; y < h; y++)
         for (size_t x = 0; x < w * bpp; x++, i++) { same += map[i] == want[at + y * PITCH + x]; zero += !map[i]; first += map[i] == want[y * PITCH + x]; }
+    bad += same != all;
     printf("%-34s %s 같음 %5.1f%% 0 인 것 %5.1f%% 첫 면과 같음 %5.1f%% | 달라는 크기 %llu 맞춤 %llu 전용 %d/%d 들인 크기 %llu, 되물은 offset %llu pitch %llu\n", name, same == all ? "PASS" : "FAIL", same * 100. / all, zero * 100. / all,
            first * 100. / all, (unsigned long long)need, (unsigned long long)q.memoryRequirements.alignment, dr.requiresDedicatedAllocation, dr.prefersDedicatedAllocation, (unsigned long long)size, (unsigned long long)got.offset, (unsigned long long)got.rowPitch);
     fflush(stdout);
@@ -182,7 +185,7 @@ static bool vk(void)
 static void egl(void)
 {
     void *el = dlopen("libEGL.so.1", RTLD_NOW), *gl = dlopen("libGLESv2.so.2", RTLD_NOW);
-    if (!el || !gl) { printf("EGL 이나 GLESv2 가 없음\n"); return; }
+    if (!el || !gl) { bad++; printf("FAIL EGL 이나 GLESv2 가 없음\n"); return; }
 #define E(n) __typeof__(n) *p_##n = dlsym(el, #n)
 #define G(n) __typeof__(n) *p_##n = dlsym(gl, #n)
     E(eglGetProcAddress); E(eglInitialize); E(eglBindAPI); E(eglChooseConfig); E(eglCreateContext); E(eglMakeCurrent); E(eglGetError);
@@ -194,16 +197,16 @@ static void egl(void)
     PFNGLEGLIMAGETARGETTEXTURE2DOESPROC target = (void *)p_eglGetProcAddress("glEGLImageTargetTexture2DOES");
     EGLDisplay d = get(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, NULL);
     EGLConfig cfg = NULL; EGLint n;
-    if (!p_eglInitialize(d, NULL, NULL)) { printf("FAIL eglInitialize\n"); return; }
+    if (!p_eglInitialize(d, NULL, NULL)) { bad++; printf("FAIL eglInitialize\n"); return; }
     p_eglBindAPI(EGL_OPENGL_ES_API); p_eglChooseConfig(d, (EGLint[]){ EGL_SURFACE_TYPE, 0, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_NONE }, &cfg, 1, &n);
     EGLContext ctx = p_eglCreateContext(d, cfg, EGL_NO_CONTEXT, (EGLint[]){ EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE });
-    if (!p_eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) { printf("FAIL eglMakeCurrent\n"); return; }
+    if (!p_eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, ctx)) { bad++; printf("FAIL eglMakeCurrent\n"); return; }
     printf("GL %s\n", (const char *)p_glGetString(GL_RENDERER));
     const EGLint at[] = { EGL_WIDTH, W, EGL_HEIGHT, H, EGL_LINUX_DRM_FOURCC_EXT, NV12, EGL_DMA_BUF_PLANE0_FD_EXT, blob, EGL_DMA_BUF_PLANE0_OFFSET_EXT, 0, EGL_DMA_BUF_PLANE0_PITCH_EXT, PITCH,
         EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, 0, EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, 0, EGL_DMA_BUF_PLANE1_FD_EXT, blob, EGL_DMA_BUF_PLANE1_OFFSET_EXT, UV, EGL_DMA_BUF_PLANE1_PITCH_EXT, PITCH,
         EGL_DMA_BUF_PLANE1_MODIFIER_LO_EXT, 0, EGL_DMA_BUF_PLANE1_MODIFIER_HI_EXT, 0, EGL_NONE };
     EGLImageKHR img = create(d, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, at);
-    if (!img) { printf("FAIL eglCreateImage 0x%x\n", p_eglGetError()); return; }
+    if (!img) { bad++; printf("FAIL eglCreateImage 0x%x\n", p_eglGetError()); return; }
     const char *vs = "attribute vec2 p; varying vec2 t; void main() { t = p * .5 + .5; gl_Position = vec4(p, 0, 1); }";
     const char *fs = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES s; varying vec2 t; void main() { gl_FragColor = texture2D(s, t); }";
     const GLuint prog = p_glCreateProgram(), v = p_glCreateShader(GL_VERTEX_SHADER), f = p_glCreateShader(GL_FRAGMENT_SHADER);
@@ -218,7 +221,9 @@ static void egl(void)
     p_glViewport(0, 0, 64, 64); p_glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad); p_glEnableVertexAttribArray(0); p_glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     uint8_t px[4] = { 0 };
     p_glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
-    printf("EGL NV12: 빨강을 그리면 %u %u %u (GL 오류 0x%x) %s\n", px[0], px[1], px[2], p_glGetError(), px[0] > 200 && px[1] < 40 && px[2] < 40 ? "PASS" : px[1] > px[0] ? "FAIL 초록: 색 면을 0 으로 읽음" : "FAIL");
+    const bool red = px[0] > 200 && px[1] < 40 && px[2] < 40;
+    bad += !red;
+    printf("EGL NV12: 빨강을 그리면 %u %u %u (GL 오류 0x%x) %s\n", px[0], px[1], px[2], p_glGetError(), red ? "PASS" : px[1] > px[0] ? "FAIL 초록: 색 면을 0 으로 읽음" : "FAIL");
 }
 
 int main(void)
@@ -231,7 +236,9 @@ int main(void)
     write_all(sin);
     memset(back, 0, SIZE);
     VkCommandBuffer c = begin(); D(vkCmdCopyBuffer)(c, shared, sback, 1, &(VkBufferCopy){ .size = SIZE }); end(c);
-    printf("자원 전체를 버퍼로 되읽기: %s\n", memcmp(in, back, SIZE) ? "FAIL" : "PASS");
+    const bool kept = !memcmp(in, back, SIZE);
+    bad += !kept;
+    printf("자원 전체를 버퍼로 되읽기: %s\n", kept ? "PASS" : "FAIL");
     modifiers(VK_FORMAT_R8_UNORM, "R8"); modifiers(VK_FORMAT_R8G8_UNORM, "R8G8"); modifiers(VK_FORMAT_G8_B8R8_2PLANE_420_UNORM, "G8_B8R8");
 #define CASE(name, ...) image_case(name, __VA_ARGS__, sback, back, in)
     CASE("Y 면", VK_FORMAT_R8_UNORM, W, H, 0, false, false, false);
@@ -243,5 +250,5 @@ int main(void)
     for (uint32_t i = UV; i < SIZE; i += 2) { in[i] = 90; in[i + 1] = 240; }
     write_all(sin);
     egl();
-    return 0;
+    return bad != 0;
 }

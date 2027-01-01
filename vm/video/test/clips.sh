@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-set -e; cd /out
+set -e -o pipefail; cd /out
 src="testsrc2=size=1280x720:rate=30,format=yuv420p"
 ff() { ffmpeg -v error -y -nostdin "$@"; }
 ff -f lavfi -i "$src" -frames:v 90 -c:v libx264 -preset medium -bf 2 -g 60 h264.mp4
@@ -8,7 +8,7 @@ ff -f lavfi -i "$src" -frames:v 90 -c:v libvpx-vp9 -deadline realtime -cpu-used 
 ff -f lavfi -i "$src" -frames:v 90 -c:v libsvtav1 -preset 10 -g 60 av1.mp4 || ff -f lavfi -i "$src" -frames:v 90 -c:v libaom-av1 -cpu-used 8 -g 60 av1.mp4
 # 보이는 장마다 참조를 갈아치우는 것(화상회의와 방송이 이렇게 만든다). 드라이버가 머리를 다시 짓는 길에서 가장 까다롭다
 ff -f lavfi -i "$src" -frames:v 90 -c:v libaom-av1 -usage realtime -cpu-used 8 -b:v 2M -g 60 av1-live.mp4
-for f in h264.mp4 hevc.mp4 vp9.webm av1.mp4 av1-live.mp4; do ffmpeg -v error -nostdin -i $f -vf format=nv12 -f framemd5 - | grep -v '^#' | awk '{print $NF}' > $f.md5; done
+for f in h264.mp4 hevc.mp4 vp9.webm av1.mp4 av1-live.mp4; do ffmpeg -v error -nostdin -i $f -vf format=nv12 -f framemd5 - | grep -v '^#' | awk '{print $NF}' > $f.md5; [ "$(wc -l < $f.md5)" = 90 ]; done   # 기준이 비면 견줄 것이 없다
 ls -la; wc -l *.md5
 # 재생 중 크기 바뀜: MSE 로 이어 붙일 조각(머리가 따로라 브라우저가 안다)과, 한 트랙 안에서 몰래 바뀌는 VP9 (머리는 첫 크기뿐)
 for s in 640x360 1280x720 1920x1080; do
