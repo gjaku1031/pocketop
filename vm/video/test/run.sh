@@ -7,7 +7,7 @@ set -euo pipefail
 A=${VIDEO_WORK:-$HOME/.cache/pocketop/avf-video} V=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd) # V 는 저장소의 vm/
 if [ -z "${IN:-}" ]; then
   name=$(basename "${1%.sh}"); out=$A/out/$name; rm -rf "$out"; mkdir -p "$out"
-  exec docker run --rm --init --name "avf-video-$name" --user "$(id -u):$(id -g)" -e IN=1 -e HOME=/tmp -e ROOT="${ROOT:-guest.ext4}" -e WINDOW_MB -e OUTSIDE_MB -e DISK_MB -e SCREEN \
+  exec docker run --rm --init --name "avf-video-$name" --user "$(id -u):$(id -g)" -e IN=1 -e HOME=/tmp -e ROOT="${ROOT:-guest.ext4}" -e KILL_AFTER -e WINDOW_MB -e OUTSIDE_MB -e DISK_MB -e SCREEN \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 4g --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
     --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" -v "$V:/vm:ro" -v "$A:/a:ro" -v "${CLIPS:-$A/clips}:/base:ro" \
     -v "${RELAY:-$V/relay/out/arm64}:/relay:ro" -v "$out:/out" pocketop-avf-video-host:1 bash /vm/video/test/run.sh "/vm/video/test/$(basename "$1")" "${2:-1024}" "${3:-}"
@@ -25,11 +25,15 @@ qemu-system-aarch64 -M virt,gic-version=3,memory-backend=ram -cpu max,pauth-impd
 q=$!
 until [ "$(stat -c %s $mem 2>/dev/null)" = $ram ]; do kill -0 $q; sleep 0.1; done
 PV_SHARE=avf-video PV_OUTSIDE_MB=${OUTSIDE_MB:-1024} /vm/venus/out/linux/venus-host $mem $off $window $cid ${SCREEN:-} ${SCREEN:+/out} > /out/host.log 2>&1 & h=$!
-/a/work/video-host $cid avf-video > /out/video.log 2>&1 & v=$!
+video() { /a/work/video-host $cid avf-video >> /out/video.log 2>&1 & v=$!; }; video
 trap 'kill $q $h $v 2>/dev/null || true' EXIT
 while kill -0 $q 2>/dev/null; do
   kill -0 $h 2>/dev/null || { echo "렌더러가 먼저 끝남"; break; }
   kill -0 $v 2>/dev/null || { echo "데몬이 먼저 끝남"; break; }
+  # KILL_AFTER=<초>: 첫 해독이 열리고 그만큼 뒤에 데몬을 한 번 죽이고 2초 뒤에 다시 띄운다
+  if [ -n "${KILL_AFTER:-}" ] && grep -aq "handshake ok" /out/video.log; then
+    sleep "$KILL_AFTER"; kill -9 $v; echo "==== 데몬을 죽임 $(date +%T)" >> /out/video.log; sleep 2; video; echo "==== 다시 띄움" >> /out/video.log; KILL_AFTER=
+  fi
   n=$(grep -ac '^SHOOT' /out/console.log || true); [ "$n" -le "${shot:-0}" ] || { shot=$n; kill -USR2 $h; }
   sleep 0.5
 done
