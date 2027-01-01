@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.BuildConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,7 +118,7 @@ record VmTrial(Group group, int nice, boolean boost, List<String> params, List<S
 
     private static List<String> groups() {
         try {
-            return Files.readAllLines(Path.of("/proc/thread-self/cgroup"));
+            return Files.readAllLines(Paths.get("/proc/thread-self/cgroup"));
         } catch (IOException e) {
             Log.w(TAG, "시험: 묶음을 읽지 못함", e);
             return List.of();
