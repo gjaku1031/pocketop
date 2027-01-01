@@ -101,6 +101,13 @@ class VmInstallTest {
         assertEquals(0, remote.stops);
     }
 
+    @Test void 다른_설치를_기다리는_것을_이름이_아니라_말로_보인다() {
+        hear("install", "{'state':'retrying','step':7,'of':7,'what':'desktop-setup','error':'busy','retry_s':10}");
+        hear("install", "{'state':'failed','step':7,'of':7,'what':'desktop-setup','error':'busy'}");
+        assertEquals("다른 설치나 업데이트가 10분 안에 끝나지 않아 우분투를 껐습니다. 이어서 설치를 누르십시오", fails());
+        assertEquals("7/7 · 데스크톱 설치 중 · 우분투에서 다른 설치나 업데이트가 끝나기를 기다리는 중 · 10초 뒤 다시 시도", said.get(1));
+    }
+
     @Test void 우분투가_안_된다고_하면_끄고_할_일을_말한다() {
         hear("install", "{'state':'failed','error':'packages','detail':'E: x'}");
         assertTrue(fails().startsWith("우분투 패키지를 설치할 수 없습니다"));

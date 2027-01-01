@@ -273,18 +273,38 @@ func TestExitDoesNotWaitForBackground(t *testing.T) {
 }
 
 // 뒤에 남은 자식이 쉬지 않고 써도 띄운 프로그램이 끝나면 끝난다. 띄운 프로그램이 쓴 것은 다 온다.
+// HUP 을 무시한 셸은 닫힌 터미널에 쓰다 실패해도 계속 돈다. 그것이 nohup 의 뜻이라 relay 는 그대로 두고, 여기서 거둔다.
 func TestExitDoesNotWaitForChattyBackground(t *testing.T) {
 	b := newBench(t)
 	for _, kind := range []string{"run", "pty"} {
 		for _, chat := range []string{"while :; do echo tick; sleep 0.05; done", "exec yes"} {
+			pid := filepath.Join(t.TempDir(), "pid")
+			t.Cleanup(func() { reap(t, pid) })
 			start := time.Now()
-			r := b.opened(object{"open": kind, "argv": sh("trap '' HUP; (" + chat + ") & echo $!; head -c 50000 /dev/zero | tr '\\0' z; exit 4")}).finish()
+			r := b.opened(object{"open": kind, "argv": sh("trap '' HUP; (" + chat + ") & echo $! > " + pid + "; head -c 50000 /dev/zero | tr '\\0' z; exit 4")}).finish()
 			if took := time.Since(start); took > 4*time.Second || r.code != 4 || strings.Count(r.out, "z") != 50000 {
 				t.Fatalf("%s %q: code %d, %d z in %v", kind, chat, r.code, strings.Count(r.out, "z"), took)
 			}
 			eventually(t, "no jobs", func() bool { return b.jobs.Load() == 0 })
 		}
 	}
+}
+
+// reap 은 시험이 남긴 프로세스를 끝낸다.
+func reap(t *testing.T, pidFile string) {
+	t.Helper()
+	b, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(trim(b))
+	if err != nil || pid <= 1 {
+		t.Fatalf("pid %q", b)
+	}
+	if alive(pidFile) {
+		syscall.Kill(pid, syscall.SIGKILL)
+	}
+	eventually(t, "the child left behind is gone", func() bool { return !alive(pidFile) })
 }
 
 // 앱이 끊었으면 뒤에 남은 자식이 쓰더라도 relay 는 더 읽지 않는다: 자식은 닫힌 파이프에 쓰다가 끝난다.

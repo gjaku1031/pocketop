@@ -77,6 +77,7 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
             case "clock" -> Texts.get(R.string.setup_wait_clock);
             case "network" -> Texts.get(R.string.setup_wait_network);
             case "signature" -> Texts.get(R.string.setup_wait_signature);
+            case "busy" -> Texts.get(R.string.setup_wait_busy);
             default -> error;
         };
     }
@@ -95,6 +96,7 @@ public record InstallStep(String what, int step, int of, int percent, long bytes
             case "space" -> Texts.get(R.string.setup_failed_space);
             case "disk-write" -> Texts.get(R.string.setup_failed_write);
             case "packages" -> Texts.get(R.string.setup_failed_packages);
+            case "busy" -> Texts.get(R.string.setup_failed_busy);
             case "disk-missing", "disk-unreadable", "disk-unknown", "no-init" -> Texts.get(R.string.setup_failed_disk, error);
             default -> Texts.get(R.string.setup_failed_other, error);
         };
