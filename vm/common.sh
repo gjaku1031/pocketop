@@ -36,7 +36,7 @@ guest_disk() {
     c=$(docker create "$from")
     # 파일의 주인을 지키려고 컨테이너 안의 root 로 푼다
     docker export "$c" | docker run --rm -i --volume "$vm/build:/b" "$(image build)" sh -c \
-        "mkdir /r && tar -C /r -xf - && rm -f /b/$1.ext4 && mke2fs -q -t ext4 -d /r /b/$1.ext4 $2 && chmod 644 /b/$1.ext4"
+        "mkdir /r && tar -C /r -xf - && rm -f /b/$1.ext4 && mke2fs -q -t ext4 -d /r /b/$1.ext4 $2 && chown $(id -u):$(id -g) /b/$1.ext4"
     docker rm "$c" > /dev/null
     echo "$from" > "$disk.id"
 }

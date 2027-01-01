@@ -8,6 +8,7 @@
 #     crowd   창 밖의 메모리를 다른 프로그램이 다 쥐어도 해독이 CPU 로 가고 화면이 그려진다
 #     alone   데몬이 없을 때: 프로그램이 곧바로 CPU 로 풀고 화면은 그려진다. 짝이 안 맞는 판도 아래의 자리로 바꿔 같은 것을 본다
 #     chrome  실행 옵션 없는 Chrome 이 네 코덱을 어느 해독기로 푸는지 (30분쯤. CI 는 돌지 않는다)
+#             칩이 도중에 포기한 뒤: LAVC_STOP=60 WAYS=hw VIDEOS=vp9.webm,vp9.webm,hevc.mp4,hevc.mp4. 둘째 VP9 는 Chrome 의 CPU 로, HEVC 는 둘 다 우리에게 온다
 #     plane   게스트의 GPU 가 면마다 제자리를 읽는지 (폰에서도 도는 것)
 # 먼저: vm/kit.sh build, vm/video/build.sh host. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-video/<단계>-{console,host,video,qemu}.log, chrome 의 화면은 *.png
