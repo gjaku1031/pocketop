@@ -165,6 +165,14 @@ pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes);
 POCKETOP_VENUS_API void
 pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t size);
 
+/*
+ * 게스트가 "앱의 영상 해독도 쓴다" 고 잡은 자원(PV_REQ_F_SHARED)의 메모리를 memfd 로 내준다. 다른 프로세스로 넘겨 거기서 그림을
+ * 쓰라고 있다. 그런 자원이 아니거나 아직 없으면 -1: 게스트의 요청이 링에 남아 있을 수 있으니 조금 뒤 다시 묻는다. 받은 fd 는
+ * 부른 쪽이 닫고, 쥐고 있는 동안 그 메모리는 돌아가지 않는다. 크기는 바뀌지 않는다. 아무 스레드에서나.
+ */
+POCKETOP_VENUS_API int
+pocketop_venus_share(struct pocketop_venus *venus, uint32_t res_id, uint64_t *size);
+
 /* GPU 울타리 하나의 시간 */
 struct pocketop_venus_frame {
 	uint32_t queued_us; /* 요청을 읽은 때 → GPU 큐에 건 때. Mesa 의 링을 따라잡는 시간이 들어간다 */

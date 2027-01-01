@@ -9,7 +9,7 @@
 #include <linux/types.h>
 
 #define PV_MAGIC 0x31565650u /* "PVV1" */
-#define PV_VERSION 4
+#define PV_VERSION 5
 /*
  * 모듈과 라이브러리에 같은 글로 남겨, 짝이 맞는지 돌리지 않고도 알게 한다(vm/kit.sh 가 견준다).
  * 손으로 볼 때: modinfo -F pocketop_venus_proto pocketop_gpu.ko, strings libpocketop_venus.so | grep pocketop_venus_proto
@@ -98,6 +98,12 @@ enum pv_req_type {
  * pv_ctrl.outside_max 를 넘지 않게 지킨다.
  */
 #define PV_REQ_F_OUTSIDE 0x4u
+
+/*
+ * RES_CREATE: 앱의 다른 프로세스(영상 해독)도 쓰는 자원. 늘 OUTSIDE 와 함께 온다: 창은 나눠 줄 수 없다. 앱은 나눌 수 있는 메모리로
+ * 잡고, 이 표시가 있는 자원만 번호로 내준다.
+ */
+#define PV_REQ_F_SHARED 0x8u
 
 /* 요청 머리 40바이트. 몸통은 바로 뒤, 전체는 8의 배수로 채운다. */
 struct pv_req {

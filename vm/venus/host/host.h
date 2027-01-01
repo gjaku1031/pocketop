@@ -33,6 +33,7 @@ struct pv_res {
 	struct vkr_host_range range; /* 맨 앞: 콜백이 이 주소로 되돌아온다 */
 	struct pv_host *host;
 	uint32_t id;
+	int fd; /* 앱의 다른 프로세스에 내줄 수 있는 메모리의 memfd. 아니면 -1 */
 	atomic_uint refs;
 	atomic_bool gone; /* 게스트가 없앴다. 화면만 본다 */
 	int lent;	  /* 이 자원에 앞세운 화면의 버퍼. -1 이면 없다 */

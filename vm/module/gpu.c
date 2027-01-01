@@ -520,8 +520,11 @@ static int pv_mem_take(struct pv_dev *pv, struct pv_mem *mem)
 			s->outside_peak = max(s->outside_peak, s->outside_used);
 			return 0;
 		}
-		/* 폰의 메모리가 모자란다. 창에 남은 자리라도 준다 */
 		s->outside_fails++;
+		/* 창에는 나눌 수 있는 자리가 없다. 기다려도 생기지 않는 자리라 -ENOSPC 가 아니다 */
+		if (mem->shared)
+			return -ENOMEM;
+		/* 폰의 메모리가 모자란다. 창에 남은 자리라도 준다 */
 		mem->outside = false;
 	}
 	ret = drm_mm_insert_node_in_range(&pv->mm, &mem->node, mem->size, pv->align, 0, PV_OFF_DATA,
@@ -536,7 +539,7 @@ static int pv_mem_take(struct pv_dev *pv, struct pv_mem *mem)
 	return 0;
 }
 
-static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size, bool outside)
+static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size, bool outside, bool shared)
 {
 	struct pv_mem *mem = kzalloc(sizeof(*mem), GFP_KERNEL);
 	unsigned long deadline = jiffies + PV_FREE_TIMEOUT;
@@ -546,6 +549,7 @@ static struct pv_mem *pv_mem_alloc(struct pv_dev *pv, u64 size, bool outside)
 		return ERR_PTR(-ENOMEM);
 	mem->size = size;
 	mem->outside = outside;
+	mem->shared = shared;
 	mem->owner = current->tgid;
 	get_task_comm(mem->comm, current->group_leader);
 
@@ -692,8 +696,8 @@ static const struct drm_gem_object_funcs pv_obj_funcs = {
 	.vm_ops = &pv_vm_ops,
 };
 
-/* 창에 자리를 잡고 앱에 알린다. 자리는 늘 게스트가 나눈다. outside 면 자리 없이 앱에게 잡아 달라고 한다. */
-struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside)
+/* 창에 자리를 잡고 앱에 알린다. 자리는 늘 게스트가 나눈다. outside 면 자리 없이 앱에게 잡아 달라고 한다. shared 면 늘 outside 다. */
+struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool outside, bool shared)
 {
 	struct pv_req req = {
 		.type = PV_REQ_RES_CREATE, .arg1 = size,
@@ -706,7 +710,7 @@ struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool ou
 		return ERR_PTR(-ENOMEM);
 	bo->base.funcs = &pv_obj_funcs;
 	drm_gem_private_object_init(&pv->drm, &bo->base, size);
-	bo->mem = pv_mem_alloc(pv, size, outside);
+	bo->mem = pv_mem_alloc(pv, size, outside, shared);
 	if (IS_ERR(bo->mem)) {
 		ret = PTR_ERR(bo->mem);
 		bo->mem = NULL;
@@ -714,7 +718,7 @@ struct pv_bo *pv_bo_create(struct pv_dev *pv, size_t size, bool scanout, bool ou
 	}
 	req.res_id = bo->mem->res_id;
 	if (bo->mem->outside)
-		req.flags |= PV_REQ_F_OUTSIDE;
+		req.flags |= PV_REQ_F_OUTSIDE | (shared ? PV_REQ_F_SHARED : 0);
 	else
 		req.arg0 = bo->mem->node.start;
 	ret = pv_send(pv, bo->mem->gen, &req, NULL);
@@ -1099,19 +1103,25 @@ static int pv_create_blob_ioctl(struct drm_device *drm, void *data, struct drm_f
 	struct pv_dev *pv = to_pv(drm);
 	struct pv_file *pf = file->driver_priv;
 	struct drm_virtgpu_resource_create_blob *args = data;
+	/* "다른 장치와 나눠 쓴다": 앱의 영상 해독이 그림을 쓸 자원. 여는 쪽은 그리지 않으므로 컨텍스트가 없어도 된다 */
+	const bool shared = args->blob_flags & VIRTGPU_BLOB_FLAG_USE_CROSS_DEVICE;
 	struct pv_bo *bo;
 	bool outside;
-	int ret;
+	int ret = 0;
 
 	if (args->blob_mem != VIRTGPU_BLOB_MEM_HOST3D ||
-	    args->blob_flags & ~(VIRTGPU_BLOB_FLAG_USE_MAPPABLE | VIRTGPU_BLOB_FLAG_USE_SHAREABLE))
+	    args->blob_flags & ~(VIRTGPU_BLOB_FLAG_USE_MAPPABLE | VIRTGPU_BLOB_FLAG_USE_SHAREABLE |
+				 VIRTGPU_BLOB_FLAG_USE_CROSS_DEVICE))
+		return -EINVAL;
+	if (shared && (args->blob_flags & VIRTGPU_BLOB_FLAG_USE_MAPPABLE || args->cmd_size || !pv->outside_max))
 		return -EINVAL;
 	if (!args->size || args->size > max_t(u64, pv->win_size, pv->outside_max) || !IS_ALIGNED(args->size, pv->align) ||
 	    args->cmd_size % 4)
 		return -EINVAL;
 
 	mutex_lock(&pf->lock);
-	ret = pv_ctx_check(pv, pf);
+	if (!shared)
+		ret = pv_ctx_check(pv, pf);
 	/* 딸려 온 명령은 만들기보다 먼저 실행된다 */
 	if (!ret && args->cmd_size)
 		ret = pv_submit(pv, pf, args->cmd, args->cmd_size, 0, NULL);
@@ -1125,7 +1135,7 @@ static int pv_create_blob_ioctl(struct drm_device *drm, void *data, struct drm_f
 	 */
 	/* 볼 수 있어야 한다는 말이 없으면 창의 자리를 쓰지 않는다 */
 	outside = pv->outside_max && !(args->blob_flags & VIRTGPU_BLOB_FLAG_USE_MAPPABLE);
-	bo = pv_bo_create(pv, args->size, pv_is_scanout(pv, args->blob_flags), outside);
+	bo = pv_bo_create(pv, args->size, !shared && pv_is_scanout(pv, args->blob_flags), outside, shared);
 	if (IS_ERR(bo))
 		return PTR_ERR(bo);
 	bo->blob_mem = args->blob_mem;
