@@ -34,7 +34,7 @@
 - 증상: DeX 를 한 번도 쓰지 않은 폰(One UI 9 의 S26+)에서 "Get a productivity boost with DeX" 창이 데스크탑 위에 남고 작업 표시줄이 숨지 않는다. 데스크탑을 껐다 켜도 같다. Start 를 누르면 창은 1920x1080 이 되는데 데스크탑은 1920x1024 인 채다.
 - 원인: 안내는 DeX 런처의 `SYSTEM_DIALOG` 창이라 우리 창보다 위에서 그 모니터의 포커스를 쥔다. 바는 포커스를 쥔 창의 말만 듣는다(F-201). Pocketop 이 마우스를 잡고 있으면(pointer capture) 안드로이드의 커서가 없어 단추를 누를 수 없다. 데스크탑의 크기는 이을 때 정해지고 도중에 바뀌지 않는다: 다시 이으면 GPU 를 쓰던 프로그램이 죽는다 (`ScreenOwner`).
 - 대처: 숨긴 바가 1.5초 넘게 보이면 다른 창이 가린 것으로 보고, 그동안 마우스를 안드로이드에 돌려주고 한 줄 알린다. 바가 없어지면 다시 잡는다 (`InputCapture.monitorCovered`). 바를 숨길 모니터의 창은 바 자리를 비우지 않는다(`setDecorFitsSystemWindows(false)`): 데스크탑이 처음부터 모니터 크기로 이어지고, 안내가 떠 있는 동안만 작업 표시줄이 아래를 덮는다.
-- 놓아 둔 마우스의 커서가 모니터에 오면 DeX 가 작업 표시줄을 잠깐 꺼내는데(transient), 마우스를 다시 잡으면 커서가 없어져 스스로 들어가지 않는다. 그때 바를 보이라고 했다가 곧바로 숨기라고 한다 (`MonitorPresentation.pointerCaptured`).
+- 놓아 둔 마우스의 커서가 모니터에 오면 DeX 가 작업 표시줄을 잠깐 꺼내는데(transient), 마우스를 다시 잡으면 커서가 없어져 스스로 들어가지 않는다. 그때 바를 보이라고 했다가 곧바로 숨기라고 한다 (`MonitorPresentation.pointerCaptured`). 이렇게 나온 바는 앱을 닫아도 남고, 새로 뜬 창에는 안 보인다고 온다. 그래서 바가 있는지는 `getInsetsIgnoringVisibility` 로 묻고, 새 창이 포커스를 받은 뒤 한 번 더 거둔다.
 
 <a id="f-39"></a>
 ### F-39. 모니터는 120Hz 로 도는데 앱의 `Display` 는 60Hz 라고 한다

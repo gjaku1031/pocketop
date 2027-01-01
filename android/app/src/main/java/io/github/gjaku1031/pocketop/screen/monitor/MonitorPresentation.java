@@ -233,7 +233,7 @@ public class MonitorPresentation extends Presentation {
         dropPulledBars("마우스를 다시 잡음");
     }
 
-    private void dropPulledBars(String why) {
+    private void dropPulledBars(@NotShown("로그") String why) {
         android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
         if (c == null) return;
         android.util.Log.i(TAG, "커서가 꺼낸 바를 거둠: " + why);
