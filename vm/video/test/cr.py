@@ -81,7 +81,7 @@ try:
         for pid, (kind, c) in e.items(): cpu[kind] = round(cpu.get(kind, 0) + c - b.get(pid, (kind, 0))[1], 2)
         print("play", tag, f, media.get("kVideoDecoderName"), "platform", media.get("kIsPlatformVideoDecoder"), r, json.dumps(q), "wall", round(wall, 1), "cpu", json.dumps({k: v for k, v in cpu.items() if v}), flush=True)
         gpu_status()
-        for when in (0.5, 1.5):
+        for when in (0.5, 1.5) if r == "ok" else ():
             t = js(f"at({when})", s)
             x = call("Page.captureScreenshot", {"format": "png"}, s)
             if "data" in x: open(f"{out}/{tag}-{f}-{when}.png", "wb").write(base64.b64decode(x["data"]))

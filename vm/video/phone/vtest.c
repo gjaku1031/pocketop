@@ -3,6 +3,7 @@
  *
  * vtest - 폰의 영상 칩이 푼 그림을 나르는 길마다 한 장에 얼마가 드는지 잰다 (셸에서 돈다, 앱도 가상 머신도 필요 없다).
  *   vtest <영상 파일> <길> [fps] [초]
+ *   vtest cpu <초>      폰 전체가 쓴 CPU 와, 많이 쓴 프로세스 (앱과 가상 머신도 든다)
  * 길: none    그림을 읽지 않고 돌려준다 (칩과 안드로이드만의 몫)
  *     copy    바이트 버퍼에서 memfd 로 한 번 쓴다 (고른 길)
  *     image   AImageReader(CPU 로 읽음)에서 memfd 로 한 번 쓴다
@@ -50,10 +51,11 @@ static int lend(void *user, uint32_t id, uint64_t *size)
 }
 
 /* ---- CPU ---- */
-struct cpu { double all; double idle; struct { int pid; char name[48]; double t; } p[64]; int n; };
+enum { PROCS = 2048 };
+struct cpu { double all; double idle; struct { int pid; char name[48]; double t; } p[PROCS]; int n; };
 
 /* 폰 전체와, 이름에 media·codec 이 든 프로세스. 셸은 남의 프로세스를 못 볼 수도 있다 */
-static void cpu_now(struct cpu *c)
+static void cpu_now(struct cpu *c, bool every)
 {
     const double hz = sysconf(_SC_CLK_TCK);
     unsigned long long v[8] = { 0 };
@@ -67,7 +69,7 @@ static void cpu_now(struct cpu *c)
         fclose(f);
     }
     DIR *d = opendir("/proc");
-    for (struct dirent *e; d && (e = readdir(d)) && c->n < 64;) {
+    for (struct dirent *e; d && (e = readdir(d)) && c->n < PROCS;) {
         char path[64], text[512];
         const int pid = atoi(e->d_name);
         if (pid <= 0)
@@ -83,10 +85,20 @@ static void cpu_now(struct cpu *c)
         if (!open || !close || sscanf(close + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &ut, &st) != 2)
             continue;
         *close = 0;
-        if (!strstr(open, "media") && !strstr(open, "codec") && !strstr(open, "c2") && !strstr(open, "Codec"))
+        if (!every && !strstr(open, "media") && !strstr(open, "codec") && !strstr(open, "c2") && !strstr(open, "Codec"))
             continue;
         c->p[c->n].pid = pid;
         snprintf(c->p[c->n].name, sizeof(c->p[c->n].name), "%s", open + 1);
+        /* 앱은 comm 이 잘려 있다: 명령 줄의 첫 낱말이 온전한 이름이다 */
+        snprintf(path, sizeof(path), "/proc/%d/cmdline", pid);
+        if (every && (f = fopen(path, "r"))) {
+            char full[256] = { 0 };
+            if (fread(full, 1, sizeof(full) - 1, f) > 0 && full[0]) {
+                const size_t n = strlen(full);
+                snprintf(c->p[c->n].name, sizeof(c->p[c->n].name), "%s", n < sizeof(c->p[c->n].name) ? full : full + n - sizeof(c->p[c->n].name) + 1);
+            }
+            fclose(f);
+        }
         c->p[c->n++].t = (ut + st) / hz;
     }
     if (d)
@@ -155,6 +167,35 @@ static void on_image(void *cookie, AImageReader *r)
     AImage_delete(image);
 }
 
+static int phone_cpu(double secs)
+{
+    static struct cpu a, b;
+    const int64_t start = now_us(CLOCK_MONOTONIC);
+
+    cpu_now(&a, true);
+    usleep((useconds_t)(secs * 1e6));
+    cpu_now(&b, true);
+    const double wall = (now_us(CLOCK_MONOTONIC) - start) / 1e6;
+    printf("PHONE %.1f초 동안 폰 전체 %.2f코어\n", wall, (b.all - a.all) / wall);
+    for (int i = 0; i < b.n; i++)
+        for (int j = 0; j < a.n; j++)
+            if (a.p[j].pid == b.p[i].pid) {
+                b.p[i].t -= a.p[j].t;
+                break;
+            }
+    for (int k = 0; k < 14; k++) {
+        int top = -1;
+        for (int i = 0; i < b.n; i++)
+            if (top < 0 || b.p[i].t > b.p[top].t)
+                top = i;
+        if (top < 0 || b.p[top].t / wall < 0.01)
+            break;
+        printf("  %.2f코어 %s\n", b.p[top].t / wall, b.p[top].name);
+        b.p[top].t = -1;
+    }
+    return 0;
+}
+
 static int usage(void)
 {
     fprintf(stderr, "usage: vtest <file> none|copy|image|gpu [fps] [seconds]\n");
@@ -165,6 +206,8 @@ int main(int argc, char **argv)
 {
     if (argc < 3)
         return usage();
+    if (!strcmp(argv[1], "cpu"))
+        return phone_cpu(atof(argv[2]));
     const char *way = argv[2];
     const double fps = argc > 3 ? atof(argv[3]) : 60;
     const double secs = argc > 4 ? atof(argv[4]) : 10;
@@ -234,12 +277,12 @@ int main(int argc, char **argv)
     AMediaCodec_getName(codec, &name);
     printf("VTEST %s %dx%d %s 길 %s, %s\n", mime, width, height, name ? name : "?", way, fps > 0 ? argv[3] ? argv[3] : "60" : "되는 대로");
 
-    struct cpu a, b;
-    int in = 0, out = 0, formats = 0, late = 0;
+    static struct cpu a, b;
+    int in = 0, out = 0, formats = 0;
     bool eof = false;
     int32_t stride = width, slice = height, color = 0, l = 0, t = 0, r = width - 1, bo = height - 1;
     int64_t latency = 0, sent[256] = { 0 };
-    cpu_now(&a);
+    cpu_now(&a, false);
     const int64_t start = now_us(CLOCK_MONOTONIC), own = now_us(CLOCK_PROCESS_CPUTIME_ID);
     while (now_us(CLOCK_MONOTONIC) - start < (int64_t)(secs * 1e6)) {
         const int64_t due = fps > 0 ? start + (int64_t)(in * 1e6 / fps) : 0;
@@ -265,7 +308,9 @@ int main(int argc, char **argv)
             }
         }
         AMediaCodecBufferInfo info;
-        const ssize_t o = AMediaCodec_dequeueOutputBuffer(codec, &info, 2000);
+        /* 다음 것을 넣을 때까지 잔다: 헛되이 깨면 그만큼 CPU 를 쓴 것으로 나온다 */
+        const int64_t rest = fps > 0 ? start + (int64_t)(in * 1e6 / fps) - now_us(CLOCK_MONOTONIC) : 0;
+        const ssize_t o = AMediaCodec_dequeueOutputBuffer(codec, &info, rest > 2000 ? rest : 2000);
         if (o == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
             AMediaFormat *f = AMediaCodec_getOutputFormat(codec);
             AMediaFormat_getInt32(f, "stride", &stride);
@@ -291,7 +336,7 @@ int main(int argc, char **argv)
         }
     }
     const double wall = (now_us(CLOCK_MONOTONIC) - start) / 1e6, mine = (now_us(CLOCK_PROCESS_CPUTIME_ID) - own) / 1e6;
-    cpu_now(&b);
+    cpu_now(&b, false);
     printf("RESULT %s %dx%d %s: 넣음 %d 나옴 %d (%.1ffps) 평균 지연 %.1fms, 장당 CPU: 나 %.2fms, 폰 전체 %.2fms (폰 전체 %.2f코어)\n", mime, width, height, way, in, out,
            out / wall, out ? latency / 1e3 / out : 0, out ? mine * 1e3 / out : 0, out ? (b.all - a.all) * 1e3 / out : 0, (b.all - a.all) / wall);
     if (written + failed)
@@ -300,7 +345,6 @@ int main(int argc, char **argv)
         for (int j = 0; j < a.n; j++)
             if (a.p[j].pid == b.p[i].pid && b.p[i].t - a.p[j].t > 0.02)
                 printf("PROC %s 장당 %.2fms\n", b.p[i].name, out ? (b.p[i].t - a.p[j].t) * 1e3 / out : 0);
-    (void)late;
     AMediaCodec_stop(codec);
     AMediaCodec_delete(codec);
     if (reader)
