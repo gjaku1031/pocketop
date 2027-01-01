@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.memory;
 
+import android.app.ActivityManager;
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
@@ -17,19 +19,22 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 모니터를 쓰는 동안 폰 메모리를 Pocketop 에 몰아준다: 모니터가 꽂힐 때 한 번, 꽂혀 있는 동안 {@link #PERIOD_MIN}분마다
- * Pocketop 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 {@code am kill-all} ({@link MemoryTrim}).
+ * 모니터를 쓰는 동안 폰의 메모리가 모자라면 뒤 앱을 정리한다: {@link #PERIOD_SEC}초마다 남은 메모리를 보고({@link MemoryNeed}), 기준선 아래일 때만
+ * Pocketop 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 {@code am kill-all} ({@link MemoryTrim}). 넉넉하면 꽂을 때도 하지 않는다.
  * 일꾼 상주가 살아 있으면 그에게 맡기고(ADR-0073), 닿지 않을 때만 셸로 한다.
  * 셸 권한이 없으면(페어링 안 됨·무선 디버깅 꺼짐) 조르지 않고 로그 한 줄로 건너뛴다.
  * <p>
- * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다): 모니터 module 의 꽂힘·빠짐을 듣는다 (Activity 가 없어도: 서비스가 모니터 module 에 직접 붙는다).
+ * 보는 일은 안드로이드에 묻는 것 하나({@code getMemoryInfo})이고, 모니터가 없거나 꺼져 있으면(폰을 재웠을 때) 아예 돌지 않는다. 알람을 쓰지 않아 폰을 깨우지 않는다.
+ * <p>
+ * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다): 모니터 module 을 듣는다 (Activity 가 없어도: 서비스가 모니터 module 에 직접 붙는다).
  * 이 기능을 없앨 땐 이 패키지와 그 호출만 지운다.
  * 프로세스에 하나 ({@link #of}). 일은 스레드 하나("pocketop-memory")에서 한다. 로그 태그 {@value #TAG}.
  */
 public final class MemoryKeeper {
     public static final String TAG = "PocketopMemory";
-    static final long PERIOD_MIN = 30;
-    /** 모니터가 꽂힌 뒤 정리까지: 기준 화면 걸기(같은 adb 길)와 첫 그리기가 먼저 자리 잡게 */
+    /** 남은 메모리를 보는 사이. 이보다 갑자기 모자라지는 것은 안드로이드의 lmkd 가 맡는다 */
+    static final long PERIOD_SEC = 60;
+    /** 모니터가 켜진 뒤 처음 보기까지: 기준 화면 걸기(같은 adb 길)와 첫 그리기가 먼저 자리 잡게 */
     static final long FIRST_DELAY_SEC = 10;
     /** 셸 전체 (adb 붙기 + 정리 + 쉼) 상한 */
     static final long SHELL_MS = 30_000;
@@ -54,43 +59,42 @@ public final class MemoryKeeper {
         t.setPriority(Thread.MIN_PRIORITY);
         return t;
     });
-    /** 붙어 있는 동안의 주기 일 (null = 떨어짐) */
+    /** 모니터가 켜져 있는 동안의 주기 일 (null = 없거나 꺼짐) */
     private ScheduledFuture<?> timer;
-    private int runs;
+    /** 아래 둘은 뒷 스레드만 만진다 */
+    private final MemoryNeed need = new MemoryNeed();
+    /** 마지막으로 로그에 적은 결과: 같으면 1분마다 되풀이해 적지 않는다 */
+    private MemoryNeed.Look logged;
     private boolean following;
 
     private MemoryKeeper(Context c) { app = c.getApplicationContext(); }
 
     /**
-     * 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번). 부르는 때 이미 꽂혀 있으면 곧바로 주기를 건다.
+     * 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번). 부르는 때 이미 켜져 있으면 곧바로 주기를 건다.
      *
-     * @param m 꽂힘·빠짐을 알려 줄 모니터 module
+     * @param m 꽂힘·빠짐·켜짐·꺼짐을 알려 줄 모니터 module
      */
     public void follow(Monitor m) {
         if (following) return;
         following = true;
-        m.listen(() -> monitor(m.connected()));
-        monitor(m.connected());
+        m.listen(() -> monitor(m.awake()));
+        monitor(m.awake());
     }
 
     /**
-     * 모니터가 꽂힘(true)·빠짐(false). 꽂힌 채로 다시 꽂힘이 와도 주기는 그대로 둔다. 아무 스레드에서 불러도 된다
+     * 모니터가 꽂혀 켜져 있음(true)·빠졌거나 꺼짐(false). 같은 것이 다시 와도 주기는 그대로 둔다. 아무 스레드에서 불러도 된다
      */
-    synchronized void monitor(boolean attached) {
-        if (attached == (timer != null)) return;
-        if (attached) {
-            runs = 0;
-            timer = worker.scheduleWithFixedDelay(this::trim, FIRST_DELAY_SEC, TimeUnit.MINUTES.toSeconds(PERIOD_MIN), TimeUnit.SECONDS);
-            Log.i(TAG, "모니터 꽂힘: " + FIRST_DELAY_SEC + "초 뒤, 그 뒤 " + PERIOD_MIN + "분마다 뒤 앱 정리");
+    synchronized void monitor(boolean lit) {
+        if (lit == (timer != null)) return;
+        if (lit) {
+            timer = worker.scheduleWithFixedDelay(this::look, FIRST_DELAY_SEC, PERIOD_SEC, TimeUnit.SECONDS);
+            Log.i(TAG, "모니터 켜짐: 남은 메모리를 " + PERIOD_SEC + "초마다 본다");
         } else {
             timer.cancel(false);
             timer = null;
-            Log.i(TAG, "모니터 빠짐: 뒤 앱 정리 멈춤");
+            Log.i(TAG, "모니터 빠짐·꺼짐: 남은 메모리를 보지 않는다");
         }
     }
-
-    @NotShown("로그")
-    private static String reason(int run) { return run == 0 ? "모니터 붙음" : PERIOD_MIN + "분 주기"; }
 
     /**
      * 상주가 한 정리의 로그 한 줄.
@@ -102,30 +106,79 @@ public final class MemoryKeeper {
     @NotShown("로그")
     static String byWorker(String why, WorkerDoor.Reply w) {
         if (w.limited()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 1분에 한 번만 받음";
-        if (w.busy()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 앞 일을 하는 중 — 다음 차례에";
+        if (w.busy()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 앞 일을 하는 중 — 다음에 볼 때";
         if (!w.ok()) return "kill-all 실패 (" + why + ", 일꾼 상주): " + w.why();
         MemoryTrim.Result m = MemoryTrim.parse(w.out());
         return (m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + w.out().trim()) + " · 일꾼 상주";
     }
 
-    /** 뒷 스레드 */
-    private void trim() {
-        String why;
+    /** 뒷 스레드: 남은 메모리를 보고 모자라면 정리한다 */
+    private void look() {
         synchronized (this) {
             if (timer == null) return;
-            why = reason(runs++);
         }
         try {
-            // 일꾼 상주가 살아 있으면 그에게 (ADR-0073): 무선 디버깅에 붙지 않는다. 닿지 않을 때만 셸 길
-            WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.TRIM));
-            if (w.reached()) { Log.i(TAG, byWorker(why, w)); return; }
-            PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);
-            if (!r.ran()) { Log.i(TAG, "kill-all 건너뜀 (" + why + "): " + r.why()); return; }
-            MemoryTrim.Result m = MemoryTrim.parse(r.out());
-            Log.i(TAG, m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + r.out().trim());
+            ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+            app.getSystemService(ActivityManager.class).getMemoryInfo(m);
+            long available = m.availMem >> 20, line = MemoryNeed.lineMb(m.totalMem >> 20, m.threshold >> 20), now = SystemClock.elapsedRealtime();
+            MemoryNeed.Look look = need.look(available, line, now);
+            if (look != logged) Log.i(TAG, seen(look, available, line, m.threshold >> 20, need.restMin(now)));
+            logged = look;
+            if (look == MemoryNeed.Look.TRIM) trim(line);
         } catch (RuntimeException e) {
-            // 주기 일은 예외가 나면 다음 차례가 취소된다: 삼키고 로그만
-            Log.w(TAG, "kill-all 실패 (" + why + ")", e);
+            // 주기 일은 예외가 나면 다음 차례가 취소된다: 삼키고 로그만. 같은 예외를 1분마다 되풀이하지 않게 쉰다
+            need.failed(SystemClock.elapsedRealtime());
+            Log.w(TAG, "메모리 정리 실패", e);
         }
+    }
+
+    /**
+     * 본 것의 로그 한 줄.
+     *
+     * @param look      본 결과
+     * @param available 남은 메모리 (MB)
+     * @param line      기준선 (MB)
+     * @param android   안드로이드의 저메모리 선 (MB)
+     * @param restMin   쉬는 시간이 남은 분
+     * @return 로그 한 줄
+     */
+    @NotShown("로그")
+    static String seen(MemoryNeed.Look look, long available, long line, long android, long restMin) {
+        String s = "남은 메모리 " + available + "MB, 기준 " + line + "MB (안드로이드의 선 " + android + "MB): ";
+        switch (look) {
+            case ENOUGH: return s + "넉넉해 정리하지 않음";
+            case RESTING: return s + "모자라지만 앞 정리 뒤 쉬는 중, " + restMin + "분 남음";
+            default: return s + "모자라 정리함";
+        }
+    }
+
+    @NotShown("로그")
+    private static String why(long line) { return "기준 " + line + "MB"; }
+
+    /** 뒷 스레드: 정리하고 얼마나 쉴지 정한다 */
+    private void trim(long line) {
+        String why = why(line);
+        // 일꾼 상주가 살아 있으면 그에게 (ADR-0073): 무선 디버깅에 붙지 않는다. 닿지 않을 때만 셸 길
+        WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.TRIM));
+        if (w.reached()) {
+            Log.i(TAG, byWorker(why, w));
+            if (w.limited() || w.busy()) return;   // 하지 않았다: 다음에 볼 때 다시
+            done(w.ok(), w.out(), line);
+            return;
+        }
+        PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);
+        MemoryTrim.Result m = MemoryTrim.parse(r.out());
+        if (!r.ran()) Log.i(TAG, "kill-all 건너뜀 (" + why + "): " + r.why());
+        else Log.i(TAG, m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + r.out().trim());
+        done(r.ran(), r.out(), line);
+    }
+
+    /** 정리의 끝. 남은 메모리를 못 읽었으면 늘지 않은 것으로 본다 */
+    private void done(boolean ran, String out, long line) {
+        long now = SystemClock.elapsedRealtime();
+        MemoryTrim.Result m = MemoryTrim.parse(out);
+        if (ran) need.trimmed(m != null && m.afterKb() / 1024 >= line, now);
+        else need.failed(now);
+        Log.i(TAG, "다음 정리는 빨라도 " + need.restMin(now) + "분 뒤");
     }
 }
