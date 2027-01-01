@@ -400,6 +400,48 @@ class VmEngineTest {
         assertEquals(1, vm.started.size());
     }
 
+    @Test void 껐다_곧바로_켜도_앞의_것이_쓰던_메모리가_돌아오기를_기다린다() throws Exception {
+        on();
+        phone.available = 3900;
+        engine.stop(false);
+        until(State.OFF);
+        engine.start(0);
+        Thread.sleep(100);
+        assertEquals(State.STARTING, engine.status().state());
+        assertEquals(1, vm.started.size(), "모자란 채 켜지 않는다");
+        phone.available = 4096;
+        until(State.UP);
+        assertEquals(2, vm.started.size());
+    }
+
+    @Test void 끄는_중에_켜라고_한_것도_메모리가_돌아오기를_기다린다() throws Exception {
+        times.powerOff = 100;
+        vm.deaf = true;
+        on();
+        phone.available = 3900;
+        engine.stop(false);
+        engine.start(0);
+        vm.deaf = false;
+        until(State.STARTING);
+        Thread.sleep(100);
+        assertEquals(State.STARTING, engine.status().state());
+        phone.available = 4096;
+        until(State.UP);
+    }
+
+    @Test void 끈_지_오래면_메모리를_기다리지_않고_모자란다고_한다() throws Exception {
+        times.room = 300;
+        on();
+        engine.stop(false);
+        until(State.OFF);
+        Thread.sleep(320);
+        phone.available = 3900;
+        long from = System.nanoTime();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertTrue(System.nanoTime() - from < 250_000_000L, "기다리지 않는다");
+    }
+
     @Test void 메모리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {
         vm.ubuntu = true;
         on();

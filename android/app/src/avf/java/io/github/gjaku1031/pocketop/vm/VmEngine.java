@@ -99,7 +99,7 @@ final class VmEngine {
         long swapRedial = 5000, swapBy = 90_000;
         /** 앞 가상 머신이 디스크를 놓기까지 */
         long disk = 10_000;
-        /** 우분투가 다시 시작할 때 앞 가상 머신이 쓰던 폰의 메모리가 돌아오기까지 */
+        /** 앞 가상 머신이 멈춘 뒤 그것이 쓰던 폰의 메모리가 돌아오기까지 */
         long room = 10_000;
         /** 끊은 뒤 멈췄다는 말까지. 지나면 멈춘 것을 보지 못했다고 하고 다시 끊는다 */
         long killed = 5000;
@@ -132,6 +132,8 @@ final class VmEngine {
     private Wish again;
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
+    /** 이때까지는 바로 앞에 멈춘 것이 쓰던 메모리가 아직 돌아오는 중일 수 있다 ({@link #now}). 켠 적이 없으면 지난 때다 */
+    private long roomBy = now() - 1;
     /** 앞에 돌던 것이 제대로 꺼지지 못한 까닭 */
     private VmWhy before;
     /** {@link VmFiles#lessMb} */
@@ -495,6 +497,7 @@ final class VmEngine {
                     else reboot = new Wish(w.memMb, false, null, true);
                 }
                 synchronized (this) {
+                    roomBy = now() + times.room;
                     before = because != null && because.kind().cut ? because : null;
                     end = stopAsked ? State.OFF : ended(because);
                 }
@@ -564,17 +567,16 @@ final class VmEngine {
     }
 
     /**
-     * 우분투가 다시 시작한다: 앞 가상 머신은 끝났어도 폰이 그 메모리를 다 거두기까지 조금 걸린다. 모자란 채 켜지는 않으므로 돌아올 때까지 본다.
-     * 누가 켠 것은 기다리지 않고 모자란다고 바로 말한다.
+     * 남은 메모리를 본다. 앞 가상 머신은 끝났어도 폰이 그 메모리를 다 거두기까지 조금 걸린다: 우분투가 다시 시작했거나 누가 껐다 곧바로 켰으면
+     * 돌아올 때까지 본다. 멈춘 지 오래면 기다리지 않는다: 다른 앱이 쓰는 것이라 기다려도 오지 않는다.
      *
      * @return 마지막에 본 남은 메모리 (MB). 한도가 지났거나 끄라고 했으면 needMb 보다 적을 수 있다
      */
     private long waitForMemory(int needMb) {
-        long by = now() + times.room;
         while (true) {
             long available = phone.availableMb();
             synchronized (this) {
-                if (available >= needMb || stopAsked || now() > by) return available;
+                if (available >= needMb || stopAsked || now() > roomBy) return available;
                 pause(times.dial);
             }
         }
@@ -630,7 +632,7 @@ final class VmEngine {
      */
     private Run boot(VmSpec spec, boolean over, Wish w, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
-        long available = w.restart ? waitForMemory(spec.memMb() + SPARE_MB) : phone.availableMb();
+        long available = waitForMemory(spec.memMb() + SPARE_MB);
         synchronized (this) {
             if (stopAsked) return null;
         }
