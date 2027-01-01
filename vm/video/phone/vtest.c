@@ -2,12 +2,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * vtest - 폰의 영상 칩이 푼 그림을 나르는 길마다 한 장에 얼마가 드는지 잰다 (셸에서 돈다, 앱도 가상 머신도 필요 없다).
- *   vtest <영상 파일> <길> [fps] [초]
+ *   vtest <영상 파일> <길> [fps] [초] [그림 파일]   그림 파일은 쓴 것의 30번째 장 (NV12, 빈틈 없이): 서버에서 CPU 해독과 견준다
  *   vtest cpu <초>      폰 전체가 쓴 CPU 와, 많이 쓴 프로세스 (앱과 가상 머신도 든다)
  * 길: none    그림을 읽지 않고 돌려준다 (칩과 안드로이드만의 몫)
  *     copy    바이트 버퍼에서 memfd 로 한 번 쓴다 (고른 길)
  *     color   copy 에 더해 BT.709 를 BT.601 로 바꾸며 쓴다. 크롬이 들여온 그림을 늘 601 로 읽어, 보통의 HD 영상은 모두 이 길이다
- *     image   AImageReader(CPU 로 읽음)에서 memfd 로 한 번 쓴다
  *     gpu     AImageReader(GPU 만)로 받고 읽지 않는다 (복사를 GPU 에 맡길 때의 바닥값: 여기에 GPU 의 복사가 더 든다)
  * fps 0 은 되는 대로 빨리. CPU 는 이 프로그램, 폰 전체(/proc/stat), 해독 서비스들을 따로 낸다.
  */
@@ -135,9 +134,42 @@ static void put(const struct tva_picture *p)
     failed += !ok;
 }
 
+/* 마지막에 쓴 장을 파일로 */
+static void dump(const char *path)
+{
+    const struct tva_target t = target_of(written + failed - 1);
+    const uint8_t *from = mmap(NULL, pool_size, PROT_READ, MAP_SHARED, pool[t.res_id - 1], 0);
+    FILE *f = fopen(path, "wb");
+
+    for (int y = 0; f && from != MAP_FAILED && y < height; y++)
+        fwrite(from + t.y_offset + (size_t)y * t.y_stride, 1, (size_t)width, f);
+    for (int y = 0; f && from != MAP_FAILED && y < (height + 1) / 2; y++)
+        fwrite(from + t.uv_offset + (size_t)y * t.uv_stride, 1, (size_t)((width + 1) / 2 * 2), f);
+    printf("PICTURE %d번째 장 %s\n", written, f && !fclose(f) ? path : "쓰지 못함");
+}
+
+/* 버퍼마다의 형식에서 면의 자리를 읽는다. 데몬(termux-va.c 의 learn_layout)과 같은 차례 */
+static struct tva_layout layout_of(AMediaFormat *f)
+{
+    struct tva_layout l;
+    void *image = NULL;
+    size_t size = 0;
+    int32_t stride = width, slice = height, color = 0;
+
+    AMediaFormat_getInt32(f, "stride", &stride);
+    AMediaFormat_getInt32(f, "slice-height", &slice);
+    AMediaFormat_getInt32(f, "color-format", &color);
+    const bool told = AMediaFormat_getBuffer(f, "image-data", &image, &size) && tva_layout_of_image(&l, image, size);
+    if (!told)
+        l = tva_layout_of_stride(stride, slice, color == 0x13 || color == 0x14);
+    printf("LAYOUT y %u u %u v %u, 줄 간격 %d 와 %d, 색 간격 %d (%s), stride %d slice-height %d color-format 0x%x\n", l.y, l.u, l.v, l.y_row, l.c_row, l.c_step,
+           told ? "image-data" : "stride 와 slice-height", stride, slice, (unsigned)color);
+    return l;
+}
+
 static void on_image(void *cookie, AImageReader *r)
 {
-    const bool read = cookie != NULL;
+    (void)cookie;
     AImage *image = NULL;
     if (AImageReader_acquireNextImage(r, &image) != AMEDIA_OK || !image)
         return;
@@ -148,25 +180,6 @@ static void on_image(void *cookie, AImageReader *r)
         if (AImage_getHardwareBuffer(image, &b) == AMEDIA_OK)
             AHardwareBuffer_describe(b, &d);
         printf("IMAGE ahb %ux%u format 0x%x usage 0x%llx stride %u\n", d.width, d.height, d.format, (unsigned long long)d.usage, d.stride);
-    }
-    if (read) {
-        uint8_t *y = NULL, *u = NULL, *v = NULL;
-        int yl = 0, ul = 0, vl = 0, ys = 0, us = 0, ps = 0;
-        AImage_getPlaneData(image, 0, &y, &yl);
-        AImage_getPlaneData(image, 1, &u, &ul);
-        AImage_getPlaneData(image, 2, &v, &vl);
-        AImage_getPlaneRowStride(image, 0, &ys);
-        AImage_getPlaneRowStride(image, 1, &us);
-        AImage_getPlanePixelStride(image, 1, &ps);
-        if (images == 1)
-            printf("IMAGE planes y stride %d len %d, u stride %d pixel %d len %d, u-y %td v-u %td\n", ys, yl, us, ps, ul, u && y ? u - y : 0, v && u ? v - u : 0);
-        /* 한 덩어리의 NV12 일 때만 같은 함수로 쓸 수 있다. 아니면 면을 따로 옮긴 시간만 잰다 */
-        const struct tva_picture p = { .data = y, .size = u && y ? (size_t)(u - y) + (size_t)ul + 1 : 0, .stride = ys, .slice = ys ? (int)((u - y) / ys) : 0,
-                                       .right = width - 1, .bottom = height - 1 };
-        if (y && u && v && ps == 2 && v == u + 1 && ys == us && u > y && (u - y) % ys == 0)
-            put(&p);
-        else
-            failed++;
     }
     AImage_delete(image);
 }
@@ -214,7 +227,7 @@ static void binder_threads(void)
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: vtest <file> none|copy|color|image|gpu [fps] [seconds]\n");
+    fprintf(stderr, "usage: vtest <file> none|copy|color|gpu [fps] [seconds] [picture]\n");
     return 2;
 }
 
@@ -228,7 +241,7 @@ int main(int argc, char **argv)
     const char *way = argv[2];
     const double fps = argc > 3 ? atof(argv[3]) : 60;
     const double secs = argc > 4 ? atof(argv[4]) : 10;
-    const bool to_reader = !strcmp(way, "image") || !strcmp(way, "gpu"), copy = !strcmp(way, "copy") || !strcmp(way, "color");
+    const bool to_reader = !strcmp(way, "gpu"), copy = !strcmp(way, "copy") || !strcmp(way, "color");
     if (!to_reader && !copy && strcmp(way, "none"))
         return usage();
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -279,7 +292,7 @@ int main(int argc, char **argv)
             printf("FAIL AImageReader\n");
             return 1;
         }
-        AImageReader_ImageListener l = { .context = !strcmp(way, "image") ? (void *)1 : NULL, .onImageAvailable = on_image };
+        AImageReader_ImageListener l = { .onImageAvailable = on_image };
         AImageReader_setImageListener(reader, &l);
     } else {
         AMediaFormat_setInt32(fmt, "color-format", 0x7f420888); /* YUV420Flexible */
@@ -298,7 +311,9 @@ int main(int argc, char **argv)
     static struct cpu a, b;
     int in = 0, out = 0, formats = 0;
     bool eof = false;
-    int32_t stride = width, slice = height, color = 0, l = 0, t = 0, r = width - 1, bo = height - 1;
+    int32_t l = 0, t = 0, r = width - 1, bo = height - 1;
+    struct tva_layout at = { 0 };
+    bool learnt = false;
     int64_t latency = 0, sent[256] = { 0 };
     cpu_now(&a, false);
     const int64_t start = now_us(CLOCK_MONOTONIC), own = now_us(CLOCK_PROCESS_CPUTIME_ID);
@@ -331,9 +346,7 @@ int main(int argc, char **argv)
         const ssize_t o = AMediaCodec_dequeueOutputBuffer(codec, &info, rest > 2000 ? rest : 2000);
         if (o == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
             AMediaFormat *f = AMediaCodec_getOutputFormat(codec);
-            AMediaFormat_getInt32(f, "stride", &stride);
-            AMediaFormat_getInt32(f, "slice-height", &slice);
-            AMediaFormat_getInt32(f, "color-format", &color);
+            learnt = false;
             AMediaFormat_getRect(f, "crop", &l, &t, &r, &bo);
             printf("FORMAT %d번째 %s\n", ++formats, AMediaFormat_toString(f));
             AMediaFormat_delete(f);
@@ -342,9 +355,16 @@ int main(int argc, char **argv)
             latency += now_us(CLOCK_MONOTONIC) - sent[info.presentationTimeUs / 1000 % 256];
             if (copy) {
                 const uint8_t *data = AMediaCodec_getOutputBuffer(codec, (size_t)o, &size);
-                const struct tva_picture p = { .data = data + info.offset, .size = size - (size_t)info.offset, .stride = stride, .slice = slice,
-                                               .left = l, .top = t, .right = r, .bottom = bo, .i420 = color == 0x13 };
+                if (!learnt) { /* 먼저 알린 형식은 실제 버퍼의 것과 다를 수 있다 */
+                    AMediaFormat *f = AMediaCodec_getBufferFormat(codec, (size_t)o);
+                    at = layout_of(f);
+                    AMediaFormat_delete(f);
+                    learnt = true;
+                }
+                const struct tva_picture p = { .data = data + info.offset, .size = size - (size_t)info.offset, .at = at, .left = l, .top = t, .right = r, .bottom = bo };
                 put(&p);
+                if (written == 30 && argc > 5)
+                    dump(argv[5]);
             }
             AMediaCodec_releaseOutputBuffer(codec, (size_t)o, to_reader);
             out++;

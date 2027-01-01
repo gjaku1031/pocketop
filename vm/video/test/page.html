@@ -1,12 +1,36 @@
 <!doctype html><meta charset="utf-8"><title>t</title>
-<style>body{margin:0;background:#000}video{width:100vw;height:100vh;display:block}</style>
+<style>body{margin:0;background:#000;display:flex;flex-wrap:wrap;height:100vh}video{width:100vw;height:100vh;display:block}</style>
 <video id="v" muted loop playsinline></video>
 <script>
-const v=document.getElementById('v');let shown=0,last=0,gap=0,err=null;
-v.addEventListener('error',()=>err=v.error&&v.error.message);
-function tick(n){if(last)gap=Math.max(gap,n-last);last=n;shown++;v.requestVideoFrameCallback(tick)}
+// 영상 하나를 지켜본다: 보인 장, 가장 긴 멈춤, 차례로 나온 크기, 오류
+function watch(v){const w={v,shown:0,last:0,gap:0,err:null,sizes:[]};
+v.addEventListener('error',()=>w.err=v.error&&v.error.message);
+function tick(n,m){if(w.last)w.gap=Math.max(w.gap,n-w.last);w.last=n;w.shown++;const s=m.width+'x'+m.height;if(w.sizes[w.sizes.length-1]!==s)w.sizes.push(s);v.requestVideoFrameCallback(tick)}
 v.requestVideoFrameCallback(tick);
-function go(u){err=null;gap=0;last=0;shown=0;v.src=u;return v.play().then(()=>'ok',e=>String(e))}
-function q(){const x=v.getVideoPlaybackQuality();return{total:x.totalVideoFrames,drop:x.droppedVideoFrames,shown,gap:Math.round(gap),t:v.currentTime,err}}
+w.clear=()=>{w.err=null;w.gap=w.last=w.shown=0;w.sizes=[]};
+w.state=()=>{const x=v.getVideoPlaybackQuality();return{total:x.totalVideoFrames,drop:x.droppedVideoFrames,shown:w.shown,gap:Math.round(w.gap),t:v.currentTime,sizes:w.sizes.join(' '),err:w.err}};
+return w}
+const v=document.getElementById('v'),main=watch(v),more=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const play=(x,u)=>{x.src=u;return x.play().then(()=>'ok',e=>String(e))};
+function go(u){main.clear();return play(v,u)}
+function q(){return main.state()}
 function at(t){return new Promise(r=>{v.pause();v.onseeked=()=>setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(v.currentTime))),1500);v.currentTime=t})}
+function stop(){for(const x of document.querySelectorAll('video')){x.pause();x.removeAttribute('src');x.load();if(x!==v)x.remove()}more.length=0;v.style='';return 'ok'}
+// 여럿을 함께: 격자로 놓고 모두 돌린다
+async function multi(...files){stop();const n=Math.ceil(Math.sqrt(files.length)),w=[];
+for(const f of files){let x=v;if(w.length){x=document.createElement('video');x.muted=x.loop=x.playsInline=true;document.body.append(x)}x.style=`width:${100/n}vw;height:${100/n}vh`;const k=x===v?main:watch(x);k.clear();w.push(k);play(x,f)}
+more.push(...w);return 'ok'}
+function all(){return more.map(w=>w.state())}
+// 빠른 탐색: 끌개를 끌 듯이 앞의 것이 끝나기를 안 기다리고 n 번, 그다음 기다리며 n 번
+async function seeks(f,n){stop();main.clear();const r=await play(v,f);let s=7,late=0;const rnd=()=>(s=s*48271%2147483647)/2147483647*Math.max(.1,v.duration-.1);
+for(let i=0;i<n;i++){v.currentTime=rnd();await sleep(60)}
+for(let i=0;i<n;i++){const t=performance.now();const ok=await Promise.race([new Promise(r=>{v.onseeked=()=>r(1);v.currentTime=rnd()}),sleep(60000)]);if(!ok)return'멎음 '+i;late=Math.max(late,performance.now()-t)}
+return r+' 가장 오래 걸린 탐색 '+Math.round(late)+'ms'}
+const load=u=>new Promise((r,j)=>{const x=new XMLHttpRequest;x.open('GET',u);x.responseType='arraybuffer';x.onload=()=>r(x.response);x.onerror=j;x.send()});
+// 조각을 이어 붙인다 (크기가 저마다 다르다)
+async function join(mime,...files){stop();main.clear();v.loop=false;const m=new MediaSource;v.src=URL.createObjectURL(m);await new Promise(r=>m.onsourceopen=r);const b=m.addSourceBuffer(mime);let to=0;
+for(const f of files){const d=await load(f);b.timestampOffset=to;b.appendBuffer(d);await new Promise((r,j)=>{b.onupdateend=r;b.onerror=()=>j('append')});to=b.buffered.end(b.buffered.length-1)}
+m.endOfStream();return v.play().then(()=>'ok',e=>String(e))}
+async function ended(ms){const end=performance.now()+ms;while(!v.ended&&!v.error&&performance.now()<end)await sleep(200);const r={...main.state(),ended:v.ended};v.loop=true;return r}
 </script>

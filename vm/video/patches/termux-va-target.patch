@@ -1,8 +1,8 @@
 diff --git a/common/tva_protocol.h b/common/tva_protocol.h
-index 24ecb88..06ac106 100644
+index 24ecb88..bb8be3f 100644
 --- a/common/tva_protocol.h
 +++ b/common/tva_protocol.h
-@@ -138,9 +138,31 @@ static inline int codec_base_id(int codec)
+@@ -138,12 +138,36 @@ static inline int codec_base_id(int codec)
   */
  typedef enum {
      XFER_INLINE = 0,
@@ -24,19 +24,25 @@ index 24ecb88..06ac106 100644
 + * frame size, and two words: [1 = written, 0 = not][unit index].
 + *
 + * A connection that starts with READ_MAGIC instead of HELLO_MAGIC reads a
-+ * resource back: [res_id][size][offset][length] -> [status 0][length] + bytes.
++ * resource back: [res_id][size][offset][length] -> [status 0][length] + bytes,
++ * or [status 1][0].  The next READ_MAGIC may follow on the same connection.
 + */
 +#define TVA_TARGET_MARK    0xFFFFFFF0u
 +#define TVA_TARGET_WORDS   10
 +#define TVA_TARGET_709_601 0x1u    /* the client reads BT.709 as BT.601 */
 +#define TARGET_SENTINEL    0xFFFFFFFDu
 +#define READ_MAGIC         0x50565244u
++#define TVA_STATUS_BUSY    5u
 +
  /* Handshake status codes (response word 1):
   *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
-  *   4 handshake missing.  Error responses are always a bare 12 bytes. */
+- *   4 handshake missing.  Error responses are always a bare 12 bytes. */
++ *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
+ 
+ /* ------------------------------------------------------------------ limits */
+ 
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 2839682..0862af1 100644
+index 2839682..7f83c7e 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -90,6 +90,7 @@
@@ -93,7 +99,27 @@ index 2839682..0862af1 100644
              if (errno == EAGAIN || errno == EWOULDBLOCK) {
                  dlog(1, "send_all: receiver stalled (socket send timeout)");
                  return -1;
-@@ -547,6 +566,14 @@ typedef struct {
+@@ -505,6 +524,7 @@ typedef struct {
+     int              encoder_slice_height;
+     int              avc_profile_verified; /* explicit profile matched an output SPS */
+     int              negotiated;       /* 1 = client completed the handshake */
++    int              counted;          /* one of the MAX_CLIENTS */
+ 
+     /* output format details (written by the output thread only) */
+     int              stride;
+@@ -514,6 +534,11 @@ typedef struct {
+     int              fmt_changes;      /* format change count (including first) */
+     int              color_format;     /* MediaCodec "color-format", -1 if absent */
+     int              output_layout;    /* enum OutputLayout; -1 until known */
++    /* Pocketop, XFER_TARGET: where the planes of the next buffer are.  A buffer's own format is asked for after
++     * every change for a few buffers, since the announced one is not always that of the buffers that follow
++     * (Exynos: 2048 bytes a row announced, 1920 in the buffer). */
++    struct tva_layout layout;
++    int              layout_checks;
+     uint8_t         *convert_buf;      /* reusable I420 -> NV12 conversion buffer */
+     size_t           convert_cap;
+ 
+@@ -547,6 +572,14 @@ typedef struct {
       * 256 bytes is enough (1080p measured at 31+9). */
      uint8_t          csd_keep[256];
      size_t           csd_keep_len;
@@ -108,7 +134,7 @@ index 2839682..0862af1 100644
  } Session;
  
  /*
-@@ -577,6 +604,7 @@ static inline uint8_t *shm_slot_data(Session *s, int idx)
+@@ -577,6 +610,7 @@ static inline uint8_t *shm_slot_data(Session *s, int idx)
  static void session_abort(Session *s)
  {
      s->stop = 1;
@@ -116,12 +142,36 @@ index 2839682..0862af1 100644
      shutdown(s->fd, SHUT_RDWR);
  }
  
-@@ -704,6 +732,21 @@ static int do_handshake(Session *s)
+@@ -684,6 +718,23 @@ static int peer_is_us(int fd)
+     return 1;
+ }
+ 
++static int client_count = 0;
++static pthread_mutex_t count_lock = PTHREAD_MUTEX_INITIALIZER;
++/* Pocketop: a library is handed every connection, also those that only read a picture back.  It counts the
++ * decoders, and says when there are too many: a client left without an answer would try again for a while. */
++static int is_library;
++
++static int client_take(Session *s)
++{
++    pthread_mutex_lock(&count_lock);
++    if (client_count < MAX_CLIENTS) {
++        client_count++;
++        s->counted = 1;
++    }
++    pthread_mutex_unlock(&count_lock);
++    return s->counted;
++}
++
+ static int  shm_prepare(Session *s, int w, int h);
+ static int  shm_handoff(Session *s);
+ static void shm_teardown(Session *s);
+@@ -704,6 +755,23 @@ static int do_handshake(Session *s)
      if (recv_all(s->fd, &first, 4) < 0) return -1;   /* connected then gone */
      first = ntohl(first);
  
-+    if (first == READ_MAGIC) {
-+        /* Pocketop: a program wants a picture on its own CPU. */
++    while (first == READ_MAGIC) {
++        /* Pocketop: a program wants a picture on its own CPU, and probably the next one too. */
 +        uint32_t q[4], head[2] = { htonl(1), 0 };
 +        void *map = NULL;
 +        size_t map_len = 0;
@@ -129,16 +179,28 @@ index 2839682..0862af1 100644
 +        const uint32_t len = ntohl(q[3]);
 +        const uint8_t *from = tva_target_look(ntohl(q[0]), ntohl(q[1]), ntohl(q[2]), len, &map, &map_len);
 +        if (from) { head[0] = 0; head[1] = htonl(len); }
-+        if (send_all(s->fd, head, sizeof(head)) == 0 && from)
-+            send_all(s->fd, from, len);
++        int sent = send_all(s->fd, head, sizeof(head));
++        if (sent == 0 && from)
++            sent = send_all(s->fd, from, len);
 +        if (map) munmap(map, map_len);
-+        return -1;
++        if (sent < 0 || recv_all(s->fd, &first, 4) < 0) return -1;
++        first = ntohl(first);
 +    }
 +
      if (first != HELLO_MAGIC) {
          /* The handshake is REQUIRED: daemon and consumers ship together, and
           * the no-handshake weak path is not kept.  Without a handshake there
-@@ -812,7 +855,9 @@ static int do_handshake(Session *s)
+@@ -790,6 +858,9 @@ static int do_handshake(Session *s)
+         /* hardware range 96x96 .. 8192x4320 (upstream platform facts) */
+         dlog(1, "[%d] resolution out of hardware range: %ux%u", s->id, w, h);
+         status = 3;
++    } else if (is_library && !client_take(s)) {
++        dlog(1, "[%d] %d decoders already, refused", s->id, MAX_CLIENTS);
++        status = TVA_STATUS_BUSY;
+     }
+ 
+     if (status != 0) {
+@@ -812,7 +883,9 @@ static int do_handshake(Session *s)
       * carries the abstract socket name.  The daemon picks the name - the
       * client cannot know it is connection #N, and guessing would collide. */
      XferMode want = XFER_INLINE;
@@ -149,7 +211,7 @@ index 2839682..0862af1 100644
          if (shm_prepare(s, (int)w, (int)h) == 0) {
              want = XFER_SHM;
          } else {
-@@ -864,7 +909,7 @@ static int do_handshake(Session *s)
+@@ -864,7 +937,7 @@ static int do_handshake(Session *s)
              dlog(1, "[%d] SHM handoff failed, falling back to inline", s->id);
          }
      } else {
@@ -158,7 +220,7 @@ index 2839682..0862af1 100644
      }
  
      /* Frame return has exactly two modes: SHM (memfd zero-copy) or inline
-@@ -882,7 +927,7 @@ static int do_handshake(Session *s)
+@@ -882,7 +955,7 @@ static int do_handshake(Session *s)
               s->bitrate, s->fps_num, s->fps_den);
      else
          dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
@@ -167,7 +229,7 @@ index 2839682..0862af1 100644
      return 0;
  
  reply_fail:
-@@ -898,6 +943,7 @@ reply_fail:
+@@ -898,6 +971,7 @@ reply_fail:
  static void *input_thread(void *arg)
  {
      Session *s = arg;
@@ -175,7 +237,7 @@ index 2839682..0862af1 100644
      uint8_t *buf = malloc(MAX_FRAME);
      uint8_t *csd = malloc(MAX_FRAME);
      size_t csd_len = 0;
-@@ -998,6 +1044,17 @@ static void *input_thread(void *arg)
+@@ -998,6 +1072,17 @@ static void *input_thread(void *arg)
              continue;
          }
  
@@ -193,12 +255,34 @@ index 2839682..0862af1 100644
          if (sz > MAX_FRAME) {
              dlog(1, "[%d] illegal unit length: %u", s->id, sz);
              session_abort(s);
-@@ -1616,9 +1673,39 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
-  * socket.  Fully decoupled from the input thread - sending a large frame
-  * never blocks unit reception or decoder feeding.
-  */
+@@ -1611,6 +1696,57 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
+     return shm_publish_slot(s, slot, out_len, pts);
+ }
+ 
++static void learn_layout(Session *s, ssize_t buffer)
++{
++    AMediaFormat *f = AMediaCodec_getBufferFormat(s->codec, (size_t)buffer);
++    struct tva_layout l;
++    int32_t stride = s->stride, slice = s->slice_height;
++    void *image = NULL;
++    size_t size = 0;
++
++    if (!f)
++        return;
++    AMediaFormat_getInt32(f, TVA_MF_KEY_STRIDE, &stride);
++    AMediaFormat_getInt32(f, TVA_MF_KEY_SLICE_HEIGHT, &slice);
++    const bool told = AMediaFormat_getBuffer(f, "image-data", &image, &size) && tva_layout_of_image(&l, image, size);
++    if (!told)
++        l = tva_layout_of_stride(stride, slice, s->output_layout == OUTPUT_LAYOUT_I420);
++    AMediaFormat_delete(f);
++    if (memcmp(&l, &s->layout, sizeof(l)))
++        dlog(1, "[%d] planes at %u %u %u, rows of %d and %d, chroma step %d (%s)", s->id, l.y, l.u, l.v, l.y_row, l.c_row,
++             l.c_step, told ? "image-data" : "stride and slice-height");
++    s->layout = l;
++}
++
 +/* Pocketop, XFER_TARGET: from the decoder's buffer straight into the guest's resource. */
-+static int send_target(Session *s, const uint8_t *data, size_t size, uint32_t unit, bool i420)
++static int send_target(Session *s, const uint8_t *data, size_t size, uint32_t unit)
 +{
 +    struct tva_target t = {0};
 +    bool have, written = false;
@@ -209,8 +293,8 @@ index 2839682..0862af1 100644
 +    pthread_mutex_unlock(&s->target_lock);
 +    if (have) {
 +        const struct tva_picture p = {
-+            .data = data, .size = size, .stride = s->stride, .slice = s->slice_height,
-+            .left = s->crop_l, .top = s->crop_t, .right = s->crop_r, .bottom = s->crop_b, .i420 = i420,
++            .data = data, .size = size, .at = s->layout,
++            .left = s->crop_l, .top = s->crop_t, .right = s->crop_r, .bottom = s->crop_b,
 +        };
 +        const int64_t wall = clock_us(CLOCK_MONOTONIC), cpu = clock_us(CLOCK_THREAD_CPUTIME_ID);
 +        written = tva_target_write(&s->maps, &t, &p);
@@ -226,6 +310,10 @@ index 2839682..0862af1 100644
 +    return send_all(s->fd, msg, sizeof(msg));
 +}
 +
+ /*
+  * Output thread: dequeues decoded frames and writes them back to the
+  * socket.  Fully decoupled from the input thread - sending a large frame
+@@ -1619,6 +1755,7 @@ static int send_frame_shm_i420(Session *s, const uint8_t *data, size_t len,
  static void *output_thread(void *arg)
  {
      Session *s = arg;
@@ -233,18 +321,47 @@ index 2839682..0862af1 100644
      int idle_after_eof = 0;
  
      while (running && !s->stop) {
-@@ -1676,7 +1763,9 @@ static void *output_thread(void *arg)
+@@ -1676,7 +1813,13 @@ static void *output_thread(void *arg)
                           * stable and normalize the frame.  SHM delivery can
                           * convert directly into the claimed slot to avoid a
                           * second full-frame copy through convert_buf. */
 -                        if (i420 && s->xfer == XFER_SHM) {
 +                        if (s->xfer == XFER_TARGET) {
-+                            rc = send_target(s, frame_data, frame_size, pts, i420);
++                            if (s->layout_checks < 8) {
++                                s->layout_checks++;
++                                learn_layout(s, oi);
++                            }
++                            rc = send_target(s, frame_data, frame_size, pts);
 +                        } else if (i420 && s->xfer == XFER_SHM) {
                              rc = send_frame_shm_i420(s, frame_data, frame_size,
                                                       pts);
                          } else {
-@@ -2218,6 +2307,7 @@ static int encoder_run(Session *s)
+@@ -1819,6 +1962,7 @@ static void *output_thread(void *arg)
+                 s->crop_l = cl; s->crop_t = ct;
+                 s->crop_r = cr; s->crop_b = cb;
+                 AMediaFormat_delete(of);
++                s->layout_checks = 0;
+ 
+                 s->fmt_changes++;
+                 dlog(1, "[%d] output format %dx%d stride=%d slice=%d color=0x%x layout=%s crop=(%d,%d)-(%d,%d)%s",
+@@ -1856,13 +2000,11 @@ static void *output_thread(void *arg)
+ }
+ 
+ /* ------------------------------------------------- concurrent client count */
+-static int client_count = 0;
+-static pthread_mutex_t count_lock = PTHREAD_MUTEX_INITIALIZER;
+-
+-static void client_release(void)
++static void client_release(Session *s)
+ {
+     pthread_mutex_lock(&count_lock);
+-    client_count--;
++    client_count -= s->counted;
++    s->counted = 0;
+     pthread_mutex_unlock(&count_lock);
+ }
+ 
+@@ -2218,6 +2360,7 @@ static int encoder_run(Session *s)
  static void *session_thread(void *arg)
  {
      Session *s = arg;
@@ -252,7 +369,7 @@ index 2839682..0862af1 100644
      AMediaFormat *fmt = NULL;
  
      /* Pocketop: a peer that says nothing may not hold one of the few session
-@@ -2225,11 +2315,13 @@ static void *session_thread(void *arg)
+@@ -2225,11 +2368,13 @@ static void *session_thread(void *arg)
       * video sends nothing). */
      struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
      (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
@@ -267,7 +384,7 @@ index 2839682..0862af1 100644
          goto out_fd;
  
      if (s->encoder) {
-@@ -2305,7 +2397,7 @@ static void *session_thread(void *arg)
+@@ -2305,7 +2450,7 @@ static void *session_thread(void *arg)
       * worker indefinitely. Never time out reads: an idle/paused client is
       * allowed to keep its session without submitting new input. */
      if (setsockopt(s->fd, SOL_SOCKET, SO_SNDTIMEO,
@@ -276,7 +393,7 @@ index 2839682..0862af1 100644
          dlog(1, "[%d] cannot set decoder send timeout: %s", s->id, strerror(errno));
          goto out_fd;
      }
-@@ -2473,14 +2565,105 @@ out_started:
+@@ -2473,14 +2618,100 @@ out_started:
  out_fmt:
      AMediaFormat_delete(fmt);
  out_fd:
@@ -290,24 +407,15 @@ index 2839682..0862af1 100644
      free(s->convert_buf);
      close(s->fd);
 +    if (s->wake >= 0) close(s->wake);
++    client_release(s);
      free(s);
-     client_release();
+-    client_release();
      return NULL;
  }
  
 +/* A session on the connected socket, which becomes its own.  NULL: refused, and the socket is closed. */
 +static Session *session_new(int cli, int id)
 +{
-+    pthread_mutex_lock(&count_lock);
-+    int accepted = (client_count < MAX_CLIENTS);
-+    if (accepted) client_count++;
-+    pthread_mutex_unlock(&count_lock);
-+
-+    if (!accepted) {
-+        dlog(1, "concurrent session limit %d reached, rejecting new connection", MAX_CLIENTS);
-+        close(cli);
-+        return NULL;
-+    }
 +
 +    /* The return buffer MUST be enlarged explicitly or AF_UNIX throughput
 +     * collapses below realtime decode speed.
@@ -332,7 +440,12 @@ index 2839682..0862af1 100644
 +    if (!s) {
 +        dlog(0, "session allocation failed");
 +        close(cli);
-+        client_release();
++        return NULL;
++    }
++    if (!is_library && !client_take(s)) {
++        dlog(1, "concurrent session limit %d reached, rejecting new connection", MAX_CLIENTS);
++        close(cli);
++        free(s);
 +        return NULL;
 +    }
 +    s->fd       = cli;
@@ -365,8 +478,8 @@ index 2839682..0862af1 100644
 +        dlog(0, "cannot create session thread");
 +        close(cli);
 +        if (s->wake >= 0) close(s->wake);
++        client_release(s);
 +        free(s);
-+        client_release();
 +        return;
 +    }
 +    pthread_detach(th);
@@ -382,7 +495,7 @@ index 2839682..0862af1 100644
  /* -------------------------------------------------- endpoint resolution */
  /*
   * TVA: default endpoint resolution (upstream had --sock only, defaulting to
-@@ -2585,6 +2768,16 @@ static void usage(const char *prog)
+@@ -2585,6 +2816,17 @@ static void usage(const char *prog)
          TVA_SOCKET_DIR_NAME);
  }
  
@@ -390,6 +503,7 @@ index 2839682..0862af1 100644
 +int tva_library_init(int verbosity)
 +{
 +    log_level = verbosity;
++    is_library = 1;
 +    signal(SIGPIPE, SIG_IGN);
 +    android_binder_threadpool_init();
 +    return 0;
@@ -399,7 +513,7 @@ index 2839682..0862af1 100644
  int main(int argc, char **argv)
  {
      const char *sock_arg = NULL;   /* non-NULL when --sock was given */
-@@ -2894,66 +3087,7 @@ int main(int argc, char **argv)
+@@ -2894,66 +3136,7 @@ int main(int argc, char **argv)
              continue;
          }
  
@@ -467,17 +581,17 @@ index 2839682..0862af1 100644
      }
  accept_loop_done:
  
-@@ -2975,3 +3109,4 @@ accept_loop_done:
+@@ -2975,3 +3158,4 @@ accept_loop_done:
      dlog(1, "termux-va exiting");
      return 0;
  }
 +#endif
 diff --git a/daemon/tva_target.c b/daemon/tva_target.c
 new file mode 100644
-index 0000000..877c5a1
+index 0000000..5bf12b5
 --- /dev/null
 +++ b/daemon/tva_target.c
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,321 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -716,41 +830,84 @@ index 0000000..877c5a1
 +    free(lines);
 +}
 +
++/* ---- where the planes are ---- */
++
++/* MediaImage2 of Android's media/hardware/VideoAPI.h, as 32-bit words */
++enum { IMAGE_TYPE, IMAGE_PLANES, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGE_BITS, IMAGE_BITS_ALLOCATED, IMAGE_HEAD };
++enum { PLANE_OFFSET, PLANE_COL, PLANE_ROW, PLANE_HORIZ, PLANE_VERT, PLANE_WORDS };
++#define IMAGE_YUV 1
++
++bool tva_layout_of_image(struct tva_layout *l, const void *image, size_t size)
++{
++    uint32_t w[IMAGE_HEAD + 3 * PLANE_WORDS];
++
++    if (!image || size < sizeof(w))
++        return false;
++    memcpy(w, image, sizeof(w));
++    const uint32_t *y = w + IMAGE_HEAD, *u = y + PLANE_WORDS, *v = u + PLANE_WORDS;
++    if (w[IMAGE_TYPE] != IMAGE_YUV || w[IMAGE_PLANES] != 3 || w[IMAGE_BITS_ALLOCATED] != 8 || y[PLANE_COL] != 1 ||
++        u[PLANE_HORIZ] != 2 || u[PLANE_VERT] != 2 || v[PLANE_HORIZ] != 2 || v[PLANE_VERT] != 2 ||
++        u[PLANE_COL] != v[PLANE_COL] || u[PLANE_ROW] != v[PLANE_ROW] || (u[PLANE_COL] != 1 && u[PLANE_COL] != 2))
++        return false;
++    *l = (struct tva_layout){ .y = y[PLANE_OFFSET], .u = u[PLANE_OFFSET], .v = v[PLANE_OFFSET],
++                              .y_row = (int32_t)y[PLANE_ROW], .c_row = (int32_t)u[PLANE_ROW], .c_step = (int32_t)u[PLANE_COL] };
++    return true;
++}
++
++struct tva_layout tva_layout_of_stride(int stride, int slice, bool i420)
++{
++    struct tva_layout l = { .y_row = stride, .c_row = i420 ? stride / 2 : stride, .c_step = i420 ? 1 : 2 };
++
++    if (stride > 0 && slice > 0 && stride <= 65536 && slice <= 16384) {
++        l.u = (uint32_t)stride * (uint32_t)slice;
++        l.v = l.u + (i420 ? (uint32_t)l.c_row * (((uint32_t)slice + 1) / 2) : 1);
++    }
++    return l;
++}
++
 +/* ---- a picture ---- */
 +
 +bool tva_target_write(struct tva_maps *maps, const struct tva_target *t, const struct tva_picture *p)
 +{
-+    if (!t->res_id || p->stride <= 0 || p->slice <= 0 || p->left < 0 || p->top < 0 || p->right < p->left ||
-+        p->bottom < p->top || p->right >= p->stride || p->bottom >= p->slice || p->stride > 65536 || p->slice > 16384)
++    const struct tva_layout *at = &p->at;
++
++    if (!t->res_id || p->left < 0 || p->top < 0 || p->right < p->left || p->bottom < p->top || p->right >= 65536 ||
++        p->bottom >= 16384 || at->y_row <= 0 || at->c_row <= 0 || (at->c_step != 1 && at->c_step != 2))
 +        return false;
 +
 +    const size_t seen_w = (size_t)(p->right - p->left + 1), seen_h = (size_t)(p->bottom - p->top + 1);
 +    const size_t w = t->width < seen_w ? t->width : seen_w, h = t->height < seen_h ? t->height : seen_h;
 +    const size_t cw = (w + 1) / 2, ch = (h + 1) / 2, left = (size_t)p->left, top = (size_t)p->top;
-+    const size_t stride = (size_t)p->stride, slice = (size_t)p->slice;
++    const size_t y_row = (size_t)at->y_row, c_row = (size_t)at->c_row, step = (size_t)at->c_step;
 +
 +    if (!fits(t->y_offset, t->y_stride, h, w, t->size) || !fits(t->uv_offset, t->uv_stride, ch, 2 * cw, t->size))
 +        return false;
 +    /* The decoder's side is the phone's own, but its numbers have been wrong before. */
-+    if (!fits(top * stride + left, stride, h, w, p->size))
-+        return false;
-+    const size_t c_stride = p->i420 ? stride / 2 : stride, c_rows = (slice + 1) / 2;
-+    const size_t u_at = slice * stride + top / 2 * c_stride + (p->i420 ? left / 2 : (left & ~(size_t)1));
-+    const size_t v_at = u_at + c_rows * c_stride;
-+    if (!fits(u_at, c_stride, ch, p->i420 ? cw : 2 * cw, p->size) ||
-+        (p->i420 && !fits(v_at, c_stride, ch, cw, p->size)))
++    const size_t y_at = at->y + top * y_row + left, c_in = top / 2 * c_row + left / 2 * step;
++    const size_t u_at = at->u + c_in, v_at = at->v + c_in, c_bytes = (cw - 1) * step + 1;
++    if (!fits(y_at, y_row, h, w, p->size) || !fits(u_at, c_row, ch, c_bytes, p->size) ||
++        !fits(v_at, c_row, ch, c_bytes, p->size))
 +        return false;
 +
 +    uint8_t *base = find_map(maps, t);
 +    if (!base)
 +        return false;
 +    uint8_t *y = base + t->y_offset, *uv = base + t->uv_offset;
-+    copy_rows(y, t->y_stride, p->data + top * stride + left, stride, w, h);
-+    if (p->i420) {
-+        for (size_t row = 0; row < ch; row++)
-+            interleave(uv + row * t->uv_stride, p->data + u_at + row * c_stride, p->data + v_at + row * c_stride, cw);
++    copy_rows(y, t->y_stride, p->data + y_at, y_row, w, h);
++    if (step == 2 && v_at == u_at + 1) {
++        copy_rows(uv, t->uv_stride, p->data + u_at, c_row, 2 * cw, ch);
 +    } else {
-+        copy_rows(uv, t->uv_stride, p->data + u_at, stride, 2 * cw, ch);
++        for (size_t row = 0; row < ch; row++) {
++            uint8_t *to = uv + row * t->uv_stride;
++            const uint8_t *u = p->data + u_at + row * c_row, *v = p->data + v_at + row * c_row;
++            if (step == 1)
++                interleave(to, u, v, cw);
++            else
++                for (size_t x = 0; x < cw; x++) {
++                    to[2 * x] = u[2 * x];
++                    to[2 * x + 1] = v[2 * x];
++                }
++        }
 +    }
 +    if (t->flags & TVA_TARGET_709_601)
 +        nv12_709_to_601(y, t->y_stride, uv, t->uv_stride, w, h);
@@ -758,10 +915,10 @@ index 0000000..877c5a1
 +}
 diff --git a/daemon/tva_target.h b/daemon/tva_target.h
 new file mode 100644
-index 0000000..ba0dcff
+index 0000000..34daec4
 --- /dev/null
 +++ b/daemon/tva_target.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,66 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-or-later
 + *
@@ -781,13 +938,25 @@ index 0000000..ba0dcff
 +    uint32_t res_id, serial, size, width, height, y_offset, y_stride, uv_offset, uv_stride, flags;
 +};
 +
++/* Where the planes of a decoder's output buffer are, in bytes. */
++struct tva_layout {
++    uint32_t y, u, v;                  /* their first samples */
++    int32_t y_row, c_row;              /* from one row to the next */
++    int32_t c_step;                    /* from one chroma sample to the next: 1 planar, 2 interleaved */
++};
++
++/* What MediaCodec says in "image-data" (MediaImage2).  The only description of a buffer whose color-format is
++ * YUV420Flexible.  false: not 8-bit 4:2:0. */
++bool tva_layout_of_image(struct tva_layout *l, const void *image, size_t size);
++/* From stride, slice-height and the color-format alone. */
++struct tva_layout tva_layout_of_stride(int stride, int slice, bool i420);
++
 +/* A decoder's output buffer. */
 +struct tva_picture {
 +    const uint8_t *data;
 +    size_t size;
-+    int stride, slice;                 /* of the luma plane, in bytes and rows */
++    struct tva_layout at;
 +    int left, top, right, bottom;      /* what is visible, inclusive */
-+    bool i420;                         /* three planes; otherwise NV12 */
 +};
 +
 +/* Who lends the memory: returns a memfd (the caller closes it) and its size, or -1. */
