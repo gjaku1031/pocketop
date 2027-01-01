@@ -29,6 +29,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private Thread watcher;
     /** 우분투의 영상 해독. 데스크탑이 쓸 때만 있다. 주인 스레드만 만진다 */
     private VideoLink video;
+    /** {@link #lend(ParcelFileDescriptor)} 안에 있는 스레드의 수. this */
+    private int lending;
     /** 네이티브가 다 만들어졌다 */
     private volatile boolean running;
 
@@ -121,7 +123,20 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param socket 그쪽과 이어진 소켓. 부른 쪽이 닫는다
      */
     void lend(ParcelFileDescriptor socket) {
-        if (running) nativeLend(handle, socket.getFd());
+        long h;
+        synchronized (this) {
+            if (!running || handle == 0) return;   // 영상 해독이 이어지는 사이 닫혔다
+            h = handle;
+            lending++;
+        }
+        try {
+            nativeLend(h, socket.getFd());
+        } finally {
+            synchronized (this) {
+                lending--;
+                notifyAll();
+            }
+        }
     }
 
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
@@ -129,9 +144,9 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
 
     @Override public boolean close() {
         if (video != null) video.close();
+        boolean interrupted = false;
         if (watcher != null) {
             nativeLeave(handle);
-            boolean interrupted = false;
             while (true) {
                 try {
                     watcher.join();
@@ -140,14 +155,27 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
                     interrupted = true;   // 살아 있는 watcher 밑에서 네이티브를 없앨 수 없다
                 }
             }
-            if (interrupted) Thread.currentThread().interrupt();
         }
         long h;
         synchronized (this) {
             h = handle;
             handle = 0;
         }
-        return nativeClose(h);
+        boolean stopped = nativeStop(h);
+        if (stopped) {
+            synchronized (this) {
+                while (lending > 0) {   // 멈춘 렌더러의 lend 는 곧 돌아온다. 막 들어가던 것도
+                    try {
+                        wait();
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+            }
+            nativeFree(h);
+        }
+        if (interrupted) Thread.currentThread().interrupt();
+        return stopped;
     }
 
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
@@ -162,5 +190,6 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static native byte[] nativeStopped(long handle);
     private static native void nativeLeave(long handle);
     private static native byte[] nativeStats(long handle);
-    private static native boolean nativeClose(long handle);
+    private static native boolean nativeStop(long handle);
+    private static native void nativeFree(long handle);
 }

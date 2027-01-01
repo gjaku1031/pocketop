@@ -211,9 +211,8 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     return bytes(env, s);
 }
 
-// 거짓이면 아무것도 없애지 않았다: 렌더러가 멈추지 않으니 프로세스를 끝낸다
-JNI(jboolean, nativeClose)(JNIEnv*, jclass, jlong handle) {
-    if (!link(handle)->stop()) return false;
-    delete link(handle);
-    return true;
-}
+// 렌더러를 멈추고 빌려주던 것을 끊는다. 거짓이면 렌더러가 멈추지 않으니 nativeFree 를 부르지 않고 프로세스를 끝낸다
+JNI(jboolean, nativeStop)(JNIEnv*, jclass, jlong handle) { return link(handle)->stop(); }
+
+// 이 손잡이를 쥔 스레드가 모두 나간 뒤에
+JNI(void, nativeFree)(JNIEnv*, jclass, jlong handle) { delete link(handle); }
