@@ -22,6 +22,7 @@
     <string name="setup_wait_busy">우분투에서 다른 설치나 업데이트가 끝나기를 기다리는 중</string>
     <string name="setup_failed_clock">우분투의 시계를 맞출 수 없습니다. 이어서 설치를 눌러 다시 시도하십시오</string>
     <string name="setup_failed_network">네트워크에 연결할 수 없습니다. 연결을 확인한 뒤 이어서 설치를 누르십시오</string>
+    <string name="setup_failed_blocked">안드로이드가 Pocketop의 네트워크를 막고 있습니다. 폰의 VPN과 데이터 절약 설정을 확인한 뒤 이어서 설치를 누르십시오</string>
     <string name="setup_failed_signature">받은 파일이 원본과 다릅니다. 다른 네트워크에서 이어서 설치를 누르십시오</string>
     <string name="setup_failed_space">저장 공간이 부족합니다. 공간을 비운 뒤 이어서 설치를 누르십시오</string>
     <string name="setup_failed_write">디스크에 쓸 수 없습니다. 폰의 저장 공간을 확인한 뒤 이어서 설치를 누르십시오</string>

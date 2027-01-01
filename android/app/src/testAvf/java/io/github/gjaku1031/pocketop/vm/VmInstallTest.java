@@ -266,6 +266,16 @@ class VmInstallTest {
         assertEquals(1, remote.stops);
     }
 
+    /** 폰이 오프라인이면 앱이 길을 정하지 못해 held 로 끝난다 */
+    @Test void 길이_끝내_막혀_있으면_이름이_아니라_할_일을_말한다() {
+        assertEquals("네트워크에 연결할 수 없습니다. 연결을 확인한 뒤 이어서 설치를 누르십시오",
+                waits("{'state':'retrying','step':6,'of':7,'what':'desktop','error':'held','retry_s':10}"));
+        remote = new Remote();
+        quick();
+        assertEquals("안드로이드가 Pocketop의 네트워크를 막고 있습니다. 폰의 VPN과 데이터 절약 설정을 확인한 뒤 이어서 설치를 누르십시오",
+                waits("{'state':'retrying','step':6,'of':7,'what':'desktop','error':'blocked','retry_s':10}"));
+    }
+
     @Test void 조금이라도_나아가면_기다린_시간을_새로_잰다() throws Exception {
         times.waiting = 300;
         remote.script.add(() -> new Thread(() -> {
