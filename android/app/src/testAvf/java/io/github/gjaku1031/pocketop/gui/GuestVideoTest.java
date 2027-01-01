@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
@@ -48,11 +49,11 @@ class GuestVideoTest {
         }
     }
 
-    @Test void 프로그램이_못하면_쓰지_않는_것이고_우분투에_붙지_못하면_세션과_함께_다시_한다() throws Exception {
+    @Test void 프로그램이_못하면_모르는_것이고_우분투에_붙지_못하면_세션과_함께_다시_한다() throws Exception {
         try (SessionGuest guest = new SessionGuest()) {
             FutureTask<String> bad = later(new GuestVideo(guest.dialer, () -> List.of("h264"))::settle);
             says(guest.opened("pocketop-video"), "gzip: no space\n", 1);
-            assertEquals("", bad.get());
+            assertNull(bad.get());
         }
         RelayDialer away = port -> { throw new IOException("아직"); };
         assertThrows(IOException.class, () -> new GuestVideo(away, List::of).settle());
