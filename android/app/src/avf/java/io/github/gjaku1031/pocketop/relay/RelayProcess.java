@@ -136,16 +136,25 @@ public final class RelayProcess extends Process {
 
     @Override public boolean isAlive() { return done.getCount() > 0; }
 
-    /** 끝내 달라고 한다. 띄운 프로그램에게 간다. 대화형 셸은 SIGTERM 을 무시하므로 터미널에는 SIGHUP. */
-    @Override public void destroy() {
-        spill();
-        sendQuietly(Frames.frame(Frames.SIGNAL, (byte) (terminal ? SIGHUP : SIGTERM), (byte) 1));
+    /** 끝내 달라고 하고 바로 돌아온다. 띄운 프로그램에게 간다. 대화형 셸은 SIGTERM 을 무시하므로 터미널에는 SIGHUP. 메인 스레드에서 불러도 된다 */
+    @Override public void destroy() { end(terminal ? SIGHUP : SIGTERM); }
+
+    /** {@link #destroy} 와 같되 프로그램이 막을 수 없는 SIGKILL 을 보낸다 */
+    @Override public Process destroyForcibly() {
+        end(SIGKILL);
+        return this;
     }
 
-    @Override public Process destroyForcibly() {
+    /**
+     * 다른 스레드에서 보낸다. {@link Process#destroy} 는 어느 스레드에서나 부르는데, 안드로이드는 메인 스레드가 소켓을 기다리면
+     * {@code NetworkOnMainThreadException} 을 던진다: 데스크탑을 끄다 앱이 죽었다
+     */
+    private void end(int number) {
         spill();
-        sendQuietly(Frames.frame(Frames.SIGNAL, (byte) SIGKILL, (byte) 1));
-        return this;
+        if (!isAlive()) return;
+        Thread t = new Thread(() -> sendQuietly(Frames.frame(Frames.SIGNAL, (byte) number, (byte) 1)), "relay-end");
+        t.setDaemon(true);
+        t.start();
     }
 
     /**

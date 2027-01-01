@@ -15,6 +15,8 @@ final class BentDialer implements RelayDialer {
     volatile int hurryMs;
     /** 답이 먼저 와 있는지 볼 수 없는 연결로 한다 */
     volatile boolean blind;
+    /** 이 스레드가 쓰면 안드로이드의 메인 스레드처럼 {@link IOException} 이 아닌 것을 던진다 */
+    volatile Thread mainThread;
     /** 마지막으로 건 읽기 한도 (ms) */
     volatile int lastTimeout = -1;
     /** 걸고 아직 닫지 않은 연결 */
@@ -38,7 +40,10 @@ final class BentDialer implements RelayDialer {
                     @Override public int available() { return 0; }
                 };
             }
-            @Override public OutputStream output() { return l.output(); }
+            @Override public OutputStream output() {
+                if (Thread.currentThread() == mainThread) throw new IllegalStateException("메인 스레드에서 소켓에 썼다");   // NetworkOnMainThreadException 대신
+                return l.output();
+            }
             @Override public void readTimeout(int ms) throws IOException {
                 lastTimeout = ms;
                 l.readTimeout(ms > 0 && hurryMs > 0 ? hurryMs : ms);

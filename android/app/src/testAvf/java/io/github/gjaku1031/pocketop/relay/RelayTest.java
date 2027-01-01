@@ -34,7 +34,9 @@ class RelayTest {
 
     @AfterEach void stop() throws IOException { guest.close(); }
 
-    private RelayProcess start(RelayCommand c, RelayLink[] end) throws Exception {
+    private RelayProcess start(RelayCommand c, RelayLink[] end) throws Exception { return start(relay, c, end); }
+
+    private RelayProcess start(Relay relay, RelayCommand c, RelayLink[] end) throws Exception {
         CompletableFuture<RelayProcess> p = CompletableFuture.supplyAsync(() -> {
             try { return relay.start(c); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
         });
@@ -120,6 +122,24 @@ class RelayTest {
         p.destroy();
         assertEquals(143, p.waitFor());
         assertEquals(15, p.endedBy());
+    }
+
+    /** 데스크탑을 끄면 메인 스레드가 소리 감시를 끝낸다. 거기서 던지면 꺼졌는데도 실패로 답하고, 이어서 앱이 죽는다 */
+    @Test void theMainThreadCanEndAProgram() throws Exception {
+        BentDialer bent = new BentDialer(guest);
+        bent.mainThread = Thread.currentThread();
+        RelayLink[] g = new RelayLink[1];
+        RelayProcess p = start(new Relay(bent), new RelayCommand("x"), g);
+        Frames.Reader r = new Frames.Reader(g[0].input());
+        p.destroy();
+        assertEquals(Frames.SIGNAL, r.next());
+        assertEquals(15, r.body[0]);
+        p.destroyForcibly();
+        assertEquals(Frames.SIGNAL, r.next());
+        assertEquals(9, r.body[0]);
+        g[0].output().write(Frames.frame(Frames.EXIT, (byte) 137, (byte) 0, (byte) 0, (byte) 0, (byte) 9));
+        assertEquals(137, p.waitFor());
+        p.destroy();   // 이미 끝났으면 하는 일이 없다
     }
 
     @Test void aRefusalIsAnException() throws Exception {
