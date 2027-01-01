@@ -69,21 +69,23 @@ class VmSpecTest {
     }
 
     @Test void 메모리를_더_줄_수_있는_폰에서는_고르지_않으면_스왑을_쓰지_않는다() {
-        assertEquals(4096, SwapPlan.swapMb(2048, SwapPlan.Choice.AUTO, 4096));
+        assertEquals(SwapPlan.SWAP_MB, SwapPlan.swapMb(2048, SwapPlan.Choice.AUTO, 4096));
         assertEquals(0, SwapPlan.swapMb(5120, SwapPlan.Choice.AUTO, 4096));
-        assertEquals(4096, SwapPlan.swapMb(5120, SwapPlan.Choice.ON, 4096));
+        assertEquals(SwapPlan.SWAP_MB, SwapPlan.swapMb(5120, SwapPlan.Choice.ON, 4096));
         assertEquals(0, SwapPlan.swapMb(2048, SwapPlan.Choice.OFF, 4096));
         for (SwapPlan.Choice c : SwapPlan.Choice.values()) assertEquals(0, SwapPlan.swapMb(2048, c, 16384), "쪽이 16KB 면 옆의 것까지 지워진다");
     }
 
     @Test void 담는_한도는_폰에_남길_메모리와_앱의_한도를_넘지_않는다() {
         int none = Integer.MAX_VALUE;
-        assertEquals(3000, SwapPlan.allowMb(4096, 0, 5048, 2048, none));
-        assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
-        assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 2048, none), "모자라면 지금에서 멈춘다");
-        assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 2048, none));
-        assertEquals(102, SwapPlan.allowMb(4096, 0, 20_000, 2048, SwapPlan.APP_MB));
-        assertEquals(102, SwapPlan.allowMb(4096, 3000, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(3000, SwapPlan.allowMb(4096, 0, 0, 5048, 2048, none));
+        assertEquals(1500, SwapPlan.allowMb(4096, 1000, 0, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
+        assertEquals(1000, SwapPlan.allowMb(4096, 1000, 0, 1700, 2048, none), "모자라면 지금에서 멈춘다");
+        assertEquals(4096, SwapPlan.allowMb(4096, 0, 0, 20_000, 2048, none));
+        assertEquals(102, SwapPlan.allowMb(4096, 0, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102, SwapPlan.allowMb(4096, 3000, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102 + 1000, SwapPlan.allowMb(4096, 1500, 1000, 20_000, 2048, SwapPlan.APP_MB), "zram 에 나간 것은 그 한도에 들지 않는다");
+        assertEquals(102 + 3686, SwapPlan.allowMb(6784, 6000, 6000, 20_000, 2048, SwapPlan.APP_MB), "zram 의 몫에도 한도가 있다");
         assertTrue(2048 + 512 + GpuRoom.MOST_MB + 102 <= SwapPlan.APP_MB * 90 / 100, "그림을 가득 써도 앱의 한도 안이다");
         assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
     }

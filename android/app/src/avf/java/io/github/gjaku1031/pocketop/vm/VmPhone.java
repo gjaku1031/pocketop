@@ -19,6 +19,9 @@ interface VmPhone {
     /** @return 앱들이 더 쓸 수 있는 폰의 메모리 (MB) */
     long availableMb();
 
+    /** @return 폰의 스왑(zram)에 남은 자리 (MB). 알 수 없으면 -1 */
+    default long zramFreeMb() { return -1; }
+
     /** @return 안드로이드가 이 앱의 메모리에 건 한도 (MB, {@link SwapPlan#APP_MB}). 없으면 {@link Integer#MAX_VALUE} */
     default int appLimitMb() { return Integer.MAX_VALUE; }
 

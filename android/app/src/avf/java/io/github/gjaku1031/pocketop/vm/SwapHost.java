@@ -34,6 +34,13 @@ interface SwapHost {
          */
         void limit(int mb);
 
+        /**
+         * 담은 것을 폰의 zram 으로 보낸다. 부르기 전에는 보내지 않는다.
+         *
+         * @param afterMs 담은 지 이만큼 지난 것부터 (ms). {@link SwapSender#OFF} 면 보내지 않는다
+         */
+        void send(int afterMs);
+
         /** @return 지금의 모습 */
         Look look();
 
@@ -44,9 +51,10 @@ interface SwapHost {
     /**
      * 담는 쪽의 한때.
      *
-     * @param mb     쓰는 메모리 (MB)
+     * @param mb     담은 것 (MB)
+     * @param outMb  그 가운데 폰의 zram 에 나가 있는 것 (MB). 이 프로세스의 다른 것도 조금 든다
      * @param joined 우분투가 붙은 적이 있다: 그 뒤로 끊기면 우분투는 맡긴 것을 잃는다
      * @param full   한도에 닿아 더 받지 않는다
      */
-    record Look(int mb, boolean joined, boolean full) { }
+    record Look(int mb, int outMb, boolean joined, boolean full) { }
 }

@@ -488,6 +488,7 @@ def build_swap():
     """앱 쪽(swap-host)과 게스트에 넣을 경합 시험을 짓는다"""
     src, warn = f"{VM}/swap", ["-O2", "-Wall", "-Wextra", "-Werror", "-pthread"]
     subprocess.run(["gcc", *warn, "-o", f"{WORK}/swap-host", f"{src}/swap-host.c", f"{src}/swap_host.c"], check=True)
+    subprocess.run(["gcc", *warn, "-I", src, "-o", f"{WORK}/host_test", f"{src}/test/host_test.c", f"{src}/swap_host.c"], check=True)
     subprocess.run(["gcc", "-static", *warn, "-o", f"{WORK}/swap_race", f"{src}/test/swap_race.c"], check=True)
 
 
@@ -495,6 +496,16 @@ def stage_swap():
     """폰의 램을 스왑으로 (vm/swap): 그 폰의 모양으로 뼈대까지 깔고, 값이 맞는지, 버린 자리를 돌려주는지, 앱이 더 담지 않을 때 잃는 것이 없는지,
     앱이 잇지 않아도 켜지는지"""
     build_swap()
+    # 앱 쪽만 이 기계의 빠르기로: 담은 것이 폰의 zram(여기서는 이 기계의 스왑)으로 나가는 사이의 경합. 보내지 않을 때와 빠르기를 견준다
+    for after in 0, 20:
+        r = subprocess.run([f"{WORK}/host_test", "20", str(after)], capture_output=True, text=True)
+        got = dict(re.findall(r"(\w+)=(\d+)", r.stdout))
+        check(f"swap/host-only-{after}ms", r.returncode == 0 and (int(got["out_mb"]) >= 64 or not after), r.stdout + r.stderr)
+        info(f"swap/host-only-{after}ms", r.stdout)
+    # 폰의 남은 메모리가 선 언저리에서 출렁일 때: 조금 풀렸다 곧 다시 차도 게스트를 끝없이 세워 두지 않는다
+    for step in ["0"], ["10"], ["12", "0"]:
+        r = subprocess.run([f"{WORK}/host_test", "flutter", *step], capture_output=True, text=True)
+        check(f"swap/flutter-{'-'.join(step)}", r.returncode == 0, r.stdout + r.stderr)
     d = disks("swap")
     vm, _ = through("swap", d, {}, BEGUN, 1800, swap=1024)
     host = lambda key: int(re.findall(rf" {key}=(\d+)", open(vm.swap_log).read())[-1])
@@ -535,7 +546,7 @@ def stage_swap():
     def racing(secs=40, before="true"):
         old = stat()
         got = vm.sh(f"{before}; /run/swap_race 4 2 {secs}; echo rc=$?")[1]
-        return got, {k: v - old[k] for k, v in stat().items() if k in ("reads", "writes", "freed", "free_ops", "reused", "refused")}
+        return got, {k: v - old[k] for k, v in stat().items() if k in ("reads", "writes", "freed", "free_ops", "reused", "refused", "held")}
     vm.swap.send_signal(signal.SIGUSR2)
     time.sleep(1)
     vm.sh(fill)
@@ -548,19 +559,29 @@ def stage_swap():
     for delay, least in (0, 0), (10, 0), (1000, 100):
         got = racing(before=f"echo {delay} > /sys/module/pocketop_swap/parameters/free_delay_ms")
         check(f"swap/race-{delay}ms", race(least, got), got)
-    # 받았다 말았다 하는 동안에도
+    # 받았다 말았다 하는 동안에도. 어쩌다 짧게 막히면(3초까지) 기다리기만 하고 하나도 돌려보내지 않는다: 돌려보낸 쪽은 자리를 쥔다. 오래 막히면 돌려보낸다
     vm.sh("echo 10 > /sys/module/pocketop_swap/parameters/free_delay_ms")
-    done = threading.Event()
 
-    def flip():
-        while not done.wait(0.7):
-            vm.swap.send_signal(signal.SIGHUP)   # 비워 둔 메모리가 남아 있어도 받지 않는다
-            time.sleep(0.7)
-            vm.swap.send_signal(signal.SIGUSR2)
-    threading.Thread(target=flip, daemon=True).start()
-    got = racing()
-    done.set()
+    def flipping(shut, open_):
+        done = threading.Event()
+
+        def flip():
+            while not done.wait(open_):
+                vm.swap.send_signal(signal.SIGHUP)   # 비워 둔 메모리가 남아 있어도 받지 않는다
+                time.sleep(shut)
+                vm.swap.send_signal(signal.SIGUSR2)
+        t = threading.Thread(target=flip, daemon=True)
+        t.start()
+        got = racing()
+        done.set()
+        t.join()
+        return got
+    got = flipping(0.7, 3.5)   # 3초 넘게 풀려 있어야 다시 0 부터 센다
+    check("swap/race-while-shortly-full", race(0, got) and got[1]["held"] > 0 and got[1]["refused"] == 0, got)
+    got = flipping(5, 0.7)
     check("swap/race-while-full-comes-and-goes", race(0, got) and got[1]["refused"] > 0, got)
+    out = max(int(k) for k in re.findall(r" out_kb=(\d+)", open(vm.swap_log).read()))
+    check("swap/held-goes-to-the-host-swap", out > 16 * 1024, f"{out // 1024}MB")
     bad = vm.sh("dmesg | grep -E 'WARNING:|BUG:|Oops|Unable to handle|Read-error'")[1]
     check("swap/kernel-log", not bad, bad[:800])
     vm.power_off()
@@ -904,7 +925,7 @@ def stage_desktop():
     vm.cut()
     # 폰의 램을 스왑으로 쓰는 폰의 모양으로: 메모리도 창도 작다
     build_swap()
-    vm = boot("desktop-after-cut", d, screen="1280x800@60", swap=4096)
+    vm = boot("desktop-after-cut", d, screen="1280x800@60", swap=6784)
     vm.wait(of("install", state="done"), 900)
     info("desktop/after-cut", vm.last.get("boot"))
     check("desktop/file-survives-the-cut", vm.sh("cat ~/fsynced ~/kept", user="ubuntu")[1] == "precious\nkept")
