@@ -930,7 +930,6 @@
     <string name="cut_todo_network">네트워크 연결 후 누르면 이어서 설치</string>
     <string name="cut_todo_blocked">VPN과 데이터 절약 확인 후 누르면 이어서 설치</string>
     <string name="cut_todo_monitor">폰 홈의 ‘우분투 데스크톱’ 타일을 누르면 이어서 설치</string>
-    <string name="cut_todo_terminal">이어서 설치: pocketop ubuntu desktop install</string>
     <string name="install_old_way">예전방식</string>
     <string name="install_status_running">" 도는중=%1$s [%2$s]"</string>
     <string name="install_status_last">" 마지막=%1$s"</string>

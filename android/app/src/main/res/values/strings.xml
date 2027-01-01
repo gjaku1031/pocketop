@@ -930,7 +930,6 @@
     <string name="cut_todo_network">connect, then tap to continue</string>
     <string name="cut_todo_blocked">check VPN and data saver, then tap to continue</string>
     <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
-    <string name="cut_todo_terminal">Continue with: pocketop ubuntu desktop install</string>
     <string name="install_old_way">old-style</string>
     <string name="install_status_running">" running=%1$s [%2$s]"</string>
     <string name="install_status_last">" last=%1$s"</string>
