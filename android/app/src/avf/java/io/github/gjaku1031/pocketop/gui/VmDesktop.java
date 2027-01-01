@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 /**
  * 가상 머신의 데스크탑 하나: 메인 프로세스가 보내는 것({@link DesktopStub})을 화면({@link ScreenOwner})·입력({@link GuestInput})·소리·클립보드·글자에
@@ -37,7 +39,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
      */
     private static final long QUIT_MS = 45_000;
 
-    private final Context app;
+    private final ActivityManager phone;
+    /** 렌더러가 돌기 시작하면 영상 해독을 잇는다. 이 APK 에 데몬이 없으면 null 을 낸다 */
+    private final Function<RendererLink, VideoLink> video;
     private final VmClient machine;
     private final MainReports reports = new MainReports();
     private final ScreenOwner<Surface> screen;
@@ -54,7 +58,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private volatile RendererLink link;
 
     VmDesktop(Context c) {
-        app = c;
+        phone = c.getSystemService(ActivityManager.class);
+        Context app = c.getApplicationContext();
+        video = r -> VideoLink.ready(app) ? new VideoLink(app, r) : null;
         machine = new VmClient(c);
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
@@ -147,7 +153,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void startMachine() { machine.start(); }
     @Override public void die() { Process.killProcess(Process.myPid()); }
 
-    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(app, machine, screen, w, h, hz); }
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(phone, video, machine, screen, w, h, hz); }
 
     @Override public void session(boolean on) throws IOException {
         RelayProcess p = new Relay(machine).start(new RelayCommand("systemctl", on ? "start" : "stop", on ? "--no-block" : "--quiet", SESSION).user("root").mergeErrors());
