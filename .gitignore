@@ -35,3 +35,4 @@ android/app/src/avf/assets/vm/Image
 android/app/src/avf/assets/vm/initrd
 android/app/src/avf/assets/vm/system.json
 android/app/src/avf/jniLibs/arm64-v8a/libpocketop_venus.so
+android/app/src/avf/jniLibs/arm64-v8a/libpocketopvideo.so
