@@ -494,7 +494,7 @@ Android 13 / One UI 5.1, Adreno 650, 휴대용 HDMI 모니터 1080p60, 블루투
 135. **모니터는 그대로 두고 폰 화면만 끈다**: 타일로 끄거나, 만지지 않으면 저절로 끈다(기본은 안 함). 확실히 켤 길이 없으면 어둡게만 한다 ([ADR-0080](adr/0080-phone-screen-off.md)).
 136. **우분투에서 폰 파일을 쓴다**: 스위치 하나, 기본 끔. 켜면 우분투의 모든 프로그램이 폰의 파일을 읽고 지울 수 있다 ([ADR-0078](adr/0078-phone-files-in-ubuntu.md)).
 137. **AppImage 를 두 번 눌러 연다**: 실행하거나 KDE 메뉴에 넣는다 ([ADR-0077](adr/0077-appimage-unpacked-once.md)).
-138. **우분투의 영상을 폰의 해독 칩으로 푼다**: 기본 끔, 확인한 폰에서만 켜진다 ([ADR-0085](adr/0085-guest-video-decode.md)).
+138. **우분투의 영상을 폰의 해독 칩으로 푼다**: 기본 끔, 확인한 폰에서만 켜진다 ([ADR-0085](adr/0085-guest-video-decode.md)). avf 판은 하드웨어 해독기가 있는 폰이면 켤 수 있다 ([ADR-0087](adr/0087-vm-video-decode.md)).
 139. **버티지 못하는 고주사율에서 스스로 물러난다**: 이어서 두 번 금방 끊기면 그 모니터에는 낮은 주사율을 쓰고 알린다 ([ADR-0075](adr/0075-back-off-unstable-refresh-rate.md)).
 140. **폰의 다른 앱에서 복사한 글도 우분투로 바로 간다**: '다른 앱을 열어도 모니터로' 를 켠 동안. 비밀로 표시된 글은 Pocketop 으로 돌아온 뒤다 ([ADR-0079](adr/0079-clipboard-watch-while-behind.md)).
 
