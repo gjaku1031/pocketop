@@ -120,6 +120,14 @@ public interface Guest {
      */
     default String powerOff() throws IOException { return null; }
 
+    /**
+     * 데스크탑을 내리라고 한 뒤, 다 내려갔는지 본다. 아직이면 내려갈 때까지 기다리고, 떠 있지 않으면 곧 돌아온다. 우분투를 켜지는 않는다. 뒷 스레드에서.
+     * 데스크탑이 앱의 프로세스로 도는 판은 그 프로세스를 끝내는 것으로 되므로 아무 일도 하지 않는다.
+     *
+     * @throws IOException 한도 안에 내려간 것을 보지 못했다
+     */
+    default void closeDesktop() throws IOException { }
+
     // ================= 받기 =================
     /**
      * 우분투의 프로그램이 이 이름을 부르면 받는다. 프로세스가 사는 동안 받는다: 이름마다 한 번만 부른다.

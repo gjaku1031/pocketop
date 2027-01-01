@@ -83,6 +83,43 @@ class RelayGuestTest {
         assertEquals(2, machine.starts.get());
     }
 
+    @Test void closingTheDesktopWaitsForTheSessionAndSaysWhenItStays() throws Exception {
+        machine(VmClient.State.UP);
+        for (int code : new int[] {0, 1}) {
+            CompletableFuture<Boolean> closed = later(() -> {
+                ubuntu.closeDesktop();
+                return true;
+            });
+            RelayLink g = machine.guest.next();
+            JSONObject head = FakeGuest.line(g);
+            assertEquals("[\"systemctl\",\"stop\",\"--quiet\",\"pocketop-desktop.service\"]", head.getJSONArray("argv").toString());
+            assertEquals("root", head.getString("user"));
+            FakeGuest.say(g, "ok", true, "pid", 9);
+            Thread.sleep(100);
+            assertFalse(closed.isDone());
+            g.output().write(new byte[] {5, 5, 0, 0, 0, (byte) code, 0, 0, 0, 0});
+            if (code == 0) assertTrue(closed.get(5, TimeUnit.SECONDS));
+            else assertTrue(assertThrows(java.util.concurrent.ExecutionException.class, () -> closed.get(5, TimeUnit.SECONDS)).getCause() instanceof IOException);
+        }
+    }
+
+    @Test void anUbuntuThatIsOffHasNoDesktopToClose() throws Exception {
+        machine(VmClient.State.OFF);
+        ubuntu.closeDesktop();
+        assertEquals(0, machine.starts.get());
+        machine.turn(VmClient.State.UP);
+        CompletableFuture<Boolean> closed = later(() -> {
+            ubuntu.closeDesktop();
+            return true;
+        });
+        RelayLink g = machine.guest.next();
+        FakeGuest.line(g);
+        FakeGuest.say(g, "ok", true, "pid", 9);
+        machine.turn(VmClient.State.STOPPING);
+        g.close();
+        assertTrue(closed.get(5, TimeUnit.SECONDS));
+    }
+
     @Test void aProgramGetsWhatThisEditionGives() throws Exception {
         machine(VmClient.State.UP);
         CompletableFuture<Process> p = later(() -> ubuntu.start(new GuestCommand("/usr/bin/bash", "-c", "x y").env("LANG", "ko_KR.UTF-8").env("MARK", "1")

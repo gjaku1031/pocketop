@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -89,7 +91,10 @@ public final class MonitorCommands {
                 .body(call -> done(port.openDesktop(), R.string.cmd_desktop_opened)));
         cs.add(Command.of("desktop_close", Texts.get(R.string.cmd_desktop_close_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_desktop_close_desc))
-                .body(call -> done(port.closeDesktop(), R.string.cmd_desktop_closed)));
+                .body(call -> {
+                    String why = port.closeDesktop();
+                    return done(why != null ? why : stillOpen(), R.string.cmd_desktop_closed);
+                }));
         cs.add(Command.of("stream_open", Texts.get(R.string.cmd_stream_open_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_stream_open_desc))
                 .optStr("pc", Texts.get(R.string.cmd_stream_open_pc))
@@ -168,6 +173,16 @@ public final class MonitorCommands {
         cs.add(Command.of("phone_screen_status", Texts.get(R.string.cmd_phone_screen_status_title)).cli("phone-screen status").grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_phone_screen_status_desc))
                 .body(call -> Reply.ok(port.phoneScreenState())));
+    }
+
+    /** 앱이 데스크탑을 끄라고 한 뒤: 우분투에서도 내려갔으면 null, 아니면 그렇다는 글 */
+    private static String stillOpen() {
+        try {
+            Guest.get().closeDesktop();
+            return null;
+        } catch (IOException e) {
+            return Texts.get(R.string.cmd_desktop_close_failed);
+        }
     }
 
     /** 포트의 답을 명령의 답으로: 이유가 있으면 실패, 없으면 됐다는 한 줄 */

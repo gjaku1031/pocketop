@@ -1555,6 +1555,7 @@
     <string name="cmd_desktop_close_title">데스크톱 끄기</string>
     <string name="cmd_desktop_close_desc">데스크톱 페이지의 \'데스크톱 끄기\' 타일처럼 우분투 데스크톱을 끈다. 데스크톱의 프로그램이 닫힌다. 다시 열기는 pocketop desktop open.</string>
     <string name="cmd_desktop_closed">데스크톱 꺼짐</string>
+    <string name="cmd_desktop_close_failed">데스크톱을 끌 수 없습니다. 우분투에서 프로그램이 계속 실행 중일 수 있음</string>
     <string name="cmd_stream_open_title">게임 스트리밍 연결</string>
     <string name="cmd_stream_open_desc">게임 스트리밍 페이지의 \'연결\'처럼 모니터를 게임 스트리밍으로 바꾸고 PC에 연결한다. pc를 주지 않으면 마지막으로 고른 PC.</string>
     <string name="cmd_stream_open_pc">PC 이름·uuid·주소 (pocketop stream status)</string>
