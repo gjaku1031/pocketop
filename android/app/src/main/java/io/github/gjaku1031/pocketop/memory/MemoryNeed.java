@@ -28,7 +28,7 @@ final class MemoryNeed {
     static final long MEANT_MB = 256;
 
     /** 본 결과 */
-    enum Look { /** 넉넉하다 */ ENOUGH, /** 모자라지만 앞 정리에서 쉬는 중 */ RESTING, /** 정리한다 */ TRIM }
+    enum Look { /** 넉넉하다 */ ENOUGH, /** 모자라지만 앞 정리에서 쉬는 중 */ RESTING, /** 정리한다 */ TRIM, /** 모자라지만 다른 기능이 뒤 앱을 끄고 있다 ({@link MemoryHost#clearing}) */ ELSEWHERE }
 
     private long rest = REST_MS;
     /** 이때까지 쉰다 (단조 시계, ms) */
@@ -46,6 +46,24 @@ final class MemoryNeed {
     static long lineMb(long totalMb, long androidMb) {
         return Math.max(Math.min(totalMb / SHARE, MAX_LINE_MB), androidMb * ANDROID_TIMES);
     }
+
+    /**
+     * 이 판이 바라는 것까지 본 기준선.
+     *
+     * @param phoneMb {@link #lineMb(long, long)}
+     * @param host    이 판
+     * @return MB. 둘 가운데 큰 것
+     */
+    static long lineMb(long phoneMb, MemoryHost host) { return Math.max(phoneMb, host.spareMb()); }
+
+    /**
+     * 이 판에서 할 일. 쉬는 시간은 그대로다: 하지 않은 정리는 세지 않는다.
+     *
+     * @param look {@link #look} 이 정한 것
+     * @param host 이 판
+     * @return 정리할 때인데 다른 기능이 끄고 있으면 {@link Look#ELSEWHERE}, 아니면 그대로
+     */
+    static Look with(Look look, MemoryHost host) { return look == Look.TRIM && host.clearing() ? Look.ELSEWHERE : look; }
 
     /**
      * 지금 정리할지. 넉넉한 것을 보면 늘어난 쉬는 시간을 처음으로 돌린다.

@@ -99,6 +99,9 @@ final class OnlyMode {
      */
     record View(Phase phase, int stops, long before, long now, Set<String> squeezed, Set<String> left, Set<String> busy, Set<String> stuck, Problem problem) {
         static final View OFF = new View(Phase.OFF, 0, 0, 0, Set.of(), Set.of(), Set.of(), Set.of(), null);
+
+        /** @return 상주가 다른 앱을 끄고 있다 */
+        boolean clearing() { return phase != Phase.OFF && problem == null; }
     }
 
     private final Port port;

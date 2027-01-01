@@ -40,6 +40,14 @@ public final class MemoryKeeper {
     static final long SHELL_MS = 30_000;
 
     private static MemoryKeeper instance;
+    private static volatile MemoryHost host = MemoryHost.NONE;
+
+    /**
+     * 이 판이 메모리 정리에 바라는 것을 꽂는다. 꽂지 않으면 {@link MemoryHost#NONE}.
+     *
+     * @param h 이 판의 것
+     */
+    public static void use(MemoryHost h) { host = h; }
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 만든다.
@@ -121,8 +129,8 @@ public final class MemoryKeeper {
         try {
             ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
             app.getSystemService(ActivityManager.class).getMemoryInfo(m);
-            long available = m.availMem >> 20, line = MemoryNeed.lineMb(m.totalMem >> 20, m.threshold >> 20), now = SystemClock.elapsedRealtime();
-            MemoryNeed.Look look = need.look(available, line, now);
+            long available = m.availMem >> 20, line = MemoryNeed.lineMb(MemoryNeed.lineMb(m.totalMem >> 20, m.threshold >> 20), host), now = SystemClock.elapsedRealtime();
+            MemoryNeed.Look look = MemoryNeed.with(need.look(available, line, now), host);
             if (look != logged) Log.i(TAG, seen(look, available, line, m.threshold >> 20, need.restMin(now)));
             logged = look;
             if (look == MemoryNeed.Look.TRIM) trim(line);
@@ -149,6 +157,7 @@ public final class MemoryKeeper {
         switch (look) {
             case ENOUGH: return s + "넉넉해 정리하지 않음";
             case RESTING: return s + "모자라지만 앞 정리 뒤 쉬는 중, " + restMin + "분 남음";
+            case ELSEWHERE: return s + "모자라지만 다른 기능이 뒤 앱을 끄고 있어 정리하지 않음";
             default: return s + "모자라 정리함";
         }
     }
