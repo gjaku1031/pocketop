@@ -50,9 +50,11 @@ shown() {
     { apt -o APT::Status-Fd=3 "$@" 3>&1 >&4 2> >(tee /tmp/pocketop-apt >&4) | progress "$total"; } ; r=${PIPESTATUS[0]}
     return "$r"
 }
-# 마지막 실패의 까닭 한 줄. dpkg 는 까닭을 다음 줄에, apt 는 어긋난 꾸러미를 앞의 줄에 들여 적는다
+# 마지막 실패의 까닭 한 줄. 경고(W:)는 오류가 없을 때만. dpkg 는 까닭을 다음 줄에, apt 는 어긋난 꾸러미를 앞의 줄에 들여 적는다
 why() {
-    awk '/^ .* : / && !dep { dep = $0 } /^(E|W|dpkg):/ { if (on) exit; on = 1; print; next } on && /^ / { print; next } on { exit }
+    local kind='^(E|dpkg):'
+    grep -qE "$kind" /tmp/pocketop-apt || kind='^W:'
+    awk -v kind="$kind" '/^ .* : / && !dep { dep = $0 } $0 ~ kind { if (on) exit; on = 1; print; next } on && /^ / { print; next } on { exit }
         END { if (dep) print dep }' /tmp/pocketop-apt | tr -s ' \n' ' ' | cut -c1-300
 }
 full() { grep -q 'No space left' /tmp/pocketop-apt || [ "$(df --output=avail -k / | tail -1)" -lt 51200 ]; }
@@ -70,7 +72,7 @@ wait_clock() {
 # 목록에서 아직 준 적이 없는 것을 list 에. 한 번 깐 것을 사람이 지웠으면 다시 깔지 않는다 (결정 104).
 # 셈은 파일로 한다: 가운데 하나가 실패하면 빈 목록이 "깔 것이 없음" 으로 보인다
 work=$(mktemp -d) || exit 1
-trap 'rm -f "$work"/*; rmdir "$work"' EXIT
+trap 'rm -rf "$work"' EXIT
 read_list() {
     sed 's/#.*//' "$ours/packages/$stage.list" | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u > "$work/wanted"
     [ -s "$work/wanted" ] || give_up packages "no package list"
@@ -125,10 +127,28 @@ damaged() {
 }
 owners() { xargs -d '\n' -r dpkg -S 2> /dev/null; }
 
-# 받을 바이트 수
+# 받을 바이트 수. apt 는 받아 둔 .deb 를 크기로만 보아, 크기가 같고 속이 상한 것은 몇 번을 해도 다시 받지 않는다.
+# 그래서 아무것도 받지 않은 셈으로 물어 해시까지 얻고, 받아 둔 것 가운데 틀린 것은 지운다
 to_download() {
+    local file size sum have total=0 archives=/var/cache/apt/archives
     : > /tmp/pocketop-apt
-    apt --print-uris -qq "$@" 2>> /tmp/pocketop-apt | awk '/^\x27/ { n += $3; next } { print >> "/tmp/pocketop-apt" } END { printf "%d", n }'
+    mkdir -p "$work/none/partial"
+    apt --print-uris -qq -o Dir::Cache::Archives="$work/none" "$@" > "$work/uris" 2>> /tmp/pocketop-apt || { grep -v "^'" "$work/uris" >> /tmp/pocketop-apt; return 1; }
+    while read -r _ file size sum; do
+        if [ -e "$archives/$file" ]; then
+            case $sum in
+                MD5Sum:*) have=$(md5sum < "$archives/$file") ;; # install 은 이것으로 답한다. 상한 것을 찾을 뿐이고, 서명은 apt 가 받을 때 본다
+                SHA512:*) have=$(sha512sum < "$archives/$file") ;;
+                SHA256:*) have=$(sha256sum < "$archives/$file") ;;
+                *) have=${sum#*:} ;;
+            esac
+            [ "${have%% *}" != "${sum#*:}" ] || continue
+            note "bad download: $file"
+            rm -f "$archives/$file"
+        fi
+        total=$((total + size))
+    done < <(grep "^'" "$work/uris")
+    echo $total
 }
 # download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
 wait=5
@@ -165,10 +185,11 @@ mend() {
     if [ ${#redo[@]} != 0 ]; then
         note "half unpacked: ${redo[*]}"
         rm -rf $debs; mkdir -p $debs
-        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없다. 이것만 지운다. apt-cache 는 깔린 것이면 저장소에 없어도 있다고 답한다
+        # 저장소에 없는 것(사람이 받아 온 .deb)은 다시 풀 수 없어 지운다. apt-cache 는 깔린 것이면 저장소에 없어도 있다고 답한다.
+        # 다른 것이 기대는 꾸러미면 dpkg 가 거절하게 둔다: 억지로 지우면 apt 까지 못 쓰게 될 수 있다. 그때는 아래의 install 이 까닭을 대고 끝낸다
         local p gone=()
         for p in "${!redo[@]}"; do apt download --print-uris "${redo[p]}" > /dev/null 2>&1 || { gone+=("${redo[p]}"); unset "redo[p]"; }; done
-        [ ${#gone[@]} = 0 ] || dpkg --remove --force-remove-reinstreq --force-depends "${gone[@]}" >&4 2>&1
+        [ ${#gone[@]} = 0 ] || dpkg --remove --force-remove-reinstreq "${gone[@]}" >&4 2>&1
     fi
     if [ ${#redo[@]} != 0 ]; then
         if ! (cd $debs && apt download "${redo[@]}") >&4 2> /tmp/pocketop-apt; then
@@ -178,9 +199,11 @@ mend() {
             again "$(blame)" $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))
             return 1
         fi
-        if ! dpkg --unpack --force-depends --force-confdef --force-confold $debs/*.deb >&4 2> /tmp/pocketop-apt; then
+        if ! dpkg --unpack --auto-deconfigure --force-depends --force-confdef --force-confold $debs/*.deb >&4 2> /tmp/pocketop-apt; then
             cat /tmp/pocketop-apt >&4
-            setup_failed; return 1
+            # 사람이 터미널에서 apt 를 쓰는 중이면 기다린다. 실패로 세지 않는다
+            if grep -q 'lock.* was locked by another process' /tmp/pocketop-apt; then again packages 10 "$(why)"; else setup_failed; fi
+            return 1
         fi
         rm -rf $debs
         dpkg --configure -a >&4 2>&1
@@ -218,6 +241,8 @@ step "${at[@]}"
 wait_clock
 extra=''
 tries=0
+# 끊긴 apt 목록은 비었거나 반쪽일 수 있다. 빈 것은 update 가 온전하다고 여겨 저장소에 아무것도 없는 것이 되므로 처음부터 다시 받는다
+[ -z "$cut" ] || { find /var/lib/apt/lists -type f ! -name lock -delete; rm -f /var/cache/apt/*.bin; }
 while :; do
     # 받기. 네트워크는 끝없이 다시 해 본다
     step "${at[@]}"

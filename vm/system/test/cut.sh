@@ -44,6 +44,8 @@ echo "DOWNLOAD_MB=1 DISK_MB=1 CLOCK_MIN=2020-01-01" > "$work/source"
 cp "$install" "$work/pocketop-install"
 chmod 755 "$work" "$work"/{go,relay,whole}
 
+# 도커가 답하지 않아도 끝없이 서 있지 않는다
+docker() { timeout 1500 docker "$@"; }
 start() { c=$(docker run -d "$tag:$1" sleep infinity); }
 run() { docker exec "$c" bash -c "$1"; }
 kill_it() { docker kill "$c" > /dev/null; docker start "$c" > /dev/null; }
@@ -85,6 +87,7 @@ commit system desktop
 echo "뼈대를 까는 데 ${took[system]}ms"
 stop
 
+bad() { failed=$((failed + 1)); echo "FAIL $1 | $2"; }
 # finish <단계> <이름>: 이어 깔아 끝나는지
 finish() {
     local out r=0
@@ -123,14 +126,37 @@ states() {
     start system; run ': > /var/lib/pocketop/doing-desktop'; mark libc6; finish desktop states/libc
     start base; run 'mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-system'; mark libc6; finish system states/libc-in-system
 
-    # 짝이 되는 꾸러미의 하나만 새 판
+    # 짝이 되는 꾸러미의 하나만 새 판. 바탕의 판이 무엇이든 되게, 깔린 libgcc-s1 을 한 판 옛것으로 적는다
     local s
     for s in system desktop; do
         if [ $s = system ]; then start base; else start system; fi
-        run "mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-$s; cd /root; apt-get download gcc-16-base; dpkg --unpack --force-depends gcc-16-base_*.deb; rm *.deb" > /dev/null 2>&1
-        if run 'apt-get check' > /dev/null 2>&1; then echo "FAIL states/half-upgraded-$s | 어긋난 자리를 만들지 못했다"; failed=$((failed + 1)); stop
+        run "mkdir -p /var/lib/pocketop; : > /var/lib/pocketop/doing-$s
+            sed -i '/^Package: libgcc-s1\$/,/^\$/{s/^Version: .*/&~/;s/gcc-16-base (= \([^)]*\))/gcc-16-base (= \1~)/}' /var/lib/dpkg/status"
+        if run 'apt-get check' > /dev/null 2>&1; then bad states/half-upgraded-$s "어긋난 자리를 만들지 못했다"; stop
         else finish $s states/half-upgraded-$s; fi
     done
+
+    # apt 의 목록이 빈 채로 남은 때. 저장소에 아무것도 없는 것으로 보고 시스템의 꾸러미를 지우면 안 된다
+    start system
+    run ': > /var/lib/pocketop/doing-desktop; for f in /var/lib/apt/lists/*_Packages*; do : > $f; done; ! apt-get --print-uris download zlib1g > /dev/null 2>&1'
+    mark zlib1g; finish desktop states/empty-lists
+
+    # 받아 둔 꾸러미의 크기는 맞고 속이 상한 때
+    start system
+    run ': > /var/lib/pocketop/doing-desktop; f=$(ls /var/cache/apt/archives/kcalc_*.deb); n=$(stat -c %s $f); head -c $n /dev/zero > $f'
+    finish desktop states/bad-download
+
+    # 다른 것이 기대는 것인데 저장소에 그 판이 없을 때(사람이 더 새 판을 깐 것). 고치지는 못해도 지우지 않고, 까닭을 대고 끝낸다
+    start system
+    run ": > /var/lib/pocketop/doing-desktop; sed -i '/^Package: zlib1g\$/,/^\$/s/^Version: .*/Version: 9:99/' /var/lib/dpkg/status"
+    mark zlib1g
+    run ': > /root/told; timeout 300 /root/go desktop > /dev/null 2>&1; true'
+    if run 'apt-get --version > /dev/null && dpkg-query -W zlib1g > /dev/null && tail -1 /root/told | grep -q "state=failed.*error=packages.*zlib1g"'; then
+        echo "ok   states/needed-but-not-in-the-archive"
+    else
+        bad states/needed-but-not-in-the-archive "$(run 'tail -2 /root/told; tail -20 /var/log/pocketop-install.log')"
+    fi
+    stop
 
     # 저장소에 없는 것이 그렇게 끊긴 때. 네트워크가 안 된다며 끝없이 기다리지 않는다
     start system
