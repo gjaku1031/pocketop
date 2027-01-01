@@ -21,6 +21,7 @@ import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.screen.monitor.PhoneSide;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
 import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
@@ -58,6 +59,7 @@ final class EngineParts {
         ImportCommands.use(() -> new ImportResults(app));
         AppAdb.plugIn();
         Capabilities.use(VmFacts.ability(app));
+        PhoneSide.lead();
         VmCommands.use(vm);
         only = OnlyPort.of(app);
         OnlyCommands.use(only);

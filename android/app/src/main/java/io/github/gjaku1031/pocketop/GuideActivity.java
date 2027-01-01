@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
@@ -60,7 +59,7 @@ import java.util.function.Consumer;
  * 설치 가이드의 화면 (ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
  * 우분투와 데스크탑은 {@link UbuntuSetup}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
-public class GuideActivity extends Activity {
+public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActivity {
     /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link PocketopActivity} 가 이어서 한다 */
     static final int RESULT_RESTORE = RESULT_FIRST_USER;
     /** 진행은 받는 바이트마다 온다 (ms) */

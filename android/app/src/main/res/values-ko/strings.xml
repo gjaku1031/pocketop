@@ -619,6 +619,8 @@
     <string name="monitor_waking">모니터 깨어나는 중</string>
     <string name="monitor_retrying">모니터 연결 재시도 중…</string>
     <string name="monitor_show_failed">모니터에 표시할 수 없습니다 (케이블 확인)</string>
+    <string name="monitor_app_on_monitor">Pocketop이 모니터에 열려 있음. 폰 화면에서 열기 필요</string>
+    <string name="monitor_needs_phone">모니터에 표시하려면 폰 화면의 Pocketop 누르기</string>
 
     <!-- 케이블 안내: 모니터가 안 잡힐 때 확인할 차례 (CableHelp, #143) -->
     <string name="cable_help">모니터가 보이지 않음</string>

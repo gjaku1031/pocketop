@@ -35,6 +35,11 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 - **사람이 지운 꾸러미는 다시 깔지 않는다.** 한 번 깐 이름을 `/var/lib/pocketop/given-*` 에 적어 둔다. 앱이 갱신되며 목록에 더한 것만 새로 깐다.
 - **30초 안에 꺼진다.** 앱이 그 뒤에는 전원을 끊으므로, 버티는 프로그램은 systemd 가 먼저 강제로 내린다(`conf/`, `units/`).
 
+- **비밀번호를 맡길 곳이 처음부터 있다.** 지갑이 없으면 처음 쓰는 프로그램(브라우저가 그렇다)은 지갑을 만들자는 KDE 의 창에 답할 때까지 멈추고, 그 창은 뒤에 숨어 뜨기도 한다. 데스크탑을 켤 때 지갑도 `~/.config/kwalletrc` 도 없는 홈에만 비밀번호가 빈 기본 지갑을 둔다. 빈 지갑은 묻지 않고 열리는 대신, 홈의 파일을 읽을 수 있는 것은 그 안도 읽을 수 있다. 비밀번호는 함께 깔리는 KWalletManager 에서 정할 수 있고, 그 뒤로는 건드리지 않는다.
+- **터미널은 ssh 로 로그인한 것과 같다.** 사용자의 systemd 는 `disk/` 의 linger 로 켜질 때 뜨고, 데스크탑을 끌 때 함께 내려간다. 그때 열어 둔 터미널이 있으면 다시 띄운다. 없으면 다음 터미널을 열 때 relay 가 띄운다. 데스크탑을 까는 동안에도 떠 있으므로, 다 깔리면 `pocketop-install` 이 새로 깔린 소리까지 띄운다. 다시 띄우지는 않아 열어 둔 터미널이 끊기지 않는다.
+
+지갑의 두 값(`payload/bin/pocketop-desktop` 의 `WALLET`)을 다시 만들 때: 빈 홈에서 `ksecretd` 를 띄우고, 아무 56바이트를 `~/.local/share/kwalletd/kdewallet.salt` 에 적고, 그것을 소금으로 빈 비밀번호의 PBKDF2-SHA512(50000번, 56바이트)를 셈해 `org.kde.ksecretd /ksecretd org.kde.KWallet pamOpen sayi kdewallet 56 <바이트들> 0` 으로 부른다. 생긴 `kdewallet.kwl` 과 소금이 그 값이다.
+
 ## 앱이 주는 것
 
 | 무엇 | 없거나 틀리면 |

@@ -178,8 +178,8 @@ class Machine:
                     return None
                 self.lock.wait(1)
 
-    def sh(self, script, user="root", timeout=600):
-        """(끝 코드, 출력)"""
+    def sh(self, script, user="root", timeout=600, how="run"):
+        """(끝 코드, 출력). how="pty" 면 앱의 터미널이 도는 길로"""
         end = time.time() + timeout
         while True:
             try:
@@ -189,7 +189,7 @@ class Machine:
                 if time.time() > end:
                     raise
                 time.sleep(1)
-        link.say(open="run", argv=["bash", "-c", script], user=user, merge=True)
+        link.say(open=how, argv=["bash", "-c", script], user=user, **({"merge": True} if how == "run" else {}))
         r = link.line()
         if not r["ok"]:
             raise RuntimeError(r)

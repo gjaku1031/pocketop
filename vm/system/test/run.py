@@ -731,6 +731,9 @@ def stage_full():
     check("full/said-disk", stored_mb(d[0]) <= int(source["DISK_MB"]), (stored_mb(d[0]), source["DISK_MB"]))
     whole(vm, "desktop")
     system_ok(vm)
+    # 까는 동안 떠 있던 사용자의 systemd 가, 다시 켜지 않아도 새로 깔린 소리를 띄운다. 다른 단계는 모두 다시 켠 뒤라 이것을 보지 못한다
+    code, out = vm.sh(LOGIN + "; pactl list short sinks | grep -ow pocketop | head -1", user="ubuntu", how="pty", timeout=900)
+    check("full/sound-without-a-reboot", out.split() == LOGGED_IN + ["pocketop"], out)
     info("full/state", vm.sh("ls /var/lib/pocketop; ls /var/cache/apt/archives | wc -l; df -m / /home")[1])
     took = vm.power_off()
     check("full/power-off", took is not None, f"{took}초")
@@ -778,6 +781,48 @@ KDE = "ps -eo user:12,comm --no-headers | awk '$1 == \"ubuntu\"' | sort | uniq -
 def used_mb(vm):
     vm.sh("sync; echo 3 > /proc/sys/vm/drop_caches; sleep 2")
     return int(vm.sh("awk '/MemTotal/ { t = $2 } /MemAvailable/ { print int((t - $2) / 1024) }' /proc/meminfo; ")[1])
+
+
+# 앱의 터미널에서 되는가: 사용자의 systemd 와 버스, 소리. 데스크탑이 없어도 ssh 로 로그인한 것과 같아야 한다
+LOGIN = """echo "$XDG_RUNTIME_DIR $DBUS_SESSION_BUS_ADDRESS ${WAYLAND_DISPLAY:-none}"
+for i in $(seq 60); do systemctl --user show -P Version > /dev/null 2>&1 && pactl info > /dev/null 2>&1 && break; sleep 5; done
+systemctl --user show -P Version > /dev/null && echo systemd; LC_ALL=C pactl info | grep -c '^Server Name'"""
+LOGGED_IN = ["/run/user/1000", "unix:path=/run/user/1000/bus", "none", "systemd", "1"]
+
+
+class Terminal:
+    """열어 둔 터미널 하나. 물을 것을 파일로 받아 그 안에서 돌린다"""
+
+    def __init__(self, vm):
+        self.vm = vm
+        vm.sh("rm -f /tmp/ask /tmp/answer")
+        loop = "until [ -e /tmp/close ]; do if [ -e /tmp/ask ]; then . /tmp/ask > /tmp/answer.new 2>&1; rm /tmp/ask; mv /tmp/answer.new /tmp/answer; fi; sleep 1; done; rm /tmp/close"
+        self.thread = threading.Thread(target=lambda: vm.sh(loop, user="ubuntu", timeout=20000, how="pty"), daemon=True)
+        self.thread.start()
+
+    def ask(self, script):
+        self.vm.sh(f"cat > /tmp/ask.new <<'EOF'\n{script}\nEOF\nmv /tmp/ask.new /tmp/ask", user="ubuntu")
+        return self.vm.sh("until [ -e /tmp/answer ]; do sleep 1; done; cat /tmp/answer; rm /tmp/answer", user="ubuntu", timeout=1200)[1]
+
+    def close(self):
+        self.vm.sh(": > /tmp/close", user="ubuntu")
+        self.thread.join(60)
+
+
+def wallet_ok(vm):
+    """처음 쓰는 프로그램이 지갑을 열 때 KDE 가 묻지 않고, 맡긴 것이 다시 나온다. 창이 뜨면 답할 사람이 없어 시간이 지난다"""
+    code, out = vm.sh("""export XDG_RUNTIME_DIR=/run/user/1000
+        w() { systemd-run --user --quiet --pipe --wait busctl --user --timeout=600 call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet "$@"; }
+        n=$(w open sxs kdewallet 0 test | cut -d' ' -f2); w writePassword issss $n Passwords key precious test
+        n=$(w open sxs kdewallet 0 test | cut -d' ' -f2); w readPassword isss $n Passwords key test""", user="ubuntu", timeout=3000)
+    check("desktop/wallet-does-not-ask", out == 'i 0\ns "precious"', out)
+    # 지갑이나 설정이 있는 홈은 그대로 둔다. 빈 홈에만 놓는다
+    code, out = vm.sh("""for had in nothing config wallet; do
+        h=$(mktemp -d); mkdir -p $h/.config $h/.local/share/kwalletd
+        case $had in config) echo mine > $h/.config/kwalletrc ;; wallet) echo mine > $h/.local/share/kwalletd/other.kwl ;; esac
+        HOME=$h /run/pocketop/bin/pocketop-desktop wallet; echo $had $? $(cd $h; find . -type f | sort); rm -r $h; done""", user="ubuntu")
+    w = "./.local/share/kwalletd/"
+    check("desktop/wallet-leaves-what-is-there", out.splitlines() == [f"nothing 0 {w}kdewallet.kwl {w}kdewallet.salt", "config 0 ./.config/kwalletrc", f"wallet 0 {w}other.kwl"], out)
 
 
 def stage_desktop():
@@ -834,7 +879,10 @@ def stage_desktop():
     code, out = vm.sh("systemctl show -P NRestarts pocketop-desktop.service; systemctl stop pocketop-desktop.service; systemctl reset-failed; mv /run/session.conf /run/pocketop/")
     told = vm.last.get("desktop", {})
     check("desktop/no-unit-is-told", told.get("error") == "unit" and int(out.split()[0]) < 10, (told, out))
+    code, out = vm.sh(LOGIN, user="ubuntu", how="pty", timeout=900)
+    check("desktop/terminal-before-the-desktop", out.split() == LOGGED_IN, out)
     before = used_mb(vm)
+    terminal = Terminal(vm)
     if start(vm, "first"):
         info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
         # 에뮬레이션에서는 KWin 이 첫 장을 그리는 데만 1분이 넘어, KDE 가 유닛에 둔 90초를 넘기는 것이 있다. 시간이 모자란 사용자 유닛은 적기만 한다
@@ -845,6 +893,9 @@ def stage_desktop():
             info("desktop/too-slow-here", ", ".join(late))
         check("desktop/no-failed-units", not bad, (bad, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if bad else ""))
         session_parts(vm, "first")
+        wallet_ok(vm)
+        out = terminal.ask(LOGIN)
+        check("desktop/terminal-with-the-desktop", out.split() == LOGGED_IN, out)
         vm.shoot("desktop-settled")   # 첫 장의 소리 아이콘은 잠시 음소거로 보인다 (F-196)
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
@@ -896,6 +947,14 @@ def stage_desktop():
         check("desktop/dead-session-comes-back", e and len(now.split()) == 1 and now != old, (e, old, now))
         session_parts(vm, "after-a-dead-session")
         vm.sh("systemd-run --user --machine=ubuntu@ konsole || true")
+        # 터미널을 열어 둔 채 끄면 그 터미널에서는 계속 된다. 닫고 끄면 아래처럼 아무것도 남지 않는다
+        vm.sh("systemctl stop pocketop-desktop.service")
+        out = terminal.ask(LOGIN)
+        check("desktop/terminal-after-the-desktop", out.split() == LOGGED_IN, out)
+        start(vm, "with-a-terminal-open")
+        out = terminal.ask(LOGIN)
+        check("desktop/terminal-with-the-next-desktop", out.split() == LOGGED_IN, out)
+        terminal.close()
         began = time.time()
         code, out = vm.sh("time systemctl stop pocketop-desktop.service")
         check("desktop/stop", code == 0 and time.time() - began < 60, out)
@@ -908,6 +967,9 @@ def stage_desktop():
         code, out = vm.sh(zone.format("Europe/Paris"), user="ubuntu")
         check("desktop/polkit-stops-the-user-without-a-desktop", "denied" in out and out.endswith("Asia/Tokyo"), out)
         check("desktop/off-is-told", vm.last["desktop"]["state"] == "off", vm.last["desktop"])
+        # 끈 뒤에 새로 연 터미널
+        code, out = vm.sh(LOGIN, user="ubuntu", how="pty", timeout=900)
+        check("desktop/terminal-without-the-desktop", out.split() == LOGGED_IN, out)
     if start(vm, "again"):
         # 데스크탑이 켜진 채 앱이 끄라고 한다
         vm.sh("echo kept > ~/kept; sync -f ~/kept", user="ubuntu")

@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/binary"
 	"io"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,6 +68,9 @@ func (r *relay) run(c *conn, line []byte, pty bool) error {
 	a, err := r.account(h.User)
 	if err != nil {
 		return err
+	}
+	if pty {
+		startUserSystemd(a)
 	}
 	env := baseEnv(a, pty)
 	for k, v := range h.Env {
@@ -382,13 +387,34 @@ func baseEnv(a *account, pty bool) map[string]string {
 	if pty {
 		env["TERM"], env["COLORTERM"] = "xterm-256color", "truecolor"
 	}
-	if dir := "/run/user/" + strconv.Itoa(int(a.uid)); isDir(dir) == nil {
+	if dir := a.runtimeDir(); isDir(dir) == nil {
 		env["XDG_RUNTIME_DIR"] = dir
 		if _, err := os.Stat(dir + "/bus"); err == nil {
 			env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + dir + "/bus"
 		}
 	}
 	return env
+}
+
+// 사용자의 systemd 가 뜨기를 기다리는 한도. 넘으면 그 환경 없이 터미널을 연다
+const userSystemdWait = 10 * time.Second
+
+// startUserSystemd 는 ssh 로 로그인할 때처럼 사용자의 systemd 와 버스가 떠 있게 한다. 켜질 때 스스로 뜨지만(vm/system 의 linger),
+// 그보다 먼저 연 터미널이나 데스크탑을 끈 뒤에 연 터미널에서는 없을 수 있다.
+func startUserSystemd(a *account) {
+	if a.uid < 1000 || os.Geteuid() != 0 || isDir("/run/systemd/system") != nil {
+		return
+	}
+	// 소켓 파일만으로는 모른다: 사용자의 systemd 가 내려가도 남아 있을 수 있다
+	if c, err := net.Dial("unix", a.runtimeDir()+"/bus"); err == nil {
+		c.Close()
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), userSystemdWait)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, "systemctl", "start", "user@"+strconv.Itoa(int(a.uid))+".service").CombinedOutput(); err != nil {
+		log.Printf("systemctl start user@%d: %v %s", a.uid, err, out)
+	}
 }
 
 func systemLang() string {

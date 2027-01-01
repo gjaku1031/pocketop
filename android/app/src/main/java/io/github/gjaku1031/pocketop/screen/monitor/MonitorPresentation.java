@@ -102,7 +102,7 @@ public class MonitorPresentation extends Presentation {
         if (mode != null) { lp.preferredDisplayModeId = mode.getModeId(); lp.preferredRefreshRate = mode.getRefreshRate(); }
         else if (d != null) lp.preferredDisplayModeId = d.getMode().getModeId();   // 고를 모드가 없으면 지금 모드 그대로 (옮기기 전과 같게)
         getWindow().setAttributes(lp);
-        // 모니터 쪽 창은 입력 포커스를 받지 않음 (키는 항상 폰 Activity → 데스크탑·문라이트)
+        // 모니터 쪽 창은 입력 포커스를 받지 않음 (키는 항상 폰 Activity → 데스크탑·문라이트). 시스템 바가 있는 모니터에서만 바뀐다 (watchBars)
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
 
         root = new FrameLayout(getContext());
@@ -137,9 +137,60 @@ public class MonitorPresentation extends Presentation {
         // 오버레이의 크기·자리가 바뀌면 커서 module 에 (해상도가 바뀜: 커서를 새 크기 안으로)
         overlay.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> sendLayout());
         setContentView(root);
+        watchBars();
         cursor.bind(overlay);
         applyApp();
     }
+
+    /** 이 모니터의 시스템 바를 숨겼다. 숨긴 채로 두려면 창이 포커스를 받는 채여야 해서, 이 화면이 닫힐 때까지 그대로다 */
+    private boolean barsHidden;
+
+    /**
+     * 모니터에 시스템 바(DeX 의 작업 표시줄)가 있으면 숨겨 화면 전체를 쓴다 (F-201). 바는 그 화면에서 포커스를 쥔 창의 말만 듣는다.
+     * 안드로이드 17 은 Presentation 에 그 화면만의 포커스를 주고 키가 가는 화면은 그대로 두므로, 그 판에서만 창이 포커스를 받게 한다.
+     * 그 아래 판에서는 바를 숨길 길이 없고, 포커스를 받는 창은 폰 화면의 키보드·마우스 잡기를 풀 수 있다.
+     * 바가 없는 모니터(DeX 를 쓰지 않는 폰)에서는 아무것도 바꾸지 않는다. 숨기지 못하면 지금처럼 바를 뺀 자리만 쓴다
+     */
+    private void watchBars() {
+        if (!act.needsFocus()) return;
+        setCancelable(false);   // 포커스를 받는 창이 되면 뒤로 가기가 이 화면을 닫는다
+        // 창을 붙이기 전에 알면 바가 있는 크기로 한 번 떴다가 커지지 않는다
+        hideBars(getWindow().getWindowManager().getMaximumWindowMetrics().getWindowInsets());
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((v, in) -> {
+            hideBars(in);
+            return v.onApplyWindowInsets(in);
+        });
+    }
+
+    private void hideBars(android.view.WindowInsets in) {
+        int bars = android.view.WindowInsets.Type.systemBars();
+        if (barsHidden || in.getInsets(bars).equals(android.graphics.Insets.NONE)) return;   // 보이는 바의 자리만 답한다
+        barsHidden = true;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // FLAG_ALT_FOCUSABLE_IM 은 남아 키보드(IME)와는 엮이지 않는다
+        android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
+        if (c != null) {
+            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(bars);
+        }
+        android.util.Log.i(TAG, "모니터의 시스템 바를 숨김: " + in.getInsets(bars));
+    }
+
+    /** 포커스를 받는 창을 누르면 키가 가는 화면도 모니터로 옮겨 간다: 폰 화면으로 되돌린다 */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (barsHidden && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) act.monitorTouched();
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** 키가 이 창으로 오기 시작했다: 키를 쓰는 곳은 폰 화면이다 */
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) act.monitorTookKeys();
+    }
+
+    /** @return 지금 키가 이 창으로 오면 true. 키가 가는 디스플레이의 포커스 창만 그렇다 */
+    public boolean hasKeys() { return getWindow().getDecorView().hasWindowFocus(); }
 
     /**
      * 모니터 모달은 창이 붙은 뒤에 켠다. 창을 붙이지 못하면(모니터가 그새 빠졌다) {@code super.show} 가 던지고 onStop 도 오지 않는다:

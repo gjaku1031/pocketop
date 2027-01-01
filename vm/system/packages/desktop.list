@@ -52,3 +52,7 @@ gwenview
 kcalc
 kde-spectacle
 plasma-systemmonitor
+
+# 지갑. 프로그램이 비밀번호를 맡기는 길(Secret Service)의 암호를 앞의 것이 푼다. 없으면 맡기지 못한다. 뒤의 것에서 지갑의 비밀번호를 정한다
+libqca-qt6-plugins
+kwalletmanager
