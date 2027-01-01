@@ -236,7 +236,7 @@ final class OnlyMode {
             // 껐다면: 상주가 새로 떴거나, 남길 앱을 정하지 못해 스스로 그만뒀다
             problem = now.on ? null : Problem.PHONE;
             if (!told || !now.on && phase == Phase.ON) tell();
-        }
+        } else if (!s.reached()) problem = Problem.SHELL;   // 상주가 죽었으면 끄는 쪽이 없다
         if (phase == Phase.SWEEPING) {
             if (now != null && now.swept) {
                 phase = Phase.ON;
