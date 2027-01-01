@@ -89,7 +89,7 @@ public final class MonitorNotice {
         if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));
         if (s.installing && (s.noUbuntu || s.ubuntuInterrupted)) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_installing), Texts.get(R.string.notice_installing_hint));
         if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(UBUNTU_HINT));
-        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), cutHint(s.cut));
+        if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, s.cut == null ? Texts.get(R.string.notice_interrupted) : s.cut.title(), cutHint(s.cut));
         if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && s.otherApp)
             return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_other_app), Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app));
@@ -107,7 +107,7 @@ public final class MonitorNotice {
 
     private static String cutHint(io.github.gjaku1031.pocketop.guest.InstallCut c) {
         if (c == null) return Texts.get(UBUNTU_HINT);
-        return (c.note().isEmpty() ? "" : c.note() + "\n") + Texts.get(R.string.cut_todo_monitor);
+        return (c.note().isEmpty() ? "" : c.note() + "\n") + (c.stopped() ? Texts.get(R.string.cut_todo_monitor) : c.todo());
     }
 
     /** 데스크탑을 다시 띄울 때 */

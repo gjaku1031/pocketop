@@ -50,7 +50,7 @@ class PhoneHeadlineTest {
     }
 
     @Test void 우분투_없음_끊김_갱신() {
-        assertEquals("우분투 설치 중단됨 · 6/7(우분투 설치) · 저장 공간 부족 — 공간을 비운 뒤 누르면 이어서 설치", head.text(State.fake("cut")));
+        assertEquals("우분투 설치 중단됨 · 6/7(우분투 설치) · 저장 공간 부족 — 공간을 비운 뒤 이어서 설치", head.text(State.fake("cut")));
         assertEquals("우분투 설치 중단됨 — 설정 > 우분투에서 이어서", head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)), "어디까지인지 모르는 판은 그대로");
         assertEquals("우분투 없음 — 설정 > 우분투에서 설치", head.text(new State(false, Guest.MISSING, PacesetterStatus.APPLIED, false)));
         assertTrue(head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)).contains("설정 > 우분투에서 이어서"));

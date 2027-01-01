@@ -76,6 +76,10 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
     private boolean again;
     /** 모바일 데이터로 받을지 묻고 있다 */
     private boolean askingMetered;
+    /** 이어서 하면 지워지는 것을 묻고 있다 */
+    private boolean askingLoss;
+    /** 지워져도 된다고 이번에 답한 것. 적어 두지 않는다 */
+    private UbuntuSetup.Loss agreedLoss = UbuntuSetup.Loss.NONE;
     /** 우분투·데스크탑 단계의 진행 줄 (도는 동안만) */
     private TextView doing;
     private ProgressBar bar;
@@ -157,7 +161,8 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
     // ================= 차례 =================
     private void go(Guide.Step to) {
         now = to;
-        askingMetered = false;
+        askingMetered = askingLoss = false;
+        agreedLoss = UbuntuSetup.Loss.NONE;
         if (!again) guide.at(to);
         Log.i(PocketopActivity.TAG, "설치 가이드: " + to);
         askHere();
@@ -299,6 +304,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         String failed = installer.error() != null ? installer.error() : io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(this).failed();
         if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
         UbuntuSetup.Job job = look == UbuntuStep.CONTINUE ? UbuntuSetup.Job.REFRESH : UbuntuSetup.Job.BASE;
+        if (askingLoss && look != UbuntuStep.SHORT) { askLoss(job); return; }
         if (askingMetered && look != UbuntuStep.SHORT) { askMetered(installer.baseDownload(), job); return; }
         if (look == UbuntuStep.CONTINUE) {
             para(Texts.get(R.string.guide_ubuntu_cut));
@@ -324,9 +330,23 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         pill(R.string.guide_metered_no, false, () -> { askingMetered = false; draw(); });
     }
 
+    private void askLoss(UbuntuSetup.Job job) {
+        para(Texts.get(R.string.guide_loss));
+        pill(R.string.guide_ubuntu_continue, true, () -> { agreedLoss = installer.plan(job, true).loss(); start(job); });
+        pill(R.string.guide_metered_no, false, () -> { askingLoss = false; draw(); });
+    }
+
     private void start(UbuntuSetup.Job job) {
+        UbuntuSetup.Plan plan = installer.plan(job, true);
+        // 다시 깔다 끊긴 것을 이어서 하면 우분투의 디스크를 새로 만든다: 설정과 명령의 확인 창처럼 먼저 묻는다
+        if (plan.loss() != UbuntuSetup.Loss.NONE && plan.loss() != agreedLoss) {
+            askingLoss = true;
+            draw();
+            return;
+        }
+        askingLoss = false;
         // 끊긴 마무리도 패키지를 받는다
-        if (!guide.meteredAgreed(now) && (installer.inVm() ? installer.plan(job, true).metered() > 0 : getSystemService(ConnectivityManager.class).isActiveNetworkMetered())) {
+        if (!guide.meteredAgreed(now) && (installer.inVm() ? plan.metered() > 0 : getSystemService(ConnectivityManager.class).isActiveNetworkMetered())) {
             askingMetered = true;
             draw();
             return;
@@ -334,6 +354,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         askingMetered = false;
         if (job == UbuntuSetup.Job.BASE) guide.installing();
         // 이 화면은 우분투가 없을 때만 까니 남길 홈도 없지만, 있다면 남기는 쪽으로
+        agreedLoss = UbuntuSetup.Loss.NONE;   // 한 번의 허락이다
         if (!installer.start(job, true)) Log.w(PocketopActivity.TAG, "설치 가이드: 다른 우분투 일이 돌고 있어 시작하지 못함");
         draw();
     }

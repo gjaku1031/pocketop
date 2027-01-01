@@ -47,6 +47,9 @@ public final class VmInstall {
         default void joined() { }
     }
 
+    /** 가상 머신을 끄지 못했다는 까닭의 이름 ({@link InstallStep#error}) */
+    public static final String STILL_ON = "still-on";
+
     /** 그만둔 까닭의 이름을 아는 실패 */
     public static final class Failed extends ShownFailure {
         private final String error;
@@ -67,10 +70,10 @@ public final class VmInstall {
      * 설치가 안 된 까닭의 이름.
      *
      * @param e 설치가 던진 것
-     * @return {@link Failed} 의 것. 끄지 못한 것({@link StillOn})이면 그만둔 까닭의 것. 모르면 빈 글
+     * @return {@link Failed} 의 것. 끄지 못한 것({@link StillOn})이면 그만둔 까닭이 무엇이든 {@link #STILL_ON}. 모르면 빈 글
      */
     public static String error(Throwable e) {
-        return e instanceof Failed f ? f.error : e instanceof StillOn ? error(e.getCause()) : "";
+        return e instanceof Failed f ? f.error : e instanceof StillOn ? STILL_ON : "";
     }
 
     /** 그만뒀는데 가상 머신을 끄지 못했다: 우분투는 계속 깔고 있을 수 있다 */

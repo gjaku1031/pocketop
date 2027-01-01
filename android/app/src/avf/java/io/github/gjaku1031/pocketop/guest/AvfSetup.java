@@ -108,6 +108,7 @@ public final class AvfSetup extends NoSetup {
     private volatile boolean active, cancelled, finishedOk;
     private volatile Supplier<String> step = () -> "";
     private volatile long done, total;
+    private volatile Walk walk;
     private volatile Supplier<String> error;
     private volatile GuestRun last;
 
@@ -150,6 +151,8 @@ public final class AvfSetup extends NoSetup {
     /** 우분투가 스스로 하는 일이라 언제든 끄고 이어서 할 수 있다 */
     @Override public boolean replaceStoppable() { return active && !cancelled; }
 
+    @Override public Walk walk() { return walk; }
+
     @Override public InstallCut cut() {
         if (active || disks.setup() == null) return null;
         InstallStep r = disks.reached();
@@ -158,6 +161,7 @@ public final class AvfSetup extends NoSetup {
             case "network", "held" -> InstallCut.Why.NETWORK;
             case "blocked" -> InstallCut.Why.BLOCKED;
             case "metered" -> InstallCut.Why.METERED;
+            case VmInstall.STILL_ON -> InstallCut.Why.STILL_ON;
             default -> InstallCut.Why.OTHER;
         });
     }
@@ -275,8 +279,10 @@ public final class AvfSetup extends NoSetup {
         GuestRun mine = last = new GuestRun();
         changes.incrementAndGet();
         worker.execute(() -> {
+            boolean off = false;
             try {
                 vm.powerOff();
+                off = true;
                 Setup cut = disks.setup();
                 // 끄는 사이 켜는 쪽이 디스크를 바꾸기 시작했으면 쓰던 것이 아니다
                 if (cut != null && !cut.old()) throw new ShownFailure(() -> Texts.get(R.string.ubuntu_plan_changed));
@@ -284,6 +290,7 @@ public final class AvfSetup extends NoSetup {
                 finishedOk = true;
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "쓰던 우분투로 돌아가지 못함", e);
+                if (!off) stoppedBy(VmInstall.STILL_ON);
                 error = e instanceof ShownFailure ? () -> FailureText.text(e) : () -> Texts.get(R.string.setup_still_on);
             }
             changes.incrementAndGet();
@@ -306,8 +313,10 @@ public final class AvfSetup extends NoSetup {
 
     @Override public String resume() {
         Setup cut = disks.setup();
-        if (cut == null || cut.paused()) return null;
-        if (whyNot(cut) != 0) {
+        boolean stillOn = cut != null && stillOn();
+        if (cut == null || cut.paused() && !stillOn) return null;
+        // 끄지 못한 채로 끝났던 것은 사람이 멈춘 것이어도 다시 끈다: 그사이 폰을 다시 시작했으면 바로 꺼진 것으로 보인다
+        if (stillOn || whyNot(cut) != 0) {
             if (!claim()) return null;
             // 앱만 죽었으면 가상 머신은 아직 깔고 있다. 멈췄다고 하기 전에 끈다. 끈 뒤에는 디스크도 더 바뀌지 않는다
             String gaveUp = giveUp();
@@ -318,6 +327,11 @@ public final class AvfSetup extends NoSetup {
         Log.i(TAG, "끊긴 설치를 이어서: " + cut);
         launch(Fresh.MISSING, new Setup(cut.metered(), cut.tries() + 1, false, false, false));
         return null;
+    }
+
+    private boolean stillOn() {
+        InstallStep r = disks.reached();
+        return r != null && r.error().equals(VmInstall.STILL_ON);
     }
 
     /** @return 끊긴 설치를 스스로 잇지 않을 까닭의 글. 이어도 되면 0 */
@@ -336,7 +350,10 @@ public final class AvfSetup extends NoSetup {
             vm.powerOff();
             Setup cut = disks.setup();
             int why = cut == null ? 0 : whyNot(cut);
-            if (cut != null && cancelled) end(cut);   // 끄는 사이 사람이 멈췄다: 이어도 되게 됐어도 잇지 않는다
+            if (cut != null && (cancelled || cut.paused())) {   // 끄는 사이나 앞서 사람이 멈췄거나 안 되어 끝났다: 이어도 되게 됐어도 잇지 않는다
+                stoppedBy(!cancelled && why == R.string.setup_metered ? "metered" : "");
+                end(cut);
+            }
             else if (why != 0) {
                 stoppedBy(why == R.string.setup_metered ? "metered" : "");
                 end(cut);
@@ -346,6 +363,7 @@ public final class AvfSetup extends NoSetup {
         } catch (IOException | RuntimeException e) {
             // 표시는 그대로 둔다: 다음에 앱이 뜰 때 다시 끈다
             Log.e(TAG, "끊긴 설치의 가상 머신을 끄지 못함", e);
+            stoppedBy(VmInstall.STILL_ON);
             text = () -> Texts.get(R.string.setup_still_on);
         }
         if (disks.installed()) users(GuestUsers::installed);   // 그사이 켜려다 거절된 데스크탑이 다시 해 보게
@@ -391,6 +409,7 @@ public final class AvfSetup extends NoSetup {
     private void release(String failed) {
         step = () -> "";
         done = total = 0;
+        walk = null;
         active = false;
         if (failed != null) work.fail(Job.BASE.title(), failed);
         phone.clearNotice();
@@ -419,7 +438,7 @@ public final class AvfSetup extends NoSetup {
     }
 
     private void run(Fresh f, Setup s, GuestRun mine) {
-        boolean stopped = false, stillOn = false;
+        boolean stopped = false, turningOff = false, stillOn = false;
         try {
             long need = baseFree(), free = freeBytes();
             if (free < need) throw new VmInstall.Failed("space", () -> Texts.get(R.string.setup_space, (need - free + (1L << 20) - 1) >> 20));
@@ -433,12 +452,15 @@ public final class AvfSetup extends NoSetup {
             if (f != Fresh.MISSING) {
                 stopped = true;
                 users(GuestUsers::stop);
+                turningOff = true;
                 vm.powerOff();   // 켜져 있으면 켜라는 말이 아무 일도 하지 않아 새 디스크를 만들 틈이 없다
+                turningOff = false;
             }
             checkStop();
             vm.install(f, new VmInstall.Watch() {
                 @Override public void said(InstallStep i) {
                     went(i);
+                    walk = i.of() > 0 ? new Walk(i.step(), i.of()) : null;
                     AvfSetup.this.said(i::text, i.done(), i.all());
                 }
 
@@ -451,10 +473,10 @@ public final class AvfSetup extends NoSetup {
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "우분투를 깔지 못함", e);
             error = () -> FailureText.text(e);
-            stillOn = e instanceof VmInstall.StillOn;
+            stillOn = turningOff || e instanceof VmInstall.StillOn;
             Setup left = disks.setup();   // 켜는 쪽이 디스크를 만들었으면 바뀌어 있다
             if (left != null) {
-                String why = cancelled ? "" : VmInstall.error(e);
+                String why = stillOn ? VmInstall.STILL_ON : cancelled ? "" : VmInstall.error(e);
                 // 우분투의 디스크는 빈 데를 두고 만든 파일이라, 폰이 차면 우분투에는 쓰지 못하는 디스크로 보인다
                 stoppedBy(why.equals("disk-write") && freeBytes() < SPARE ? "space" : why);
                 end(left);
@@ -531,6 +553,7 @@ public final class AvfSetup extends NoSetup {
                 : g.installed ? R.string.setup_installed : R.string.install_missing);
         InstallCut cut = cut();
         if (cut == null) return "Ubuntu: " + state + (active ? " · " + progress() : error == null ? "" : " · " + error());
+        if (!cut.stopped()) return "Ubuntu: " + cut.title() + " · " + cut.note() + " · " + cut.todo();
         StringBuilder b = new StringBuilder("Ubuntu: " + state);
         for (String s : new String[] {cut.reached(), error == null ? cut.reason() : error(), Texts.get(R.string.cut_todo_terminal)}) if (!s.isEmpty()) b.append(" · ").append(s);
         return b.toString();

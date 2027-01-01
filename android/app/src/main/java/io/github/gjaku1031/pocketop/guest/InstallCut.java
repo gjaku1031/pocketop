@@ -25,6 +25,8 @@ public record InstallCut(int step, int of, ShownText doing, Why why) {
         BLOCKED(R.string.cut_why_blocked, R.string.cut_todo_blocked),
         /** 허락받지 않은 모바일 데이터로 바뀌었다. 이어서 하면 먼저 묻는다 */
         METERED(R.string.cut_why_metered, R.string.cut_todo),
+        /** 그만뒀는데 가상 머신을 끄지 못했다: 멈춘 것이 아니고, 허락받지 않은 모바일 데이터도 쓰고 있을 수 있다 */
+        STILL_ON(R.string.cut_why_still_on, R.string.cut_todo_still_on),
         /** 그 밖: 사람이 멈춤, 앱이나 폰이 꺼짐, 다른 실패 */
         OTHER(0, R.string.cut_todo);
 
@@ -35,6 +37,15 @@ public record InstallCut(int step, int of, ShownText doing, Why why) {
             this.todo = todo;
         }
     }
+
+    /** @return 멈춘 것을 봤으면 true. 가상 머신을 끄지 못했으면 false: 멈췄다고도 이어서 하라고도 하지 않는다 */
+    public boolean stopped() { return why != Why.STILL_ON; }
+
+    /** @return 어떻게 됐는지: 설치가 멈췄거나, 가상 머신을 끄지 못했거나 */
+    public String title() { return Texts.get(stopped() ? R.string.notice_interrupted : R.string.cut_still_on); }
+
+    /** @return 사람이 할 일 */
+    public String todo() { return Texts.get(why.todo); }
 
     /** @return 까닭을 짧게. 말할 것이 없으면 빈 글 */
     public String reason() { return why.why == 0 ? "" : Texts.get(why.why); }
@@ -47,11 +58,12 @@ public record InstallCut(int step, int of, ShownText doing, Why why) {
 
     /** @return 홈 타일의 부제: 멈췄다는 것과 할 일 */
     public String tile() {
-        return Texts.get(R.string.cut_line, Texts.get(R.string.install_cut) + (of == 0 ? "" : " " + step + "/" + of), Texts.get(why.todo));
+        if (!stopped()) return Texts.get(R.string.cut_line, title(), todo());
+        return Texts.get(R.string.cut_line, Texts.get(R.string.install_cut) + (of == 0 ? "" : " " + step + "/" + of), todo());
     }
 
     /** @return 머리줄 한 줄: 멈췄다는 것, 어디까지, 까닭, 할 일 */
-    public String headline() { return Texts.get(R.string.cut_line, joined(Texts.get(R.string.notice_interrupted), note()), Texts.get(why.todo)); }
+    public String headline() { return Texts.get(R.string.cut_line, joined(title(), note()), todo()); }
 
     private static String joined(String a, String b) { return a.isEmpty() || b.isEmpty() ? a + b : a + " · " + b; }
 }

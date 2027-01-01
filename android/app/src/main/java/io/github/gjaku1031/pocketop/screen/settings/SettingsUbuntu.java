@@ -72,7 +72,7 @@ public final class SettingsUbuntu {
         if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
         boolean cut = u.inVm && u.old;
         out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu),
-                !u.installed ? Texts.get(R.string.install_missing) : cut ? Texts.get(R.string.install_interrupted) : ("Ubuntu " + u.version).trim(),
+                !u.installed ? Texts.get(R.string.install_missing) : cut ? u.cut != null && !u.cut.stopped() ? u.cut.title() : Texts.get(R.string.install_interrupted) : ("Ubuntu " + u.version).trim(),
                 u.installed && !u.inVm ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : cut && u.cut != null && !u.cut.note().isEmpty() ? u.cut.note() : null, false));
         if (u.inVm) {
             if (cut && u.doing == null) out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.guide_ubuntu_continue), null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));

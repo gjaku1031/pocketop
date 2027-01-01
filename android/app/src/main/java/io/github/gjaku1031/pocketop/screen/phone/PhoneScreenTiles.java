@@ -183,7 +183,8 @@ public final class PhoneScreenTiles {
         TileGrid.Tile t = new TileGrid.Tile("phoneterm", io.github.gjaku1031.pocketop.ui.Theme.I_PHONE, Texts.get(R.string.home_phone_terminal)); hs.add(t);
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
         if (s.headline.guest == PhoneHeadline.Guest.IMPOSSIBLE) { t.sub = Texts.get(R.string.home_desktop_impossible); t.dim = true; }
-        else if (cut(s.headline)) { t.sub = s.headline.cut.tile(); t.dim = true; t.source = s.headline.cut; }   // 누르면 이어서 설치
+        else if (cut(s.headline)) { t.sub = s.headline.cut.tile(); t.dim = true; if (s.headline.cut.stopped()) t.source = s.headline.cut; }   // 누르면 이어서 설치. 끄지 못한 것이면 설정 › 우분투
+        else if (s.headline.guest == PhoneHeadline.Guest.INSTALLING) { t.sub = installing(s.walk); t.dim = true; }   // 누르면 진행이 보이는 설정 › 우분투
         else if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         // Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기): 도는 동안 데스크탑은 끝날 때까지 기다린다. 진행은 상시 알림에
@@ -239,19 +240,28 @@ public final class PhoneScreenTiles {
         return t;
     }
 
-    private static String noUbuntu(PhoneScreenState s) { return Texts.get(cut(s.headline) ? R.string.notice_interrupted : R.string.favourite_no_ubuntu); }
+    private static String installing(io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk w) {
+        return w == null ? Texts.get(R.string.home_desktop_installing) : Texts.get(R.string.home_desktop_installing_step, w.step(), w.of());
+    }
+
+    private static String noUbuntu(PhoneScreenState s) {
+        if (cut(s.headline)) return s.headline.cut.title();
+        return Texts.get(s.headline.guest == PhoneHeadline.Guest.INSTALLING ? R.string.notice_installing : R.string.favourite_no_ubuntu);
+    }
 
     /** 이어서 할 수 있는 설치가 멈춰 있다 */
     private static boolean cut(PhoneHeadline.State h) { return h.guest == PhoneHeadline.Guest.INTERRUPTED && h.cut != null; }
 
     /**
      * 머리줄을 누르면 할 일. 우분투가 없다거나 설치가 멈췄다고 말할 때만 있고, 데스크탑 타일을 누른 것과 같다.
+     * 다른 글이 함께 있으면 설정 › 우분투만 연다: 그 글을 누른 것일 수 있어 설치를 시작하지 않는다.
      *
-     * @param h 머리줄이 읽는 값
+     * @param h     머리줄이 읽는 값
+     * @param alone 머리줄에 그 글만 있으면 true
      * @return 할 일. 없으면 {@link Action#NONE}
      */
-    static Action pressHeadline(PhoneHeadline.State h) {
-        if (cut(h)) return Action.of(Action.Kind.UBUNTU_CONTINUE);
+    static Action pressHeadline(PhoneHeadline.State h, boolean alone) {
+        if (alone && cut(h) && h.cut.stopped()) return Action.of(Action.Kind.UBUNTU_CONTINUE);
         return h.guest == PhoneHeadline.Guest.MISSING || h.guest == PhoneHeadline.Guest.INTERRUPTED ? Action.of(Action.Kind.UBUNTU_SETTINGS) : Action.NONE;
     }
 

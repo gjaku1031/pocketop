@@ -175,17 +175,47 @@ class PhoneScreenTilesTest {
     @Test void 설치가_멈췄으면_타일이_까닭과_할_일을_말하고_누르면_잇는다() {
         PhoneHeadline.State h = PhoneHeadline.State.fake("cut");
         List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().desktopInstalled(false).headline(h)).home();
-        assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 누르면 이어서 설치", hs.get(1).sub);
+        assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 이어서 설치", hs.get(1).sub);
         assertTrue(hs.get(1).dim);
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_CONTINUE, press(hs, "ubuntu").kind());
-        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_CONTINUE, PhoneScreenTiles.pressHeadline(h).kind(), "안내 글도 같다");
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_CONTINUE, PhoneScreenTiles.pressHeadline(h, true).kind(), "안내 글도 같다");
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(h, false).kind(), "다른 글을 누른 것일 수 있다");
+    }
+
+    @Test void 가상_머신을_끄지_못했으면_멈췄다고도_이어서_하라고도_하지_않는다() {
+        PhoneHeadline.State h = PhoneHeadline.State.fake("cut").cut(cut(io.github.gjaku1031.pocketop.guest.InstallCut.Why.STILL_ON));
+        List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().desktopInstalled(false).headline(h)).home();
+        assertEquals("가상 머신을 끌 수 없음 — 폰 다시 시작", hs.get(1).sub);
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(h, true).kind());
+    }
+
+    private static io.github.gjaku1031.pocketop.guest.InstallCut cut(io.github.gjaku1031.pocketop.guest.InstallCut.Why why) {
+        return new io.github.gjaku1031.pocketop.guest.InstallCut(6, 7, io.github.gjaku1031.pocketop.text.ShownText.of(io.github.gjaku1031.pocketop.R.string.job_name_base), why);
+    }
+
+    @Test void 멈춘_설치의_부제는_어떤_까닭이든_한_줄에_든다() {
+        for (io.github.gjaku1031.pocketop.guest.InstallCut.Why why : io.github.gjaku1031.pocketop.guest.InstallCut.Why.values()) {
+            String ko = cut(why).tile(), en = io.github.gjaku1031.pocketop.text.Texts.inTerminal(() -> cut(why).tile());
+            assertTrue(ko.length() <= 30, ko);
+            assertTrue(en.length() <= 66, en);
+        }
+    }
+
+    @Test void 까는_동안에는_타일이_걸음을_말하고_누르면_진행으로_간다() {
+        PhoneScreenState.Builder b = noGuest(PhoneHeadline.Guest.INSTALLING);
+        assertEquals("설치 중 — 누르면 진행", tiles(b).home().get(1).sub, "걸음을 아직 모른다");
+        List<TileGrid.Tile> hs = tiles(b.walk(new io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk(6, 7))).home();
+        assertEquals("설치 중 6/7 — 누르면 진행", hs.get(1).sub);
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
+        assertEquals("Installing 6/7 — tap for progress", io.github.gjaku1031.pocketop.text.Texts.inTerminal(() -> tiles(b).home().get(1).sub));
     }
 
     @Test void 머리줄은_우분투가_없다고_말할_때만_눌린다() {
-        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake("ubuntu")).kind());
-        for (String what : List.of("claude", "refresh", "pacer")) assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake(what)), what);
+        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake("ubuntu"), true).kind());
+        for (String what : List.of("claude", "refresh", "pacer")) assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake(what), true), what);
         PhoneHeadline.State installing = new PhoneHeadline.State(false, PhoneHeadline.Guest.INSTALLING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
-        assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(installing));
+        assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(installing, true));
     }
 
     @Test void 우분투를_켤_수_없는_폰에서는_데스크탑_타일이_깔라고_하지_않는다() {

@@ -286,7 +286,7 @@ public class PhoneScreen implements TileGrid.Listener {
         card.addView(cableLink, SettingsView.gap(act));
         popup = overlay(card, this::closePopup);
         // 메인 스레드면 바로 (예전처럼 계기 그 자리에서 그린다), 아니면 메인 Handler 로
-        gather = new PhoneScreenGather(AndroidPhoneScreenSources.of(act, session, h), tiles::page,
+        gather = new PhoneScreenGather(AndroidPhoneScreenSources.of(act, session, h, tiles::page), tiles::page,
                 r -> { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); });
         show(Page.HOME);
     }
@@ -475,10 +475,10 @@ public class PhoneScreen implements TileGrid.Listener {
      * 눌린다 ({@link PhoneScreenTiles#pressHeadline})
      */
     private void refreshHeadline(PhoneHeadline.State s) {
-        PhoneScreenTiles.Action press = PhoneScreenTiles.pressHeadline(s);
+        List<PhoneHeadline.Part> parts = session.headline().parts(s);
+        PhoneScreenTiles.Action press = PhoneScreenTiles.pressHeadline(s, parts.size() == 1);
         status.setOnClickListener(press == PhoneScreenTiles.Action.NONE ? null : v -> act(press));
         status.setClickable(press != PhoneScreenTiles.Action.NONE);
-        List<PhoneHeadline.Part> parts = session.headline().parts(s);
         if (parts.equals(shownHeadline)) return;
         shownHeadline = parts;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();

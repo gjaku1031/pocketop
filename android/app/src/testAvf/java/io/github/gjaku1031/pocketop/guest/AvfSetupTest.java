@@ -544,10 +544,10 @@ class AvfSetupTest {
 
     @Test void 멈춘_까닭마다_홈에_할_일을_말하고_앱이_다시_떠도_남는다() {
         String[][] table = {
-                {"space", "공간을 비운 뒤 누르면 이어서 설치", "저장 공간 부족"},
-                {"network", "네트워크 연결 후 누르면 이어서 설치", "네트워크 연결 안 됨"},
-                {"held", "네트워크 연결 후 누르면 이어서 설치", "네트워크 연결 안 됨"},
-                {"blocked", "VPN과 데이터 절약 확인 후 누르면 이어서 설치", "안드로이드가 Pocketop의 네트워크를 막음"},
+                {"space", "공간을 비운 뒤 이어서 설치", "저장 공간 부족"},
+                {"network", "네트워크 연결 후 이어서 설치", "네트워크 연결 안 됨"},
+                {"held", "네트워크 연결 후 이어서 설치", "네트워크 연결 안 됨"},
+                {"blocked", "VPN·데이터 절약 먼저 확인", "안드로이드가 Pocketop의 네트워크를 막음"},
                 {"metered", "누르면 이어서 설치", "모바일 데이터를 쓰기 전에 멈춤"},
                 {"packages", "누르면 이어서 설치", ""},
                 {"", "누르면 이어서 설치", ""},
@@ -562,9 +562,87 @@ class AvfSetupTest {
         }
     }
 
-    @Test void 끄지_못하고_끝나도_그만둔_까닭을_안다() {
+    /** 와이파이로 깔다 모바일 데이터로 바뀌었는데 끄지 못했다 */
+    private void stuckOnMetered() {
+        inside = w -> {
+            made();
+            w.said(DOWNLOADING);
+            net = Net.METERED;
+            stuck = new IOException("끄지 못함");
+            throw new VmInstall.StillOn(w.stop(DOWNLOADING));
+        };
+        setup.begin(Job.BASE, true);
+        go();
+    }
+
+    private void saysStillOn() {
+        assertEquals(InstallCut.Why.STILL_ON, setup.cut().why());
+        assertEquals("가상 머신을 끌 수 없음 — 폰 다시 시작", home());
+        assertEquals("가상 머신을 끌 수 없음 · 6/7(데스크톱 받는 중) · 우분투가 계속 받을 수 있음 — 폰 다시 시작", setup.cut().headline());
+        assertEquals("Ubuntu: Can’t turn off the virtual machine · 6/7 (Downloading the desktop) · Ubuntu may still be downloading · restart the phone",
+                Texts.inTerminal(() -> setup.debug("status")));
+    }
+
+    @Test void 모바일_데이터에서_끄지_못했으면_멈췄다고_하지_않고_다시_뜬_뒤에도_그렇다() {
+        stuckOnMetered();
+        saysStillOn();
+        reborn();
+        saysStillOn();
+        assertTrue(setup.resume().contains("끌 수 없습니다"), "다시 뜨면 다시 끈다");
+        saysStillOn();
+
+        // 폰을 다시 시작했다
+        reborn();
+        stuck = null;
+        did.clear();
+        assertNull(setup.resume());
+        assertEquals(List.of("붙잡기", "끄기"), did, "안 되어 끝난 것은 스스로 잇지 않는다");
+        assertEquals(InstallCut.Why.METERED, setup.cut().why());
+        assertEquals("설치 중단됨 6/7 — 누르면 이어서 설치", home());
+        assertNull(setup.resume());
+        assertEquals(2, did.size(), "끈 것을 봤으면 더 끄지 않는다");
+    }
+
+    @Test void 끄지_못한_까닭은_처음에_그만둔_까닭보다_먼저다() {
         stopsBy(new VmInstall.StillOn(failed("network")));
-        assertEquals(InstallCut.Why.NETWORK, setup.cut().why());
+        assertEquals(InstallCut.Why.STILL_ON, setup.cut().why());
+        net = Net.FREE;
+        reborn();
+        assertNull(setup.resume());
+        assertEquals(InstallCut.Why.OTHER, setup.cut().why());
+    }
+
+    @Test void 사람이_멈췄는데_끄지_못한_것도_다시_뜨면_끄기만_한다() {
+        inside = w -> {
+            made();
+            w.said(DOWNLOADING);
+            setup.cancelReplace();
+            throw new VmInstall.StillOn(w.stop(DOWNLOADING));
+        };
+        setup.begin(Job.BASE, true);
+        go();
+        saysStillOn();
+        reborn();
+        did.clear();
+        assertNull(setup.resume());
+        go();
+        assertEquals(List.of("붙잡기", "끄기"), did);
+        assertEquals("설치 중단됨 6/7 — 누르면 이어서 설치", home());
+    }
+
+    @Test void 앱이_뜨며_끄지_못한_것과_새로_깔기_전에_끄지_못한_것도_그렇게_말한다() throws Exception {
+        have();
+        disks.write(new Setup(false, 0, false, false, false));
+        net = Net.METERED;
+        stuck = new IOException("끄지 못함");
+        assertNotNull(setup.resume());
+        assertEquals("가상 머신을 끌 수 없음 — 폰 다시 시작", home());
+
+        disks.write(new Setup(false, 0, true, false, false));
+        disks.reached(null);
+        setup.begin(Job.BASE, true);
+        go();
+        assertEquals("가상 머신을 끌 수 없음 — 폰 다시 시작", home());
     }
 
     @Test void 폰이_차서_쓰지_못한_것은_저장_공간을_말한다() {
@@ -585,7 +663,7 @@ class AvfSetupTest {
         free = 100 * MB;
         setup.begin(Job.DESKTOP, false);
         go();
-        assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 누르면 이어서 설치", home());
+        assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 이어서 설치", home());
         assertEquals(1, did.stream().filter(d -> d.startsWith("깔기")).count(), "켜지 않았다");
     }
 
@@ -654,5 +732,20 @@ class AvfSetupTest {
         assertTrue(setup.finishedOk());
         assertNull(setup.cut());
         assertEquals("Ubuntu: installed", Texts.inTerminal(() -> setup.debug("status")));
+    }
+
+    @Test void 도는_동안_걸음을_답하고_걸음이_바뀔_때만_알린다() {
+        List<UbuntuSetup.Walk> told = new ArrayList<>();
+        setup.addListener(setup.onWalkChanged(() -> told.add(setup.walk())));
+        inside = w -> {
+            made();
+            w.said(new InstallStep("start", 0, 0, -1, 0, 0, 0, ""));
+            for (int mb = 0; mb < 30; mb++) w.said(new InstallStep("desktop", 6, 7, -1, mb * MB, 40 * MB, 0, ""));
+            for (int pct = 0; pct < 30; pct++) w.said(new InstallStep("desktop-setup", 7, 7, pct, 0, 0, 0, ""));
+        };
+        assertNull(setup.walk());
+        setup.begin(Job.BASE, true);
+        go();
+        assertEquals(java.util.Arrays.asList(new UbuntuSetup.Walk(6, 7), new UbuntuSetup.Walk(7, 7), null), told);
     }
 }
