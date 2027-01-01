@@ -9,6 +9,8 @@
     <string name="home_desktop">우분투 데스크톱</string>
     <string name="home_desktop_impossible">이 폰에서는 사용할 수 없음</string>
     <string name="home_desktop_no_guest">우분투 없음 — 누르면 설치로</string>
+    <string name="home_desktop_installing">설치 중 — 누르면 진행</string>
+    <string name="home_desktop_installing_step">설치 중 %1$d/%2$d — 누르면 진행</string>
     <string name="home_desktop_not_installed">데스크톱 없음 — 눌러서 설치</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
     <string name="home_desktop_limit_on">프로그램 수 한도 켜짐 — %1$s 필요</string>
@@ -918,6 +920,21 @@
     <string name="install_status">우분투=%1$s 버전=%2$d/%3$d 데스크톱=%4$s</string>
     <string name="install_missing">없음</string>
     <string name="install_interrupted">끊김</string>
+    <string name="install_cut">설치 중단됨</string>
+    <string name="cut_line">%1$s — %2$s</string>
+    <string name="cut_reached">%1$d/%2$d(%3$s)</string>
+    <string name="cut_why_space">저장 공간 부족</string>
+    <string name="cut_why_network">네트워크 연결 안 됨</string>
+    <string name="cut_why_blocked">안드로이드가 Pocketop의 네트워크를 막음</string>
+    <string name="cut_why_metered">모바일 데이터를 쓰기 전에 멈춤</string>
+    <string name="cut_still_on">가상 머신을 끌 수 없음</string>
+    <string name="cut_why_still_on">우분투가 계속 받을 수 있음</string>
+    <string name="cut_todo_still_on">폰 다시 시작</string>
+    <string name="cut_todo">누르면 이어서 설치</string>
+    <string name="cut_todo_space">공간을 비운 뒤 이어서 설치</string>
+    <string name="cut_todo_network">네트워크 연결 후 이어서 설치</string>
+    <string name="cut_todo_blocked">VPN·데이터 절약 먼저 확인</string>
+    <string name="cut_todo_monitor">폰 홈의 ‘우분투 데스크톱’ 타일을 누르면 이어서 설치</string>
     <string name="install_old_way">예전방식</string>
     <string name="install_status_running">" 도는중=%1$s [%2$s]"</string>
     <string name="install_status_last">" 마지막=%1$s"</string>
@@ -1295,6 +1312,7 @@
     <string name="guide_ubuntu_continue">이어서 설치</string>
     <string name="guide_ubuntu_broken">우분투가 있지만 열리지 않습니다. 설정 › 우분투에서 다시 설치하십시오 (홈의 파일은 유지).</string>
     <string name="guide_ubuntu_leave">앱을 나가도 설치는 계속되고 진행은 알림에 표시. 끊기면 다음에 이어서 진행</string>
+    <string name="guide_loss">이어서 설치하면 우분투를 새로 만듭니다.\n삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정</string>
     <string name="guide_metered">모바일 데이터 또는 데이터 제한 Wi-Fi입니다. 약 %1$s를 받으시겠습니까?</string>
     <string name="guide_metered_yes">받기</string>
     <string name="guide_metered_no">나중에</string>

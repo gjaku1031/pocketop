@@ -9,6 +9,8 @@
     <string name="home_desktop">Ubuntu desktop</string>
     <string name="home_desktop_impossible">Not available on this phone</string>
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
+    <string name="home_desktop_installing">Installing — tap for progress</string>
+    <string name="home_desktop_installing_step">Installing %1$d/%2$d — tap for progress</string>
     <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
     <string name="home_desktop_limit_on">Program limit on — needs %1$s</string>
@@ -918,6 +920,21 @@
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
     <string name="install_missing">missing</string>
     <string name="install_interrupted">interrupted</string>
+    <string name="install_cut">Install interrupted</string>
+    <string name="cut_line">%1$s — %2$s</string>
+    <string name="cut_reached">%1$d/%2$d (%3$s)</string>
+    <string name="cut_why_space">not enough storage</string>
+    <string name="cut_why_network">no network</string>
+    <string name="cut_why_blocked">Android is blocking Pocketop’s network</string>
+    <string name="cut_why_metered">stopped before using mobile data</string>
+    <string name="cut_still_on">Can’t turn off the virtual machine</string>
+    <string name="cut_why_still_on">Ubuntu may still be downloading</string>
+    <string name="cut_todo_still_on">restart the phone</string>
+    <string name="cut_todo">tap to continue</string>
+    <string name="cut_todo_space">free up space, then continue</string>
+    <string name="cut_todo_network">connect, then continue</string>
+    <string name="cut_todo_blocked">check VPN and data saver first</string>
+    <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
     <string name="install_old_way">old-style</string>
     <string name="install_status_running">" running=%1$s [%2$s]"</string>
     <string name="install_status_last">" last=%1$s"</string>
@@ -1295,6 +1312,7 @@
     <string name="guide_ubuntu_continue">Continue installing</string>
     <string name="guide_ubuntu_broken">Ubuntu is here but won’t open. Reinstall it in Settings › Ubuntu (your home files are kept).</string>
     <string name="guide_ubuntu_leave">Installation continues if you leave; the notification shows progress</string>
+    <string name="guide_loss">Continuing creates Ubuntu again.\nErased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings</string>
     <string name="guide_metered">You’re on mobile data or metered Wi-Fi. Download about %1$s?</string>
     <string name="guide_metered_yes">Download</string>
     <string name="guide_metered_no">Later</string>

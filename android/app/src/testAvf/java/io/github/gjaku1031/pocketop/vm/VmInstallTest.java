@@ -375,4 +375,26 @@ class VmInstallTest {
         assertTrue(fails().contains("네트워크에 연결할 수 없습니다"));
         assertEquals(1, remote.stops);
     }
+
+    /** @return 그만둔 까닭의 이름 */
+    private String error() { return VmInstall.error(assertThrows(ShownFailure.class, this::install)); }
+
+    @Test void 그만둔_까닭의_이름을_화면이_안다() {
+        hear("install", "{'state':'failed','error':'space'}");
+        assertEquals("space", error());
+        remote = new Remote();
+        quick();
+        times.waiting = 50;
+        hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','error':'held','retry_s':10}");
+        assertEquals("held", error());
+        remote = new Remote();
+        remote.script.add(() -> remote.say(State.DIED, VmWhy.of(VmWhy.Kind.STORAGE, 300, 1024), 6));
+        assertEquals("space", error());
+        remote = new Remote();
+        remote.script.add(() -> remote.say(State.DIED, VmWhy.of(VmWhy.Kind.METERED), 6));
+        assertEquals("metered", error());
+        remote = new Remote();
+        remote.script.add(() -> remote.say(State.DIED, VmWhy.of(VmWhy.Kind.PANIC), 6));
+        assertEquals("", error());
+    }
 }

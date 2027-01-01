@@ -69,6 +69,8 @@ public final class PhoneScreenState {
     final boolean desktopFailed;
     /** Windows 프로그램 준비 중이거나 안 됨: 데스크탑 타일의 부제 */
     final PhoneScreenGather.Wine wine;
+    /** 도는 우분투 설치의 걸음. 없거나 모르면 null */
+    final io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk;
     /** 고른 소리 출력 ("auto" 또는 장치 열쇠) */
     final String audioTarget;
     /** 지금 실제로 나가는 출력의 이름 (null = 시스템 기본) */
@@ -107,6 +109,7 @@ public final class PhoneScreenState {
         desktopInstalled = b.desktopInstalled;
         desktopFailed = b.desktopFailed;
         wine = b.wine;
+        walk = b.walk;
         audioTarget = b.audioTarget;
         audioNow = b.audioNow;
         outputs = List.copyOf(b.outputs);
@@ -153,7 +156,7 @@ public final class PhoneScreenState {
     Builder toBuilder() {
         Builder b = new Builder();
         b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
-        b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.wine = wine; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
+        b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.wine = wine; b.walk = walk; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.desktopLimit = desktopLimit;
         b.side = side;
@@ -174,6 +177,7 @@ public final class PhoneScreenState {
         String moonLabel;
         boolean mouse = true, keyboard = true, desktopInstalled = true, desktopFailed;
         PhoneScreenGather.Wine wine = PhoneScreenGather.Wine.NONE;
+        io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk;
         String audioTarget = AUTO, audioNow;
         List<Output> outputs = new ArrayList<>();
         String micKey = MicChoice.BUILTIN, cameraKey = CameraList.FRONT, orientation = "landscape";
@@ -213,6 +217,7 @@ public final class PhoneScreenState {
         public Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
         Builder desktopFailed(boolean f) { desktopFailed = f; return this; }
         Builder wine(PhoneScreenGather.Wine w) { wine = w; return this; }
+        Builder walk(io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk w) { walk = w; return this; }
         Builder audio(String target, String now) { audioTarget = target == null ? AUTO : target; audioNow = now; return this; }
         Builder output(String key, String label) { outputs.add(new Output(key, label)); return this; }
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }

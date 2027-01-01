@@ -43,6 +43,7 @@
     <string name="setup_already">우분투가 이미 설치되어 있음</string>
     <string name="setup_not_here">우분투가 가상 머신에서 실행되는 버전에는 없음</string>
     <string name="setup_installed">설치됨</string>
+    <string name="cut_todo_terminal">이어서 설치: pocketop ubuntu desktop install</string>
 
     <string name="guide_intro">Pocketop은 폰 안의 가상 머신에서 우분투를 실행해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 무선 디버깅, 우분투 순서로 진행합니다.</string>
     <string name="guide_ubuntu_intro">Canonical의 공식 우분투를 받아 데스크톱(KDE Plasma)과 함께 가상 머신에 설치합니다.</string>

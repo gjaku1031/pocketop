@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.headline;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestState;
+import io.github.gjaku1031.pocketop.guest.InstallCut;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -245,6 +246,8 @@ public final class PhoneHeadline {
         public final MediaInUse.Snapshot media;
         /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}): 페어링된 적이 있는데 지금 없다 */
         public final boolean pairingLost;
+        /** 멈춰 있는 우분투 설치 ({@code UbuntuSetup.cut}). 없으면 null */
+        public final InstallCut cut;
 
         /**
          * 기본 값 한 벌을 만든다: 나머지(키보드 잡기·와이파이 쉼·VPN·카메라·마이크·페어링 풀림)는 꺼짐. 바꿀 때는 아래의 바꾼 값 메서드로.
@@ -255,11 +258,12 @@ public final class PhoneHeadline {
          * @param pacerMisses    모니터가 꽂혔는데 기준 화면이 모니터가 아님
          */
         public State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
-            this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
+            this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false, null);
         }
 
         private State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean napMobileData, boolean vpnLoss,
-                      MediaInUse.Snapshot media, boolean pairingLost) {
+                      MediaInUse.Snapshot media, boolean pairingLost, InstallCut cut) {
+            this.cut = cut;
             this.pairingLost = pairingLost;
             this.commandWaiting = commandWaiting;
             this.guest = guest;
@@ -278,7 +282,7 @@ public final class PhoneHeadline {
          * @param off 키보드 잡기가 꺼짐
          * @return 새 값 (이것은 그대로)
          */
-        public State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
+        public State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost, cut); }
 
         /**
          * 와이파이 쉼만 바꾼 값.
@@ -287,7 +291,7 @@ public final class PhoneHeadline {
          * @param mobileData 그때 모바일 데이터가 켜져 있었다
          * @return 새 값 (이것은 그대로)
          */
-        public State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
+        public State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost, cut); }
 
         /**
          * VPN 탓 손실만 바꾼 값.
@@ -295,7 +299,7 @@ public final class PhoneHeadline {
          * @param loss VPN 앱을 지나는 스트림이 프레임을 자주 잃는다
          * @return 새 값 (이것은 그대로)
          */
-        public State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
+        public State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost, cut); }
 
         /**
          * 카메라·마이크 사용 중만 바꾼 값.
@@ -303,7 +307,7 @@ public final class PhoneHeadline {
          * @param m 게스트의 카메라·마이크 사용
          * @return 새 값 (이것은 그대로)
          */
-        public State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
+        public State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost, cut); }
 
         /**
          * 페어링 풀림만 바꾼 값.
@@ -311,11 +315,19 @@ public final class PhoneHeadline {
          * @param lost 기준 화면 페어링이 풀렸다
          * @return 새 값 (이것은 그대로)
          */
-        public State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
+        public State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost, cut); }
+
+        /**
+         * 멈춘 설치만 바꾼 값.
+         *
+         * @param c 멈춰 있는 우분투 설치, 없으면 null
+         * @return 새 값 (이것은 그대로)
+         */
+        public State cut(InstallCut c) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, pairingLost, c); }
 
         /**
          * 디버그로 한 경우만 켠 값 (완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
-         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
+         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · cut(저장 공간이 모자라 멈춘 설치) · refresh · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          *
          * @param what 경우의 이름 (위 목록)
@@ -324,13 +336,13 @@ public final class PhoneHeadline {
         public static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
-                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;
+                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "cut": case "refresh": case "all": break;
                 default: return null;
             }
             return new State(all || what.equals("claude"),
-                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
+                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("cut") ? Guest.INTERRUPTED : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
                     PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi") || what.equals("wifi2"), !what.equals("wifi2"), all || what.equals("vpn"),
-                    fakeMedia(what), false);
+                    fakeMedia(what), false, what.equals("cut") ? new InstallCut(6, 7, ShownText.of(R.string.job_name_base), InstallCut.Why.SPACE) : null);
         }
 
         @NotShown("디버그로 꾸민 머리줄")
@@ -469,7 +481,7 @@ public final class PhoneHeadline {
         if (s.wifiNap) out.add(Texts.get(s.napMobileData ? R.string.headline_wifi_nap : R.string.headline_wifi_nap_data_off));
         if (s.vpnLoss) out.add(Texts.get(R.string.headline_vpn_loss));
         if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
-        else if (s.guest == Guest.INTERRUPTED) out.add(Texts.get(R.string.headline_guest_interrupted));
+        else if (s.guest == Guest.INTERRUPTED) out.add(s.cut != null ? s.cut.headline() : Texts.get(R.string.headline_guest_interrupted));
         if (s.pacerMisses) out.add(pacerLine(s.pacer, s.pairingLost));
         if (s.guest == Guest.REFRESH) out.add(Texts.get(R.string.headline_guest_refresh));
         return out;

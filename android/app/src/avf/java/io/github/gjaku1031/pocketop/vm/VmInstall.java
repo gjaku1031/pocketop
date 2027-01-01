@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * 우분투를 까는 한 번. 까는 것은 가상 머신 안의 우분투가 스스로 하고, 여기는 켜고 듣고 언제 그만둘지 정한다.
@@ -44,6 +45,35 @@ public final class VmInstall {
 
         /** 켜지 않고, 이미 돌던 설치에 붙었다 */
         default void joined() { }
+    }
+
+    /** 가상 머신을 끄지 못했다는 까닭의 이름 ({@link InstallStep#error}) */
+    public static final String STILL_ON = "still-on";
+
+    /** 그만둔 까닭의 이름을 아는 실패 */
+    public static final class Failed extends ShownFailure {
+        private final String error;
+
+        /**
+         * 만든다.
+         *
+         * @param error 까닭의 이름. 우분투가 말한 것({@link InstallStep#error})이거나 {@code metered}
+         * @param text  보일 글
+         */
+        public Failed(String error, Supplier<String> text) {
+            super(text);
+            this.error = error;
+        }
+    }
+
+    /**
+     * 설치가 안 된 까닭의 이름.
+     *
+     * @param e 설치가 던진 것
+     * @return {@link Failed} 의 것. 끄지 못한 것({@link StillOn})이면 그만둔 까닭이 무엇이든 {@link #STILL_ON}. 모르면 빈 글
+     */
+    public static String error(Throwable e) {
+        return e instanceof Failed f ? f.error : e instanceof StillOn ? STILL_ON : "";
     }
 
     /** 그만뒀는데 가상 머신을 끄지 못했다: 우분투는 계속 깔고 있을 수 있다 */
@@ -190,7 +220,7 @@ public final class VmInstall {
             if (waitingFrom != 0 && clock() - waitingFrom > times.waiting) {
                 String error = waitingFor;
                 Log.w("PocketopVm", "더 나아가지 못해 그만둠: " + error);
-                throw new ShownFailure(() -> InstallStep.failure(error));
+                throw new Failed(error, () -> InstallStep.failure(error));
             }
             if (heard || now.state() != VmClient.State.UP) continue;
             if (quietBy == 0) quietBy = clock() + times.quiet;
@@ -200,8 +230,8 @@ public final class VmInstall {
 
     private static ShownFailure ended(VmStatus s) {
         VmWhy why = s.why();
-        if (why != null && why.kind() == VmWhy.Kind.METERED) return new ShownFailure(why::text);
-        return new ShownFailure(() -> Texts.get(R.string.setup_vm_off, why == null ? Texts.get(R.string.vm_off) : why.text()));
+        if (why != null && why.kind() == VmWhy.Kind.METERED) return new Failed("metered", why::text);
+        return new Failed(why != null && why.kind() == VmWhy.Kind.STORAGE ? "space" : "", () -> Texts.get(R.string.setup_vm_off, why == null ? Texts.get(R.string.vm_off) : why.text()));
     }
 
     /** @return 다 깔렸으면 true */
@@ -217,7 +247,7 @@ public final class VmInstall {
             // 시계를 기다리는 것만은 켜 둔 채로 스스로 이어진다 (vm/system/README.md)
             if (state.equals("failed") && !error.equals("clock")) {
                 Log.w("PocketopVm", "우분투가 설치를 그만둠: " + n.json);
-                throw new ShownFailure(() -> InstallStep.failure(error));
+                throw new Failed(error, () -> InstallStep.failure(error));
             }
         }
         InstallStep was = step;
