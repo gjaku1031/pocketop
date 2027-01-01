@@ -1,0 +1,769 @@
+diff --git a/src/gallium/frontends/va/meson.build b/src/gallium/frontends/va/meson.build
+index 6bc1cf0..2bb8a12 100644
+--- a/src/gallium/frontends/va/meson.build
++++ b/src/gallium/frontends/va/meson.build
+@@ -15,7 +15,7 @@ libva_files = files(
+ # termux-va bridge: forwards VA decode over a Unix socket to the Termux
+ # daemon.  Compiled in unless disabled; activation is runtime-gated.
+ if with_termux_va_bridge
+-  libva_files += files('tva_client.c', 'tva_bridge.c', 'tva_protocol.h',
++  libva_files += files('tva_client.c', 'tva_bridge.c', 'tva_window.c', 'tva_protocol.h',
+     'bitstream.c', 'bitstream.h', 'av1_bitstream.c', 'av1_bitstream.h')
+ endif
+ 
+diff --git a/src/gallium/frontends/va/tva_bridge.c b/src/gallium/frontends/va/tva_bridge.c
+index 705b56b..e4261be 100644
+--- a/src/gallium/frontends/va/tva_bridge.c
++++ b/src/gallium/frontends/va/tva_bridge.c
+@@ -100,6 +100,7 @@
+ 
+ #include "tva_client.h"
+ #include "tva_protocol.h"
++#include "tva_window.h"
+ #include "av1_bitstream.h"
+ #if defined(__aarch64__)
+ #include <arm_neon.h>
+@@ -692,6 +693,10 @@ static bool tva_replay_usable(struct tva_codec *c);
+ static bool tva_can_carry_on(struct tva_codec *c);
+ static bool tva_is_param_set(int codec_id, const uint8_t *b, size_t len);
+ 
++/* Pocketop, XFER_TARGET: where the picture of @unit goes.  Takes pend_mutex. */
++static bool tva_find_target(struct tva_codec *c, uint32_t unit,
++                            struct tva_target *target);
++
+ /* alt: parameter sets for Android's CPU decoder.  It answers in display order
+  * and holds pictures back for that; told that nothing is reordered, it gives
+  * each picture out at once.  We match pictures by number, so the order does
+@@ -700,10 +705,13 @@ static int
+ tva_send_unit_alt(struct tva_codec *c, const void *data, size_t len,
+                   const void *alt, size_t alt_len)
+ {
++   struct tva_target target;
+    int ret;
+ 
+    if (!c || !c->sess)
+       return TVA_ERR_STATE;
++   const bool to_target = !tva_is_param_set(c->cfg.codec, data, len) &&
++                          tva_find_target(c, (uint32_t)c->next_unit + 1, &target);
+    mtx_lock(&c->io_mutex);
+    tva_replay_note(c, data, len, alt, alt_len);
+    if (c->drained && !c->recovering && tva_replay_usable(c) &&
+@@ -718,8 +726,10 @@ tva_send_unit_alt(struct tva_codec *c, const void *data, size_t len,
+       ret = TVA_OK;     /* the replay thread sends it from the log */
+    } else {
+       const bool use_alt = alt_len && c->cfg.want_software;
+-      ret = tva_session_send_unit(c->sess, use_alt ? alt : data,
+-                                  use_alt ? alt_len : len);
++      ret = to_target ? tva_session_send_target(c->sess, &target) : TVA_OK;
++      if (ret == TVA_OK)
++         ret = tva_session_send_unit(c->sess, use_alt ? alt : data,
++                                     use_alt ? alt_len : len);
+       if (ret != TVA_OK && tva_can_carry_on(c)) {
+          /* The daemon is gone.  The unit is in the log; the reader notices
+           * the cancelled session and opens the next one. */
+@@ -854,6 +864,23 @@ tva_pend_find_locked(struct tva_codec *c, uint32_t unit_seq)
+     return unit_seq ? NULL : tva_pend_oldest(c);
+ }
+ 
++static bool
++tva_find_target(struct tva_codec *c, uint32_t unit, struct tva_target *target)
++{
++    bool found = false;
++
++    if (!c->cfg.want_target || !unit)
++        return false;
++    mtx_lock(&c->pend_mutex);
++    struct tva_pending *p = tva_pend_find_locked(c, unit);
++    if (p && tva_window_target(p->resources[0], p->resources[1], target)) {
++        target->flags = p->as_601 ? TVA_TARGET_709_601 : 0;
++        found = true;
++    }
++    mtx_unlock(&c->pend_mutex);
++    return found;
++}
++
+ /* Caller must hold pend_mutex. */
+ static void
+ tva_fail_pending_locked(struct tva_codec *c)
+@@ -1302,6 +1329,8 @@ tva_drm_render_node_present(void)
+ static bool
+ tva_contiguous_dmabuf_enabled(void)
+ {
++    if (tva_window_enabled())
++        return true;
+     const char *e = getenv("DMD_VA_CONTIGUOUS_DMABUF");
+     if (!e || !*e)
+         e = getenv("TERMUX_VA_CONTIGUOUS_DMABUF");
+@@ -2002,7 +2031,13 @@ tva_create_contiguous_video_buffer(struct pipe_context *context,
+    if (total_size < uv_offset + uv_size || total_size > UINT32_MAX)
+       return NULL;
+ 
+-   dmabuf = tva_alloc_dmabuf(total_size);
++   if (tva_window_enabled()) {
++      y_stride = align(y_stride, TVA_WINDOW_PITCH);
++      uv_offset = align((size_t)y_stride * y_height, page_size);
++      total_size = align(uv_offset + (size_t)y_stride * uv_height, page_size);
++   }
++   dmabuf = tva_window_enabled() ? tva_window_alloc(total_size)
++                                 : tva_alloc_dmabuf(total_size);
+    if (dmabuf < 0)
+       return NULL;
+ 
+@@ -3159,11 +3194,23 @@ tva_replay_thread(void *param)
+             mtx_unlock(&c->io_mutex);
+             return 0;
+         }
++        const uint32_t unit = c->replay[i].unit_seq;
++        /* Only a picture that is still waited for has a target; the daemon
++         * drops the others. */
++        struct tva_target target;
++        mtx_unlock(&c->io_mutex);
++        const bool to_target = tva_find_target(c, unit, &target);
++        mtx_lock(&c->io_mutex);
++        if (i >= c->replay_count) {
++            mtx_unlock(&c->io_mutex);
++            continue;
++        }
+         const struct tva_replay_unit *u = &c->replay[i];
+         const bool use_alt = u->alt_len && c->cfg.want_software;
+-        const int r = tva_session_send_unit(c->sess,
+-                                            u->data + (use_alt ? u->len : 0),
+-                                            use_alt ? u->alt_len : u->len);
++        int r = to_target ? tva_session_send_target(c->sess, &target) : TVA_OK;
++        if (r == TVA_OK)
++            r = tva_session_send_unit(c->sess, u->data + (use_alt ? u->len : 0),
++                                      use_alt ? u->alt_len : u->len);
+         if (r != TVA_OK)
+             tva_session_cancel(c->sess);   /* the reader decides what is next */
+         mtx_unlock(&c->io_mutex);
+@@ -3646,6 +3693,16 @@ tva_reader_thread(void *param)
+         p->crop_top = f.crop_top;
+         p->crop_right = f.crop_right;
+         p->crop_bottom = f.crop_bottom;
++        if (c->cfg.want_target) {
++            /* The daemon wrote it; there is nothing to copy here. */
++            p->copied = f.written;
++            p->failed = !f.written;
++            p->ready = true;
++            c->frames_done += f.written;
++            u_cnd_monotonic_broadcast(&c->pend_cond);
++            mtx_unlock(&c->pend_mutex);
++            continue;
++        }
+         /* Pocketop: in place - the slot is this side's until it is released. */
+         if (p->as_601)
+             tva_nv12_709_to_601(p, f.data, f.size);
+@@ -6861,6 +6918,9 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+      * kept on purpose) */
+     const char *shm = getenv("DMD_WANT_SHM");
+     cfg.want_shm = !encoder && !(shm && !strcmp(shm, "0"));
++    cfg.want_target = !encoder && tva_window_enabled();
++    if (cfg.want_target)
++        cfg.want_shm = 0;
+     if (cfg.want_shm && pipeline_depth > SHM_SLOTS)
+         pipeline_depth = SHM_SLOTS;
+ 
+@@ -7030,6 +7090,8 @@ tva_vscreen_sw(void)
+ struct vl_screen *
+ tva_bridge_vscreen_create(int fd, bool honor_dri_prime)
+ {
++    if (tva_window_enabled())
++        return tva_window_vscreen_create();
+     const char *backend = os_get_option("TERMUX_VA_GPU_BACKEND");
+     int opened_fd = -1;
+     /* The phone's GPU is KGSL: the screen the bridge's buffers were designed
+diff --git a/src/gallium/frontends/va/tva_client.c b/src/gallium/frontends/va/tva_client.c
+index 774c8b6..59cec0d 100644
+--- a/src/gallium/frontends/va/tva_client.c
++++ b/src/gallium/frontends/va/tva_client.c
+@@ -69,6 +69,8 @@
+ 
+ #include "util/os_misc.h"
+ 
++#include "tva_window.h"
++
+ struct tva_session {
+     int fd;                 /* daemon connection, non-blocking */
+     int log;                /* log flag, from DMD_VA_LOG */
+@@ -524,8 +526,9 @@ static int do_handshake(struct tva_session *s,
+     hello[2] = htonl((uint32_t)cfg->codec);
+     hello[3] = htonl((uint32_t)cfg->width);
+     hello[4] = htonl((uint32_t)cfg->height);
+-    hello[5] = htonl((cfg->want_shm ? (uint32_t)XFER_SHM
+-                                    : (uint32_t)XFER_INLINE) |
++    hello[5] = htonl((cfg->want_target ? (uint32_t)XFER_TARGET
++                      : cfg->want_shm  ? (uint32_t)XFER_SHM
++                                       : (uint32_t)XFER_INLINE) |
+                      (cfg->want_software ? TVA_XFER_SOFTWARE : 0u));
+     hello[6] = htonl(cfg->bitrate);
+     hello[7] = htonl(cfg->fps_num);
+@@ -655,6 +658,15 @@ static int do_handshake(struct tva_session *s,
+      * handoff, and a failed handoff downgrades silently.  A failed pickup is
+      * therefore never fatal - continue with inline framing. */
+     s->xfer = XFER_INLINE;
++    if (cfg->want_target) {
++        if (mode != (uint32_t)XFER_TARGET) {
++            sess_err(s, TVA_ERR_PROTOCOL, "the daemon cannot reach our resources", 0);
++            if (err)
++                *err = s->err;
++            return -1;
++        }
++        s->xfer = XFER_TARGET;
++    }
+     if (mode == (uint32_t)XFER_SHM && nlen > 0) {
+         if (shm_attach(s, name) == 0)
+             s->xfer = XFER_SHM;
+@@ -861,6 +873,43 @@ void tva_session_destroy(struct tva_session *s)
+     free(s);
+ }
+ 
++int tva_session_send_target(struct tva_session *s, const struct tva_target *t)
++{
++    const uint32_t words[1 + TVA_TARGET_WORDS] = {
++        htonl(TVA_TARGET_MARK), htonl(t->res_id), htonl(t->serial), htonl(t->size),
++        htonl(t->width), htonl(t->height), htonl(t->y_offset), htonl(t->y_stride),
++        htonl(t->uv_offset), htonl(t->uv_stride), htonl(t->flags),
++    };
++    if (!s || s->fd < 0 || s->tx_broken || s->xfer != XFER_TARGET)
++        return TVA_ERR_STATE;
++    const int r = send_exact(s, words, sizeof(words), s->io_timeout_ms);
++    if (r != TVA_OK)
++        s->tx_broken = 1;
++    return r;
++}
++
++int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, size_t len)
++{
++    const uint32_t words[5] = { htonl(READ_MAGIC), htonl(res_id), htonl(size), htonl(offset),
++                                htonl((uint32_t)len) };
++    struct tva_session s = { .fd = -1, .io_timeout_ms = TVA_DEF_IO_MS };
++    struct tva_error err;
++    char buf[300];
++    uint32_t head[2];
++
++    int r = unix_connect(&s, tva_default_endpoint(buf, sizeof(buf)), TVA_DEF_CONNECT_MS, &err) < 0
++                ? TVA_ERR_STATE : send_exact(&s, words, sizeof(words), s.io_timeout_ms);
++    if (r == TVA_OK)
++        r = recv_exact(&s, head, sizeof(head), s.io_timeout_ms, s.io_timeout_ms);
++    if (r == TVA_OK && (head[0] || ntohl(head[1]) != len))
++        r = TVA_ERR_PROTOCOL;
++    if (r == TVA_OK)
++        r = recv_exact(&s, dst, len, s.io_timeout_ms, s.io_timeout_ms);
++    if (s.fd >= 0)
++        close(s.fd);
++    return r;
++}
++
+ int tva_session_send_unit(struct tva_session *s, const void *data, size_t len)
+ {
+     if (!s)
+@@ -1076,6 +1125,24 @@ int tva_session_next_frame(struct tva_session *s, struct tva_frame *out,
+             continue;
+         }
+ 
++        if (sz == TARGET_SENTINEL && s->xfer == XFER_TARGET) {
++            uint32_t tw[2];
++            r = recv_exact(s, tw, sizeof(tw), rest_to, rest_to);
++            if (r == TVA_EOS)
++                return sess_err(s, TVA_ERR_PROTOCOL, "picture notice truncated", 0);
++            if (r != TVA_OK)
++                return r;
++            memset(out, 0, sizeof(*out));
++            s->last_pts = ntohl(tw[1]);
++            out->width = w;
++            out->height = h;
++            out->shm_slot = -1;
++            out->written = ntohl(tw[0]) == 1;
++            out->seq = s->frames_recv++;
++            frame_apply_format(s, out);
++            return TVA_OK;
++        }
++
+         if (sz == SHMFRAME_SENTINEL) {
+             /* SHM control message: [slot][length] follow the 12-byte head,
+              * plus the unit-index word when the daemon announced PTS */
+diff --git a/src/gallium/frontends/va/tva_client.h b/src/gallium/frontends/va/tva_client.h
+index 4f8e713..8076fb7 100644
+--- a/src/gallium/frontends/va/tva_client.h
++++ b/src/gallium/frontends/va/tva_client.h
+@@ -109,6 +109,7 @@ struct tva_session_config {
+     uint32_t fps_num;            /* encoder input frame rate; 0 = 30/1 */
+     uint32_t fps_den;
+     int      want_shm;          /* non-0 = request SHM (daemon may downgrade) */
++    int      want_target;       /* Pocketop: non-0 = the daemon writes into our GPU resources */
+     int      want_software;     /* Pocketop: non-0 = ask for Android's own CPU decoder */
+     int      connect_timeout_ms;/* <=0 = TVA_DEF_CONNECT_MS */
+     int      io_timeout_ms;     /* <=0 = TVA_DEF_IO_MS */
+@@ -200,6 +201,7 @@ struct tva_frame {
+     int crop_bottom;
+ 
+     int      shm_slot;   /* >=0 = SHM slot; -1 = inline receive buffer */
++    int      written;    /* XFER_TARGET: the picture is in its target; no data here */
+     uint64_t seq;        /* session frame counter, starting at 0 */
+ };
+ 
+@@ -237,6 +239,13 @@ void tva_session_destroy(struct tva_session *s);
+  */
+ int tva_session_send_unit(struct tva_session *s, const void *data, size_t len);
+ 
++/* Pocketop, XFER_TARGET: where the picture of the next unit goes. */
++struct tva_target;
++int tva_session_send_target(struct tva_session *s, const struct tva_target *t);
++
++/* Pocketop: copy a part of a shared GPU resource here, through the daemon. */
++int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, size_t len);
++
+ /* Encoder input uses the same length-prefixed uplink framing, but contains a
+  * packed NV12 frame rather than codec Annex-B data. */
+ int tva_session_send_raw_frame(struct tva_session *s, const void *data,
+diff --git a/src/gallium/frontends/va/tva_protocol.h b/src/gallium/frontends/va/tva_protocol.h
+index 24ecb88..06ac106 100644
+--- a/src/gallium/frontends/va/tva_protocol.h
++++ b/src/gallium/frontends/va/tva_protocol.h
+@@ -138,9 +138,31 @@ static inline int codec_base_id(int codec)
+  */
+ typedef enum {
+     XFER_INLINE = 0,
+-    XFER_SHM    = 1
++    XFER_SHM    = 1,
++    XFER_TARGET = 2    /* Pocketop: the daemon writes the picture into the GPU
++                        * resource named before its unit (TVA_TARGET_MARK) */
+ } XferMode;
+ 
++/*
++ * Pocketop, XFER_TARGET.  Where a length word is expected the client may send
++ * TVA_TARGET_MARK and TVA_TARGET_WORDS words: where the picture of the next
++ * unit goes.
++ *   [res_id][serial][size][width][height][y_offset][y_stride][uv_offset]
++ *   [uv_stride][flags]
++ * The daemon asks the renderer for the resource's memory once per (res_id,
++ * serial) and checks every word against the size the renderer says.
++ * For every picture it then sends a 12-byte header with TARGET_SENTINEL as the
++ * frame size, and two words: [1 = written, 0 = not][unit index].
++ *
++ * A connection that starts with READ_MAGIC instead of HELLO_MAGIC reads a
++ * resource back: [res_id][size][offset][length] -> [status 0][length] + bytes.
++ */
++#define TVA_TARGET_MARK    0xFFFFFFF0u
++#define TVA_TARGET_WORDS   10
++#define TVA_TARGET_709_601 0x1u    /* the client reads BT.709 as BT.601 */
++#define TARGET_SENTINEL    0xFFFFFFFDu
++#define READ_MAGIC         0x50565244u
++
+ /* Handshake status codes (response word 1):
+  *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
+  *   4 handshake missing.  Error responses are always a bare 12 bytes. */
+diff --git a/src/gallium/frontends/va/tva_window.c b/src/gallium/frontends/va/tva_window.c
+new file mode 100644
+index 0000000..55002a4
+--- /dev/null
++++ b/src/gallium/frontends/va/tva_window.c
+@@ -0,0 +1,355 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ *
++ * tva_window.c - see tva_window.h.  Written for Pocketop.
++ */
++#include "tva_window.h"
++
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++
++#include <xf86drm.h>
++#include "drm-uapi/drm_fourcc.h"
++#include "drm-uapi/virtgpu_drm.h"
++
++#include "frontend/drm_driver.h"
++#include "frontend/sw_winsys.h"
++#include "pipe/p_screen.h"
++#include "pipe/p_state.h"
++#include "target-helpers/sw_helper_public.h"
++#include "util/format/u_format.h"
++#include "util/list.h"
++#include "util/os_misc.h"
++#include "util/simple_mtx.h"
++#include "util/u_math.h"
++#include "util/u_memory.h"
++#include "vl/vl_winsys.h"
++
++#include "tva_client.h"
++
++/*
++ * One file of the render node for the life of the process.  A browser's GPU process loads this driver
++ * before it gives up its rights and opens the display again afterwards, when it may open nothing:
++ * the library stays loaded (libva opens it RTLD_NODELETE) and so does this.  The file never gets a
++ * rendering context, so it costs the app nothing but the blobs.
++ */
++static simple_mtx_t win_lock = SIMPLE_MTX_INITIALIZER;
++static int win_fd = -1;                    /* win_lock */
++static struct list_head win_bos;           /* win_lock */
++static uint32_t win_serial;                /* win_lock */
++
++struct win_bo {
++    struct list_head link;
++    uint32_t handle, res_id, serial, size;
++    int refs;                              /* win_lock */
++};
++
++/* What softpipe holds: one plane of a blob. */
++struct win_plane {
++    struct win_bo *bo;
++    enum pipe_format format;
++    unsigned width, height, stride, offset;
++    uint8_t *copy;                         /* while it is mapped for reading */
++};
++
++bool
++tva_window_enabled(void)
++{
++    const char *backend = os_get_option("TERMUX_VA_GPU_BACKEND");
++    return backend && !strcmp(backend, "window");
++}
++
++static int
++win_open(void)
++{
++    for (int i = 128; i < 136; i++) {
++        char path[32];
++        snprintf(path, sizeof(path), "/dev/dri/renderD%d", i);
++        int fd = open(path, O_RDWR | O_CLOEXEC);
++        if (fd < 0)
++            continue;
++        drmVersionPtr v = drmGetVersion(fd);
++        const bool ours = v && !strcmp(v->name, "virtio_gpu");
++        drmFreeVersion(v);
++        if (ours)
++            return fd;
++        close(fd);
++    }
++    return -1;
++}
++
++static void
++win_bo_unref(struct win_bo *bo)
++{
++    simple_mtx_lock(&win_lock);
++    if (--bo->refs == 0) {
++        list_del(&bo->link);
++        drmCloseBufferHandle(win_fd, bo->handle);
++        FREE(bo);
++    }
++    simple_mtx_unlock(&win_lock);
++}
++
++/* The blob behind a dma-buf.  The kernel gives the same handle for the same blob. */
++static struct win_bo *
++win_bo_import(int fd)
++{
++    struct win_bo *bo = NULL;
++    uint32_t handle;
++
++    simple_mtx_lock(&win_lock);
++    if (drmPrimeFDToHandle(win_fd, fd, &handle))
++        goto out;
++    list_for_each_entry(struct win_bo, b, &win_bos, link) {
++        if (b->handle == handle) {
++            b->refs++;
++            bo = b;
++            goto out;
++        }
++    }
++    struct drm_virtgpu_resource_info info = {.bo_handle = handle};
++    if (drmIoctl(win_fd, DRM_IOCTL_VIRTGPU_RESOURCE_INFO, &info) ||
++        !(bo = CALLOC_STRUCT(win_bo))) {
++        drmCloseBufferHandle(win_fd, handle);
++        goto out;
++    }
++    bo->handle = handle;
++    bo->res_id = info.res_handle;
++    bo->serial = ++win_serial;
++    bo->size = info.size;
++    bo->refs = 1;
++    list_add(&bo->link, &win_bos);
++out:
++    simple_mtx_unlock(&win_lock);
++    return bo;
++}
++
++int
++tva_window_alloc(size_t size)
++{
++    struct drm_virtgpu_resource_create_blob blob = {
++        .blob_mem = VIRTGPU_BLOB_MEM_HOST3D,
++        .blob_flags = VIRTGPU_BLOB_FLAG_USE_SHAREABLE | VIRTGPU_BLOB_FLAG_USE_CROSS_DEVICE,
++        .size = align64(size, 4096),
++    };
++    int fd = -1;
++
++    if (!size || size > UINT32_MAX - 4096)
++        return -1;
++    simple_mtx_lock(&win_lock);
++    if (win_fd >= 0 && !drmIoctl(win_fd, DRM_IOCTL_VIRTGPU_RESOURCE_CREATE_BLOB, &blob)) {
++        if (drmPrimeHandleToFD(win_fd, blob.bo_handle, DRM_CLOEXEC | DRM_RDWR, &fd))
++            fd = -1;
++        drmCloseBufferHandle(win_fd, blob.bo_handle);
++    }
++    simple_mtx_unlock(&win_lock);
++    if (fd < 0)
++        fprintf(stderr, "tva: no memory for a picture of %zu bytes: %s\n", size, strerror(errno));
++    return fd;
++}
++
++/* ------------------------------------------------------------ the winsys */
++
++static bool
++win_format_supported(struct sw_winsys *ws, unsigned usage, enum pipe_format format)
++{
++    return true;
++}
++
++static struct sw_displaytarget *
++win_plane_create(struct win_bo *bo, enum pipe_format format, unsigned width, unsigned height,
++                 unsigned stride, unsigned offset)
++{
++    struct win_plane *p = bo ? CALLOC_STRUCT(win_plane) : NULL;
++
++    if (!p || !stride ||
++        offset + (uint64_t)util_format_get_2d_size(format, stride, height) > bo->size) {
++        FREE(p);
++        if (bo)
++            win_bo_unref(bo);
++        return NULL;
++    }
++    *p = (struct win_plane){ .bo = bo, .format = format, .width = width, .height = height,
++                             .stride = stride, .offset = offset };
++    return (struct sw_displaytarget *)p;
++}
++
++static struct sw_displaytarget *
++win_create(struct sw_winsys *ws, unsigned usage, enum pipe_format format, unsigned width,
++           unsigned height, unsigned alignment, const void *front, unsigned *stride)
++{
++    *stride = align(util_format_get_stride(format, width), TVA_WINDOW_PITCH);
++    int fd = tva_window_alloc(util_format_get_2d_size(format, *stride, height));
++    if (fd < 0)
++        return NULL;
++    struct win_bo *bo = win_bo_import(fd);
++    close(fd);
++    return win_plane_create(bo, format, width, height, *stride, 0);
++}
++
++static struct sw_displaytarget *
++win_from_handle(struct sw_winsys *ws, const struct pipe_resource *templ,
++                struct winsys_handle *whandle, unsigned *stride)
++{
++    if (whandle->type != WINSYS_HANDLE_TYPE_FD)
++        return NULL;
++    *stride = whandle->stride;
++    return win_plane_create(win_bo_import(whandle->handle), templ->format, templ->width0,
++                            templ->height0, whandle->stride, whandle->offset);
++}
++
++static bool
++win_get_handle(struct sw_winsys *ws, struct sw_displaytarget *dt, struct winsys_handle *whandle)
++{
++    const struct win_plane *p = (struct win_plane *)dt;
++
++    if (whandle->type == WINSYS_HANDLE_TYPE_KMS) {
++        whandle->handle = p->bo->handle;
++    } else if (whandle->type != WINSYS_HANDLE_TYPE_FD ||
++               drmPrimeHandleToFD(win_fd, p->bo->handle, DRM_CLOEXEC | DRM_RDWR,
++                                  (int *)&whandle->handle)) {
++        return false;
++    }
++    whandle->stride = p->stride;
++    whandle->offset = p->offset;
++    whandle->size = p->bo->size;
++    whandle->modifier = DRM_FORMAT_MOD_LINEAR;
++    return true;
++}
++
++static void
++win_destroy(struct sw_winsys *ws, struct sw_displaytarget *dt)
++{
++    struct win_plane *p = (struct win_plane *)dt;
++
++    win_bo_unref(p->bo);
++    free(p->copy);
++    FREE(p);
++}
++
++/* Only for reading, and only for a program that wants the pixels on its own CPU. */
++static void *
++win_map(struct sw_winsys *ws, struct sw_displaytarget *dt, unsigned flags)
++{
++    struct win_plane *p = (struct win_plane *)dt;
++    const size_t size = util_format_get_2d_size(p->format, p->stride, p->height);
++
++    if ((flags & PIPE_MAP_WRITE) || p->copy)
++        return NULL;
++    p->copy = malloc(size);
++    if (p->copy && tva_read_resource(p->bo->res_id, p->bo->size, p->offset, p->copy, size) != TVA_OK) {
++        free(p->copy);
++        p->copy = NULL;
++    }
++    return p->copy;
++}
++
++static void
++win_unmap(struct sw_winsys *ws, struct sw_displaytarget *dt)
++{
++    struct win_plane *p = (struct win_plane *)dt;
++
++    free(p->copy);
++    p->copy = NULL;
++}
++
++static void
++win_display(struct sw_winsys *ws, struct sw_displaytarget *dt, void *context, unsigned nboxes,
++            struct pipe_box *box)
++{
++}
++
++static void
++win_winsys_destroy(struct sw_winsys *ws)
++{
++    FREE(ws);
++}
++
++/* ------------------------------------------------------------ the screen */
++
++static void
++win_vscreen_destroy(struct vl_screen *vscreen)
++{
++    vscreen->pscreen->destroy(vscreen->pscreen);
++    FREE(vscreen);
++}
++
++struct vl_screen *
++tva_window_vscreen_create(void)
++{
++    simple_mtx_lock(&win_lock);
++    if (win_fd < 0) {
++        win_fd = win_open();
++        list_inithead(&win_bos);
++    }
++    const bool opened = win_fd >= 0;
++    simple_mtx_unlock(&win_lock);
++    if (!opened) {
++        fprintf(stderr, "tva: no render node of the shared window\n");
++        return NULL;
++    }
++
++    struct vl_screen *vscreen = CALLOC_STRUCT(vl_screen);
++    struct sw_winsys *ws = CALLOC_STRUCT(sw_winsys);
++    if (!vscreen || !ws)
++        goto fail;
++    *ws = (struct sw_winsys){
++        .destroy = win_winsys_destroy,
++        .is_displaytarget_format_supported = win_format_supported,
++        .displaytarget_create = win_create,
++        .displaytarget_from_handle = win_from_handle,
++        .displaytarget_get_handle = win_get_handle,
++        .displaytarget_map = win_map,
++        .displaytarget_unmap = win_unmap,
++        .displaytarget_display = win_display,
++        .displaytarget_destroy = win_destroy,
++    };
++    vscreen->pscreen = sw_screen_create(ws);
++    if (!vscreen->pscreen)
++        goto fail;
++    vscreen->destroy = win_vscreen_destroy;
++    return vscreen;
++fail:
++    FREE(ws);
++    FREE(vscreen);
++    return NULL;
++}
++
++static bool
++win_plane_of(struct pipe_resource *res, struct win_plane *plane)
++{
++    struct winsys_handle whandle = {.type = WINSYS_HANDLE_TYPE_KMS};
++
++    if (!res || !res->screen->resource_get_handle(res->screen, NULL, res, &whandle, 0))
++        return false;
++    plane->stride = whandle.stride;
++    plane->offset = whandle.offset;
++    plane->bo = NULL;
++    simple_mtx_lock(&win_lock);
++    list_for_each_entry(struct win_bo, b, &win_bos, link) {
++        if (b->handle == whandle.handle)
++            plane->bo = b;
++    }
++    simple_mtx_unlock(&win_lock);
++    return plane->bo != NULL;
++}
++
++bool
++tva_window_target(struct pipe_resource *y, struct pipe_resource *uv, struct tva_target *t)
++{
++    struct win_plane a, b;
++
++    if (!win_plane_of(y, &a) || !win_plane_of(uv, &b) || a.bo != b.bo)
++        return false;
++    *t = (struct tva_target){
++        .res_id = a.bo->res_id, .serial = a.bo->serial, .size = a.bo->size,
++        .width = y->width0, .height = y->height0,
++        .y_offset = a.offset, .y_stride = a.stride,
++        .uv_offset = b.offset, .uv_stride = b.stride,
++    };
++    return true;
++}
+diff --git a/src/gallium/frontends/va/tva_window.h b/src/gallium/frontends/va/tva_window.h
+new file mode 100644
+index 0000000..18d38e0
+--- /dev/null
++++ b/src/gallium/frontends/va/tva_window.h
+@@ -0,0 +1,47 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ *
++ * tva_window.h - decode targets that the Pocketop app writes itself.
++ *
++ * In Pocketop's virtual machine a surface is a blob of the guest's GPU driver whose memory the app holds
++ * ("outside the window").  The guest never maps it: the daemon in the app writes the picture there, and the
++ * program hands the surface's dma-buf to its own GPU.  This file allocates such blobs, gives them to softpipe as
++ * display targets so that the VA frontend can export them, and reads one back through the daemon for a
++ * program that wants the pixels (vaGetImage).
++ */
++#ifndef TVA_WINDOW_H
++#define TVA_WINDOW_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++struct pipe_resource;
++struct vl_screen;
++
++/* Where one picture goes, as the daemon is told (TVA_TARGET_WORDS in tva_protocol.h). */
++struct tva_target {
++    uint32_t res_id;
++    uint32_t serial;      /* never reused, unlike res_id */
++    uint32_t size;
++    uint32_t width, height;
++    uint32_t y_offset, y_stride;
++    uint32_t uv_offset, uv_stride;
++    uint32_t flags;       /* TVA_TARGET_* */
++};
++
++/* TERMUX_VA_GPU_BACKEND=window */
++bool tva_window_enabled(void);
++struct vl_screen *tva_window_vscreen_create(void);
++
++/* The pitch the phone's GPU takes for a linear plane. */
++#define TVA_WINDOW_PITCH 256
++
++/* A new blob of @size bytes as a dma-buf fd, or -1. */
++int tva_window_alloc(size_t size);
++
++/* false when the planes are not one of our blobs. */
++bool tva_window_target(struct pipe_resource *y, struct pipe_resource *uv,
++                       struct tva_target *target);
++
++#endif

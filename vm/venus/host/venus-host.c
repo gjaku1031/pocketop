@@ -4,7 +4,8 @@
  *   venus-host <RAM 파일> <창의 파일 안 자리> <창의 크기> <게스트 CID> [화면 [PNG 폴더]]
  * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). 앞에 check: 를 붙이면 보이는 장마다 test/kmstest.c 의 무늬인지 본다.
  * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
- * PV_OUTSIDE_MB 는 outside_max 다.
+ * PV_OUTSIDE_MB 는 outside_max 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
+ * (앱의 :gpu 가 :video 에 하는 일): 자원 번호 4바이트를 받아 [상태 4바이트][0 4바이트][크기 8바이트] 와 파일 하나를 준다.
  * 5초마다, 그리고 끝날 때 통계 한 줄(화면이 있으면 SCREEN 줄도)을 낸다. SIGUSR1 이면 바로 낸다. SIGUSR2 이면
  * 지금 보이는 장을 <PNG 폴더>/screen-<장>.png 로 뜬다. SIGTERM 이면 멈추고 끝내며 마지막 장을 last.png 로 남긴다.
  */
@@ -12,14 +13,18 @@
 #include <fcntl.h>
 #include <dirent.h>
 #include <malloc.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 #include <linux/vm_sockets.h>
@@ -121,6 +126,75 @@ static int connect_guest(unsigned cid)
 	return -1;
 }
 
+struct share_reply {
+	int32_t status;
+	uint32_t pad;
+	uint64_t size;
+};
+
+static struct pocketop_venus *share_venus;
+
+static void *share_serve(void *arg)
+{
+	const int s = (int)(intptr_t)arg;
+	uint32_t res_id;
+
+	while (recv(s, &res_id, sizeof(res_id), MSG_WAITALL) == sizeof(res_id)) {
+		struct share_reply reply = { 0 };
+		const int fd = pocketop_venus_share(share_venus, res_id, &reply.size);
+		struct iovec iov = { &reply, sizeof(reply) };
+		char control[CMSG_SPACE(sizeof(int))] = { 0 };
+		struct msghdr msg = { .msg_iov = &iov, .msg_iovlen = 1 };
+
+		reply.status = fd < 0 ? -1 : 0;
+		if (fd >= 0) {
+			msg.msg_control = control;
+			msg.msg_controllen = sizeof(control);
+			struct cmsghdr *c = CMSG_FIRSTHDR(&msg);
+
+			c->cmsg_level = SOL_SOCKET;
+			c->cmsg_type = SCM_RIGHTS;
+			c->cmsg_len = CMSG_LEN(sizeof(int));
+			memcpy(CMSG_DATA(c), &fd, sizeof(fd));
+		}
+		const ssize_t sent = sendmsg(s, &msg, MSG_NOSIGNAL);
+
+		if (fd >= 0)
+			close(fd);
+		if (sent != sizeof(reply))
+			break;
+	}
+	close(s);
+	return NULL;
+}
+
+static void *share_accept(void *arg)
+{
+	pthread_t t;
+
+	for (int s; (s = accept((int)(intptr_t)arg, NULL, NULL)) >= 0;)
+		if (pthread_create(&t, NULL, share_serve, (void *)(intptr_t)s))
+			close(s);
+		else
+			pthread_detach(t);
+	return NULL;
+}
+
+static bool share_start(struct pocketop_venus *venus, const char *name)
+{
+	struct sockaddr_un addr = { .sun_family = AF_UNIX };
+	const size_t len = strlen(name);
+	const int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	pthread_t t;
+
+	if (len > sizeof(addr.sun_path) - 2)
+		return false;
+	memcpy(addr.sun_path + 1, name, len);
+	share_venus = venus;
+	return !bind(s, (struct sockaddr *)&addr, offsetof(struct sockaddr_un, sun_path) + 1 + len) && !listen(s, 8) &&
+	       !pthread_create(&t, NULL, share_accept, (void *)(intptr_t)s);
+}
+
 int main(int argc, char **argv)
 {
 	struct pocketop_venus_config config = { .log = on_log, .stopped = on_stopped };
@@ -166,6 +240,10 @@ int main(int argc, char **argv)
 	if (!venus)
 		return 1;
 	fake_screen_start(venus);
+	if (getenv("PV_SHARE") && !share_start(venus, getenv("PV_SHARE"))) {
+		perror("PV_SHARE");
+		return 1;
+	}
 	printf("READY\n");
 	fflush(stdout);
 
