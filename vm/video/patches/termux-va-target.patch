@@ -42,7 +42,7 @@ index 24ecb88..bb8be3f 100644
  /* ------------------------------------------------------------------ limits */
  
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 2839682..7f83c7e 100644
+index 2839682..5c3660e 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -90,6 +90,7 @@
@@ -504,8 +504,8 @@ index 2839682..7f83c7e 100644
 +{
 +    log_level = verbosity;
 +    is_library = 1;
-+    signal(SIGPIPE, SIG_IGN);
-+    android_binder_threadpool_init();
++    signal(SIGPIPE, SIG_IGN);   /* as in every app already: a guest may hang up at any time */
++    /* No Binder thread pool: an app's runs since before its first line, and asking for a smaller one aborts. */
 +    return 0;
 +}
 +
