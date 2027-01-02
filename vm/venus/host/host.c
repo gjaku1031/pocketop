@@ -140,6 +140,18 @@ static void range_unref(struct vkr_host_range *range)
 	pv_res_unref((struct pv_res *)range);
 }
 
+/*
+ * 그림의 자원을 만들 때는 어느 화면에 낼 것인지 모르고 크기만 안다. 둘째 화면의 것일 수 있으면 첫째의 버퍼를 앞세우지 않는다:
+ * 그 버퍼에 그린 것은 둘째에 낼 수 없다(flip_second). 첫째의 그림이었다면 복사로 나간다.
+ */
+static bool may_be_second(struct pv_host *host, uint64_t size)
+{
+	pthread_mutex_lock(&host->second_mutex);
+	const bool may = host->second && pv_display_may_own(host->second, size);
+	pthread_mutex_unlock(&host->second_mutex);
+	return may;
+}
+
 static const char *create_resource(struct pv_host *host, const struct pv_req *req)
 {
 	const uint64_t offset = req->arg0, size = req->arg1;
@@ -190,7 +202,7 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 	};
 	res->fd = fd;
 	res->lent = -1;
-	if ((req->flags & PV_REQ_F_SCANOUT) && host->display)
+	if ((req->flags & PV_REQ_F_SCANOUT) && host->display && !may_be_second(host, size))
 		res->lent = pv_display_lend(host->display, size, &res->range.dmabuf_fd);
 	if (res->lent >= 0)
 		res->range.scanout = 1u << res->lent;
