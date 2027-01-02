@@ -74,7 +74,8 @@ public final class PocketopSettings {
     /** 업데이트 채널 "stable"/"dev" (ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
     /**
-     * 다른 앱을 열어도 모니터로 "on"/"off" (ADR-0037, 기본 끔): 바깥 키보드와 마우스를 셸에서 읽는다 ({@code shellinput.ShellInput}).
+     * 다른 앱을 열어도 모니터로 "on"/"off" (ADR-0037, 기본 켬): 바깥 키보드와 마우스를 셸에서 읽고, 그 앱에서 복사한 글도 우분투로 보낸다 ({@code shellinput.ShellInput}).
+     * 화면에 줄이 없다 (PRD 결정 143): 끄는 것은 명령 {@code settings set shellInput off} 다. 무선 디버깅에 페어링하지 않은 폰에서는 조용히 안 된다.
      * 디버그 명령 {@code debug shellinput on|off} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
@@ -84,10 +85,11 @@ public final class PocketopSettings {
      */
     public static final String PHONE_FILES = "phoneFiles";
     /**
-     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 되는 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을, 가상 머신 판에서는 {@code gui.GuestVideo.wanted} 를 부른다
+     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0087, 기본 켬). 칩이 없는 폰에서는 켜져 있어도 CPU 로 푼다 ({@code gui.GuestVideo.wanted}).
+     * 화면에 줄이 없다 (PRD 결정 143): 끄는 것은 명령 {@code settings set videoDecode off} 다
      */
     public static final String VIDEO_DECODE = "videoDecode";
-    /** 커서의 모션 블러 "on"/"off" (ADR-0089, 기본 끔). 우분투가 가상 머신에서 도는 판에서만 듣는다: 그리는 것은 게스트의 KWin 이다 ({@code guest.CursorBlur}) */
+    /** 커서의 모션 블러 "on"/"off" (ADR-0089, 기본 켬). 그리는 것은 게스트의 KWin 이다 ({@code guest.CursorBlur}). 화면에 줄이 없다 (PRD 결정 143): 끄는 것은 명령뿐이다 */
     public static final String CURSOR_BLUR = "cursorBlur";
     /**
      * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
@@ -259,10 +261,10 @@ public final class PocketopSettings {
                     new Object[]{R.string.settings_color_black, R.string.settings_color_navy}, BackgroundColor.NAVY),
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
-            new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(PHONE_FILES, R.string.setting_phone_files, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
-            new Choice(VIDEO_DECODE, R.string.setting_video_decode, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
-            new Choice(CURSOR_BLUR, R.string.setting_cursor_blur, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(VIDEO_DECODE, R.string.setting_video_decode, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
+            new Choice(CURSOR_BLUR, R.string.setting_cursor_blur, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
@@ -327,7 +329,17 @@ public final class PocketopSettings {
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
 
 
-    private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
+    /**
+     * {@link #VIDEO_DECODE} 를 읽는다. 다른 프로세스는 제가 연 저장소를 준다.
+     *
+     * @param p 앱 설정 저장소("pocketop")
+     * @return 켜져 있으면 true
+     */
+    public static boolean videoDecode(SharedPreferences p) { return switchedOn(p, VIDEO_DECODE); }
+
+    private static boolean switchedOn(Context c, String key) { return switchedOn(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE), key); }
+
+    private static boolean switchedOn(SharedPreferences p, String key) { return "on".equals(p.getString(key, ((Choice) item(key)).def)); }
 
     /**
      * {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴인지: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자.

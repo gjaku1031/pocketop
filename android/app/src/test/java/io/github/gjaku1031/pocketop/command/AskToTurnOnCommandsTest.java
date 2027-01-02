@@ -71,7 +71,10 @@ class AskToTurnOnCommandsTest {
             assertEquals("off", t.stored.get(k));
             t.stored.put(k, "on");
             assertEquals(Exit.OK, t.run(e, "settings", "reset", k).reply().exit, e.name());
-            assertNull(t.stored.get(k), "기본값(끔)");
+            assertNull(t.stored.get(k), "켜진 것은 기본값(켬)으로");
+            t.stored.put(k, "off");
+            t.run(e, "settings", "reset", k);
+            assertEquals("off", t.stored.get(k), "꺼진 것은 되돌리기로 켜지지 않는다");
         }
         assertTrue(t.phone.asked.isEmpty(), t.phone.asked.toString());
         assertEquals(Exit.OK, t.run(Entrance.GUEST, "settings", "set", "mouseSpeed", "2").reply().exit, "다른 설정도 그대로");
@@ -107,5 +110,8 @@ class AskToTurnOnCommandsTest {
         assertFalse(r.error, r.text);
         assertNull(t.stored.get(k));
         assertEquals(1, t.phone.asked.size(), "모두 되돌리기 자체의 허용 하나");
+        t.stored.put(k, "off");
+        t.run(Entrance.GUEST, "settings", "reset-all");
+        assertEquals("off", t.stored.get(k), "끈 것은 끈 채");
     }
 }

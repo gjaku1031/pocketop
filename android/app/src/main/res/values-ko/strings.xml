@@ -452,9 +452,8 @@
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_mouse_speed">마우스 속도</string>
     <string name="setting_cursor_blur">커서 모션 블러</string>
-    <string name="settings_cursor_blur_sub">켜면 마우스 커서가 빠르게 움직일 때 지난 화면부터 지나온 길을 따라 번짐. 60Hz 모니터에서 움직임이 더 부드러워 보임. 커서 자체는 또렷하고, 천천히 움직일 때와 창을 끌거나 크기를 바꾸는 동안에는 번지지 않음</string>
     <string name="cursor_blur_outdated">우분투의 화면 프로그램이 갱신되어 쉬는 중. Pocketop을 업데이트하면 다시 적용</string>
-    <string name="cursor_blur_stopped">켜 둔 동안 우분투의 화면 프로그램이 잇달아 멈춰 쉬는 중. 껐다가 켜면 다시 적용</string>
+    <string name="cursor_blur_stopped">켜 둔 동안 우분투의 화면 프로그램이 잇달아 멈춰 쉬는 중. cursorBlur를 off로 바꿨다가 on으로 바꾸면 다시 적용</string>
     <string name="setting_hangul_toggle">한/영 전환</string>
     <string name="setting_toggle_auto">폰 언어로</string>
     <string name="setting_toggle_lang_key">한/영 키만</string>
@@ -788,7 +787,7 @@
     <string name="session_channel">Pocketop 세션</string>
     <string name="session_title">Pocketop 터미널 실행 중</string>
     <string name="session_text">세션 유지 중</string>
-    <string name="input_to_monitor">키보드·마우스: 모니터</string>
+    <string name="input_to_monitor">키보드·마우스: 모니터 (Ctrl+Alt+Shift+K로 키보드를 폰으로)</string>
     <string name="input_mouse_to_monitor">마우스: 모니터, 키보드: 폰 (Ctrl+Alt+Shift+K로 전환)</string>
     <string name="input_keyboard_to_monitor">키보드: 모니터, 마우스: 폰</string>
     <string name="input_to_phone">키보드·마우스: 폰 (Ctrl+Alt+Shift+K로 전환)</string>
@@ -865,7 +864,7 @@
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스 입력을 Pocketop이 읽어 모니터로 보내고, 그 앱에서 복사한 글도 우분투로 감. 끄기: pocketop settings set shellInput off</string>
     <string name="settings_wireless_use_on_auto_off">셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
     <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율</string>
     <string name="settings_pair">페어링</string>
@@ -1161,13 +1160,10 @@
     <string name="wireless_auto_off_back">무선 디버깅을 끄니 셸 상주가 멈춤 · 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="wireless_auto_off_relaunch">셸 상주를 다시 띄우려고 무선 디버깅을 잠깐 켬</string>
     <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>
-    <string name="settings_shell_input_sub">폰에서 다른 앱을 열어도 키보드·마우스를 모니터에서 계속 사용. 키보드를 폰으로 보내려면 Ctrl+Alt+Shift+K. 폰이 잠기거나 화면이 꺼지면 폰으로. 그 앱에서 복사한 글도 우분투로 감. 비밀로 표시된 글은 Pocketop으로 돌아온 뒤</string>
-    <string name="settings_shell_input_unable">지금 사용 불가: %1$s</string>
-    <string name="settings_clip_away_unable">다른 앱에서 복사한 글은 Pocketop으로 돌아온 뒤에만 우분투로 감: %1$s</string>
     <string name="clip_away_no_helper">도우미 프로그램이 꺼져 있거나 이전 버전임</string>
     <string name="clip_away_hz60">모니터 주사율 60Hz에서는 사용 불가</string>
     <string name="clip_away_refused">안드로이드가 도우미 프로그램의 클립보드 읽기를 막음</string>
-    <string name="shell_input_not_started">입력을 읽는 프로그램이 시작되지 않음 — 스위치를 껐다 켜기</string>
+    <string name="shell_input_not_started">입력을 읽는 프로그램이 시작되지 않음 — 무선 디버깅을 껐다 켜기</string>
     <string name="guide_title">설치 가이드 %1$d/%2$d · %3$s</string>
     <string name="guide_device">이 폰</string>
     <string name="guide_intro">Pocketop은 폰 안에 우분투를 설치해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 우분투, 데스크톱 순서로 진행합니다.</string>
@@ -1485,6 +1481,7 @@
     <string name="cmd_capture_clip_wait">폰의 다른 앱에서 복사한 글: Pocketop으로 돌아온 뒤 우분투로 감 (%1$s)</string>
     <string name="cmd_capture_clip_untried">폰의 다른 앱에서 복사한 글: 아직 확인 안 됨 (모니터를 연결한 채 폰에서 다른 앱 열기)</string>
     <string name="cmd_capture_clip_off">‘%1$s’ 꺼짐</string>
+    <string name="cmd_capture_input_unable">다른 앱을 연 동안 키보드·마우스를 모니터로 보낼 수 없음: %1$s</string>
     <string name="cmd_quit_title">Pocketop 종료</string>
     <string name="cmd_quit_desc">홈의 \'종료\' 타일처럼 Pocketop과 우분투를 끈다. 부른 쪽도 끝나므로 먼저 답하고 조금 뒤에 끈다. 긴 작업이 도는 동안은 거절한다.</string>
     <string name="cmd_quit_scheduled">곧 Pocketop 종료</string>
@@ -1644,10 +1641,6 @@
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
     <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>
-    <string name="settings_video_decode_unable">이 폰에서 확인되지 않음</string>
-    <string name="settings_video_decode_sub">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 약 4MB를 받고, 데스크톱을 다시 열 때부터 적용. 끄면 받은 부품 삭제\n\nChrome 계열 브라우저는 실행 옵션 없이 사용. 720p 이상 H.264·HEVC 중 색 표시가 드문 형식(BT.601, 전범위)인 영상은 색이 조금 다를 수 있음: GitHub의 docs/UBUNTU.md ‘영상 해독’\n\n재생 중 하드웨어 해독기가 멈추면 영상이 몇 초 멈췄다 이어지거나 일부 장면이 되풀이될 수 있고, 30초 넘게 돌아오지 않으면 재생이 끊김 (새로고침하면 CPU로 재생)</string>
-    <string name="settings_video_decode_no_chip">이 폰에 하드웨어 해독기 없음</string>
-    <string name="settings_video_decode_sub_vm">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 데스크톱을 다시 열 때부터 적용\n\nChrome 계열 브라우저는 실행 옵션 없이 사용. 720p 이상 H.264·HEVC 중 색 표시가 드문 형식(BT.601, 전범위)인 영상은 색이 조금 다를 수 있음: GitHub의 docs/UBUNTU.md ‘영상 해독’\n\n재생 중 하드웨어 해독기가 멈추면 영상이 몇 초 멈췄다 이어지거나 일부 장면이 되풀이될 수 있고, 30초 넘게 돌아오지 않으면 재생이 끊김 (새로고침하면 CPU로 재생)</string>
     <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>
     <string name="phone_files_is_ending">끄는 중: Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음</string>
     <string name="phone_files_is_allowed">아직 꺼지지 않음: 안드로이드의 파일 권한이 남아 우분투의 프로그램이 폰 파일을 가리키는 링크로 읽고 지울 수 있음. 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>

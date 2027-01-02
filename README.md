@@ -81,7 +81,7 @@ Pocketop does four things: the desktop, notifications, the phone screen, and the
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Phone screen off.** Turn off only the phone's screen while you work on the monitor. Phones where the app isn't sure it can turn the screen back on are dimmed instead.
 - **Phone files in Ubuntu** (off by default). Open the phone's downloads, photos and documents as `/mnt/phone` (also `/sdcard`). While it is on, every program in Ubuntu can read and delete them.
-- **Hardware video decoding in Ubuntu** (off by default). Programs such as Chrome play video with the phone's decoder ([details](docs/UBUNTU.md#영상-해독), Korean).
+- **Hardware video decoding in Ubuntu**. Programs such as Chrome play video with the phone's decoder ([details](docs/UBUNTU.md#영상-해독), Korean).
 - **Servers on the phone's browser.** A server you start in Ubuntu opens on the phone's `localhost` at the same port. Other devices only reach the SSH server, and only after you allow it.
 - **Desktop-only mode** (off by default). Closes the phone's other apps while you use the desktop to free memory, and restores them afterwards.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
