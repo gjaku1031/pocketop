@@ -133,17 +133,17 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-      - name: 나쁜 프로그램이 렌더러를 죽이거나 멎게 하지 못하는지 (ASan)
-        if: ${{ !inputs.build_only }}
-        run: vm/venus/test-host.sh
-
       # GPU 의 통로는 진짜 vsock 과 udmabuf 로 본다. 러너의 커널에 모듈이 있다
-      - name: QEMU 시험의 준비
+      - name: 시험에 쓸 장치
         if: ${{ !inputs.build_only }}
         run: |
           sudo modprobe vhost_vsock
           sudo modprobe udmabuf || true
           ls -l /dev/vhost-vsock /dev/udmabuf
+
+      - name: 나쁜 프로그램이 렌더러를 죽이거나 멎게 하지 못하는지 (ASan)
+        if: ${{ !inputs.build_only }}
+        run: vm/venus/test-host.sh
 
       - name: QEMU 시험 (커널)
         if: ${{ !inputs.build_only }}
