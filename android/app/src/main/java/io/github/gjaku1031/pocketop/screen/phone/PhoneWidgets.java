@@ -199,7 +199,7 @@ final class PhoneWidgets {
         return list;
     }
 
-    /** 한 줄: 보낸 쪽: 제목 / 글 · 몇 분 전. 그림이 있으면 그림이 보낸 쪽을 말하므로 그림 · 제목 / 글 · 몇 분 전. 누르면 줄이 빠진다 */
+    /** 한 줄: 보낸 쪽: 제목 / 글 · 몇 분 전. 그림이 있으면 그림이 보낸 쪽을 말하므로 그림 · 제목 / 글 · 몇 분 전. 누르면 줄이 빠지고, 명령이 달렸으면 돌린다 */
     private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
         SideAlerts.Alert a = r.alert();
         LinearLayout row = new LinearLayout(act);
@@ -225,7 +225,7 @@ final class PhoneWidgets {
         row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setFocusable(false);
         row.setOnClickListener(v -> {
-            all.take(r.key());
+            if (all.take(r.key()) != null && a.tap() != null) AndroidPhoneNotify.tapped(act, a);
             act.recapture();
         });
         return row;

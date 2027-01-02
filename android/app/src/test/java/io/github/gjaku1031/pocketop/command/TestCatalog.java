@@ -93,7 +93,7 @@ final class TestCatalog {
         Notifier.Phone notifyPhone = new Notifier.Phone() {
             @Override public boolean enabled() { return notifyOn; }
             @Override public io.github.gjaku1031.pocketop.notify.Picture decode(byte[] png) { return new io.github.gjaku1031.pocketop.notify.Picture(1, 1, new int[1]); }
-            @Override public void show(String title, String text, String group, io.github.gjaku1031.pocketop.notify.Picture icon) { shown.add(title + "|" + text + "|" + group + (icon == null ? "" : "|그림")); }
+            @Override public int show(String title, String text, String group, io.github.gjaku1031.pocketop.notify.Picture icon, String tap) { shown.add(title + "|" + text + "|" + group + (icon == null ? "" : "|그림") + (tap == null ? "" : "|" + tap)); return shown.size(); }
             @Override public void fold(int count, String title) { shown.add("묶음 " + count + "|" + title); }
         };
         return new CommandCatalog.Ports(() -> "status line", settings, empty(LogCommands.Port.class), empty(FileCommands.Port.class),

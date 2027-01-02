@@ -89,6 +89,15 @@ class RemoteCommandsTest {
         assertEquals(1, t.shown.size(), t.shown.toString());
     }
 
+    @Test void 서버는_알림에_누르면_돌_명령을_달_수_없다() {
+        t.developer = true;
+        assertEquals(Exit.NOT_FROM_SERVER, t.run(Entrance.REMOTE, "notify", "빌드 끝", "--tap", "true").reply().exit);
+        assertEquals(Exit.NOT_FROM_SERVER, t.run(Entrance.REMOTE, "notify", "빌드 끝", "tap=true").reply().exit);
+        assertTrue(t.shown.isEmpty(), t.shown.toString());
+        assertEquals(Exit.OK, t.run(Entrance.GUEST, "notify", "빌드 끝", "--tap", "ssh dev focus 3").reply().exit);
+        assertEquals("빌드 끝||null|ssh dev focus 3", t.shown.get(0));
+    }
+
     @Test void 옵션처럼_보이는_이름과_넘는_시간은_묻기_전에_거절한다() {
         t.developer = true;
         t.phone.allow = true;
