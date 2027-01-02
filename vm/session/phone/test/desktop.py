@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""폰의 화면을 둘째 모니터로 꽂고 빼는 것을 QEMU 의 진짜 KWin 과 Plasma 에서 본다. 앱 노릇은 여기서, 폰의 화면 노릇은 venus-host 가 한다.
+
+usage: desktop.py <다 깔린 디스크가 있는 폴더(system.img, home.img)>      vm/common.sh 의 in_docker 안에서 (../desktop-test.sh)
+"""
+import os
+import re
+import signal
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+VM = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(0, f"{VM}/system/test")
+import machine  # noqa: E402
+
+WORK = f"{VM}/build/test-phone"
+SLOW = float(os.environ.get("SLOW", "1"))
+ONE, WIDE, TALL = "0 0 1280 800 0 0 1 1 0", "0 0 1280 800 235 800 810 374 1", "0 0 1280 800 235 800 374 810 1"
+ENV = "export XDG_RUNTIME_DIR=/run/user/1000; "
+# 커서의 자리와, 창마다 있는 화면을 로그에 적는 KWin 스크립트
+LOOK = 'print("LOOK " + workspace.cursorPos.x + "," + workspace.cursorPos.y + workspace.windowList().filter(w => w.normalWindow).map(w => " " + w.resourceClass + "@" + w.output.name).join(""));'
+MOVE = "for (const w of workspace.windowList()) if (w.normalWindow) workspace.sendClientToScreen(w, workspace.screens[1]);"
+STATS = "/sys/devices/platform/pocketop-gpu/stats"
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print("ok  " if ok else "FAIL", name, "" if ok else f"\n     {detail}", flush=True)
+
+
+def until(what, seconds):
+    end = time.time() + seconds * SLOW
+    while not (got := what()) and time.time() < end:
+        time.sleep(0.5)
+    return got
+
+
+class Screens:
+    """gui/LayoutFeed 노릇"""
+
+    def __init__(self, vm):
+        self.link = machine.Link(vm.cid, machine.OPEN, 3600)
+        self.link.say(open="run", argv=["/run/pocketop/bin/pocketop-screens"], user="ubuntu", merge=True)
+        assert self.link.line()["ok"]
+        self.said = b""
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        while True:
+            kind, size = struct.unpack("<BI", self.link.exactly(5))
+            body = self.link.exactly(size)
+            if kind == 5:
+                return
+            self.said += body
+
+    def now(self):
+        return self.said.decode().splitlines()[-1:]
+
+
+def main():
+    os.makedirs(WORK, exist_ok=True)
+    disks = [f"{WORK}/{n}" for n in ("system.img", "home.img")]
+    for d in disks:
+        subprocess.run(["cp", "--sparse=always", f"{sys.argv[1]}/{os.path.basename(d)}", d], check=True)
+    vm = machine.Machine(WORK, "phone", disks, screen="1280x800@60")
+    check("켜진다", vm.wait(lambda e: e["event"] == "install" and e.get("state") == "done", 1800), vm.last)
+    vm.sh("mkdir -p /run/systemd/system/pocketop-desktop.service.d /run/systemd/system/pocketop-desktop-ready.service.d;"
+          "printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf;"
+          "printf '[Service]\\nEnvironment=POCKETOP_DESKTOP_WAIT=900\\n' > /run/systemd/system/pocketop-desktop-ready.service.d/test.conf; systemctl daemon-reload;"
+          "systemctl start --no-block pocketop-desktop.service")
+    check("데스크탑이 뜬다", vm.wait(lambda e: e["event"] == "desktop" and e.get("state") == "up", 3000), vm.last)
+
+    def second(shape):
+        with open(f"{WORK}/second", "w") as f:
+            f.write(shape)
+        vm.host.send_signal(signal.SIGHUP)
+
+    def script(js):
+        vm.put("/tmp/look.js", js.encode(), "0644")
+        vm.sh(ENV + "n=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /tmp/look.js look$RANDOM | cut -d' ' -f2);"
+                    "busctl --user call org.kde.KWin /Scripting/Script$n org.kde.kwin.Script run", user="ubuntu")
+        time.sleep(3 * SLOW)
+
+    def look():
+        script(LOOK)
+        return vm.sh("journalctl -b --no-pager -o cat | grep -o 'LOOK .*' | tail -1")[1]
+
+    def flips():
+        return [int(n) for n in re.findall(r"(?:^|second_)flips=(\d+)", vm.sh(f"cat {STATS}")[1], re.M)]
+
+    def used():
+        return int(vm.sh("sync; echo 3 > /proc/sys/vm/drop_caches; sleep 2; awk '/MemTotal/ { t = $2 } /MemAvailable/ { print int((t - $2) / 1024) }' /proc/meminfo")[1])
+
+    time.sleep(60 * SLOW)   # Plasma 가 다 뜨게
+    screens = Screens(vm)
+    check("켜기 전에는 모니터 하나다", until(lambda: screens.now() == [ONE], 20), screens.said)
+    before = used()
+
+    second("810x374@60")
+    check("꽂으면 모니터의 아래 가운데에 놓인다", until(lambda: screens.now() == [WIDE], 60), screens.said)
+    time.sleep(20 * SLOW)
+    print(f"     우분투가 쓰는 메모리: 꽂기 전 {before}MB, 꽂은 뒤 {used()}MB", flush=True)
+    check("둘째에 그림이 나온다", flips()[1] > 0, flips())
+
+    keys = machine.Link(vm.cid, 7002)
+    keys.exactly(12)
+
+    def mouse(x, y):
+        """gui/PointerMap 노릇: 두 화면을 담는 1280x1174 의 한 픽셀"""
+        keys.s.sendall(struct.pack("<BBHii", 2, 0, 0, int((x + 0.5) * 65536 / 1280), int((y + 0.5) * 65536 / 1174)) + bytes(12))
+        time.sleep(3 * SLOW)
+
+    for x, y in ((1279, 799), (0, 0), (300, 1000)):
+        mouse(x, y)
+        check(f"마우스가 {x},{y} 에 간다", (got := look()).startswith(f"LOOK {x},{y}"), got)
+
+    vm.sh(ENV + "systemd-run --user --quiet konsole", user="ubuntu")
+    check("창이 뜬다", until(lambda: "konsole" in look(), 120), look())
+    script(MOVE)
+    check("창이 둘째로 간다", "konsole@Virtual-2" in (got := look()), got)
+    a = flips()
+    time.sleep(10 * SLOW)
+    print(f"     10초에 낸 장: 모니터와 둘째 {[y - x for x, y in zip(a, flips())]}", flush=True)
+    vm.shoot("phone-window")
+
+    second("374x810@60")
+    check("돌려도 자리와 창이 그대로다", until(lambda: screens.now() == [TALL], 60) and "konsole@Virtual-2" in look(), (screens.said, look()))
+    second("off")
+    check("빼면 창이 모니터로 온다", until(lambda: screens.now() == [ONE], 60) and "konsole@Virtual-1" in look(), (screens.said, look()))
+    kwin = vm.sh("pgrep -x kwin_wayland")[1]
+    second("810x374@60")
+    check("다시 꽂으면 그 자리에 놓이고 창도 돌아간다", until(lambda: screens.now() == [WIDE], 60) and "konsole@Virtual-2" in look(), (screens.said, look()))
+
+    vm.host.kill()   # 렌더러가 죽었다. 앱은 다시 잇고 둘째도 다시 꽂는다 (gui/SecondScreen)
+    time.sleep(3)
+    vm.start_screen()
+    check("렌더러를 다시 이으면 둘째는 빠져 있다", until(lambda: vm.sh("cat /sys/class/drm/card*-Virtual-2/status")[1] == "disconnected", 60))
+    second("810x374@60")
+    check("새 KWin 에도 꽂힌다", until(lambda: vm.sh("pgrep -x kwin_wayland")[1] not in ("", kwin), 300) and until(lambda: Screens(vm).now() == [WIDE] or time.sleep(5), 200))
+    vm.cut()
+    sys.exit(not all(results))
+
+
+if __name__ == "__main__":
+    main()

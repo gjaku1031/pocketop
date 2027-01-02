@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.vm.GpuRoom;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
@@ -158,6 +159,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     }
 
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
+    @NotShown("dumpsys 의 답")
     synchronized String stats() {
         if (!running || handle == 0) return "";
         byte[] more = nativeSecondStats(handle);

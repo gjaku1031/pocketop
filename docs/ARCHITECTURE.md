@@ -44,7 +44,7 @@
 
 **모니터 앱**(`monitorapp/MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `monitorapp/DesktopApp`·`monitorapp/MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `monitorapp/MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `monitorapp/MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
 
-**둘째 화면** (`phoneoutput`, 그리기는 `screen.phone.PhoneOutput`, [ADR-0081](adr/0081-phone-as-second-output.md)): 폰 화면을 데스크탑의 둘째 모니터로 쓴다. 한 번이라도 켠 폰에서만 KWin 이 출력 둘로 뜨고, 컴포지터가 둘째 출력의 창을 폰 화면의 레이어에 올린다. 창 배치는 KDE 가, 마우스를 넘기는 일은 앱이 정한다 (`PhoneOutputPointer`). 데스크탑이 내려가거나 모니터가 빠지거나 스트리밍으로 바꾸면 끈다 (`PhoneOutputLife`).
+**둘째 화면** (`phoneoutput`, 그리기는 `screen.phone.PhoneOutput`, [ADR-0081](adr/0081-phone-as-second-output.md)): 폰 화면을 데스크탑의 둘째 모니터로 쓴다. 지금 판에서는 한 번이라도 켠 폰에서만 KWin 이 출력 둘로 뜨고, 컴포지터가 둘째 출력의 창을 폰 화면의 레이어에 올린다. avf 판에서는 도는 KWin 에 모니터를 하나 더 꽂는다 ([ADR-0088](adr/0088-phone-screen-as-vm-monitor.md)). 창 배치는 KDE 가, 마우스를 넘기는 일은 앱이 정한다 (`PhoneOutputPointer`). 데스크탑이 내려가거나 모니터가 빠지거나 스트리밍으로 바꾸면 끈다 (`PhoneOutputLife`).
 
 **폰 화면 끄기** (`phonescreen` → 일꾼 상주 → `panel`, [ADR-0080](adr/0080-phone-screen-off.md)): 모니터는 그대로 두고 폰 패널만 끈다. 메인은 창을 어둡게 덮고 언제 켤지 본다 (`PhoneDark`). 패널은 셸 uid 의 지킴이가 끄고, 앱이 죽거나 모니터가 빠지면 스스로 켠다. 상주가 없거나 USB 디버깅이 켜진 것이 확실하지 않으면 어둡게만 한다.
 

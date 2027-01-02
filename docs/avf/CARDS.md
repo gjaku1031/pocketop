@@ -112,11 +112,9 @@
 | `avf-cursor` | 커서를 따로 그려 마우스의 늦음을 줄인다. 1440p 120Hz 에서 커서가 무거우면 선 앞으로 당긴다 | 보통 |
 | `avf-ram-swap` | 폰의 램을 우분투의 스왑으로 ([설계](DESIGN.md#폰의-램을-스왑으로)). 본체로 옮겼다. 남은 것: S26 에서 잰 값으로 `SwapPlan` 고치기 | 보통 |
 | `avf-late-mem` | VM 을 켠 채 메모리를 늘린다 | 보통 |
-| `avf-second-screen` | 폰 화면을 둘째 모니터로 | 보통 |
+| `avf-second-screen` | 폰 화면을 둘째 모니터로 ([ADR-0088](../adr/0088-phone-screen-as-vm-monitor.md)). 만들었다. 남은 것: S26 에서 모니터의 박자와 메모리 | 보통 |
 | `avf-video` | 영상 하드웨어 해독 ([ADR-0087](../adr/0087-vm-video-decode.md)). 만들었다. 남은 것: 실제 사이트와 전체 화면, 스냅드래곤의 폰 | 큼 |
 | USB, Wine | 따로 정한다 | |
-
-- `avf-second-screen`: 지금은 데스크탑 서비스가 `PHONE_UNSUPPORTED` 라고 알려 켤 수 없게 막아 두었다 (`gui/VmDesktop.watch`). 만들면 그 줄을 지운다.
 
 ## 폰 없이 도는 시험대
 

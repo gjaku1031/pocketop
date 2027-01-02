@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pocketop-screens 의 시험: 가짜 KWin 에 붙여 나오는 줄을 본다. 의존 없음, 몇 초.
-usage: python3 vm/session/phone/test.py
-진짜 KWin 으로는 vm/session/test/run.py (QEMU)."""
+usage: python3 vm/session/phone/test/test.py
+진짜 KWin 으로는 desktop.py (QEMU)."""
 import os
 import pathlib
 import queue
@@ -13,7 +13,7 @@ import tempfile
 import threading
 import unittest
 
-SCREENS = pathlib.Path(__file__).parent / "payload/bin/pocketop-screens"
+SCREENS = pathlib.Path(__file__).parent.parent / "payload/bin/pocketop-screens"
 
 
 def text(value):
