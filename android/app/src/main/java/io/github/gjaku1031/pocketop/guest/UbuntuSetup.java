@@ -234,6 +234,42 @@ public interface UbuntuSetup {
      */
     default String caution() { return null; }
 
+    /**
+     * 도는 설치의 걸음.
+     *
+     * @param step 몇 번째
+     * @param of   걸음의 수
+     */
+    record Walk(int step, int of) { }
+
+    /**
+     * 도는 설치가 지금 몇 번째 걸음인지. 디스크를 읽지 않는다.
+     *
+     * @return 걸음. 돌지 않거나 아직 모르거나 걸음을 세지 않는 판이면 null
+     */
+    default Walk walk() { return null; }
+
+    /**
+     * {@link #walk} 가 바뀔 때만 부르는 Listener. {@link Listener#onChanged} 는 받는 바이트마다 오므로, 걸음만 보이는 쪽은 이것으로 거른다.
+     *
+     * @param r 걸음이 바뀌었을 때 부를 일 (부른 스레드에서)
+     * @return {@link #addListener} 에 달 Listener
+     */
+    default Listener onWalkChanged(Runnable r) {
+        java.util.concurrent.atomic.AtomicReference<Walk> seen = new java.util.concurrent.atomic.AtomicReference<>(walk());
+        return () -> {
+            Walk now = walk();
+            if (!java.util.Objects.equals(seen.getAndSet(now), now)) r.run();
+        };
+    }
+
+    /**
+     * 끝나지 못하고 멈춰 있는 설치. {@link Job#DESKTOP} 으로 이어서 한다. 디스크를 읽는다.
+     *
+     * @return 멈춘 설치. 없거나 지금 돌고 있거나 이 판이 가리지 못하면 null
+     */
+    default InstallCut cut() { return null; }
+
     /** 일을 시작하면 지워지는 사람의 것 */
     enum Loss {
         /** 없다 */

@@ -116,7 +116,7 @@ public class PocketopService extends Service {
         // 메인 프로세스만 죽었다 다시 떴으면 돌고 있는 데스크탑을 묶는다. 아래의 메모리 정리보다 먼저: 안 묶으면 그것이 데스크탑을 죽인다 (F-150)
         compositor = new io.github.gjaku1031.pocketop.gui.CompositorHold(app);
         compositor.holdIfRunning();
-        // 메모리 몰아주기: 모니터가 꽂혀 있는 동안. Activity 가 없어도
+        // 메모리 정리: 모니터가 켜져 있는 동안 폰의 메모리가 모자랄 때만. Activity 가 없어도
         io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
         // 일꾼 상주 (ADR-0073): 살아 있는지 지금과 모니터를 꽂을 때 묻는다. 띄우기는 아래 경주의 셸 길이 열릴 때 같이 한다
         io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());

@@ -45,6 +45,17 @@ wait_way() {
     done
     [ $i -le 10 ] || step "${at[@]}"
 }
+# 받는 동안 길이 막히면 apt 는 1분 넘게 말없이 기다린다. 그사이 까닭을 알리고, 열리면 하던 일로 되돌린다. apt 는 끊지 않는다: 곧 열리면 받던 데서 잇는다.
+# 틈은 sleep 이 아니라 오지 않는 것을 읽으며 둔다: 그만두게 한 뒤에 남는 프로세스가 없어야 디스크를 뗄 수 있다
+watch_way() {
+    local e said='' never
+    exec {never}<> <(:)
+    while kill -0 $$ 2> /dev/null; do
+        read -rt 10 -u "$never"
+        if e=$(no_way); then said=1; tell retrying error="$e" retry_s=10
+        elif [ -n "$said" ]; then said=''; step "${at[@]}"; fi
+    done
+}
 again() { tell retrying error="$1" retry_s="$2" detail="$3"; sleep "$2"; }
 # 사람이나 다른 프로그램이 apt 를 쓰는 중이면 10초 기다리고 0. 모두 10분을 넘으면 그만둔다.
 # 26.04 의 dpkg 는 "was locked by <프로그램> process with pid", apt 는 "Could not get lock … held by process" 라고 말한다
@@ -186,7 +197,11 @@ not_now() {
 # download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
 download() {
     # 받을 것이 없던 것은 네트워크가 돌아온 것이 아니다. 기다림을 줄이지 않는다
-    if shown "${1:-0}" --download-only "${@:2}"; then [ "${1:-0}" = 0 ] || wait=5; return 0; fi
+    local r=0 watcher
+    watch_way & watcher=$!
+    shown "${1:-0}" --download-only "${@:2}" || r=$?
+    kill $watcher; wait $watcher 2> /dev/null
+    if [ $r = 0 ]; then [ "${1:-0}" = 0 ] || wait=5; return 0; fi
     not_now
     return 1
 }

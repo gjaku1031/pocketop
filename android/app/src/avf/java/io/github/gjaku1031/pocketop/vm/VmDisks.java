@@ -32,6 +32,8 @@ public final class VmDisks {
     private static final String TAG = "PocketopVm";
     /** 설치가 디스크를 만들기 전에 두고 데스크탑까지 다 깔면 지운다. 설치도 가상 머신을 켜서 하므로 켜기는 이것을 막지 않는다 */
     static final String INSTALLING = "installing";
+    /** 덜 끝난 설치가 간 데까지와 멈춘 까닭. 사람에게 말할 때만 쓴다: 무엇을 이어서 할지는 우분투가 제 디스크에서 안다 */
+    private static final String REACHED = "installing.reached";
     /** 새 디스크의 끝에 적는 글의 앞. 뒤에 디스크의 크기가 붙는다. 읽는 쪽은 {@code vm/system/init} 이다 */
     private static final String NEW_DISK = "pocketop: new disk ";
     private static final int NEW_DISK_BYTES = 4096;
@@ -201,7 +203,40 @@ public final class VmDisks {
      */
     public void done() throws IOException {
         Files.deleteIfExists(mark.toPath());
+        reached(null);
         syncDir();
+    }
+
+    /** @return 덜 끝난 설치가 간 데까지. {@link InstallStep#error} 는 멈춘 까닭이다. 모르면 null */
+    public InstallStep reached() {
+        File f = new File(dir, REACHED);
+        if (!mark.exists() || !f.exists()) return null;
+        try {
+            return InstallStep.of(new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "설치가 간 데까지를 읽지 못함", e);
+            return null;
+        }
+    }
+
+    /**
+     * 설치가 간 데까지를 적는다. 적지 못해도 설치는 그대로 한다.
+     *
+     * @param s 적을 것. null 이면 지운다
+     */
+    public void reached(InstallStep s) {
+        File f = new File(dir, REACHED), part = new File(dir, REACHED + ".part");
+        try {
+            if (s == null) {
+                Files.deleteIfExists(f.toPath());
+                return;
+            }
+            dir.mkdirs();
+            Files.write(part.toPath(), s.json().toString().getBytes(StandardCharsets.UTF_8));
+            Files.move(part.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "설치가 간 데까지를 적지 못함", e);
+        }
     }
 
     /**

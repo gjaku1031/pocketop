@@ -49,7 +49,7 @@ final class AndroidPhoneScreenSources {
     }
 
     /** 이 Activity 의 원천. h = 메인 스레드 Handler (오디오 장치·설정 관찰자가 거기로 받는다) */
-    static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h) {
+    static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h, Supplier<PhoneScreenTiles.Page> page) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
         io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.runs(act);
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
@@ -65,12 +65,14 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup gi = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     PhoneScreenGather.Wine wine = gi.wineFinishing() ? PhoneScreenGather.Wine.PREPARING
                             : gi.wineFinishNeeded() ? PhoneScreenGather.Wine.FAILED : PhoneScreenGather.Wine.NONE;
-                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), wine);
+                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), wine, gi.cut(), gi.walk());
                 }, c -> {
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = install.onGuestChanged(c);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener step = install.onWalkChanged(c);
                     install.addListener(l);
-                    return () -> install.removeListener(l);
+                    install.addListener(step);
+                    return () -> { install.removeListener(l); install.removeListener(step); };
                 }),
                 // 기준 화면. '모니터를 놓침' 은 모니터를 꽂고 빼는 것으로도 바뀐다: 그 바뀜은 모니터 원천이 알린다 (같은 바뀜을 두 번 알리지 않게)
                 source(() -> new PhoneScreenGather.Pacer(pacer.status(), pacer.missesMonitor(), pacer.pairingLost()), c -> {
@@ -185,7 +187,10 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
                     if (only != null) only.addObserver(c);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
-                    io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = slow(h, c);
+                    io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = slow(h, () -> {
+                        // 가상 머신 판의 진행은 설정 페이지에만 글로 보인다. 홈의 걸음은 위의 우분투 원천이 알린다: 받는 동안 내내 폰 화면을 다시 그리지 않게
+                        if (!install.inVm() || !install.running() || page.get() == PhoneScreenTiles.Page.SETTINGS) c.run();
+                    });
                     install.addListener(l);
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);

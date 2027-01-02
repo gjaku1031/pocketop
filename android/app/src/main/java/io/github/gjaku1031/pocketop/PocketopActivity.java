@@ -122,6 +122,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
             st.noUbuntu = !g.installed;
             st.ubuntuInterrupted = g.stage1Interrupted();
+            st.cut = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(PocketopActivity.this).cut();
             st.installing = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(PocketopActivity.this).running();
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();

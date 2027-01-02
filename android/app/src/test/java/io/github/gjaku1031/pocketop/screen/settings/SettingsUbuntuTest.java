@@ -99,6 +99,13 @@ class SettingsUbuntuTest {
         }
     }
 
+    @Test void 멈춘_설치는_어디까지_왜인지_상태_줄에_보인다() {
+        Ubuntu u = new Ubuntu(true, "", 0, true, false, false, false, null, false, null, SIZE, "오늘", null, false, null, true, null,
+                io.github.gjaku1031.pocketop.headline.PhoneHeadline.State.fake("cut").cut);
+        assertEquals("끊김", row("ubuntu_state", u).value());
+        assertEquals("6/7(우분투 설치) · 저장 공간 부족", row("ubuntu_state", u).sub());
+    }
+
     @Test void 데스크톱_전용_모드는_켤_때_앱을_보이고_끌_때는_바로_끈다() {
         for (boolean on : new boolean[]{false, true}) {
             Row r = row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true, new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(on, null)));

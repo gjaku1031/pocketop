@@ -12,6 +12,8 @@ import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vt.PtyProcess;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +34,13 @@ class RelayGuest extends NoGuest {
     /** 데스크탑(KWin)의 소켓 */
     private static final String DESKTOP = "/run/user/1000/wayland-0";
     private static final int DESKTOP_MS = 2_000;
+    /** 데스크탑의 세션 (vm/system). 켜고 끄는 것은 데스크탑 쪽({@code gui.VmDesktop})이 한다 */
+    private static final String SESSION = "pocketop-desktop.service";
+    /**
+     * 세션이 내려가기를 기다리는 한도 (초). 보통은 이 안에 내려가지만 꼭 그렇지는 않다: systemd 의 15초({@code TimeoutStopSec})는 끄는 명령, 끝나기를
+     * 기다리는 것, 끝난 뒤의 명령에 따로 걸려 셋이 다 늦으면 30초를 넘는다. 그때는 곧 내려갈 것도 내려가지 않았다고 답한다
+     */
+    private static final int CLOSE_SECONDS = 30;
     /** 스스로 답을 읽는 짧은 일의 한도 (초). {@link #endMarked} 는 스스로 5초 안에 끝난다 */
     private static final int SHORT_SECONDS = 15;
 
@@ -76,6 +85,27 @@ class RelayGuest extends NoGuest {
             return WaylandPing.answers(s.input(), s.output());
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    /** 내리라고 한 번 더 한다: 데스크탑 쪽이 이미 시켰으면 그 일이 끝나기를 함께 기다리는 것이고, 그쪽이 못 했으면 여기서 내린다 */
+    @Override public void closeDesktop() throws IOException {
+        if (!line.up()) return;   // 꺼졌거나 꺼지는 우분투다: 데스크탑도 함께 내려간다
+        try {
+            RelayProcess p = relay.start(new RelayCommand("systemctl", "stop", "--quiet", SESSION).user("root").mergeErrors());
+            try {
+                if (!p.waitFor(CLOSE_SECONDS, TimeUnit.SECONDS)) throw new IOException("systemctl is still running");
+                if (p.exitValue() != 0) throw new IOException("systemctl: " + p.exitValue() + " " + new String(Guest.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim());
+            } finally {
+                p.destroy();
+            }
+        } catch (IOException e) {
+            if (!line.up()) return;   // 기다리는 사이 우분투가 꺼졌다
+            Log.w(TAG, "데스크탑의 세션이 내려가지 않음", e);
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException();
         }
     }
 
