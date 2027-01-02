@@ -3,6 +3,7 @@
 상류의 vkr_context_get_resource 는 자원표의 잠금을 푼 뒤 맨 포인터를 돌려준다. 링 스레드가 그것으로 답을 적을 자리를 정하거나 명령을
 베끼는 동안 컨텍스트 스레드가 같은 자원을 떼면(GEM_CLOSE) 놓은 메모리를 읽고 쓴다. Mesa 는 링이 지나간 뒤에 떼므로 닿지 않지만, 프로그램
 하나가 규약을 직접 말하면 앱이 깨지고 우분투의 화면이 모두 꺼진다. 자원에 참조 수를 두고 찾는 쪽이 하나를 쥔다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-45.
 
 --- a/src/venus/vkr_context.c
 +++ b/src/venus/vkr_context.c

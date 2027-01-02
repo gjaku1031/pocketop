@@ -1,3 +1,6 @@
+화면의 버퍼를 앞세운 조각은 그 dma-buf 를 들여, 게스트의 그림이 화면의 버퍼에 바로 그려지게 한다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-43.
+
 --- a/src/venus/vkr_device_memory.c
 +++ b/src/venus/vkr_device_memory.c
 @@ -451,6 +451,37 @@

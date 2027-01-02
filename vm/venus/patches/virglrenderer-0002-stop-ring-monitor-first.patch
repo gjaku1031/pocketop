@@ -2,6 +2,7 @@
 
 상류는 링을 놓고 ring_mutex 를 없앤 뒤에 감시 스레드를 멈춘다. 그 사이 감시 스레드가 깨면(기본 3초마다) 놓은 링을 읽고 없앤 잠금을
 잡는다. Bionic 은 없앤 잠금을 잡으면 프로세스를 끝내므로 앱이 죽는다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-40.
 
 --- a/src/venus/vkr_context.c
 +++ b/src/venus/vkr_context.c
