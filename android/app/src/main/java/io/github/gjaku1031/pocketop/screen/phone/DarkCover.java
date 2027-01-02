@@ -146,8 +146,8 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
     /** 덮개의 글: 켜는 법과, 어둡게만 했으면 완전히 끄려면 할 일 */
     private void say() {
         if (cover == null) return;
-        String tip = PhoneDarkWords.tip(feed.dark());
-        hint.setText(Texts.get(R.string.phone_dark_hint) + (tip == null ? "" : "\n" + tip));
+        String tip = PhoneDarkWords.tip(feed.dark()), how = Texts.get(R.string.phone_dark_hint);
+        hint.setText(tip == null ? how : String.join("\n", how, tip));
     }
 
     private void tapped(MotionEvent e) {
