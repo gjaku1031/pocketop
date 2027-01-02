@@ -1,0 +1,32 @@
+앱의 메모리를 들인 버퍼를 제출 목록에 넣지 않는다.
+
+삼성의 커널은 제출(DRM_AMDGPU_CS)마다 목록에 든 userptr 의 모든 쪽을 pin_user_pages_fast 로 다시 쥐고 견준 뒤 놓는다. 우리 렌더러는
+게스트의 그래픽 메모리를 모두 userptr 로 들이고, RADV 는 잡은 메모리를 그 일에 쓰지 않아도 목록에 넣는다(radv_alloc_memory 의
+buffer_make_resident). 그래서 제출마다 CPU 가 들인 메모리 전체만큼 일하고 GPU 는 논다. S26 에서 64MB 에 1.4ms 였다.
+빼도 되는 까닭은 vm/radv/README.md 에 있다.
+
+diff --git a/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c b/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
+--- a/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
++++ b/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
+@@ -7,6 +7,8 @@
+  * Copyright © 2015 Advanced Micro Devices, Inc.
+  *
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include <stdio.h>
+@@ -1473,6 +1475,12 @@
+    bo->base.initial_domain = RADEON_DOMAIN_GTT;
+    bo->base.use_global_list = false;
+    bo->base.imported = true;
++   /* Pocketop: 제출 목록에 넣지 않는다. 삼성의 커널은 제출마다 목록의 userptr 를 쪽마다 다시 쥐었다 놓는다 (amdgpu_cs.c 의
++    * pinned_user_pages_chaged): 메모리의 크기에 비례하고 GPU 는 그동안 논다. 만들 때 이미 오래 쥐어(FOLL_LONGTERM) 페이지 표에
++    * 올리고, 놓을 때까지 내쫓지 않으므로 목록이 해 주는 일이 없다. from_fd 로 들인 것에 상류가 하는 것과 같다.
++    */
++   if (ws->info.pci_id == 0x73a0)
++      bo->base.is_local = true;
+    bo->priority = priority;
+    bo->cpu_map = NULL;
+    bo->base.obj_id = (uintptr_t)(buf_handle.abo);

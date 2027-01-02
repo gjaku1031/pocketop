@@ -7,11 +7,14 @@
  *   gpu-probe linear <드라이버>             한 줄씩 놓인 그림의 자리(offset)와 줄 길이를 지키는지
  *   gpu-probe modifier <드라이버>           두 프로그램이 나눠 쓰는 창의 그림(수정자마다): 한쪽이 그린 것을 다른 쪽이 똑같이 읽는지
  *   gpu-probe ahb    <쓰는 것> <읽는 것>    화면 버퍼를 한 드라이버가 쓰고 다른 드라이버가 읽어 같은 그림인지, 복사에 드는 시간
+ *   gpu-probe submit <드라이버>             들인 메모리의 크기마다 제출 한 번에 드는 CPU 시간과, 드라이버가 커널에 준 버퍼 목록
  *
  * 줄은 GP|<시험>|<무엇>|PASS 또는 FAIL|<수> 이고 끝에 GP|<시험>|done|… 이 온다. 하나라도 FAIL 이면 1 로 끝난다.
  */
 #include <dlfcn.h>
+#include <elf.h>
 #include <errno.h>
+#include <link.h>
 #include <stdarg.h>
 #include <fcntl.h>
 #include <stdbool.h>
@@ -19,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
@@ -468,6 +472,224 @@ static void test_host(struct gpu *g)
 	}
 }
 
+/* ---- submit: 드라이버가 부르는 ioctl 을 가로채 센다. 삼성의 드라이버는 소스가 없어 무엇을 목록에 넣는지 이렇게만 안다 ---- */
+
+struct bo_entry { uint32_t handle, priority; };
+struct bo_list { uint32_t op, handle, count, entry_size; uint64_t entries; };
+struct bo_lists { uint32_t id, count, user; };
+
+static struct {
+	uint32_t user[64], users;      /* userptr 로 만든 버퍼의 번호 */
+	struct bo_lists lists[256];    /* 미리 만들어 둔 목록 */
+	uint32_t submits, calls, bos, user_bos;
+	double submit_us;
+} seen;
+
+static uint32_t users_in(const struct bo_entry *e, uint32_t count)
+{
+	uint32_t n = 0;
+
+	for (uint32_t i = 0; i < count; i++)
+		for (uint32_t k = 0; k < seen.users; k++)
+			if (e[i].handle == seen.user[k]) {
+				n++; /* 지운 번호는 다시 쓰여 여러 번 적혀 있을 수 있다 */
+				break;
+			}
+	return n;
+}
+
+/* amdgpu 의 번호: 0x43 목록, 0x44 제출, 0x51 userptr. 시험은 한 스레드지만 드라이버의 스레드도 부를 수 있어 세는 것만 한다 */
+static int seen_ioctl(int fd, unsigned long request, ...)
+{
+	const uint32_t nr = _IOC_TYPE(request) == 'd' ? _IOC_NR(request) : 0;
+	struct bo_list list = { 0 };
+	va_list ap;
+	void *arg;
+
+	va_start(ap, request);
+	arg = va_arg(ap, void *);
+	va_end(ap);
+	if (nr == 0x43)
+		list = *(struct bo_list *)arg;
+	if (nr == 0x44) {
+		const struct { uint32_t ctx, list, chunks, flags; uint64_t array; } *cs = arg;
+		const uint64_t *chunk = (const uint64_t *)(uintptr_t)cs->array;
+
+		seen.bos = seen.user_bos = 0;
+		for (uint32_t i = 0; cs->list && i < 256; i++)
+			if (seen.lists[i].id == cs->list) {
+				seen.bos = seen.lists[i].count;
+				seen.user_bos = seen.lists[i].user;
+			}
+		for (uint32_t i = 0; i < cs->chunks; i++) {
+			const struct { uint32_t id, words; uint64_t data; } *c = (const void *)(uintptr_t)chunk[i];
+			const struct bo_list *l = (const void *)(uintptr_t)c->data;
+
+			if (c->id != 6)
+				continue;
+			seen.bos = l->count;
+			seen.user_bos = users_in((const void *)(uintptr_t)l->entries, l->count);
+		}
+	}
+	const double start = now_us();
+	const int r = ioctl(fd, request, arg);
+	const int e = errno;
+
+	if (nr)
+		seen.calls++;
+	if (nr == 0x44) {
+		seen.submits++;
+		seen.submit_us += now_us() - start;
+	} else if (nr == 0x51 && !r && seen.users < 64)
+		seen.user[seen.users++] = ((uint32_t *)arg)[5];
+	else if (nr == 0x43 && !r && list.op != 1) {
+		const uint32_t id = list.op ? list.handle : *(uint32_t *)arg;
+
+		for (uint32_t i = 0; i < 256; i++)
+			if (!seen.lists[i].id || seen.lists[i].id == id) {
+				seen.lists[i] = (struct bo_lists){ id, list.count, users_in((const void *)(uintptr_t)list.entries, list.count) };
+				break;
+			}
+	} else if (nr == 0x43 && !r)
+		for (uint32_t i = 0; i < 256; i++)
+			if (seen.lists[i].id == list.handle)
+				seen.lists[i].id = 0xffffffff; /* 지운 자리: 번호가 다시 쓰이면 새 줄에 적는다 */
+	errno = e;
+	return r;
+}
+
+#ifdef __aarch64__
+static uintptr_t table(const struct dl_phdr_info *lib, uintptr_t at) { return at < lib->dlpi_addr ? at + lib->dlpi_addr : at; }
+
+static void hook_table(const struct dl_phdr_info *lib, const ElfW(Rela) *rela, size_t bytes, const ElfW(Sym) *symbols, const char *names,
+		       uint32_t *hooked)
+{
+	for (size_t i = 0; rela && i < bytes / sizeof(*rela); i++) {
+		const uint32_t type = ELF64_R_TYPE(rela[i].r_info);
+
+		if ((type != R_AARCH64_JUMP_SLOT && type != R_AARCH64_GLOB_DAT) ||
+		    strcmp(names + symbols[ELF64_R_SYM(rela[i].r_info)].st_name, "ioctl"))
+			continue;
+		const uintptr_t slot = lib->dlpi_addr + rela[i].r_offset, page = (uintptr_t)getpagesize();
+
+		if (!mprotect((void *)(slot & ~(page - 1)), page, PROT_READ | PROT_WRITE)) {
+			*(uintptr_t *)slot = (uintptr_t)seen_ioctl;
+			++*hooked;
+		}
+	}
+}
+
+static int hook_library(struct dl_phdr_info *lib, size_t size, void *data)
+{
+	const ElfW(Dyn) *d = NULL;
+	const ElfW(Rela) *plt = NULL, *rela = NULL;
+	const ElfW(Sym) *symbols = NULL;
+	const char *names = NULL;
+	size_t plt_bytes = 0, rela_bytes = 0;
+
+	(void)size;
+	/* 이 프로그램의 것은 그대로 둔다: 가로챈 쪽이 진짜를 불러야 한다 */
+	for (int i = 0; i < lib->dlpi_phnum; i++) {
+		const uintptr_t from = lib->dlpi_addr + lib->dlpi_phdr[i].p_vaddr;
+
+		if (lib->dlpi_phdr[i].p_type == PT_LOAD && (uintptr_t)seen_ioctl - from < lib->dlpi_phdr[i].p_memsz)
+			return 0;
+		if (lib->dlpi_phdr[i].p_type == PT_DYNAMIC)
+			d = (const ElfW(Dyn) *)from;
+	}
+	for (; d && d->d_tag != DT_NULL; d++) {
+		const uintptr_t at = table(lib, d->d_un.d_ptr);
+
+		if (d->d_tag == DT_JMPREL)
+			plt = (const ElfW(Rela) *)at;
+		else if (d->d_tag == DT_PLTRELSZ)
+			plt_bytes = d->d_un.d_val;
+		else if (d->d_tag == DT_RELA)
+			rela = (const ElfW(Rela) *)at;
+		else if (d->d_tag == DT_RELASZ)
+			rela_bytes = d->d_un.d_val;
+		else if (d->d_tag == DT_SYMTAB)
+			symbols = (const ElfW(Sym) *)at;
+		else if (d->d_tag == DT_STRTAB)
+			names = (const char *)at;
+	}
+	if (symbols && names) {
+		hook_table(lib, plt, plt_bytes, symbols, names, data);
+		hook_table(lib, rela, rela_bytes, symbols, names, data);
+	}
+	return 0;
+}
+#endif
+
+static int by_time(const void *a, const void *b) { return *(const double *)a < *(const double *)b ? -1 : 1; }
+
+/* 4KB 만 채우는 일을 200 번. 일의 크기가 같으므로 달라지는 것은 버퍼를 다루는 값뿐이다 */
+static void submits(struct gpu *g, const char *what, VkBuffer buffer)
+{
+	enum { ROUNDS = 200 };
+	static double took[ROUNDS];
+	const uint32_t count = seen.submits, calls = seen.calls;
+	const double in_kernel = seen.submit_us;
+
+	for (uint32_t i = 0; i < ROUNDS; i++) {
+		begin(g);
+		g->CmdFillBuffer(g->cmd, buffer, 0, 4096, i);
+		const double start = now_us();
+
+		submit(g);
+		took[i] = now_us() - start;
+		wait_gpu(g);
+	}
+	qsort(took, ROUNDS, sizeof(took[0]), by_time);
+	const uint32_t n = seen.submits - count;
+
+	result(what, true, "제출 중앙값 %.0fus p99 %.0fus, 커널 안 평균 %.0fus, 제출 ioctl %u 번(모든 ioctl %u), 목록 %u 개 가운데 userptr %u",
+	       took[ROUNDS / 2], took[ROUNDS * 99 / 100], n ? (seen.submit_us - in_kernel) / n : 0.0, n, seen.calls - calls, seen.bos, seen.user_bos);
+}
+
+static void test_submit(struct gpu *g)
+{
+	static const uint32_t sizes[] = { 1, 4, 16, 64 };
+	const VkBufferCreateInfo info = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 64 * MB, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT };
+	uint8_t *win = window(64 * MB);
+	uint32_t hooked = 0, type = 0;
+	VkMemoryRequirements req;
+	VkDeviceMemory mem;
+	VkBuffer own;
+	char what[32];
+
+#ifdef __aarch64__
+	dl_iterate_phdr(hook_library, &hooked);
+#endif
+	result("hooked", true, "%u 곳", hooked);
+	VK(g->CreateBuffer(g->dev, &info, NULL, &own));
+	g->GetBufferMemoryRequirements(g->dev, own, &req);
+	while (!(req.memoryTypeBits & 1u << type))
+		type++;
+	const VkMemoryAllocateInfo alloc = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = type };
+
+	VK(g->AllocateMemory(g->dev, &alloc, NULL, &mem));
+	VK(g->BindBufferMemory(g->dev, own, mem, 0));
+	submits(g, "own-64MB", own);
+	const uint32_t types = host_types(g, win);
+
+	for (type = 0; !(types & 1u << type);)
+		type++;
+	for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+		VkDeviceMemory m;
+		VkBuffer b = host_buffer(g, win, (VkDeviceSize)sizes[i] * MB, type, &m);
+
+		snprintf(what, sizeof(what), "host-%uMB", sizes[i]);
+		submits(g, what, b);
+		if (sizes[i] == 64)
+			submits(g, "host-64MB-unused", own); /* 들여만 두고 이 일에는 쓰지 않는다 */
+		g->DestroyBuffer(g->dev, b, NULL);
+		g->FreeMemory(g->dev, m, NULL);
+	}
+	g->DestroyBuffer(g->dev, own, NULL);
+	g->FreeMemory(g->dev, mem, NULL);
+}
+
 /* 게스트가 영상과 화면에 쓰는 그림: 한 줄씩, 자리와 줄 길이를 게스트가 정한다 */
 static void test_linear(struct gpu *g)
 {
@@ -800,13 +1022,15 @@ int main(int argc, char **argv)
 	static struct gpu a, b;
 
 	if (argc < 3)
-		return fprintf(stderr, "gpu-probe info|host|linear|modifier <드라이버> | ahb <쓰는 것> <읽는 것>\n"), 2;
+		return fprintf(stderr, "gpu-probe info|host|linear|modifier|submit <드라이버> | ahb <쓰는 것> <읽는 것>\n"), 2;
 	test = argv[1];
 	open_gpu(&a, argv[2]);
 	if (!strcmp(test, "info"))
 		test_info(&a);
 	else if (!strcmp(test, "host"))
 		test_host(&a);
+	else if (!strcmp(test, "submit"))
+		test_submit(&a);
 	else if (!strcmp(test, "linear"))
 		test_linear(&a);
 	else if (!strcmp(test, "modifier")) {
