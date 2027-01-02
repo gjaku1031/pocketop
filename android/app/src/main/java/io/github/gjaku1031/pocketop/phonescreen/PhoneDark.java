@@ -24,6 +24,11 @@ public final class PhoneDark {
     static final long AGAIN_MS = 2_000, AGAIN_MAX_MS = 60_000;
     /** 켤 길이 있는지 모르는 것이 이만큼 이어지면 켠다: 앱이 무선 디버깅을 끄는 순간처럼 잠깐 모르게 된 것은 상주가 곧 다시 답한다 */
     static final long UNSURE_MS = 10_000;
+    /**
+     * 폰의 앞에서 내려간 것이 이만큼 이어지면 켠다. 우리 화면을 다시 부르면(adb 로 온 명령, 모니터에 빼앗긴 포커스 되찾기) 안드로이드는
+     * 떠 있는 화면을 잠깐 내렸다 올린다
+     */
+    static final long AWAY_MS = 1_000;
     /** 이만큼 잇달아 켜지 못하면 사용자에게 할 일을 알린다 */
     static final int STUCK = 3;
     private static final long MINUTE_MS = 60_000;
@@ -189,6 +194,8 @@ public final class PhoneDark {
     private long againAt;
     /** 켤 길이 있는지 모르게 된 때, 알면 -1 */
     private long unsureSince = -1;
+    /** 어두운 동안 폰의 앞에서 내려간 때, 앞이면 -1 */
+    private long awaySince = -1;
     /** 답을 아직 받지 못한 끄기 부탁이 있다. 그 뒤의 켜기에 밀렸어도 늦게 꺼질 수 있다 */
     private int offAsk;
     private boolean offOut;
@@ -339,13 +346,17 @@ public final class PhoneDark {
         long now = port.now();
         if (mode != Mode.LIT) {
             Why why = why(f);
+            if (why != Why.HIDDEN) awaySince = -1;
+            else if (awaySince < 0) awaySince = now;
+            long stay = awaySince < 0 ? 0 : AWAY_MS - (now - awaySince);
+            if (stay > 0) why = null;
             if (why == null && mode == Mode.OFF) why = unsure(f.bar(), now) ? Why.UNSURE : guard(now);
             if (why != null) {
                 light(why);
                 return;
             }
             again(now);
-            port.lookIn(DARK_LOOK_MS);
+            port.lookIn(stay > 0 ? stay : DARK_LOOK_MS);
             return;
         }
         if (maybeOff && androidLit && !waiting && !guarded(now)) {
@@ -385,7 +396,7 @@ public final class PhoneDark {
         port.cover(true);
         port.dim(true);
         fails = 0;
-        unsureSince = -1;
+        unsureSince = awaySince = -1;
         if (f.bar() == null) {
             wasMaybeOff = maybeOff;
             maybeOff = true;
