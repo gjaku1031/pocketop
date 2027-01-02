@@ -16,7 +16,7 @@ vm/kwin/test.sh trail     # 길의 셈
 vm/kwin/test.sh screen    # 나온 장과 게스트의 명령. 그림은 vm/build/test-kwin/ 에 남는다
 ```
 
-- 켜고 끄는 것은 [`vm/session/cursor/`](../session/README.md) 의 `pocketop-cursor-blur` 다. `out/` 의 것은 모두 initrd 에 담긴다 (하나에 70KB).
+- 켜고 끄는 것은 [`vm/session/cursor/`](../session/README.md) 의 `pocketop-cursor-blur` 다. `out/` 의 것은 모두 initrd 에 담긴다 (하나에 130KB).
 
 ## 우분투의 KWin 이 오르면
 효과는 지은 꾸러미의 판에서만 실린다. KWin 의 안쪽은 판마다 달라도 되는 것이라, 맞지 않는 효과는 KWin 을 죽일 수 있다. 새 판을 만나면 앱은 블러를 쉬고 설정과 `pocketop cursor-blur status` 에 그렇다고 적는다.
