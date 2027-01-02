@@ -18,8 +18,7 @@ import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
- * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림({@link #cursor}),
- * 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
+ * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
  * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
@@ -35,19 +34,15 @@ public class GuiClient implements GuiCommands {
     /** 컴포지터 프로세스가 죽었다 다시 연결될 때 (모니터 화면이 SurfaceView 를 새로 만들어야 함) */
     public Runnable onServiceRestarted;
 
-    /** 게스트가 정한 커서 그림. 아직 모르면(데스크탑이 뜨는 중, 컴포지터와 끊김) null. 메인 스레드 */
-    private GuestCursor cursor;
-    /** {@link #cursor()} 가 바뀌었을 때 (메인 스레드) */
-    public Runnable onCursor;
     /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지 (메인 스레드). 없으면 버린다 */
     public java.util.function.BiConsumer<String, Boolean> onGuestClipboard;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     /**
-     * 컴포지터 프로세스가 게스트 커서 그림을 보내 오는 곳 ({@code GuiService.sendGuestCursor}): 그림이 바뀔 때만 온다.
+     * 데스크탑 서비스가 메인에 알리는 곳 ({@link MainReports}).
      * 연결마다 GuiService 에 넘긴다. 받는 것은 Binder 스레드라 메인 스레드로 옮긴다
      */
-    private final Binder cursorWatcher = new Binder() {
+    private final Binder watcher = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
             if (code == DesktopCodes.T_GUEST_CLIPBOARD) {
                 byte[] utf8 = data.createByteArray();
@@ -83,11 +78,7 @@ public class GuiClient implements GuiCommands {
                 main.post(() -> phoneLayout(l));
                 return true;
             }
-            if (code != DesktopCodes.T_GUEST_CURSOR) return false;
-            int[] snap = data.createIntArray();
-            GuestCursor g = snap == null ? null : GuestCursor.parse(snap, snap.length);
-            main.post(() -> setCursor(g));
-            return true;
+            return false;
         }
     };
 
@@ -96,9 +87,7 @@ public class GuiClient implements GuiCommands {
             Log.i(TAG, "서비스 연결" + (link.lost() ? " (다시)" : ""));
             BinderWire w = new BinderWire(b);
             wire = w;
-            // 앞 연결의 그림은 버린다: 새 컴포지터는 게스트가 정한 것이 있으면 곧(한 박자 안에) 보낸다
-            setCursor(null);
-            w.watchCursor(cursorWatcher);
+            w.watch(watcher);
             if (phoneSpec != null) w.phoneSize(phoneSpec);   // Surface 보다 먼저: 컴포지터가 뜰 때 둘째 출력을 안다
             link.connected(w);
             if (phoneSurface != null) w.phoneSurface(phoneSurface, phoneSurfaceW, phoneSurfaceH);
@@ -111,7 +100,6 @@ public class GuiClient implements GuiCommands {
             Log.w(TAG, "서비스 끊김");
             phoneGone();
             micGone();
-            setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
@@ -119,15 +107,6 @@ public class GuiClient implements GuiCommands {
 
     /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 감시를 멈추고 마이크를 끈다, 음량 맞춤도 멈춘다 */
     private void micGone() { GuestPulse.of(ctx).stop(); }
-
-    /** @return 게스트가 정한 커서 그림. 모르면 null (Pocketop 화살표를 쓴다). 메인 스레드 */
-    public GuestCursor cursor() { return cursor; }
-
-    private void setCursor(GuestCursor g) {
-        if (g == cursor) return;
-        cursor = g;
-        if (onCursor != null) onCursor.run();
-    }
 
     /**
      * 붙지 않은 채로 만든다. Activity 필드에서 만들어도 되게: 앱 Context 는 쓸 때 꺼낸다.
@@ -503,7 +482,6 @@ public class GuiClient implements GuiCommands {
         wire = null;
         phoneGone();
         micGone();
-        setCursor(null);
         browserUp = false;
         browserStarting = false;   // 데스크탑을 끈다: 띄우던 것도 그만
         desktop.quit();   // 다음 Surface 에서 다시 '띄우는 중'
@@ -516,14 +494,14 @@ public class GuiClient implements GuiCommands {
         private final IBinder b;
         BinderWire(IBinder b) { this.b = b; }
 
-        /** 게스트 커서 그림을 받을 곳을 넘긴다. oneway: 연결 순서(소리·Surface)와 얽히지 않는다 */
-        void watchCursor(IBinder to) {
+        /** 데스크탑 서비스의 알림을 받을 곳을 넘긴다. oneway: 연결 순서(소리·Surface)와 얽히지 않는다 */
+        void watch(IBinder to) {
             Parcel d = Parcel.obtain();
             try {
                 d.writeStrongBinder(to);
-                b.transact(DesktopCodes.T_CURSOR_WATCH, d, null, IBinder.FLAG_ONEWAY);
+                b.transact(DesktopCodes.T_WATCH, d, null, IBinder.FLAG_ONEWAY);
             } catch (Exception e) {
-                Log.w(TAG, "watchCursor", e);
+                Log.w(TAG, "watch", e);
             } finally { d.recycle(); }
         }
 

@@ -46,8 +46,6 @@ public final class SettingEffects {
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
     public interface Screen {
-        /** 커서 크기가 바뀌었다 ({@link PocketopSettings#CURSOR_SCALE}): 저장된 값을 읽어 반영한다 */
-        void cursorScale();
         /** 마우스 빠르기가 바뀌었다 ({@link PocketopSettings#MOUSE_SPEED}): 저장된 값을 읽어 반영한다 */
         void mouseSpeed();
         /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
@@ -74,7 +72,6 @@ public final class SettingEffects {
 
     static {
         //  키                                  화면 없이 할 일        화면이 있으면 할 일
-        row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
         row(PocketopSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);

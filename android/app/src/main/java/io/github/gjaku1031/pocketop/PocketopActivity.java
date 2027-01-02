@@ -24,12 +24,10 @@ import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.input.KeyboardLayoutWatch;
 import io.github.gjaku1031.pocketop.input.MouseController;
-import io.github.gjaku1031.pocketop.input.MouseLagProbe;
 import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
-import io.github.gjaku1031.pocketop.screen.monitor.CursorSprite;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
@@ -63,20 +61,16 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음) */
     public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
-    /** 마우스 지연 재기 (디버그 {@code debug mouse lag}): 기록은 mouseLag, 표시 시각을 받는 기기 쪽은 lagProbe (안드로이드 13 부터) */
-    private final io.github.gjaku1031.pocketop.input.MouseLag mouseLag = new io.github.gjaku1031.pocketop.input.MouseLag(System::nanoTime);
-    private MouseLagProbe lagProbe;
     /**
-     * Pocketop 커서 module: 모니터 위 커서의 자리·보임·모양과 그릴 곳(커서 레이어 / 모니터 창의 오버레이). 마우스·잡기·설정·게스트
-     * 그림이 바뀌면 {@link PocketopCursor#update}, 모니터 화면은 제 상태를 알린다. 커서 레이어는 화면마다 {@link CursorSprite}
+     * Pocketop 커서 module: 모니터의 안내와 모달 위에 그리는 화살표. 마우스·잡기가 바뀌면 {@link PocketopCursor#update},
+     * 모니터 화면은 제 상태를 알린다
      */
-    public final PocketopCursor<android.view.SurfaceView> cursor = new PocketopCursor<>(new PocketopCursor.Pointer() {
+    public final PocketopCursor cursor = new PocketopCursor(new PocketopCursor.Pointer() {
         @Override public float x() { return mouse.x; }
         @Override public float y() { return mouse.y; }
         @Override public boolean visible() { return mouse.visible(); }
         @Override public void keepInside(int w, int h) { mouse.keepInside(w, h); }
-    }, () -> this.gui.cursor(), () -> this.settings.getFloat(PocketopSettings.CURSOR_SCALE),
-            (v, pictureScale) -> new CursorSprite(v.getSurfaceControl(), pictureScale, this::lagProbe));
+    });
     /**
      * 잡은 마우스의 이동을 폰 박자에 묶지 않고 오는 대로 받는다 ({@link #unbufferMouse}).
      * 디버그 {@code debug mouse unbuffered off} 가 꺼서 견준다
@@ -190,7 +184,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         @Override public boolean key(KeyStroke s) { return keyIn(s, false) == null; }
         @Override public boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
             if (!capture.mouse()) return false;
-            mouse.shellMoved(eventNs, oldestNs, samples, dx, dy, buttons);
+            mouse.shellMoved(dx, dy, buttons);
             return true;
         }
         @Override public boolean wheel(float vertical, float horizontal) {
@@ -345,9 +339,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         audioTarget = prefs.getString(io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET, io.github.gjaku1031.pocketop.gui.AudioOut.AUTO);
         gui.audioTarget(audioTarget);
         mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED);
-        mouse.trace = mouseLag;
-        if (io.github.gjaku1031.pocketop.capability.Api.android13()) lagProbe = new MouseLagProbe(mouseLag, main, getFilesDir());
-        gui.onCursor = cursor::update;   // 게스트가 커서 그림을 바꿨다 (숨김 포함): 데스크탑 화면의 커서 레이어가 새 그림을 쓴다
         termTypeface = Fonts.terminal(Fonts.TermStyle.REGULAR);
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
@@ -674,7 +665,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      * 설정을 바꾸는 길(명령·폰 타일·디버그)은 모두 표를 거쳐 여기에 닿는다
      */
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
-        @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
@@ -971,7 +961,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      * <p>
      * 안드로이드는 이동 사건을 모아 두었다가 다음 박자(Choreographer)에 한 번에 넘기고, 그 박자의 5ms 안쪽에 온 것은 그다음
      * 박자로 미룬다 (터치를 박자에 맞춰 고르게 하려는 것). 폰 60Hz 면 마우스 이동이 평균 13ms, 길게는 22ms 를 기다린 뒤에야
-     * Pocketop 에 온다. 커서는 박자와 무관하게 옮길 수 있으므로(커서 레이어의 자리 트랜잭션) 기다릴 까닭이 없다. 상류 문라이트도
+     * Pocketop 에 온다. 데스크탑과 스트림 PC 는 폰의 박자와 무관하게 받으므로 기다릴 까닭이 없다. 상류 문라이트도
      * 같은 까닭으로 같은 청을 한다 (moonlight-android Game.java).
      * <p>
      * 잡은 마우스의 출처는 SOURCE_MOUSE_RELATIVE 로 트랙볼 클래스다. 터치(포인터 클래스)는 그대로 모아 받는다: 폰 화면의 스크롤.
@@ -990,44 +980,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         mouseUnbuffered = on;
         unbufferMouse();
         return on ? "잡은 마우스를 오는 대로 받음 (박자에 묶지 않음)" : "잡은 마우스를 폰 박자에 모아 받음 (안드로이드 기본)";
-    }
-
-    /** 표시 시각을 받는 쪽. 안드로이드 13 미만이면 null */
-    MouseLagProbe lagProbe() { return lagProbe; }
-
-    /** 디버그 {@code debug mouse probe stats|sparse|swap}: 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길. 답 */
-    @NotShown("디버그 인텐트의 답")
-    String setMouseProbe(String way) {
-        if (!io.github.gjaku1031.pocketop.capability.Api.android13() || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
-        return lagProbe.probe(way.equals("swap") ? MouseLagProbe.Way.SWAP : way.equals("sparse") ? MouseLagProbe.Way.SPARSE : MouseLagProbe.Way.STATS);
-    }
-
-    /**
-     * 디버그 {@code debug mouse lag [초] [기다림초]}: 기다린 뒤 그동안의 마우스 이동마다 사건→받음→내보냄→모니터 표시를
-     * 적는다. 끝나면 답 줄 {@code mouse lag 끝: …} 과 files/mouse-lag.tsv (tools/debug/mouse-lag.sh). 답
-     */
-    @NotShown("디버그 인텐트의 답")
-    String startMouseLag(int seconds, int waitSeconds) {
-        if (!io.github.gjaku1031.pocketop.capability.Api.android13() || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
-        if (waitSeconds > 0) {
-            // 조건(모니터 앱·커서가 가는 길)은 재기 시작할 때의 것을 적는다
-            main.postDelayed(() -> Log.i(TAG, "mouse lag 시작: " + startMouseLag(seconds, 0)), waitSeconds * 1000L);
-            return waitSeconds + "초 뒤부터 " + seconds + "초 잼 — 시작하면 'mouse lag 시작' 줄, 끝나면 'mouse lag 끝' 줄과 files/" + MouseLagProbe.FILE;
-        }
-        if (presentation == null) return "실패: 모니터 화면 없음";
-        boolean onLayer = cursor.update();
-        Display phone = getDisplay();
-        String conditions = "모니터 앱 " + session.monitorApp().id
-                + " | 커서 " + (onLayer ? "커서 레이어" : "오버레이(모니터 창)")
-                + " | 박자에 묶지 않고 받기 " + (mouseUnbuffered ? "on" : "off")
-                + " | 마우스 잡기 " + (capture.mouse() ? "on" : "off")
-                + " | 표시 시각 " + lagProbe.method()
-                // 모니터 주사율은 실제로 도는 것 (F-39: 연결 순간 경주로 120Hz 에 붙어도 DisplayManager 의 모드는 60). 모드 값은 괄호에
-                + String.format(java.util.Locale.US, " | 폰 화면 %.2fHz | 모니터 %.2fHz %dx%d (모드 %.0fHz) | 감도 %.2f",
-                        phone == null ? 0f : phone.getRefreshRate(), presentation.actualRefresh(), viewWidth(), viewHeight(),
-                        io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).modeHz(), mouse.sensitivity);
-        lagProbe.start(seconds, conditions, line -> Log.i(TAG, "mouse lag 끝: " + line));
-        return seconds + "초 재기 시작 (" + conditions + ") — 끝나면 'mouse lag 끝' 줄과 files/" + MouseLagProbe.FILE;
     }
 
     /** 다른 앱이 앞인데 키보드·마우스는 모니터에 남아 있다: 그 앱에서 복사한 글을 돌아오기 전에 받는다. 포커스와 셸 입력 길이 바뀔 때마다 */
@@ -1215,7 +1167,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     }
 
     /** 커서의 자리·보임이 바뀌었을 수 있다 (마우스 이동·휠·버튼, 원 그리기): Pocketop 커서 module 이 그릴 곳에 맞춘다 */
-    @Override public void cursorMoved() { cursor.update(); phoneOutput.cursorMoved(); }
+    @Override public void cursorMoved() { cursor.update(); }
     @Override public io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer phoneOutput() { return phoneOutput.pointer(); }
 
     // ================= 외부 모니터 =================

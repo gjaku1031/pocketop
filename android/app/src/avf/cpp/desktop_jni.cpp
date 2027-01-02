@@ -74,6 +74,7 @@ constexpr float kSecondHz = 60;
 struct Link {
     uint32_t width, height, refreshMhz;
     bool direct = false;
+    std::string noBuffers;  // 바로 그릴 버퍼를 만들지 못해 복사로 돌아간 까닭
     int32_t leadUs = 0;
     std::unique_ptr<Screen> screen;
     ToVenus sink;
@@ -204,7 +205,7 @@ struct Link {
     }
 
     std::string way() {
-        const std::string no = venus->notDirect(), lead = leadUs ? "+" + std::to_string(leadUs) : "";
+        const std::string no = noBuffers.empty() ? venus->notDirect() : noBuffers, lead = leadUs ? "+" + std::to_string(leadUs) : "";
         return (direct && no.empty() ? "바로" : "복사") + lead + (no.empty() ? "" : " (바로 그리는 길을 못 씀: " + no + ")") + ", 드라이버 " + venus->driver();
     }
 
@@ -272,8 +273,15 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     const std::string way = property("debug.pocketop.screen");
     l->direct = way == "direct" || (way != "copy" && l->refreshMhz <= kDirectMostMhz);
     l->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
+    if (why.empty()) {
+        l->screen = Screen::open(l->width, l->height, why, l->direct);
+        if (!l->screen && l->direct) {
+            l->noBuffers = why;
+            l->direct = false;
+            l->screen = Screen::open(l->width, l->height, why);
+        }
+    }
     if (l->direct && !l->leadUs && l->refreshMhz <= kDirectMostMhz) l->leadUs = kDirectLeadUs;
-    if (why.empty()) l->screen = Screen::open(l->width, l->height, why, l->direct);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
     env->SetObjectArrayElement(outWhy, 0, bytes(env, why));
     return 0;

@@ -830,6 +830,50 @@ static void second(void)
 	       (unsigned long long)frame, atomic_load(&shown[0]), atomic_load(&shown[1]), slowest * 1000);
 }
 
+/*
+ * 두 화면의 그림이 같은 크기다. 첫째가 바로 그리는 길이어도 둘째가 꽂혀 있으면 첫째의 버퍼를 앞세우지 않아야 둘째에 낸 장이 보인다.
+ * 둘째를 빼면 다시 앞세운다.
+ */
+static void second_same(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 6, .direct = 1, .present = show_main,
+	};
+	static const struct pocketop_venus_display phone = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 3, .present = show_second,
+	};
+	const struct pv_flip flip = { .width = 64, .height = 64, .stride = 256, .guest_ns = 1 };
+	struct pocketop_venus_stats stats;
+	uint64_t frames[2] = { 0, 0 };
+	double took;
+
+	screen = &main_screen;
+	begin();
+	for (uint32_t round = 0; round < 3; round++) {
+		const uint32_t to = round == 1;
+		const struct pv_disp *disp = (struct pv_disp *)(win + (to ? PV_OFF_DISP2 : PV_OFF_DISP));
+		const double sent = now();
+
+		if (round && !pocketop_venus_set_second(venus, to ? &phone : NULL))
+			result(false, "둘째 화면을 바꾸지 못함");
+		request((struct pv_req){ .type = PV_REQ_RES_CREATE, .flags = PV_REQ_F_SCANOUT, .res_id = round + 1,
+					 .arg0 = PV_OFF_DATA + round * (1u << 16), .arg1 = 1 << 14 }, NULL);
+		frames[to]++;
+		request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = round + 1, .arg0 = frames[to], .arg1 = to,
+					 .body_len = sizeof(flip) }, &flip);
+		while (__atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) < frames[to] || atomic_load(&shown[to]) < frames[to]) {
+			if (now() - sent > 5)
+				result(false, "%s 화면에 낸 장이 보이지 않음", to ? "둘째" : "첫째");
+			usleep(500);
+		}
+	}
+	pocketop_venus_get_stats(venus, &stats);
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	result(stats.direct_frames == 2, "크기가 같은 둘째에 낸 장 %u, 첫째에 복사 없이 낸 장 %llu (2 여야 함)", atomic_load(&shown[1]),
+	       (unsigned long long)stats.direct_frames);
+}
+
 /* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
 
 static atomic_bool presenting;
@@ -914,6 +958,7 @@ static const struct {
 	{ "outside", outside },
 	{ "lent", lent },
 	{ "second", second },
+	{ "second-same", second_same },
 	{ "second-stop", second_stop },
 };
 

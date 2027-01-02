@@ -35,27 +35,12 @@ public final class DebugWords {
         /** @return 원 그리기를 멈췄으면 true, 돌고 있지 않았으면 false */
         boolean stop();
         /**
-         * 마우스 지연을 잰다.
-         *
-         * @param seconds     잴 시간 (초, 1~{@value #LAG_MAX_SECONDS})
-         * @param waitSeconds 시작 전 기다림 (초, 0~{@value #LAG_MAX_WAIT}): 디버그 인텐트가 모니터 화면을 흔드는 동안을 건너뛴다
-         * @return 답 한 줄
-         */
-        String lag(int seconds, int waitSeconds);
-        /**
          * 잡은 마우스를 박자에 묶지 않고 받을지 고른다 (견줘 보는 스위치, 다시 띄우면 on).
          *
          * @param on true 면 박자에 묶지 않는다
          * @return 답 한 줄
          */
         String unbuffered(boolean on);
-        /**
-         * 커서 레이어의 표시 시각을 받는 길을 고른다.
-         *
-         * @param way stats·sparse·swap 가운데 하나
-         * @return 답 한 줄
-         */
-        String probe(String way);
     }
 
     /** 낱말 뒤 글의 첫 낱말, 없으면 orElse */
@@ -158,18 +143,12 @@ public final class DebugWords {
     }
 
     // ================= gui mouse: 마우스 재기 =================
-    /** 마우스 지연 재기의 기본·최대 시간과 가장 긴 기다림 (초) */
-    static final int LAG_SECONDS = 10, LAG_MAX_SECONDS = 120, LAG_MAX_WAIT = 60;
-
-    private static final String GUI_MOUSE_USAGE = "mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse lag [초] [기다림초]"
-            + " | mouse unbuffered on|off | mouse probe stats|sparse|swap";
+    private static final String GUI_MOUSE_USAGE = "mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse unbuffered on|off";
 
     /**
      * mouse circle [초] [반지름px] [초당 바퀴] | mouse stop: "마우스를 움직일 때" 측정을 사람 없이.
      * 끝나면 저절로 멈추고, 그 사이 진짜 마우스가 움직이면 멈춘다. 버튼·휠은 건드리지 않는다.
-     * mouse lag [초] [기다림초] | mouse unbuffered on|off: 마우스 지연 재기와, 견줘 볼 스위치
-     * (Pocketop 을 다시 띄우면 on 으로 돌아간다). 기다림초는 디버그 인텐트가 모니터 화면을 흔드는 동안을 건너뛰려는 것 (pace raw 와 같다).
-     * mouse probe stats|sparse|swap: 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길 (다시 띄우면 안드로이드 15 부터 stats)
+     * mouse unbuffered on|off: 견줘 볼 스위치 (Pocketop 을 다시 띄우면 on 으로 돌아간다)
      *
      * @param m 마우스 재기
      * @return 디버그 낱말
@@ -198,22 +177,10 @@ public final class DebugWords {
                 return "원 그리기 시작: " + c.describe() + " (진짜 마우스가 움직이면 멈춤" + (shown ? ")" : ". 마우스 잡기 꺼짐: 커서는 숨은 채)");
             }
             case "stop": return m.stop() ? "멈춤" : "돌고 있지 않음";
-            case "lag": {
-                int s = a.length > 1 ? Integer.parseInt(a[1]) : LAG_SECONDS;
-                int w = a.length > 2 ? Integer.parseInt(a[2]) : 0;
-                if (s < 1 || s > LAG_MAX_SECONDS) return "모르는 값: " + s + "초 — 1~" + LAG_MAX_SECONDS + " (" + GUI_MOUSE_USAGE + ")";
-                if (w < 0 || w > LAG_MAX_WAIT) return "모르는 값: 기다림 " + w + "초 — 0~" + LAG_MAX_WAIT + " (" + GUI_MOUSE_USAGE + ")";
-                return m.lag(s, w);
-            }
             case "unbuffered": {
                 String v = a.length > 1 ? a[1] : "";
                 if (!v.equals("on") && !v.equals("off")) return "쓰는 법: " + GUI_MOUSE_USAGE;
                 return m.unbuffered(v.equals("on"));
-            }
-            case "probe": {
-                String v = a.length > 1 ? a[1] : "";
-                if (!v.equals("stats") && !v.equals("sparse") && !v.equals("swap")) return "쓰는 법: " + GUI_MOUSE_USAGE;
-                return m.probe(v);
             }
             default: return "쓰는 법: " + GUI_MOUSE_USAGE;
         }

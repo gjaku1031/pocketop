@@ -450,7 +450,6 @@
     <string name="set_number">%1$s (%2$s)은(는) 숫자여야 합니다: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
-    <string name="setting_cursor_scale">마우스 커서 크기</string>
     <string name="setting_mouse_speed">마우스 속도</string>
     <string name="setting_hangul_toggle">한/영 전환</string>
     <string name="setting_toggle_auto">폰 언어로</string>

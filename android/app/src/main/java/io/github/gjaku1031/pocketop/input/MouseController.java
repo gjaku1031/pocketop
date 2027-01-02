@@ -18,8 +18,7 @@ public class MouseController {
         /** @return 모니터 화면의 높이 (px). 아직 배치되지 않았으면 0 */
         int viewHeight();
         /**
-         * 커서의 자리·보임이 바뀌었을 수 있다. 그릴 곳(커서 레이어 / 모니터 창의 오버레이)은 Pocketop 커서 module 이 정한다
-         * ({@code PocketopCursor.update}): 커서 레이어가 맡는 동안 모니터 창은 다시 그리지 않는다 (F-23)
+         * 커서의 자리·보임이 바뀌었을 수 있다. 앱이 그릴지는 Pocketop 커서 module 이 정한다 ({@code PocketopCursor.update})
          */
         void cursorMoved();
         /** @return 모니터에 우분투 GUI 앱(데스크탑)이 떠 있으면 그 연결, 아니면 null */
@@ -81,7 +80,7 @@ public class MouseController {
 
     /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
     public void updateCursor() {
-        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰 화면이 제 커서를 그린다). 모니터 모달이 떠 있으면 보인다:
+        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰의 그림에는 KWin 이 커서를 그린다). 모니터 모달이 떠 있으면 보인다:
         // 마우스는 모달의 버튼을 가리킨다
         visible = host.pocketopCursor() && (host.modal() != null || !onPhone());
     }
@@ -127,41 +126,6 @@ public class MouseController {
     }
 
     /**
-     * 마우스 지연 재기 ({@link MouseLag}): 이동 하나가 들어온 때와 그 처리가 끝난 때를 받는 곳. 그 사이에 나간 커서 갱신이
-     * 그 이동의 것이다. 재지 않을 때는 받는 쪽이 바로 돌아간다
-     */
-    public interface Trace {
-        /**
-         * 이동 하나가 들어왔다 (처리하기 전).
-         *
-         * @param eventNs  사건 시각 (커널이 찍은 것, CLOCK_MONOTONIC ns). 묶여 온 사건이면 마지막 것
-         * @param oldestNs 묶여 온 사건의 첫 것 (하나면 eventNs 와 같다)
-         * @param samples  묶인 사건 수: 안드로이드가 박자에 모아 넘기면 여럿이다
-         * @param real     진짜 마우스. false 는 원 그리기 (사건 시각은 그 박자의 시각)
-         */
-        void moved(long eventNs, long oldestNs, int samples, boolean real);
-        /**
-         * 그 이동의 처리가 끝났다. 커서는 늘 이 자리에 그린다.
-         *
-         * @param x 이동 뒤의 Pocketop 커서 x (모니터 px)
-         * @param y 이동 뒤의 Pocketop 커서 y (모니터 px)
-         */
-        void done(float x, float y);
-        /**
-         * 진짜 마우스의 버튼 상태가 바뀌었다 (클릭 자리 재기).
-         *
-         * @param eventNs 사건 시각 (CLOCK_MONOTONIC ns)
-         * @param buttons 바뀐 뒤의 상태 (MotionEvent.BUTTON_* 비트)
-         * @param x       그때의 Pocketop 커서 x = 클릭·끌기가 가는 자리 (모니터 px)
-         * @param y       그때의 Pocketop 커서 y (모니터 px)
-         */
-        default void buttons(long eventNs, int buttons, float x, float y) { }
-    }
-
-    /** 없으면 재지 않는다 */
-    public Trace trace;
-
-    /**
      * 포인터 캡처된 진짜 마우스 한 사건을 받는다: 이동·버튼·휠을 지금 갈 곳(모달·스트림 PC·데스크탑)으로.
      *
      * @param ev 포인터 캡처로 받은 사건
@@ -173,38 +137,19 @@ public class MouseController {
         }
         // 상대 이동 (캡처 모드에서는 getX/getY 가 이동량)
         float dx = ev.getX(), dy = ev.getY();
-        int history = ev.getHistorySize();
-        for (int i = 0; i < history; i++) { dx += ev.getHistoricalX(i); dy += ev.getHistoricalY(i); }
-        moved(eventNs(ev, -1), eventNs(ev, history > 0 ? 0 : -1), history + 1, dx, dy, ev.getButtonState());
-    }
-
-    /**
-     * 진짜 마우스의 이동·버튼 사건 하나 (MotionEvent 를 푼 것). 재는 중이면({@link #trace}) 이동의 앞뒤와, 버튼이 바뀌었으면 그때의
-     * 자리를 알린다 — 버튼 줄은 이동 줄 뒤다 (그 사건의 이동까지 한 자리에서 눌렸다)
-     */
-    void moved(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
-        Trace t = dx != 0 || dy != 0 ? trace : null;
-        int was = lastButtons;
-        if (t != null) t.moved(eventNs, oldestNs, samples, true);
-        captured(false, dx, dy, buttons, 0, 0);
-        if (t != null) t.done(x, y);
-        if (lastButtons != was && trace != null) trace.buttons(eventNs, lastButtons, x, y);
+        for (int i = 0; i < ev.getHistorySize(); i++) { dx += ev.getHistoricalX(i); dy += ev.getHistoricalY(i); }
+        captured(false, dx, dy, ev.getButtonState(), 0, 0);
     }
 
     /**
      * 입력 상주가 읽은 마우스의 이동과 버튼 상태 (ADR-0037, {@code shellinput.ShellMouse}): 포인터 캡처로 받은 것과 같은 입구로 넣는다.
-     * 모니터 모달·지연 재기·원 그리기 멈춤을 같이 탄다. 값의 뜻은 {@link Trace#moved} 와 같다 (samples 는 이동이 없으면 0)
+     * 모니터 모달·원 그리기 멈춤을 같이 탄다
      *
-     * @param eventNs  사건 시각 (CLOCK_MONOTONIC ns), 묶여 온 사건이면 마지막 것
-     * @param oldestNs 묶여 온 사건의 첫 것
-     * @param samples  묶인 사건 수, 이동이 없으면 0
-     * @param dx       가로 이동 (마우스 단위)
-     * @param dy       세로 이동 (마우스 단위)
-     * @param buttons  버튼 상태 (MotionEvent.BUTTON_* 비트)
+     * @param dx      가로 이동 (마우스 단위)
+     * @param dy      세로 이동 (마우스 단위)
+     * @param buttons 버튼 상태 (MotionEvent.BUTTON_* 비트)
      */
-    public void shellMoved(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
-        moved(eventNs, oldestNs, samples, dx, dy, buttons);
-    }
+    public void shellMoved(float dx, float dy, int buttons) { captured(false, dx, dy, buttons, 0, 0); }
 
     /**
      * 입력 상주가 읽은 휠: 포인터 캡처의 휠과 같은 입구로.
@@ -213,13 +158,6 @@ public class MouseController {
      * @param horizontal 가로 칸 수 (오른쪽이 양수)
      */
     public void shellWheel(float vertical, float horizontal) { captured(true, 0, 0, lastButtons, vertical, horizontal); }
-
-    /** 사건 시각 (ns). history < 0 이면 마지막 것, 아니면 묶인 것 가운데 그 차례. 안드로이드 14 전에는 ms 단위로만 읽힌다 */
-    private static long eventNs(MotionEvent ev, int history) {
-        if (io.github.gjaku1031.pocketop.capability.Api.android14())
-            return history < 0 ? ev.getEventTimeNanos() : ev.getHistoricalEventTimeNanos(history);
-        return (history < 0 ? ev.getEventTime() : ev.getHistoricalEventTime(history)) * 1_000_000L;
-    }
 
     /**
      * 명령 {@code input click}·{@code input move}: 커서를 모니터의 그 자리에 놓고 데스크탑에 알린다. 이동량이 아니라 자리를 바로 찍는다:
@@ -415,7 +353,7 @@ public class MouseController {
 
     /**
      * 원 그리기를 시작한다 (돌던 것은 새것으로 바꾼다). 박자마다 원 위의 다음 자리까지의 이동을 진짜 마우스와 같은
-     * 입구({@link #relative})로 넣는다: 우분투 GUI 는 컴포지터 move, 문라이트는 스트림 PC, 커서는 커서 레이어 cursorMoved.
+     * 입구({@link #relative})로 넣는다: 우분투 GUI 는 컴포지터 move, 문라이트는 스트림 PC, 커서는 cursorMoved.
      * 버튼은 지금 상태 그대로 (누르지 않는다). show 가 false 면 커서의 보임을 바꾸지 않는다 (마우스 잡기를 끈 채 숨긴 커서를 되살리지 않는다).
      * true 면 진짜 마우스가 움직였을 때처럼 보인다 (문라이트는 PC 커서라 숨긴다).
      * 메인 스레드에서 부른다. Activity 가 사라지거나 마우스 잡기를 끄거나 모니터 앱을 바꾸면 부르는 쪽이 {@link #stopCircle} 한다.
@@ -476,12 +414,7 @@ public class MouseController {
         float[] d = c.step(frameNanos);
         // 반지름이 모니터 px 이 되게: 감도를 곱하는 길은 감도로 나눠 넣는다. 문라이트는 감도 없이 PC 로 가므로 그대로
         float k = streamRelative() ? 1 : gain();
-        if (d != null && (d[0] != 0 || d[1] != 0)) {
-            Trace t = trace;
-            if (t != null) t.moved(frameNanos, frameNanos, 1, false);
-            relative(d[0] / k, d[1] / k, lastButtons, false);
-            if (t != null) t.done(x, y);
-        }
+        if (d != null && (d[0] != 0 || d[1] != 0)) relative(d[0] / k, d[1] / k, lastButtons, false);
         if (d == null || c.done()) {
             circle = null;
             android.util.Log.i(LOG_TAG, "mouse circle 끝 (" + c.describe() + ", " + c.steps() + " 박자)");
