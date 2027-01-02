@@ -27,10 +27,12 @@ jobs:
       - name: 기능·명령 목록 검사
         run: python3 tools/ci/features-check.py --selftest && python3 tools/ci/features-check.py
 
-      # 상류 위에 얹은 고침 목록(docs/UPSTREAM.md): 표가 가리키는 파일이 있고, 코드에 그 id 가 있는지.
-      # 밖으로 나가지 않는다. 자체 시험 포함, 1초
+      # 상류 위에 얹은 고침 목록(docs/UPSTREAM.md): 표가 가리키는 파일이 있고, 코드에 그 id 가 있고, 패치마다 줄이 있는지.
+      # watch.py 는 고정한 판을 읽는 법과 상류 목록만 본다. 밖으로 나가지 않는다. 1초
       - name: 상류 고침 목록 검사
-        run: python3 tools/ci/upstream-ledger-check.py --selftest && python3 tools/ci/upstream-ledger-check.py
+        run: |
+          python3 tools/ci/upstream-ledger-check.py --selftest && python3 tools/ci/upstream-ledger-check.py
+          python3 tools/upstream/watch.py --selftest
 
       # 옛 이름(#201): 이전 이름 deck 이 글·파일 이름에 새로 들어오면 실패. 문서도 보므로 여기 둔다. 상류 droiddeck 과 Steam Deck 등은 지나가고,
       # 남겨야 하는 것(갈아타기 코드, 옛 백업 읽기)은 tools/ci/deck-allow.txt 에 까닭과 함께 (줄기만 한다). 자체 시험 포함, 몇 초

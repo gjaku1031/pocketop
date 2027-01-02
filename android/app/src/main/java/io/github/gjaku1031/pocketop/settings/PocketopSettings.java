@@ -17,15 +17,13 @@ import java.util.Set;
  * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
  * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면).
  * 값을 바꾸는 길(명령·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
- * 그 꼴에 맞지 않는 설정(예: {@link #termTheme} 의 색 테마)은 전용 읽기·쓰기 메서드를 둔다.
+ * 그 꼴에 맞지 않는 설정(예: {@link #tiles} 의 타일 자리)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
             KEEP_AWAKE = "keepAwake",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로) */
-            HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭). 옛 판의 "file"(가져온 글꼴)은 앱이 열 때 지운다 ({@link #dropRetired}) */
-            TERM_FONT = "termFont";
+            HANGUL_TOGGLE = "hangulToggle";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (기본 켬, ADR-0025). ITEMS 의 선택 항목.
      * 페어링·상태는 설정의 연결과 권한과 명령 pocketop pacesetter 로, 모니터가 아니면 폰 머리줄이 알린다. 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
@@ -59,10 +57,6 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_MIN = 30, MONITOR_HZ_MAX = 360;
     /** {@link #MONITOR_HZ} 가 이 값이면 연결 순간 경주를 끈다 */
     public static final int MONITOR_HZ_OFF = 60;
-    /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도) */
-    public static final String PHONE_TEXT_SIZE = "phoneTextSize";
-    /** 터미널 색 테마 이름: 들어 있는 테마({@link TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
-    public static final String TERM_THEME = "termTheme";
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
     /**
@@ -140,25 +134,15 @@ public final class PocketopSettings {
     /**
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
+     * 폰 터미널의 글자 크기 {@code phoneTextSize}·색 테마 {@code termTheme}·글꼴 {@code termFont} (늘 기본값, 결정 142),
      * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
      * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
-            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont");
+            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont",
+            "phoneTextSize", "termTheme", "termFont");
 
-    /**
-     * 없앤 기능의 값: 가져온 글꼴을 고른 {@link #TERM_FONT} "file", 가져온 테마를 고른 {@link #TERM_THEME}. 열쇠는 남고 값만 기본으로 돌아간다
-     *
-     * @param key 설정 열쇠
-     * @param v   저장된 값
-     * @return 지울 값이다
-     */
-    static boolean retiredValue(String key, Object v) {
-        if (key.equals(TERM_FONT)) return "file".equals(v);
-        if (key.equals(TERM_THEME)) return !(v instanceof String) || !TermTheme.builtIn((String) v);
-        return false;
-    }
     /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
@@ -185,22 +169,21 @@ public final class PocketopSettings {
         public String label() { return Texts.get(label); }
     }
 
-    /** 수를 밀어 고르는 설정: 범위·눈금·기본값·단위. 정수면 int 로, 아니면 float 로 저장한다 */
+    /** 수를 밀어 고르는 설정: 범위·눈금·기본값·단위. float 로 저장한다 */
     public static final class Slider extends Item {
         public final float min, max, step, def;
-        public final boolean integer;
         public final String unit;
-        Slider(String key, int label, float min, float max, float step, float def, boolean integer, String unit) {
+        Slider(String key, int label, float min, float max, float step, float def, String unit) {
             super(key, label);
-            this.min = min; this.max = max; this.step = step; this.def = def; this.integer = integer; this.unit = unit;
+            this.min = min; this.max = max; this.step = step; this.def = def; this.unit = unit;
         }
         /**
          * 값을 보일 글로.
          *
          * @param v 값
-         * @return 정수면 그대로, 눈금이 0.1 보다 작으면 소수 둘째 자리, 아니면 첫째 자리까지에 단위를 붙인 글 (예: "1.6×")
+         * @return 눈금이 0.1 보다 작으면 소수 둘째 자리, 아니면 첫째 자리까지에 단위를 붙인 글 (예: "1.6×")
          */
-        public String format(float v) { return (integer ? String.valueOf((int) v) : String.format(step < 0.1f ? "%.2f" : "%.1f", v)) + unit; }
+        public String format(float v) { return String.format(step < 0.1f ? "%.2f" : "%.1f", v) + unit; }
     }
 
     /** 몇 값 가운데 고르는 설정. 고를 값 밖의 정수(커스텀)를 받는 것도 있다 (모니터 주사율) */
@@ -254,11 +237,8 @@ public final class PocketopSettings {
     }
 
     public static final List<Item> ITEMS = Arrays.asList(
-            new Slider(PHONE_TEXT_SIZE, R.string.setting_phone_text, 12, 96, 1, 30, true, "px"),
-            new Slider(CURSOR_SCALE, R.string.setting_cursor_scale, 0.5f, 2.5f, 0.1f, 1.0f, false, "×"),
-            new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
-            new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono"},
-                    new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono}, "openmono"),
+            new Slider(CURSOR_SCALE, R.string.setting_cursor_scale, 0.5f, 2.5f, 0.1f, 1.0f, "×"),
+            new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, "×"),
             new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
                     new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),
             new Choice(KEEP_AWAKE, R.string.setting_keep_awake, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
@@ -410,12 +390,11 @@ public final class PocketopSettings {
         return hex != null ? hex : v;
     }
 
-    /** 없앤 기능의 열쇠({@link #RETIRED})와 값({@link #retiredValue})을 지운다. 없으면 아무것도 적지 않는다 */
+    /** 없앤 기능의 열쇠({@link #RETIRED})를 지운다. 없으면 아무것도 적지 않는다 */
     static void dropRetired(SharedPreferences p) {
         SharedPreferences.Editor e = null;
-        java.util.Map<String, ?> all = new java.util.HashMap<>(p.getAll());
-        for (String key : all.keySet()) {
-            if (!RETIRED.contains(key) && !retiredValue(key, all.get(key))) continue;
+        for (String key : new java.util.HashSet<>(p.getAll().keySet())) {
+            if (!RETIRED.contains(key)) continue;
             if (e == null) e = p.edit();
             e.remove(key);
         }
@@ -423,7 +402,7 @@ public final class PocketopSettings {
     }
 
     /**
-     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 값을 뺀 것.
+     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠를 뺀 것.
      * 가져오는 쪽도 이것을 지나 옛 파일의 없앤 열쇠(배경 사진 따위)는 버린 것으로 알리지 않고 조용히 빠지고, 옛 배경색 이름은 같은 색으로 이어진다 ({@link #carriedColor}).
      *
      * @param stored 저장소 {@code pocketop} 의 값 모두
@@ -432,7 +411,6 @@ public final class PocketopSettings {
     public static java.util.Map<String, Object> portable(java.util.Map<String, ?> stored) {
         java.util.Map<String, Object> out = new java.util.TreeMap<>(stored);
         out.keySet().removeAll(RETIRED);
-        out.entrySet().removeIf(kv -> retiredValue(kv.getKey(), kv.getValue()));
         if (out.get(PHONE_COLOR) instanceof String) out.put(PHONE_COLOR, carriedColor((String) out.get(PHONE_COLOR)));
         return out;
     }
@@ -453,47 +431,23 @@ public final class PocketopSettings {
      * 슬라이더 설정의 값. 저장된 것이 없으면 기본값.
      *
      * @param key {@link Slider} 의 열쇠
-     * @return 값 (정수 슬라이더도 float 로)
+     * @return 값
      */
     public float getFloat(String key) {
-        Slider s = (Slider) item(key);
-        return s.integer ? p.getInt(key, (int) s.def) : p.getFloat(key, s.def);
+        return p.getFloat(key, ((Slider) item(key)).def);
     }
 
     /**
-     * 슬라이더 설정에 적는다. 범위를 넘으면 자르고, 정수 슬라이더는 반올림한다.
+     * 슬라이더 설정에 적는다. 범위를 넘으면 자른다.
      *
      * @param key {@link Slider} 의 열쇠
      * @param v   값
      */
     public void setFloat(String key, float v) {
         Slider s = (Slider) item(key);
-        v = Math.max(s.min, Math.min(s.max, v));
-        if (s.integer) p.edit().putInt(key, Math.round(v)).apply(); else p.edit().putFloat(key, v).apply();
+        p.edit().putFloat(key, Math.max(s.min, Math.min(s.max, v))).apply();
     }
 
-    /**
-     * 폰 터미널 글자 크기.
-     *
-     * @return px (12~96)
-     */
-    public int phoneTextSize() { return (int) getFloat(PHONE_TEXT_SIZE); }
-
-    /**
-     * 폰 터미널 글자 크기를 적는다. 범위는 슬라이더 그대로 (넘으면 자른다).
-     *
-     * @param px 글자 크기 (px)
-     */
-    public void setPhoneTextSize(int px) { setFloat(PHONE_TEXT_SIZE, px); }
-
-    /**
-     * 고른 터미널 색 테마.
-     *
-     * @return 그 테마. 없거나 사라졌으면 기본 테마
-     */
-    public TermTheme termTheme() {
-        return TermTheme.find(p.getString(TERM_THEME, ""));
-    }
     /**
      * 저장된 타일 자리.
      *

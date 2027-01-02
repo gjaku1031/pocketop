@@ -173,4 +173,4 @@
 {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
 ```
 
-앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), 다음 줄 `{"argv": ["settings", "get", "phoneTextSize"]}`, 앱은 `{"progress": "…"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.
+앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), 다음 줄 `{"argv": ["settings", "get", "mouseSpeed"]}`, 앱은 `{"progress": "…"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.

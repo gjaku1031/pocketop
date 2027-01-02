@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.moonlight.StreamAnswer;
 import io.github.gjaku1031.pocketop.notify.Notifier;
 import io.github.gjaku1031.pocketop.notify.NotifyFlood;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;

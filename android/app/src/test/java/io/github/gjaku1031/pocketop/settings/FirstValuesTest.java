@@ -110,28 +110,15 @@ class FirstValuesTest {
         assertEquals(expected, stored);
     }
 
-    @Test void 폰_터미널의_없앤_설정은_기본으로_돌아간다() {
-        // 결정 114: 가져온 글꼴·테마를 골랐던 폰은 기본 글꼴·기본 테마로, 줄 간격·글자 폭·커서 열쇠는 지운다
-        stored.put(PocketopSettings.LANGUAGE, "ko");
-        stored.put(PocketopSettings.TERM_FONT, "file");
-        stored.put(PocketopSettings.TERM_THEME, "가져온 테마 1");
-        stored.put("termThemes", "[]");
-        stored.put("lineHeight", 1.2f);
-        stored.put("cursorShape", "bar");
+    @Test void 폰_터미널을_꾸며_둔_폰도_기본으로_뜨고_그_값은_옮겨지지_않는다() {
+        // 결정 142. 바로 앞 판의 셋과 0.6.0 에서 없앤 것들 (결정 114)
+        Map<String, Object> dressed = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", "phoneTextSize", 40, "termFont", "d2coding",
+                "termTheme", "Dracula", "termThemes", "[]", "lineHeight", 1.2f, "cellWidth", 1.1f, "cursorShape", "bar");
+        Map<String, Object> plain = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "");
+        assertEquals(plain, PocketopSettings.portable(dressed), "설정 파일과 백업");
+        stored.putAll(dressed);
         decide(true);
-        assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, HomeSlots.HOME_WITH_MONITOR), stored);
-        stored.put(PocketopSettings.TERM_FONT, "d2coding");
-        stored.put(PocketopSettings.TERM_THEME, "Dracula");
-        decide(true);
-        assertEquals("d2coding", stored.get(PocketopSettings.TERM_FONT), "들어 있는 글꼴은 그대로");
-        assertEquals("Dracula", stored.get(PocketopSettings.TERM_THEME), "들어 있는 테마는 그대로");
-    }
-
-    @Test void 옮길_값에는_없앤_폰_터미널_설정이_없다() {
-        Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.TERM_FONT, "file", PocketopSettings.TERM_THEME, "가져온 테마 1", "cellWidth", 1.1f));
-        assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));
-        assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.TERM_THEME, "가져온 테마 1"));
-        assertTrue(ImportRule.RULE.valid("pocketop", PocketopSettings.TERM_THEME, "Dracula"));
+        assertEquals(plain, stored, "올린 폰");
     }
 
     @Test void 옮길_값에는_없앤_열쇠와_배경_사진이_없다() {

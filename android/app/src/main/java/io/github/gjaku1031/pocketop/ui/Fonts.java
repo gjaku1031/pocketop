@@ -60,33 +60,19 @@ public final class Fonts {
         return t != null ? t : Typeface.MONOSPACE;
     }
 
-    private static final java.util.Map<String, Typeface> icons = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile Typeface icons;
 
     /**
-     * 폰 쪽 아이콘 글꼴: 그 내장 파일({@link FontChoice#iconAsset}, 늘 OpenMono Nerd)을 한 번 읽어 둔다
-     * (글꼴 설정을 바꿔도 아이콘 파일은 그대로라 다시 읽을 일이 없다). 못 읽으면 시스템 고정폭 (다음에 다시 읽어 본다)
+     * 폰 쪽 아이콘(타일·머리줄·배터리 옆) 글꼴: Nerd 글리프가 든 OpenMono. 한 번 읽어 둔다. 못 읽으면 시스템 고정폭 (다음에 다시 읽어 본다)
      *
-     * @param asset assets/fonts/ 의 파일 이름
      * @return 글꼴
      */
-    public static Typeface icons(String asset) {
-        Typeface t = icons.get(asset);
+    public static Typeface icons() {
+        Typeface t = icons;
         if (t != null) return t;
-        t = terminalAsset(asset);
-        if (t == null) return Typeface.MONOSPACE;
-        icons.put(asset, t);
+        t = terminal(TermStyle.REGULAR);
+        if (t != Typeface.MONOSPACE) icons = t;
         return t;
-    }
-
-    /**
-     * 내장 글꼴 파일 하나(assets/fonts/)를 주 글꼴로 + 대체 글꼴 (글꼴 설정). 못 읽으면 null
-     *
-     * @param file assets/fonts/ 의 파일 이름
-     * @return 글꼴, 못 읽으면 null
-     */
-    public static Typeface terminalAsset(String file) {
-        Font.Builder primary = asset(file);
-        return primary == null ? null : withFallback(primary, file);
     }
 
     /**

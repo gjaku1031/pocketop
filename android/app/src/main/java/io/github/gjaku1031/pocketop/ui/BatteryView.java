@@ -43,7 +43,7 @@ public final class BatteryView extends View {
         number.setTypeface(Fonts.pocketop(true));
         number.setTextAlign(Paint.Align.CENTER);
         number.setFontFeatureSettings("tnum");
-        glyph.setTypeface(Fonts.icons(FontChoice.ICON_ASSET));   // 늘 내장 Nerd
+        glyph.setTypeface(Fonts.icons());   // 늘 내장 Nerd
         glyph.setTextSize(18 * sp);
         setFocusable(false);
     }

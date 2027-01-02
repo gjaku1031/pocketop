@@ -57,7 +57,7 @@
     <string name="import_r_bad_sources">Repositories left out because they didn’t open or their signature didn’t match: %1$s</string>
     <string name="import_r_links">%1$d hard links whose target isn’t in the backup</string>
     <string name="import_r_install">Install %1$d packages (pocketop backup packages): %2$s</string>
-    <string name="import_r_no_list">This backup has no list of installed packages (Pocketop 0.7.1 or earlier). Update the previous app to 0.7.2 and back up again to include it</string>
+    <string name="import_r_no_list">This backup has no list of installed packages (Pocketop 0.7.1 or earlier), so programs aren’t installed automatically. Install the ones you need in the new Ubuntu</string>
     <string name="import_r_bundled">For the programs that came with the previous desktop: %1$s</string>
     <string name="import_r_wine">Windows programs and AppImages: only the files were imported. They don’t open in this Ubuntu yet</string>
     <string name="import_r_no_sandbox" tools:ignore="TypographyDashes">Launchers that run with --no-sandbox. This Ubuntu doesn’t need it, and it’s safer without: %1$s</string>

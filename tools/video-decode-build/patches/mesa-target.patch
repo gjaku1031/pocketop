@@ -1,4 +1,4 @@
-VA-API 드라이버에 KGSL 길(freedreno)과 소프트웨어 길을 묶는다 (ADR-0085).
+VA-API 드라이버에 KGSL 길(freedreno)과 소프트웨어 길을 묶는다 (UPSTREAM.md U-23, ADR-0085).
 
 diff --git a/src/gallium/targets/va/meson.build b/src/gallium/targets/va/meson.build
 index ec40234..a442f00 100644
