@@ -73,27 +73,61 @@ static double phone_cpu(void)
     return (double)(v[0] + v[1] + v[2] + v[5] + v[6]) / sysconf(_SC_CLK_TCK);
 }
 
-/* 사람이 말하는 화면에 가까운 그림: 가만한 배경, 흔들리는 큰 덩어리, 위쪽의 글 같은 무늬. 장 번호만으로 정해진다 */
+/* 회의에 가까운 그림: 손에 든 카메라처럼 조금씩 흔들리는 배경, 그 앞에서 움직이는 머리, 위쪽의 글 같은 무늬.
+ * 결은 크기가 다른 무늬를 겹친 것(자연의 사진처럼 거친 것이 세다)이라 인코더가 버릴 것을 골라야 한다. 잡음만이면 어느 인코더나 같은 값이 나온다.
+ * 장 번호만으로 정해진다: 서버에서 gen 으로 같은 것을 만들어 견준다 */
+static unsigned mix(unsigned x) { x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; return x ^ x >> 16; }
+
+static int *texture(int w, int h, unsigned seed)        /* 값 x 256, 0~255 */
+{
+    int *t = calloc((size_t)w * h, sizeof(int));
+    for (int cell = 128, force = 128; cell >= 2; cell /= 2, force = force * 5 / 8)
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const unsigned cx = x / cell, cy = y / cell;
+                const int fx = x % cell * 256 / cell, fy = y % cell * 256 / cell;
+#define CORNER(a, b) (int)(mix(seed + (cx + (a)) * 7919u + (cy + (b)) * 104729u + (unsigned)cell) & 255)
+                const int top = CORNER(0, 0) * (256 - fx) + CORNER(1, 0) * fx, low = CORNER(0, 1) * (256 - fx) + CORNER(1, 1) * fx;
+                t[(size_t)y * w + x] += (int)(((int64_t)top * (256 - fy) + (int64_t)low * fy) / 256 * force / 384);
+            }
+    return t;
+}
+
+/* 1/256 점까지의 자리에서 */
+static int at_point(const int *t, int w, int x, int y)
+{
+    const int *p = t + (size_t)(y >> 8) * w + (x >> 8), fx = x & 255, fy = y & 255;
+    return (int)((((int64_t)p[0] * (256 - fx) + (int64_t)p[1] * fx) * (256 - fy) + ((int64_t)p[w] * (256 - fx) + (int64_t)p[w + 1] * fx) * fy) >> 24);
+}
+
+static int swing(int n, int period, int far)             /* 0 → far → 0, 값 x 256 */
+{
+    const int at = n % period * 512 / period, up = at < 256 ? at : 512 - at;
+    return up * up / 256 * (768 - 2 * up) / 256 * far;
+}
+
 static void draw(uint8_t *y, int stride, uint8_t *uv, int w, int h, int n)
 {
-    const int cx = w / 2 + (n * 3 % 120 < 60 ? n * 3 % 120 : 120 - n * 3 % 120) * w / 640, cy = h * 5 / 8, r = h / 4;
+    static int *back, *head, tw, th;
+    if (!back) { tw = w + 80; th = h + 80; back = texture(tw, th, 1); head = texture(tw, th, 99); }
+    const int px = swing(n, 40, 24) + 97 * n % 256, py = swing(n + 7, 60, 16), hx = swing(n, 60, w / 8), hy = swing(n, 20, h / 48);
+    const int cx = w / 2 + hx / 256, cy = h * 5 / 8 + hy / 256, r = h / 4;
     for (int j = 0; j < h; j++) {
         uint8_t *p = y + (size_t)j * stride;
         for (int i = 0; i < w; i++) {
             const int dx = i - cx, dy = j - cy, in = dx * dx + dy * dy < r * r;
-            unsigned grain = (unsigned)(i * 7919 + j * 104729 + n * 31);
-            grain = (grain ^ grain >> 13) * 1274126177u >> 29;                  /* 카메라의 잡음 0~7 */
-            int v = in ? 150 + dx * 40 / r + dy * 30 / r : 60 + i * 60 / w + j * 30 / h;
-            if (j < h / 6 && ((i + n / 15 * 8) / 8 * 2654435761u ^ j / 12 * 40503u) >> 30 == 0 && j % 12 < 8) v = 225;
-            p[i] = (uint8_t)(v + (int)grain - 3);
+            int v = in ? 90 + at_point(head, tw, (i + w / 8) * 256 - hx, j * 256 + 32 * 256 - hy) / 2 : 20 + at_point(back, tw, i * 256 + px, j * 256 + py) * 3 / 4;
+            if (j < h / 6 && mix((i + n / 15 * 8) / 8 * 31u + j / 12 * 977u) % 4 == 0 && j % 12 < 8) v = 225;
+            v += (int)(mix((unsigned)(i * 7919 + j * 104729 + n * 1299709)) % 3) - 1;      /* 카메라의 잡음 조금 */
+            p[i] = (uint8_t)(v < 16 ? 16 : v > 235 ? 235 : v);
         }
     }
     for (int j = 0; j < h / 2; j++) {
         uint8_t *p = uv + (size_t)j * stride;
         for (int i = 0; i < w / 2; i++) {
-            const int dx = 2 * i - cx, dy = 2 * j - cy, in = dx * dx + dy * dy < r * r;
-            p[2 * i] = in ? 110 : (uint8_t)(128 + i * 20 / w);
-            p[2 * i + 1] = in ? 150 : 124;
+            const int dx = 2 * i - cx, dy = 2 * j - cy, in = dx * dx + dy * dy < r * r, c = at_point(back, tw, i * 512 + px, j * 512 + py) / 6;
+            p[2 * i] = (uint8_t)(in ? 110 : 108 + c);
+            p[2 * i + 1] = (uint8_t)(in ? 150 : 146 - c);
         }
     }
 }
