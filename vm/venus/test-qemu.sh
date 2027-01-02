@@ -7,6 +7,8 @@
 #   close 는 창을 닫을 때 프로그램이 컴포지터에게 끊기지 않는지 본다.
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
+#   마지막 것(2/25/20)은 반 박자만 쥐는 화면에서 flip 이 끝나자마자 방금 물러난 버퍼에 그린다. KWin 이 그렇게 고른다:
+#   그때는 버퍼가 놓여 있어 그리기가 기다리지 않아야 한다.
 #   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
 #   late-copy 는 화면의 복사가 두 박자 넘게 늦게 읽어도, 게스트가 버퍼 두 장으로 쉬지 않고 다시 그려도 섞이거나 뒤의 장으로 바뀐
 #   것이 없는지 본다. 한 번은 복사 걸기를 열 번에 한 번 실패시킨다.
@@ -36,7 +38,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
         --env GL_SCENES="${GL_SCENES:-20}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
-        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
         -- venus/test-qemu.sh "$@"
     exit
 fi
@@ -131,6 +133,14 @@ churn_leak() {
         print "PT|host-leak-churn|" (ok ? "PASS" : "FAIL") "|비었을 때의 할당 KB/매핑/파일/스레드, 12번마다:" all; exit !ok }' || bad=1
 }
 
+# 바로 그린 장이 버퍼가 놓이기를 기다린 시간의 가운데 값. 기다리면 쥐는 시간(25ms)만큼이다
+no_wait() {
+    grep -a '^SCREEN' "$work/$log"host.log | sed -n 's/.* frames=\([0-9]*\) .*wait_us_median=\([0-9]*\) .*/\1 \2/p' |
+        awk -v log_name="$log" '$1 > 20 { n++; if ($2 > most) most = $2 } END {
+        ok = n && most < 8000
+        print "PT|" log_name "host-wait|" (ok ? "PASS" : "FAIL") "|놓이기를 기다린 시간 " most / 1000 "ms (중앙값, 8ms 안)"; exit !ok }' || bad=1
+}
+
 # screen_check [direct] [건너뛰어도 되는 수]. 표시 둘 사이에 앱의 화면에 보인 장: 모두 게스트가 그린 무늬 그대로이고 제 차례여야 한다
 screen_check() {
     grep -aq "^MARK kms-end$" "$work/$log"host.log || return 0
@@ -189,11 +199,13 @@ if [ -n "$direct" ]; then
 fi
 
 if [ -n "$beat" ]; then
-    # <버퍼>/<물러난 뒤 화면이 더 쥐는 ms>. 한 박자는 66.7ms
-    for b in ${BEATS:-3/66 4/133}; do
-        screen=${SCREEN_BEAT:-check:direct:320x240@15:6}:${b#*/}
-        PT_ARGS="${PT_ARGS:-} pt.buffers=${b%/*}" disk_boot "beat${b/\//-}-" kms-beat
+    # <버퍼>/<물러난 뒤 화면이 더 쥐는 ms>/<Hz>
+    for b in ${BEATS:-3/66/15 4/133/15 2/25/20}; do
+        IFS=/ read -r count lag hz <<< "$b"
+        screen=check:direct:320x240@$hz:6:$lag
+        PT_ARGS="${PT_ARGS:-} pt.buffers=$count" disk_boot "beat$count-$lag-" kms-beat
         screen_check direct
+        [ "$count" != 2 ] || no_wait
         host_result
     done
 fi
