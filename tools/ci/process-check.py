@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """프로세스 경계 검사 (#345): 메인이 아닌 프로세스에서 도는 구성 요소가 프로세스마다 하나인 객체를 부르지 않는다.
 
-AndroidManifest 에서 android:process 가 붙은 구성 요소(지금은 :gpu 의 GuiService)는 메인과 다른 프로세스다.
+AndroidManifest 에서 android:process 가 붙은 구성 요소(지금은 :wayland 의 GuiService)는 메인과 다른 프로세스다.
 거기서 Session.get(this)·MonitorPacesetter.of(this) 같은 '프로세스마다 하나' 접근자를 부르면 메인의 객체가 아니라
 그 프로세스에 새로 만든 빈 객체를 받는다: 컴파일·단위 시험은 통과하고 폰에서만 아무 일도 안 한다
 (12-05 #342: GuiService 의 MonitorPacesetter 는 start() 되지 않아 늘 APPLIED 가 아니었다).
@@ -99,7 +99,7 @@ def selftest():
         os.makedirs(os.path.join(t, os.path.dirname(MANIFEST)), exist_ok=True)
         open(os.path.join(t, MANIFEST), "w").write(
             '<manifest><application>\n<activity android:name=".Main" />\n'
-            '<service android:name=".gui.Far"\n    android:process=":gpu" android:exported="false" />\n</application></manifest>\n')
+            '<service android:name=".gui.Far"\n    android:process=":wayland" android:exported="false" />\n</application></manifest>\n')
         open(os.path.join(d, "Pace.java"), "w").write(
             "package io.github.gjaku1031.pocketop;\npublic class Pace {\n    public static synchronized Pace of(Context c) { return null; }\n"
             "    static class Inner { static Inner get(android.content.Context c) { return null; } }\n}\n")

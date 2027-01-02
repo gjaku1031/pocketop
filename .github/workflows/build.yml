@@ -162,7 +162,7 @@ jobs:
       - name: pocketop-ime 시험 (글자와 키의 차례)
         run: python3 tools/ci/pocketop-ime-test.py
 
-      # 프로세스 경계(#345): android:process 가 붙은 구성 요소(:gpu 의 GuiService)가 Session.get·MonitorPacesetter.of 같은
+      # 프로세스 경계(#345): android:process 가 붙은 구성 요소(:wayland 의 GuiService)가 Session.get·MonitorPacesetter.of 같은
       # 프로세스마다 하나인 접근자를 부르면 실패 — 그 프로세스의 빈 객체를 받는다 (#342). 자체 시험 포함, 1초
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)
         run: python3 tools/ci/process-check.py --selftest && python3 tools/ci/process-check.py
