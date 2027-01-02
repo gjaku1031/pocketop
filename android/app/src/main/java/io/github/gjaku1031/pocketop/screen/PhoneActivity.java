@@ -14,11 +14,18 @@ import io.github.gjaku1031.pocketop.screen.monitor.PhoneFront;
 public abstract class PhoneActivity extends Activity {
     /** 우리 화면 가운데 앞에 있는 것. 메인 스레드 전용 */
     protected static final PhoneFront<PhoneActivity> FRONT = new PhoneFront<>();
+    /** 우리 화면이 마지막으로 앞에 온 시각 (uptime ms) */
+    protected static long resumedAt;
+    /** 손가락이 폰의 우리 화면에 마지막으로 닿아 있던 시각 (uptime ms) */
+    protected static long fingerAt;
+    /** 안드로이드가 우리 화면을 누르던 손가락을 가져갔을 때 할 일: 홈이나 최근 앱으로, 또는 뒤로 쓸기 시작했다. 없으면 null */
+    protected static Runnable onSwipe;
 
     @Override
     protected void onResume() {
         super.onResume();
         FRONT.resumed(this);
+        resumedAt = android.os.SystemClock.uptimeMillis();
     }
 
     @Override
@@ -31,6 +38,13 @@ public abstract class PhoneActivity extends Activity {
     public void onTopResumedActivityChanged(boolean top) {
         super.onTopResumedActivityChanged(top);
         FRONT.top(this, top);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        fingerAt = android.os.SystemClock.uptimeMillis();
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL && onSwipe != null) onSwipe.run();
+        return super.dispatchTouchEvent(e);
     }
 
     @Override
