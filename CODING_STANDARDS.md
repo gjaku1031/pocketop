@@ -34,27 +34,26 @@ public int changeMouseSpeed(int step) {
 
 **이름을 바꾸지 않는 것**
 - 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
-- `vt` 패키지와 `com.limelight`, `com.droiddeck`. JNI 함수 이름에 묶여 있다.
+- `vt` 패키지와 `com.limelight`. JNI 함수 이름에 묶여 있다.
 
 **상류 코드**
 - 가져온 파일은 바꾼 줄만 바꾼다. 경고 정리, 줄 끝, 이름 바꾸기를 하지 않는다. 고친 자리에는 `Pocketop:` 주석을 단다.
 - 처음 고치는 파일은 첫머리에 "Pocketop 이 고친 파일" 을 적는다. 스트리밍 모듈은 [UPSTREAM.md](android/moonlight/UPSTREAM.md) 의 목록도 고친다.
 - 우리 동작은 상류 파일이 아니라 우리 패키지에 쓴다.
-- DroidDeck 부품은 DroidDeck 이 초기화하는 순서와 값을 따른다. 다르게 하면 까닭을 적는다 ([F-03](docs/FINDINGS.md#f-03)).
 
 **프로세스**
-- `:wayland` 에서 `Session.get` 처럼 프로세스마다 하나인 객체를 부르지 않는다. 빈 객체가 새로 생긴다. 메인의 상태는 Binder 로 넘긴다.
+- `:vm`, `:gpu`, `:files`, `:video` 에서 `Session.get` 처럼 프로세스마다 하나인 객체를 부르지 않는다. 빈 객체가 새로 생긴다. 메인의 상태는 Binder 로 넘긴다.
 
 **게스트**
-- 게스트에 까는 스크립트는 저장소의 파일이 원본이다. Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
-- `guest/rootfs/` 를 고치면 이미 쓰고 있는 우분투도 앱 업데이트 때 바뀐다. 그 영향을 먼저 본다.
-- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `backup/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
+- 게스트에서 도는 스크립트는 저장소의 파일이 원본이다 (`vm/system/payload`, `vm/session/*/payload`, 옛 판과 함께 쓰는 것은 `guest/`). Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
+- 우리 것은 커널과 initrd 로 켤 때마다 새로 놓인다. 디스크에 남는 것을 새로 만들면 앱을 되돌려도 남으니 [디스크의 꼴](docs/avf/DESIGN.md#디스크)을 먼저 본다.
+- 우분투의 파일을 Java 로 나열하거나 지우지 않는다. 게스트에 시킨다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
 
 **스트리밍**
 - 언제 붙고 끊는지는 `MoonlightStream`, 기기와 상류 코드를 부르는 일은 `AndroidStreamEngine` 에 둔다. 앞의 것은 안드로이드 클래스를 쓰지 않아 단위 시험이 돈다.
 
 **폰 전체에 하나뿐인 이름**
-- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. 이전 앱이 제 이름으로 시작하는 이름을 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
+- 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-avf-` 로 시작한다. 옛 판이 `pocketop-` 으로 시작하는 이름을 쓰고, 한 폰에 둘이 같이 깔릴 수 있다 ([설계](docs/avf/DESIGN.md#옛-판과-한-폰에-깔렸을-때)). 시험은 `PhoneWideNamesTest`.
 
 **바깥에서 온 것**
 - 상한 때문에 입력을 잘랐으면 처리한 데까지만 기준점을 옮기고, 남은 수를 로그에 적는다.
@@ -70,7 +69,7 @@ public int changeMouseSpeed(int step) {
 - 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만든다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싼다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다.
 - 터미널 모드는 스레드마다라 메인 스레드·일꾼으로 넘기면 따라가지 않는다. 답 글을 메인 스레드에서 엮으면 `onMainText`(= `Texts.carry`), 화면을 바꾸는 일은 `onMain`(폰의 언어)이다. 화면 일의 안 된 까닭은 글 대신 글을 만드는 것(Supplier)으로 돌려 부른 스레드에서 꺼낸다.
 - 오래 쥐는 글(실패 까닭, 예약한 일 `Jobs` 의 제목·진행·끝)은 글이 아니라 `ShownText`·Supplier 로 쥐어 두 언어로 남긴다.
-- 게스트 스크립트(`guest/`)의 글은 `t "한국어" "English"` 로 둘 다 준다. 터미널에만 찍는 스크립트는 늘 영어를 낸다. 앱이 돌리는 설치 스크립트는 `POCKETOP_LANG` 만 보고(`LANG` 은 보지 않는다), 한국어면 한 줄에 두 언어(`한국어 U+001F 영어`)를 낸다: `guest/GuestInstall` 이 그 줄을 쥐었다가 폰의 설치 화면에는 한국어, `pocketop ubuntu …` 의 진행·실패 줄에는 영어를 준다. 검사: `tools/ci/guest-hangul-check.py`.
+- 게스트 스크립트(`guest/`)의 글은 `t "한국어" "English"` 로 둘 다 준다. 터미널에만 찍는 스크립트는 늘 영어를 낸다. 우분투의 설치(`pocketop-install`)는 글이 아니라 걸음과 까닭의 이름을 보내고, 앱이 폰의 언어와 영어로 말한다. 검사: `tools/ci/guest-hangul-check.py`.
 - 시험 `TerminalAnswersTest` 가 모든 명령을 화면 밖 입구로 불러 한글이 섞이면 실패한다.
 
 ## 임시방편
@@ -97,7 +96,7 @@ public int changeMouseSpeed(int step) {
 ## 리뷰에서 꼭 짚을 것
 
 - 서명 키, `applicationId`, `targetSdk`, 게스트 데이터 구조, 백업 형식 ([머지 조건](CONTRIBUTING.md#머지-조건))
-- 컴포지터 설정값(`nativeSetFpsLimit`, `nativeSetZeroCopy` 등): 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
+- 화면과 GPU 통로의 값(모듈 인자, `vblank_lead_us` 등), 가상 머신의 메모리 한도: 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
 - 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
 - 이전 이름(`deck`)을 새로 쓰지 않는다. CI 의 `tools/ci/deck-check.py` 가 막고, 남겨야 하면 까닭과 함께 `tools/ci/deck-allow.txt` 에 적는다 (#201).
   같은 검사가 이름 바꾸기의 흉터(`pocketop#N`, 한 이름이 두 번 겹친 낱말)와 15바이트를 넘는 스레드 이름도 막는다.
