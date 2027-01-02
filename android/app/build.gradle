@@ -134,6 +134,7 @@ android {
             keepDebugSymbols += '**/libpocketop_adb.so'
             // 가상 머신의 렌더러와 영상 해독(vm/kit.sh)도 같은 까닭으로 (tools/ci/avf-vm-check.py)
             keepDebugSymbols += '**/libpocketop_venus.so'
+            keepDebugSymbols += '**/libvulkan_radeon.so'
             keepDebugSymbols += '**/libpocketopvideo.so'
         }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)

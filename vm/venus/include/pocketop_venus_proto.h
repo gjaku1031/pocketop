@@ -9,7 +9,7 @@
 #include <linux/types.h>
 
 #define PV_MAGIC 0x31565650u /* "PVV1" */
-#define PV_VERSION 4
+#define PV_VERSION 5
 /*
  * 모듈과 라이브러리에 같은 글로 남겨, 짝이 맞는지 돌리지 않고도 알게 한다(vm/kit.sh 가 견준다).
  * 손으로 볼 때: modinfo -F pocketop_venus_proto pocketop_gpu.ko, strings libpocketop_venus.so | grep pocketop_venus_proto
@@ -22,6 +22,8 @@
 /* 창의 앞 2MB 는 제어 자리, 그 뒤가 GPU 메모리 */
 #define PV_OFF_CTRL 0x000000u
 #define PV_OFF_DISP 0x001000u
+#define PV_OFF_DISP2 0x002000u /* 둘째 화면의 pv_disp */
+#define PV_OFF_MODE2 0x003000u /* 둘째 화면의 pv_mode */
 #define PV_OFF_CTX 0x010000u
 #define PV_OFF_FREED 0x050000u
 #define PV_OFF_REQ 0x080000u
@@ -33,6 +35,11 @@
 #define PV_CTX_RINGS 64u
 #define PV_RES_MAX 32768u /* 번호 0 은 쓰지 않는다. 비움 링의 칸 수와 같다 */
 #define PV_NAME_MAX 64u
+
+/* 화면의 번호 (PV_REQ_FLIP 의 arg1) */
+#define PV_SCREEN_MAIN 0u   /* 모니터. 크기는 인사(pv_hello)에서 정해진다 */
+#define PV_SCREEN_SECOND 1u /* 폰의 화면. 도는 동안 꽂히고 빠진다(pv_mode) */
+#define PV_SCREENS 2u
 
 /* 제어 줄. 쓰는 쪽이 다른 값은 다른 캐시 줄에 둔다. */
 struct pv_ctrl {
@@ -51,7 +58,7 @@ struct pv_ctrl {
 };
 
 /*
- * 화면. 앱이 쓰고 게스트가 읽는다. 때는 모두 게스트의 CLOCK_MONOTONIC 으로 옮긴 ns 다
+ * 화면 하나. 앱이 쓰고 게스트가 읽는다. 때는 모두 게스트의 CLOCK_MONOTONIC 으로 옮긴 ns 다
  * (앱이 pv_flip.guest_ns 와 읽은 때를 견주어 두 시계의 차이를 안다).
  */
 struct pv_disp {
@@ -63,6 +70,16 @@ struct pv_disp {
 	__u64 taken;	 /* 앱에 넘긴 가장 큰 장 번호. 그 앞 장의 자원은 더 읽지 않는다 */
 	__u64 latched;	 /* 화면이 집은 가장 큰 장 번호 */
 	__u32 _p2[12];
+};
+
+/*
+ * 둘째 화면의 크기. 앱이 쓰고 게스트를 깨운다(자는지 묻지 않고). 폭이 0 이면 빠진 것이다. 이을 때 게스트가 0 으로 채우므로
+ * 이음마다 빠진 채로 시작한다.
+ */
+struct pv_mode {
+	__u32 seq; /* 홀수면 아래를 쓰는 중. 바꿀 때마다 2 씩 는다 */
+	__u32 width, height;
+	__u32 refresh_mhz;
 };
 
 enum pv_ctx_state {
@@ -87,7 +104,7 @@ enum pv_req_type {
 	PV_REQ_RES_ATTACH = 5,
 	PV_REQ_RES_DETACH = 6,
 	PV_REQ_SUBMIT = 7,	/* arg0 = 울타리 번호, arg1 = 타임라인 번호, 몸통 = Venus 명령 */
-	PV_REQ_FLIP = 8,	/* arg0 = 장 번호, res_id = 그림이 든 자원, 몸통 = pv_flip */
+	PV_REQ_FLIP = 8,	/* arg0 = 장 번호, arg1 = 화면의 번호, res_id = 그림이 든 자원, 몸통 = pv_flip */
 };
 
 #define PV_REQ_F_FENCE 0x1u /* SUBMIT: 울타리를 단다 */
@@ -119,7 +136,7 @@ struct pv_req {
 };
 
 /*
- * 화면에 낼 한 장. 다 그려진 뒤에 보낸다. 장 번호는 이을 때마다 1 부터 하나씩 는다.
+ * 화면에 낼 한 장. 다 그려진 뒤에 보낸다. 장 번호는 화면마다 따로이고 이을 때마다 1 부터 하나씩 는다.
  * 그림은 한 줄씩 놓인 R8G8B8A8(DRM 의 XBGR8888, ABGR8888) 이고 크기는 화면과 같다.
  */
 struct pv_flip {
@@ -146,8 +163,9 @@ struct pv_hello {
 
 /*
  * 앱이 PV_REQ_F_SCANOUT 인 자원에 화면의 버퍼를 앞세울 수 있다. 그러면 GPU 는 그 버퍼에 바로 그리고, 창의 자리는
- * 비어 있다(CPU 로 읽으면 옛 내용이다). 물러난 그림은 taken 뒤에 바로 다시 그려도 된다: 화면이 아직 읽고 있으면 앱의
- * 렌더러가 그 버퍼에 쓰는 제출을 놓일 때까지 붙잡는다.
+ * 비어 있다(CPU 로 읽으면 옛 내용이다). 앱은 화면이 물러난 그림을 놓은 뒤에 taken 을 올리려 하지만, 놓는 것이 늦으면
+ * 먼저 올린다. 그래도 taken 뒤에는 바로 다시 그려도 된다: 화면이 아직 읽고 있으면 앱의 렌더러가 그 버퍼에 쓰는 제출을
+ * 놓일 때까지 붙잡는다.
  */
 #define PV_HELLO_F_DIRECT 0x1u
 

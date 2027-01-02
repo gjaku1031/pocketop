@@ -11,6 +11,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCommand;
 import io.github.gjaku1031.pocketop.relay.RelayProcess;
@@ -51,8 +52,14 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopClip clip;
     private final DesktopMarks marks;
     private final DesktopSetting layout, cursorBlur;
+    private final SecondScreen<Surface> second;
+    private final LayoutFeed screens;
+    /** 꽂아 둔 둘째 화면의 {너비, 높이}. 없으면 둘 다 0 */
+    private volatile int[] secondSize = {0, 0};
+    private volatile boolean up;
     private final InputOrder order;
     private final DesktopBrowser browser = new DesktopBrowser(Guest.get(), reports::browserShown, DesktopBrowser.WAIT_MS);
+    private final GpuDriver driver;
     /** 지금 이음. dump 만 본다 */
     private volatile RendererLink link;
 
@@ -60,6 +67,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         phone = c.getSystemService(ActivityManager.class);
         app = c.getApplicationContext();
         machine = new VmClient(c);
+        driver = new GpuDriver(c.getFilesDir());
+        GpuDriver.keepShaders(c.getCacheDir());
         video = new GuestVideo(machine, () -> GuestVideo.wanted(app));
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
@@ -67,10 +76,19 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void movedOn() { reports.clipboardMovedOn(); }
         });
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
+        screens = new LayoutFeed(machine, this::arranged);
+        second = new SecondScreen<>(new SecondScreen.Port() {
+            @Override public void state(int state) { reports.phone(state); }
+            @Override public void plugged(int w, int h) { secondPlugged(w, h); }
+        });
         layout = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-keyboard-layout", "--live");
         cursorBlur = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-cursor-blur");
-        order = new InputOrder(input::input, () -> new ImeLine(machine, input));
-        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()), ScreenOwner.AGAIN_MS);
+        order = new InputOrder((code, a, b) -> {
+            RendererLink l = link;
+            if (l != null) l.touched();
+            input.input(code, a, b);
+        }, () -> new ImeLine(machine, input));
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now(), driver::failed), ScreenOwner.AGAIN_MS);
         screenThread = new Thread(screen, "pocketop-screen");
         speaker = new PhoneSpeaker(c);
         sound = new DesktopSound(machine, speaker);
@@ -97,7 +115,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @NotShown("dumpsys 의 답")
     String describe() {
         RendererLink l = link;
-        return screen.describe() + "\n" + sound + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
+        return screen.describe() + "\n" + second.describe() + "\n" + sound + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
     }
 
     // ================= 메인이 보내는 것 =================
@@ -125,11 +143,27 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
 
+    @Override void phoneOn(boolean on) { second.on(on); }
+
+    @Override void phoneSize(String spec) {
+        String[] f = spec.split(" ");
+        second.size(Integer.parseInt(f[0]), Integer.parseInt(f[1]));
+    }
+
+    @Override void phoneSurface(Surface s, int w, int h) {
+        boolean there = s != null && s.isValid();
+        second.surface(there ? s : null, w, h);
+    }
+
+    @Override void phoneTouch(int action, int x, int y) {
+        order.input(action == 0 ? DesktopCodes.T_PHONE_DOWN : action == 1 ? DesktopCodes.T_PHONE_UP : DesktopCodes.T_PHONE_MOVE, x, y);
+    }
+
     @Override void openBrowser(String url) { browser.open(url); }
 
     @Override void watch(IBinder main) {
         reports.to(main);
-        reports.phone(DesktopCodes.PHONE_UNSUPPORTED);
+        second.tell();   // 데스크탑이 떴다는 말보다 먼저: 메인은 그때 둘째를 켤 수 있는지 본다
         screen.wanted(true);   // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
         if (screen.up()) state(DesktopCodes.DESKTOP_UP);
     }
@@ -154,7 +188,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void startMachine() { machine.start(); }
     @Override public void die() { Process.killProcess(Process.myPid()); }
 
-    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(app, phone, machine, screen, w, h, hz); }
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(app, phone, machine, screen, second, w, h, hz, driver); }
 
     @Override public void session(boolean on) throws IOException {
         if (on) link.decode(video.settle());   // 세션보다 먼저: 프로그램은 뜰 때의 환경만 안다
@@ -170,13 +204,18 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     @Override public void state(int state) {
-        boolean up = state == DesktopCodes.DESKTOP_UP;
+        boolean up = this.up = state == DesktopCodes.DESKTOP_UP;
         if (!up) order.reset();   // 끝난 데스크탑에 밀린 것이 다음 데스크탑에 들어가지 않게
         sound.up(up);
         clip.up(up);
         marks.up(up);
         layout.up(up);
         cursorBlur.up(up);
+        if (!up) {
+            second.on(false);   // 메인도 끈다 (PhoneOutputLife.changed). 다음 데스크탑에 잠깐 꽂혔다 빠지지 않게
+            oneScreen();
+        }
+        second.desktop(up ? link : null);
         reports.desktop(!up && state != DesktopCodes.DESKTOP_STARTING && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
@@ -185,6 +224,32 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void fit(ScreenFit fit) {
         Log.i(DesktopCodes.TAG, "게스트의 화면 " + fit);
         input.fit(fit);
+    }
+
+    // ================= 둘째 화면 =================
+    /** 뺄 때도 KWin 이 정말 거둘 때까지는 듣는다: 그때까지 마우스는 두 화면의 셈으로 가야 한다 */
+    private void secondPlugged(int w, int h) {
+        secondSize = new int[] {w, h};
+        reports.phoneLayout(null);   // 앞 배치로 마우스가 넘어가지 않게
+        if (w != 0) screens.on(true);
+        else if (!up) oneScreen();
+    }
+
+    /** KWin 이 두 화면을 이렇게 놓았다 */
+    private void arranged(PhoneOutputLayout l) {
+        int[] size = secondSize;
+        if (size[0] == 0) {
+            if (!l.enabled) oneScreen();
+            return;
+        }
+        Log.i(DesktopCodes.TAG, "배치: " + l);
+        input.screens(l, size[0], size[1]);
+        reports.phoneLayout(l.line());
+    }
+
+    private void oneScreen() {
+        screens.on(false);
+        input.screens(null, 0, 0);
     }
 
     @Override public long now() { return SystemClock.elapsedRealtime(); }

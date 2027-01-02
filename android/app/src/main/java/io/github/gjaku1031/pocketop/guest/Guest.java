@@ -177,14 +177,6 @@ public interface Guest {
     void secret(String name, byte[] data) throws IOException;
 
     /**
-     * 우분투의 우리 프로그램이 {@link #RUN} 에 적어 두는 짧은 글. 기다리지 않는다: 메인 스레드에서 되풀이해 불러도 된다.
-     *
-     * @param name 파일 이름
-     * @return 지금 글, 없으면 null
-     */
-    String note(String name);
-
-    /**
      * 우분투의 소리 서버를 가리킨 환경에서 bash 한 줄을 돌린다 ({@code pactl …}). 표준 오류는 표준 출력에 섞는다.
      *
      * @param bash 돌릴 한 줄

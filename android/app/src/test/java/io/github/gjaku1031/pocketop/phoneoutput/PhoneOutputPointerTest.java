@@ -32,6 +32,23 @@ public class PhoneOutputPointerTest {
         assertEquals(1430f, s.y, 0);
     }
 
+    @Test public void 천천히_밀어도_틈에_걸리지_않는다() {
+        PhoneOutputPointer p = new PhoneOutputPointer();
+        p.pixels(2560, 1440, 2340, 1080);
+        p.layout(new PhoneOutputLayout(0, 0, 2560, 1440, 760, 1440 + PhoneOutputLayout.GAP, 1040, 480, true));
+        PhoneOutputPointer.Spot s = p.move(1280, 1438, 0, 1);
+        assertFalse(s.phone);
+        assertEquals(1439f, s.y, 0);
+        s = p.move(s.x, s.y, 0, 1);
+        assertTrue(s.phone);
+        assertEquals(520 * 2.25f, s.x, 0.01f);
+        assertEquals(0f, s.y, 0);
+        s = p.move(0, 0, 0, -1);
+        assertFalse(s.phone);
+        assertEquals(1280f, s.x, 0.01f);
+        assertEquals(1439f, s.y, 0);
+    }
+
     @Test public void 폰이_없는_쪽_가장자리에서는_멈추고_미끄러진다() {
         PhoneOutputPointer p = new PhoneOutputPointer();
         p.layout(BELOW);

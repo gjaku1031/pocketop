@@ -13,6 +13,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.media.GuestPulse;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
@@ -77,6 +78,11 @@ public class GuiClient implements GuiCommands {
                 main.post(() -> phoneState(st));
                 return true;
             }
+            if (code == DesktopCodes.T_PHONE_LAYOUT) {
+                PhoneOutputLayout l = PhoneOutputLayout.parse(data.readString());
+                main.post(() -> phoneLayout(l));
+                return true;
+            }
             if (code != DesktopCodes.T_GUEST_CURSOR) return false;
             int[] snap = data.createIntArray();
             GuestCursor g = snap == null ? null : GuestCursor.parse(snap, snap.length);
@@ -95,7 +101,7 @@ public class GuiClient implements GuiCommands {
             w.watchCursor(cursorWatcher);
             if (phoneSpec != null) w.phoneSize(phoneSpec);   // Surface 보다 먼저: 컴포지터가 뜰 때 둘째 출력을 안다
             link.connected(w);
-            if (phoneSurface != null) w.phoneSurface(phoneSurface);
+            if (phoneSurface != null) w.phoneSurface(phoneSurface, phoneSurfaceW, phoneSurfaceH);
             // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지, 데스크탑 음량이 바뀌는지 지켜본다
             GuestPulse.of(ctx).start(link::guestVolume);
         }
@@ -103,7 +109,7 @@ public class GuiClient implements GuiCommands {
             link.disconnected();
             wire = null;
             Log.w(TAG, "서비스 끊김");
-            phoneState(DesktopCodes.PHONE_ABSENT);
+            phoneGone();
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
@@ -181,6 +187,9 @@ public class GuiClient implements GuiCommands {
 
         /** {@link #phoneState()} 가 바뀌었다 */
         void phoneState();
+
+        /** {@link #phoneLayout()} 이 바뀌었다 */
+        void phoneLayout();
     }
 
     /** 폰 출력 (screen.phone.PhoneOutput). 없으면 null */
@@ -189,10 +198,28 @@ public class GuiClient implements GuiCommands {
     /** 폰 출력의 크기 "너비 높이". 이 프로세스에서 켠 적 없으면 null: 아무것도 보내지 않는다 */
     private String phoneSpec;
     private Surface phoneSurface;
+    private int phoneSurfaceW, phoneSurfaceH;
     private int phoneState = DesktopCodes.PHONE_ABSENT;
+    private PhoneOutputLayout phoneLayout;
 
     /** @return 폰 출력의 상태 ({@code DesktopCodes.PHONE_*}) */
     public int phoneState() { return phoneState; }
+
+    /** @return KWin 이 모니터와 폰 출력을 놓은 배치. 폰 출력이 없거나 아직 모르면 null */
+    public PhoneOutputLayout phoneLayout() { return phoneLayout; }
+
+    private void phoneLayout(PhoneOutputLayout l) {
+        if (java.util.Objects.equals(l, phoneLayout)) return;
+        phoneLayout = l;
+        Log.i(TAG, "두 화면의 배치: " + l);
+        if (phoneOutput != null) phoneOutput.phoneLayout();
+    }
+
+    /** 데스크탑 서비스가 없어졌다 */
+    private void phoneGone() {
+        phoneLayout(null);
+        phoneState(DesktopCodes.PHONE_ABSENT);
+    }
 
     private void phoneState(int st) {
         if (st == phoneState) return;
@@ -203,7 +230,7 @@ public class GuiClient implements GuiCommands {
     /**
      * 폰 출력의 크기를 컴포지터에 넘긴다. 연결 전이면 연결될 때 간다. 같은 크기는 다시 보내지 않는다.
      *
-     * @param w 너비 (게스트 픽셀)
+     * @param w 너비 (게스트 픽셀). 0 이면 아직 모른다: 켜져 있어도 꽂지 않는다
      * @param h 높이
      */
     public void phoneSize(int w, int h) {
@@ -217,11 +244,22 @@ public class GuiClient implements GuiCommands {
      * 폰 출력을 그릴 Surface 를 넘긴다.
      *
      * @param s 폰 화면의 Surface. null 이면 거둔다
+     * @param w 너비 (기기 픽셀)
+     * @param h 높이
      */
-    public void phoneSurface(Surface s) {
+    public void phoneSurface(Surface s, int w, int h) {
         phoneSurface = s;
-        if (wire != null) wire.phoneSurface(s);
+        phoneSurfaceW = w;
+        phoneSurfaceH = h;
+        if (wire != null) wire.phoneSurface(s, w, h);
     }
+
+    /**
+     * 게스트의 폰 출력을 켜거나 끈다. 데스크탑이 떠 있을 때만 뜻이 있다: 다시 뜨면 부르는 쪽이 다시 정한다.
+     *
+     * @param on 켜려면 true
+     */
+    public void phoneOn(boolean on) { if (wire != null) wire.ints(DesktopCodes.T_PHONE_ON, on ? 1 : 0, 0, true); }
 
     /**
      * 폰 화면의 터치와 폰 출력 위의 마우스 이동.
@@ -470,7 +508,7 @@ public class GuiClient implements GuiCommands {
     public void quit() {
         link.quit();
         wire = null;
-        phoneState(DesktopCodes.PHONE_ABSENT);
+        phoneGone();
         micGone();
         setCursor(null);
         browserUp = false;
@@ -520,12 +558,13 @@ public class GuiClient implements GuiCommands {
             } finally { d.recycle(); }
         }
 
-        /** 폰 출력의 Surface (없으면 null). 동기: 뒤따르는 말이 앞지르지 않게 */
-        void phoneSurface(Surface s) {
+        /** 폰 출력의 Surface (없으면 null) 와 그 크기. 동기: 뒤따르는 말이 앞지르지 않게 */
+        void phoneSurface(Surface s, int w, int h) {
             Parcel d = Parcel.obtain();
             try {
                 d.writeInt(s != null ? 1 : 0);
                 if (s != null) s.writeToParcel(d, 0);
+                d.writeInt(w); d.writeInt(h);
                 b.transact(DesktopCodes.T_PHONE_SURFACE, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "phoneSurface", e);

@@ -1,0 +1,66 @@
+앱이 고른 드라이버로 돈다.
+
+상류는 늘 libvulkan 을 연다. 폰의 드라이버 대신 앱에 담은 것을 쓰려면 그 첫 함수를 받아야 한다 (pocketop_venus_config.vulkan_driver).
+NULL 이면 상류와 같다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-53.
+
+--- a/src/venus/vkr_library.h
++++ b/src/venus/vkr_library.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2025 Collabora
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_LIBRARY_H
+@@ -18,6 +20,10 @@
+ void
+ vkr_library_preload_icd(void);
+ 
++/* 뒤에 만드는 컨텍스트가 libvulkan 대신 쓸 첫 함수. NULL 이면 libvulkan 을 연다. 도는 컨텍스트가 없을 때만 부른다. */
++void
++vkr_library_use(PFN_vkGetInstanceProcAddr get_proc_addr);
++
+ #if defined(ENABLE_VULKAN_DLOAD)
+ 
+ bool
+--- a/src/venus/vkr_library.c
++++ b/src/venus/vkr_library.c
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2021 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_common.h"
+@@ -9,6 +11,14 @@
+ 
+ #include "vkr_library.h"
+ 
++static PFN_vkGetInstanceProcAddr chosen_get_proc_addr;
++
++void
++vkr_library_use(PFN_vkGetInstanceProcAddr get_proc_addr)
++{
++   chosen_get_proc_addr = get_proc_addr;
++}
++
+ void
+ vkr_library_preload_icd(void)
+ {
+@@ -39,6 +49,11 @@
+ bool
+ vkr_library_load(struct vulkan_library *lib)
+ {
++   if (chosen_get_proc_addr) {
++      lib->GetInstanceProcAddr = chosen_get_proc_addr;
++      return true;
++   }
++
+    if (lib->handle)
+       return true;
+ 

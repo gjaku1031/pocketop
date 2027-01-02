@@ -60,13 +60,13 @@ public final class PhoneDarkFeed {
          */
         void dim(boolean on);
 
-        /** @return 이 화면이 앞이고 포커스가 있다 */
+        /** @return 폰의 앞에 이 화면이 있다 ({@link PhoneDarkFeed#front(boolean, boolean, boolean)}) */
         boolean front();
 
         /** @return 허용·본인 확인 창이 떠 있다 */
         boolean asking();
 
-        /** @return 폰 화면이 데스크탑의 둘째 화면이다 (ADR-0081). 그동안은 끄지 않는다 */
+        /** @return 폰 화면이 데스크탑의 둘째 화면이다 (ADR-0088). 그동안은 끄지 않는다 */
         boolean secondScreen();
     }
 
@@ -186,6 +186,17 @@ public final class PhoneDarkFeed {
      * @param r {@link #addObserver} 에 준 것
      */
     public void removeObserver(Runnable r) { observers.remove(r); }
+
+    /**
+     * 폰의 앞에 우리 화면이 있는지. 창 포커스만으로는 모른다: 안드로이드의 포커스는 모든 화면을 통틀어 하나라, 모니터의 DeX 가 가져가면(F-200)
+     * 폰에는 우리 화면이 그대로인데도 잃는다. 폰에서 다른 화면이 앞에 오면 포커스와 상관없이 내려간다 (onPause).
+     *
+     * @param resumed 화면이 onResume 과 onPause 사이다
+     * @param focused 그 창에 포커스가 있다
+     * @param split   폰 화면을 다른 앱과 나눠 쓰는 중이다: 덮개는 우리 쪽만 덮으므로 우리 쪽을 쓰고 있을 때만 앞으로 본다
+     * @return 앞에 있다
+     */
+    public static boolean front(boolean resumed, boolean focused, boolean split) { return resumed && (focused || !split); }
 
     /**
      * 상주의 답을 규칙의 답으로.

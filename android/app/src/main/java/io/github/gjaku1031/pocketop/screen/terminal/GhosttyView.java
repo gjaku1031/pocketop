@@ -296,8 +296,8 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
                     c.restore();
                 } else if (span == 2 && w > 0 && w < room * 0.9f) {
                     // 한글 등 대체 폰트 글자가 2칸보다 좁으면 가로세로 같은 비율로 살짝 키워 간격을 줄임.
-                    // 가로로만 늘리면 뚱뚱해 보인다. D2Coding 한글은 1em, 주 글꼴 2칸은 1.2em 이라
-                    // 그대로 맞추면 너무 커져서 대문자 높이 비(Meslo 0.73·OpenMono 0.69 / D2Coding 0.69)를 조금 넘는 1.1배까지만.
+                    // 가로로만 늘리면 뚱뚱해 보인다. 한글(Pretendard)은 0.86em, 주 글꼴(OpenMono) 2칸은 1.2em 이라
+                    // 그대로 맞추면(1.39배) 옆의 영문보다 너무 커진다. 대문자 높이는 둘이 비슷해(0.71, 0.69) 1.1배까지만.
                     float k = Math.min(room / w, WIDE_FALLBACK_MAX_SCALE), x = col * cellW + (room - w * k) / 2f;
                     c.save();
                     c.scale(k, k, x, base);

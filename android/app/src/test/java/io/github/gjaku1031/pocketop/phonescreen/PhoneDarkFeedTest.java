@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.phonescreen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.panel.PanelState;
@@ -47,6 +49,15 @@ class PhoneDarkFeedTest {
     }
 
     @Test void 거절한_상주는_켰다는_말도_못_켰다는_말도_아니다() { assertEquals(Panel.UNREACHED, PhoneDarkFeed.judge(true, REFUSED, null, ASKED)); }
+
+    @Test void 모니터가_포커스를_가져가도_폰의_앞은_우리_화면이다() {
+        assertTrue(PhoneDarkFeed.front(true, true, false));
+        assertTrue(PhoneDarkFeed.front(true, false, false), "포커스만 잃었다 (F-200): 어두운 채로 둔다");
+        assertFalse(PhoneDarkFeed.front(false, false, false), "폰에서 다른 화면이 앞에 왔다");
+        assertFalse(PhoneDarkFeed.front(false, true, false));
+        assertTrue(PhoneDarkFeed.front(true, true, true));
+        assertFalse(PhoneDarkFeed.front(true, false, true), "나눠 쓰는 옆 앱을 쓰는 중이다");
+    }
 
     @Test void USB_디버깅이_확실히_켜졌을_때만_패널을_끈다() {
         assertEquals(null, PhoneDarkFeed.bar(Known.ON, true));

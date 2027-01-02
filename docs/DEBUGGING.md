@@ -172,9 +172,24 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `이음 1920x1080` | 게스트가 그리는 크기. `창` 과 다르면 늘려 보이는 것이다 |
 | `그리는 동안 …fps (박자 …ms)` | 움직임이 있던 동안의 장 수와 모니터의 박자. 가만히 있던 때는 빼고 센다 |
 | `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
+| `GPU 메모리: Samsung Xclipse 960, 창 …` | 렌더러가 쓰는 드라이버. `pocketop vm gpu radv` 로 바꿨으면 `RADV` 가 들어 있다 |
 | `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
 
-렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
+렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 화면이 스스로 돌아와야 한다 (S26 에서 5~6초, [F-211](FINDINGS.md#f-211)). 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
+
+#### 화면의 길 견주기
+
+게스트의 그림을 모니터에 올리는 길은 둘이다 ([vm/venus](../vm/venus/README.md#화면)). 75Hz 까지의 모니터는 바로 그리는 길, 그 위는 복사 길이 기본이다. 속성은 `adb shell setprop` 으로 주고 폰을 다시 켜면 사라진다.
+
+| 속성 | 값 | 듣는 때 |
+|---|---|---|
+| `debug.pocketop.screen` | `direct` 나 `copy`, 비우면 기본 | 데스크탑을 껐다 켤 때 |
+| `debug.pocketop.lead` | 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼(µs), 비우면 1000. 75Hz 까지의 바로 그리는 길만 2000 | 데스크탑을 껐다 켤 때 |
+| `debug.pocketop.frames` | 장면의 이름(소문자, 숫자, `-`), 비우면 끔 | 1초 안에 |
+
+`frames` 를 주면 낸 장마다의 때가 앱의 `files/frames/<이름>.csv` 에 쌓인다(CLOCK_MONOTONIC 의 ns, 모르면 0): 게스트가 그리라고 한 때, 낸 때, 다 그려진 때, 안드로이드가 집은 때, 화면에 나타난 때, 화면이 놓은 때, 복사에 든 GPU 시간, 기다린 시간. `input` 으로 시작하는 줄은 입력을 게스트에 보낸 때, `gpu` 로 시작하는 줄은 1초마다 그 사이 GPU 가 끝낸 그리기의 수와 기다린 시간·일한 시간의 합(µs)이다. 첫 줄에 길과 폰의 드라이버가 적힌다.
+
+바로 그리는 길에서 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
@@ -305,8 +320,8 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
 | 가상 머신이 살아 있나 | `pocketop vm status`(개발 컴퓨터에서는 `tools/debug/gui.sh "vm status"`), logcat `PocketopVm` | 꺼졌으면 까닭이 나온다. 메모리가 모자라 끈 것인지도 여기서 본다 ([설계](avf/DESIGN.md#기준-폰과-메모리)) |
-| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않으면 그것만 다시 띄운다 ([F-203](FINDINGS.md#f-203)) |
-| 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 몇 초 뒤 화면이 돌아온다 |
+| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않거나([F-203](FINDINGS.md#f-203)) 렌더러가 바뀌면([F-211](FINDINGS.md#f-211)) 그것만 다시 띄운다. 어느 쪽인지 적혀 있다 |
+| 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 화면이 스스로 돌아온다 ([F-211](FINDINGS.md#f-211)) |
 
 ## 기기 능력표와 DeX
 

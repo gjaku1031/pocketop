@@ -945,6 +945,21 @@ def stage_desktop():
         now = vm.sh(parts)[1].split()
         moved = out.split()[:2]
         check("desktop/hung-kwin-comes-back", len(old) == len(now) == 4 and now[0] != old[0] and (now[1], now[3]) == (old[1], old[3]) and int(moved[1]) > int(moved[0]), (old, now, out))
+        # 앱의 렌더러가 죽고 새것이 이어진다 (F-211). 화면을 건드리지 않아도 KWin 이 새 렌더러로 그리고 패널까지 돌아온다. 한 번만 새로 뜨고 세션은 그대로다
+        old = vm.sh(parts)[1].split()
+        vm.host.kill()
+        time.sleep(1)
+        vm.start_screen()
+        code, out = vm.sh(f"""a=$({flips}); for i in $(seq 180); do sleep 5; b=$({flips}); [ "$b" -gt "$a" ] && break; done; echo "$a $b" """, timeout=1800)
+        moved, panel, began = out.split(), 0, time.time()
+        while panel < 0.25 and time.time() < began + 900:
+            time.sleep(10)
+            if vm.shoot("desktop-new-renderer"):
+                panel = vm.look("desktop-new-renderer")[1]
+        now = vm.sh(parts)[1].split()
+        code, out = vm.sh("journalctl -b -u pocketop-desktop-watch --no-pager -o cat | grep -c 'renderer was replaced'")
+        check("desktop/new-renderer-gets-a-picture", len(old) == len(now) == 4 and now[0] != old[0] and (now[1], now[3]) == (old[1], old[3]) and len(moved) == 2 and int(moved[1]) > int(moved[0]) and out == "1", (old, now, moved, out))
+        check("desktop/new-renderer-panel", panel >= 0.25, f"패널 자리의 한 색 {panel:.0%}, 새 장 뒤 {time.time() - began:.0f}초")
         # 커서의 모션 블러: 진짜 세션의 KWin 이 우리 효과를 찾아 싣고, KWin 만 다시 떠도 켠 채로 있다. 그리는 것은 vm/kwin/test.sh 가 본다
         blur = lambda do: vm.sh(f"/run/pocketop/bin/pocketop-cursor-blur {do}", user="ubuntu")[1]
         said = [blur(do) for do in ("status", "on", "status")]

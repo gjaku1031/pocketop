@@ -831,14 +831,10 @@
     <string name="home_settings">Settings</string>
     <string name="home_phone_output">Phone as second screen</string>
     <string name="home_phone_output_sub">Ctrl+Alt+Shift+D turns it off</string>
-    <string name="second_screen_restarting">Reopening the desktop</string>
     <string name="second_screen_waiting">Preparing the second screen</string>
     <string name="second_screen_failed">This phone’s graphics can’t show the second screen</string>
     <string name="second_screen_off_how">Turn off: Back or Ctrl+Alt+Shift+D</string>
     <string name="second_screen_no_desktop">Available only while the desktop is open on the monitor</string>
-    <string name="second_screen_unsupported">The second screen isn’t available in this version yet</string>
-    <string name="second_screen_reopen">Reopen and turn on</string>
-    <string name="second_screen_reopen_why">The desktop has to reopen the first time. Open programs will close.</string>
     <string name="setting_picture_bad">This picture can’t be read</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
@@ -1472,9 +1468,7 @@
     <string name="cmd_terminal_not_open">The phone terminal isn’t open</string>
     <string name="cmd_second_on_title">Use the phone as a second screen</string>
     <string name="cmd_second_on_desc">Use the phone screen as the Ubuntu desktop’s second screen. The desktop must be open on the monitor. Arrange it in KDE’s display settings.</string>
-    <string name="cmd_second_restart_arg">Reopen the desktop if this is the first time (open programs close)</string>
     <string name="cmd_second_on">Second screen on</string>
-    <string name="cmd_second_needs_restart" tools:ignore="TypographyDashes">The desktop has to reopen the first time: add --restart if its open programs can close</string>
     <string name="cmd_second_off_title">Turn off the second screen</string>
     <string name="cmd_second_off_desc">Give the phone screen back. Windows on it move to the monitor.</string>
     <string name="cmd_second_off">Second screen off</string>
@@ -1676,7 +1670,7 @@
     <string name="setting_phone_screen_off">Turn off the phone screen automatically</string>
     <string name="setting_minute_1">1 minute</string>
     <string name="setting_minute_5">5 minutes</string>
-    <string name="settings_phone_screen_off_sub">While a monitor is connected, only the phone screen turns off after the phone hasn’t been touched for this long. The phone stays unlocked while its screen is off.\n\nTo turn it on: double-tap the phone screen, press both volume keys together, or press the power button. It also turns on for calls, alarms and approval windows, and when the monitor is unplugged. With both sound and vibration off, some messenger calls don’t turn it on.\n\nWithout the shell service, or unless USB debugging is known to be on, the screen is only dimmed: losing Wi-Fi could leave nothing to turn it back on.</string>
+    <string name="settings_phone_screen_off_sub">While a monitor is connected, only the phone screen turns off after the phone hasn’t been touched for this long. The phone stays unlocked while its screen is off.\n\nTo turn it on: double-tap the phone screen, press both volume keys together, or press the power button. It also turns on for calls, alarms and approval windows, and when the monitor is unplugged. With both sound and vibration off, some messenger calls don’t turn it on.\n\nTurning it off completely needs Android Settings &gt; Developer options &gt; USB debugging. Otherwise the screen is only dimmed: with wireless debugging alone, losing Wi-Fi leaves nothing to turn it back on. Some banking apps don’t run while USB debugging is on.</string>
     <string name="favourite_phone_screen">Turn the phone screen off</string>
     <string name="phone_dark_tile">Phone screen</string>
     <string name="phone_dark_hint">Double-tap to turn on</string>
@@ -1694,7 +1688,7 @@
     <string name="phone_dark_asking">An approval window is open on the phone</string>
     <string name="phone_dark_stuck">If the phone screen stays off, press the power button, wait 3 seconds, and press it again</string>
     <string name="cmd_phone_screen_off_title">Turn off the phone screen</string>
-    <string name="cmd_phone_screen_off_desc">Turn off only the phone screen while a monitor is connected. The monitor stays on and the phone stays unlocked. Without the shell service, the phone screen is dimmed instead.</string>
+    <string name="cmd_phone_screen_off_desc">Turn off only the phone screen while a monitor is connected. The monitor stays on and the phone stays unlocked. Without the shell service or USB debugging, the phone screen is dimmed instead.</string>
     <string name="cmd_phone_screen_on_title">Turn on the phone screen</string>
     <string name="cmd_phone_screen_on_desc">Turn the phone screen back on.</string>
     <string name="cmd_phone_screen_status_title">Phone screen status</string>
@@ -1704,8 +1698,9 @@
     <string name="phone_dark_dim_usb_unknown">Dimmed (can’t tell if USB debugging is on)</string>
     <string name="phone_dark_dim_calls">Dimmed (can’t read the call state)</string>
     <string name="phone_dark_unconfirmed">Turning on (can’t confirm it’s on)</string>
-    <string name="settings_phone_screen_usb_off">USB debugging is off: dims only</string>
-    <string name="settings_phone_screen_usb_unknown">Can’t tell if USB debugging is on: dims only</string>
+    <string name="settings_phone_screen_usb_off">Dims only: turn on USB debugging to turn it off</string>
+    <string name="settings_phone_screen_usb_unknown">Dims only: check that USB debugging is on</string>
+    <string name="phone_dark_usb_tip">To turn it off completely, turn on USB debugging in Developer options</string>
     <string name="only_title">Desktop-only mode</string>
     <string name="only_sub">Turns off other apps while the desktop is in use</string>
     <string name="only_info">Turns off other apps while the desktop is on the monitor, and stops them again if they come back. Phone, messages, alarms, the keyboard and VPN apps stay on. Messengers are turned off too, so their notifications don’t arrive. An app that is in a call or recording is turned off after it finishes. Apps can run again one minute after the monitor is unplugged or Ubuntu is off.</string>

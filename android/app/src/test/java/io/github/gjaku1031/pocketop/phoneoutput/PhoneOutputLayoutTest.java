@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 public class PhoneOutputLayoutTest {
     @Test public void 게스트가_적은_줄을_읽는다() {
         PhoneOutputLayout l = PhoneOutputLayout.parse("0 0 2560 1440 740 1440 1080 498 1\n");
+        assertEquals("0 0 2560 1440 740 1440 1080 498 1", l.line());
         assertEquals(new PhoneOutputLayout(0, 0, 2560, 1440, 740, 1440, 1080, 498, true), l);
         assertTrue(l.inMonitor(2559, 1439));
         assertFalse(l.inMonitor(2560, 0));

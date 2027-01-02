@@ -36,7 +36,9 @@ cp vm/out/assets/vm/initrd vm/system/out/
 sha256sum vm/out/assets/vm/initrd
 test=(vm/system/test.sh "$1")
 [ "$1" != home ] || test=(vm/session/import/desktop-test.sh "$work/done")
+[ "$1" != phone ] || test=(vm/session/phone/desktop-test.sh "$work/done")
 r=0; "${test[@]}" 2>&1 | tee vm/build/logs/result.txt || r=$?
 [ "$1" != home ] || work=vm/build/test-import
+[ "$1" != phone ] || work=vm/build/test-phone
 for f in $work/*.console $work/*.qemu $work/*.host $work/*.png; do [ ! -s "$f" ] || cp "$f" vm/build/logs/; done
 exit $r
