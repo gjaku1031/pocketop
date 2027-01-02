@@ -71,6 +71,7 @@ class VmEngineTest {
         volatile int page = 4096;
         volatile int cores = 10;
         volatile long pool = -1;
+        volatile String lang = "ko_KR.UTF-8";
         /** 물으면 뜻밖의 예외가 나는 것 */
         volatile boolean blind, clockless, pinless;
         final List<Throwable> caught = new CopyOnWriteArrayList<>();
@@ -96,6 +97,7 @@ class VmEngineTest {
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
+        @Override public String lang() { return lang; }
         @Override public int appLimitMb() { return appLimit; }
         @Override public long zramFreeMb() { return zramFree; }
         @Override public long pinnedMb() { return odd(pinless, pinned); }
@@ -204,6 +206,16 @@ class VmEngineTest {
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
         assertTrue(log().contains("started: 2048 MB, 8 cores, network on"), log());
+    }
+
+    @Test void 켤_때마다_지금_고른_언어를_우분투에_준다() throws Exception {
+        for (String lang : List.of("ko_KR.UTF-8", "en_US.UTF-8")) {   // 설치 가이드에서 바꾸면 이 프로세스는 그대로 떠 있다
+            phone.lang = lang;
+            on();
+            assertTrue(vm.started.get(vm.started.size() - 1).params().contains("pocketop.lang=" + lang));
+            engine.stop(false);
+            until(State.OFF);
+        }
     }
 
     @Test void 폰의_몫으로_코어_둘을_남긴다() throws Exception {

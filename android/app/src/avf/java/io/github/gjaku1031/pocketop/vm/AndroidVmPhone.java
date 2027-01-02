@@ -14,6 +14,9 @@ import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -105,6 +108,12 @@ final class AndroidVmPhone implements VmPhone {
             Log.w(TAG, "앱이 끝난 까닭들을 읽지 못함", e);
         }
         return false;
+    }
+
+    /** 언어는 메인 프로세스가 바꾸고 이 프로세스는 그 전부터 떠 있다: 글의 언어부터 다시 맞춘다 */
+    @Override public String lang() {
+        Texts.init(app, PocketopSettings.languageNow(app));
+        return GuestLanguage.lang();
     }
 
     @Override public int pageBytes() { return (int) Os.sysconf(OsConstants._SC_PAGESIZE); }

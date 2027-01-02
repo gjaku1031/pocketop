@@ -5,7 +5,6 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.relay.RelayException;
-import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 import io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu;
 
@@ -588,7 +587,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, phone.lang(), TimeZone.getDefault().getID());
     }
 
     /**

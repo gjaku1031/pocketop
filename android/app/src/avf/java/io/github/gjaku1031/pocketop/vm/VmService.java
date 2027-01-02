@@ -229,6 +229,7 @@ public final class VmService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         lastStart = startId;
+        safely("language", phone::lang);   // 아래 알림의 글도 지금 언어로
         getSystemService(NotificationManager.class)
                 .createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.vm_channel), NotificationManager.IMPORTANCE_LOW));
         // 켜기 전에: 가상 머신의 프로세스는 켤 때 이 프로세스가 받던 CPU 를 물려받는다. 다른 앱이 앞일 때 켜면 포그라운드가 되기 전에는 적게 받는다

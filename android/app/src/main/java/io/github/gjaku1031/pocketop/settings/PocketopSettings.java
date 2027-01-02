@@ -273,12 +273,21 @@ public final class PocketopSettings {
     );
 
     /**
-     * 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다.
+     * 저장된 언어. 메인이 아닌 프로세스는 제가 뜬 때의 값을 들고 있다: 그 뒤에 고른 것까지 봐야 하면 {@link #languageNow}.
      *
      * @param c 아무 Context
      * @return "auto"·"en"·"ko" ({@link #LANGUAGE})
      */
     public static String language(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
+
+    /**
+     * 메인 프로세스가 방금 고른 언어까지 본다. 파일이 바뀌었으면 다시 읽으므로 되풀이하는 일에서 부르지 않는다.
+     *
+     * @param c 아무 Context. 메인이 아닌 프로세스여도 된다
+     * @return {@link #language} 와 같다
+     */
+    @SuppressWarnings("deprecation")
+    public static String languageNow(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_MULTI_PROCESS).getString(LANGUAGE, "auto"); }
 
     /**
      * {@link #UPDATE_CHANNEL} 을 읽는다. 아무 스레드에서.
@@ -363,13 +372,22 @@ public final class PocketopSettings {
     private final SharedPreferences p;
 
     /**
-     * 앱 설정 저장소("pocketop")를 연다. 처음이면 사람마다 다른 처음 값을 적고, 없앤 기능의 값을 지운다 (디스크를 읽는다).
+     * 앱 설정 저장소("pocketop")를 연다 (디스크를 읽는다). 아무것도 적지 않는다.
      *
      * @param c 아무 Context
      */
-    public PocketopSettings(Context c) {
-        p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
-        firstValues(p, c.getFilesDir());
+    public PocketopSettings(Context c) { p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE); }
+
+    /**
+     * 저장소를 이 판에 맞춘다: 처음이면 사람마다 다른 처음 값을 적고, 없앤 기능의 값을 지우고, 옛 배경색을 잇는다. 앱이 뜰 때 다른 것보다 먼저 한 번 부른다.
+     * <b>메인 프로세스에서만</b> 부른다: 저장소는 파일을 통째로 다시 쓰므로, 두 프로세스가 함께 쓰면 메인이 방금 저장한 값이 사라진다.
+     *
+     * @param c 앱 Context
+     */
+    public static void settle(Context c) { settle(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE), c.getFilesDir()); }
+
+    static void settle(SharedPreferences p, File files) {
+        firstValues(p, files);
         dropRetired(p);
         carryPhoneColor(p);
     }
@@ -379,8 +397,8 @@ public final class PocketopSettings {
      * 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.
      * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나(v0.1.0 부터는 위젯 배치가 적혀 있었다), 또는 {@link #RUN_DIR} (그 앞의 판은 폴더만 남긴다).
      * 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
-     * 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다. 그래서 {@code PocketopApp} 이 이 앱이 폴더를 만들기 전에 저장소를 열고,
-     * 생성자가 다른 설정보다 먼저 정한다. 이 값이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다. 그래서 {@code PocketopApp} 이 이 앱이 폴더를 만들기 전에 {@link #settle} 을
+     * 부르고, 거기서 다른 설정보다 먼저 정한다. 이 값이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
     static void firstValues(SharedPreferences p, File files) {
         if (p.contains(HOME_TILES)) return;

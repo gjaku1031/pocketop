@@ -44,9 +44,7 @@ class FirstValuesTest {
             case "edit" -> edit;
             default -> throw new UnsupportedOperationException(m.getName());
         });
-        PocketopSettings.firstValues(p, files);
-        PocketopSettings.dropRetired(p);
-        PocketopSettings.carryPhoneColor(p);
+        PocketopSettings.settle(p, files);
         return (String) stored.get(PocketopSettings.HOME_TILES);
     }
 
