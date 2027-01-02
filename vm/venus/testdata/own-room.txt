@@ -1,0 +1,46 @@
+# 폰의 메모리가 모자랄 때 프로그램이 바로 잡는 GPU 메모리를 주는지 (vm/venus/host/host.c 의 own_fits). 렌더러(test/bad-guest.c 의 short-total)와, 선의 값을 셈으로 보는
+# GpuRoomTest 가 함께 푼다: 그 셈의 규칙이 렌더러의 것과 어긋나면 여기서 걸린다. 모두 MB 다.
+#   limits <창 밖의 그림> <own_floor> <own_hard> <own_extra> <own_keep>   GpuRoom.limits() 와 같아야 한다
+#   phone <남은 메모리> <드라이버가 쥔 것>     다음 phone 까지 그대로다
+#   take <몇 번째> <크기> yes|no            몇 번째는 0-111 처럼 이어 적을 수 있다
+#   free <몇 번째>
+#   again <몇 번째> <크기> <번>              놓았다 다시 잡는다. 늘 준다
+limits 1024 2432 1664 128 256
+
+phone 4000 0
+take 150 300 yes
+take 151 16 yes
+
+# 쓰는 양이 그대로면 얼마든지 다시 잡고, 모두 합쳐 128MB 만 는다. 가장 적었던 때부터라 마지막에 다시 잡은 16MB 도 든다
+phone 2300 0
+again 151 16 20
+take 0-111 1 yes
+take 112 1 no
+
+# 놓은 것은 드라이버가 쥔다. 그것을 다시 잡은 뒤에는 더 주지 않는다
+free 0-111
+phone 2300 112
+take 0 112 yes
+phone 2300 0
+take 1 16 no
+free 150
+phone 2300 300
+take 150 300 yes
+
+# 드라이버가 넉넉히 쥔 것에서는 주되 마지막 256MB 는 폰의 몫이다
+phone 4000 900
+take 1 1 yes
+phone 2000 900
+take 2 300 yes
+phone 2000 600
+take 3 300 yes
+phone 2000 300
+take 4 300 no
+
+# 폰에서 새로 얻는 것은 own_hard 가 남을 때만 준다
+phone 4000 0
+take 4 1 yes
+phone 1670 0
+take 5 16 no
+phone 1690 0
+take 5 16 yes

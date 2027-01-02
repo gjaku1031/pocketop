@@ -48,15 +48,6 @@ final class MemoryNeed {
     }
 
     /**
-     * 이 판이 바라는 것까지 본 기준선.
-     *
-     * @param phoneMb {@link #lineMb(long, long)}
-     * @param host    이 판
-     * @return MB. 둘 가운데 큰 것
-     */
-    static long lineMb(long phoneMb, MemoryHost host) { return Math.max(phoneMb, host.spareMb()); }
-
-    /**
      * 이 판에서 할 일. 쉬는 시간은 그대로다: 하지 않은 정리는 세지 않는다.
      *
      * @param look {@link #look} 이 정한 것

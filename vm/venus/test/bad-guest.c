@@ -100,6 +100,35 @@ void *calloc(size_t count, size_t size)
 	return real_calloc(count, size);
 }
 
+/* ---- 폰의 메모리를 지어내기 ---- */
+
+static atomic_bool fake_phone;
+static atomic_uint phone_left, phone_pool; /* MemAvailable, GpuFreePagePool (MB) */
+
+int open(const char *path, int flags, ...)
+{
+	static int (*real)(const char *, int, ...);
+	mode_t mode = 0;
+
+	if (flags & (O_CREAT | __O_TMPFILE)) {
+		va_list ap;
+
+		va_start(ap, flags);
+		mode = va_arg(ap, mode_t);
+		va_end(ap);
+	}
+	if (atomic_load(&fake_phone) && !strcmp(path, "/proc/meminfo")) {
+		const int fd = memfd_create("meminfo", MFD_CLOEXEC);
+
+		dprintf(fd, "MemTotal: 11910144 kB\nMemAvailable: %u kB\nGpuFreePagePool: %u kB\n", atomic_load(&phone_left) << 10, atomic_load(&phone_pool) << 10);
+		lseek(fd, 0, SEEK_SET);
+		return fd;
+	}
+	if (!real)
+		real = (int (*)(const char *, int, ...))dlsym(RTLD_NEXT, "open");
+	return real(path, flags, mode);
+}
+
 /* ---- 게스트의 커널 모듈 흉내 (vm/venus/PROTOCOL.md) ---- */
 
 /* 무엇이 GPU 메모리를 쓰는지 나눠 적은 번과, short_memory 가 바라는 줄이 나왔는지 */
@@ -165,7 +194,7 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
-static uint64_t own_floor; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
+static uint64_t own_floor, own_hard, own_extra, own_keep; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
 static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
 
 /* 시작해 본다. 0 이거나 errno */
@@ -179,7 +208,8 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor, .own_hard = own_hard, .own_extra = own_extra,
+		.own_keep = own_keep });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -785,6 +815,7 @@ static void short_memory(void)
 		if (!context_destroy(1, 10) || !stop(&took))
 			result(false, "멈추지 못함");
 		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */
+		own_extra = 128ull << 20;
 		if (start())
 			result(false, "다시 시작하지 못함");
 		tail = 0;
@@ -808,6 +839,105 @@ static void short_memory(void)
 	if (!context_destroy(1, 10))
 		result(false, "거절당한 프로그램을 없애지 못함");
 	others_live("메모리가 모자라 거절당한 프로그램");
+}
+
+/* i 번째 메모리를 mb 만큼 잡거나(mb 가 0 이면) 놓는다. 거절당했으면 거짓 */
+static bool take(uint64_t i, uint32_t mb)
+{
+	static uint64_t ids[200];
+	static unsigned long long refused;
+	const VkMemoryAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = (uint64_t)mb << 20 };
+	VkDeviceMemory mem = (VkDeviceMemory)&ids[i];
+	const unsigned long long before = refused;
+	char text[1024];
+	ENCODER(enc);
+
+	ids[i] = 6000 + i;
+	if (mb)
+		vn_encode_vkAllocateMemory(&enc, 0, device, &info, NULL, &mem);
+	else
+		vn_encode_vkFreeMemory(&enc, 0, device, mem, NULL);
+	ring_drained(&enc);
+	pocketop_venus_describe(venus, text, sizeof(text));
+	refused = strtoull(strstr(text, "거절 ") + strlen("거절 "), NULL, 10);
+	return refused == before;
+}
+
+static void phone(uint32_t left, uint32_t pool)
+{
+	atomic_store(&phone_left, left);
+	atomic_store(&phone_pool, pool);
+}
+
+/* testdata/own-room.txt 의 한 줄을 푼다. 아는 줄이 아니면 거짓 */
+static bool own_line(const char *line)
+{
+	char word[8], range[16], answer[4] = "yes";
+	uint32_t a, b, mb = 0, times = 1;
+
+	if (sscanf(line, "phone %u %u", &a, &b) == 2) {
+		phone(a, b);
+		return true;
+	}
+	if (sscanf(line, "%7s %15s %u", word, range, &mb) < 2)
+		return false;
+	a = b = atoi(range);
+	if (strchr(range, '-'))
+		b = atoi(strchr(range, '-') + 1);
+	if (!strcmp(word, "free"))
+		mb = 0;
+	else if (!strcmp(word, "again") ? sscanf(line, "%*s %*s %*u %u", &times) != 1 : strcmp(word, "take") || sscanf(line, "%*s %*s %*u %3s", answer) != 1)
+		return false;
+	for (; a <= b; a++)
+		for (uint32_t i = 0; i < times; i++) {
+			if (!strcmp(word, "again"))
+				take(a, 0);
+			if (take(a, mb) != !strcmp(answer, "yes"))
+				result(false, "%s: %u 의 %u번째가 거꾸로다", line, a, i + 1);
+		}
+	return true;
+}
+
+/* 폰의 메모리가 모자란 동안 얼마나 주는지. 사례와 까닭은 testdata/own-room.txt 에 있고 앱의 시험도 같은 것을 푼다 */
+static void short_total(void)
+{
+	FILE *cases = fopen(getenv("PT_OWN_ROOM") ?: "vm/venus/testdata/own-room.txt", "re");
+	uint64_t limits[5];
+	uint32_t ran = 0;
+	char line[512];
+
+	if (!cases)
+		result(false, "사례를 열지 못함");
+	while (fgets(line, sizeof(line), cases)) {
+		line[strcspn(line, "\n")] = '\0';
+		if (!line[0] || line[0] == '#')
+			continue;
+		if (ran++) {
+			if (!own_line(line))
+				result(false, "모르는 줄: %s", line);
+			continue;
+		}
+		if (sscanf(line, "limits %lu %lu %lu %lu %lu", &limits[0], &limits[1], &limits[2], &limits[3], &limits[4]) != 5)
+			result(false, "첫 줄이 limits 가 아님");
+		own_floor = limits[1] << 20;
+		own_hard = limits[2] << 20;
+		own_extra = limits[3] << 20;
+		own_keep = limits[4] << 20;
+		phone(4000, 0);
+		atomic_store(&fake_phone, true);
+		begin();
+		if (!open_device(1))
+			result(false, "장치를 열지 못함");
+		resource_create(1, 0, 1 << 20);
+		attach(1, 1);
+		ring_create(1, 1, 0);
+	}
+	fclose(cases);
+	if (ran < 2)
+		result(false, "사례가 없음");
+	if (!finish(1) || !context_destroy(1, 10))
+		result(false, "프로그램을 없애지 못함");
+	others_live("조금씩 많이 잡는 프로그램");
 }
 
 /* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
@@ -1180,7 +1310,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
-	{ "short-memory", short_memory },
+	{ "short-memory", short_memory }, { "short-total", short_total },
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },
