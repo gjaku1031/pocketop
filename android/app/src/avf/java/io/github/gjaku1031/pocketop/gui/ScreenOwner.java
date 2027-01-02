@@ -431,6 +431,7 @@ final class ScreenOwner<S> implements Runnable {
             linkH = h;
             linkHz = hz;
             toldDpi = -1;
+            fitFailed = false;
             linkDead = sessionDown = false;
             if (surface != null) showLink();
         }
