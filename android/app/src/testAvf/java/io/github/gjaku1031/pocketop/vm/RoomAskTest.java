@@ -43,6 +43,7 @@ class RoomAskTest {
     @Test void 선들은_정리_스왑_그림_끄기_차례다() {
         assertTrue(RoomAsk.SOON_MB > RoomAsk.URGENT_MB && RoomAsk.URGENT_MB > SwapPlan.STOP_MB);
         assertTrue(SwapPlan.STOP_MB > GpuRoom.STOP_MB && GpuRoom.STOP_MB > VmEngine.LOW_MB);
+        assertTrue(GpuRoom.OWN_STOP_MB > GpuRoom.OWN_LEAST_MB && GpuRoom.OWN_LEAST_MB > VmEngine.LOW_MB);
         assertEquals(1536, VmEngine.LOW_MB);
     }
 }

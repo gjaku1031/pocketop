@@ -157,6 +157,7 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
+static uint64_t own_floor; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
 static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
 
 /* 시작해 본다. 0 이거나 errno */
@@ -170,7 +171,7 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -682,56 +683,71 @@ static double ring_drained(const struct vn_cs_encoder *enc)
 	return now() - began;
 }
 
+static void expect_own(const char *want)
+{
+	char text[1024];
+
+	pocketop_venus_describe(venus, text, sizeof(text));
+	fprintf(stderr, "%s\n", text);
+	if (!strstr(text, want))
+		result(false, "\"%s\" 이 아님: %s", want, text);
+}
+
 /*
- * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 늦추되 거절하지 않고, 그동안 다른 프로그램은 돌며, 자리가 나면 바로 푼다.
- * 놓은 것은 프로그램의 몫에서 빠진다
+ * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 잠깐 기다렸다 거절한다. 거절당한 프로그램도 다른 프로그램도 살아 있고, 이어지는
+ * 것은 기다리지 않고 거절하며, 작은 것은 준다. 놓은 것은 셈에서 빠진다
  */
-static void slow_memory(void)
+static void short_memory(void)
 {
 	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 32 << 20 };
-	char text[1024];
-	double plain, slow, freed;
+	const VkMemoryAllocateInfo small = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 1 << 20 };
+	double took, again;
 	ENCODER(take);
+	ENCODER(take_small);
 	ENCODER(drop);
 
 	begin();
-	if (!open_device(1))
-		result(false, "장치를 열지 못함");
-	resource_create(1, 0, 1 << 20);
-	attach(1, 1);
-	ring_create(1, 1, 0);
 	vn_encode_vkAllocateMemory(&take, 0, device, &big, NULL, &memory);
+	vn_encode_vkAllocateMemory(&take_small, 0, device, &small, NULL, &memory);
 	vn_encode_vkFreeMemory(&drop, 0, device, memory, NULL);
-	plain = ring_drained(&take);
-	pocketop_venus_describe(venus, text, sizeof(text));
-	if (!strstr(text, "바로 잡은 것 32.0MB (늦춘 시간 0ms)"))
-		result(false, "프로그램이 바로 잡은 것을 잘못 셈: %s", text);
-	ring_drained(&drop);
-	pocketop_venus_set_spare(venus, 0);
-	slow = ring_drained(&take);
-	ring_drained(&drop);
-	pocketop_venus_describe(venus, text, sizeof(text));
-	fprintf(stderr, "%s\n", text);
-	if (!strstr(text, "바로 잡은 것 0.0MB"))
-		result(false, "놓은 것을 빼지 않음");
-	if (slow < 0.4 || slow > 2)
-		result(false, "모자랄 때 32MB 를 잡는 데 %.2f초 (넉넉할 때 %.2f초)", slow, plain);
-
+	for (int round = 0; round < 2; round++) {
+		if (!open_device(1))
+			result(false, "장치를 열지 못함");
+		resource_create(1, 0, 1 << 20);
+		attach(1, 1);
+		ring_create(1, 1, 0);
+		if (round)
+			break;
+		ring_drained(&take);
+		expect_own("바로 잡은 것 32.0MB (가장 많을 때 32.0MB, 기다린 시간 0ms, 거절 0번)");
+		ring_drained(&drop);
+		expect_own("바로 잡은 것 0.0MB (가장 많을 때 32.0MB, 기다린 시간 0ms, 거절 0번)");
+		if (!context_destroy(1, 10) || !stop(&took))
+			result(false, "멈추지 못함");
+		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */
+		if (start())
+			result(false, "다시 시작하지 못함");
+		tail = 0;
+	}
 	if (!ring_put(&take))
 		result(false, "링이 멈춤");
 	usleep(100 * 1000);
-	freed = now();
-	if (!open_device(20) || !context_destroy(20, 10))
-		result(false, "늦추는 동안 다른 프로그램이 돌지 못함");
-	pocketop_venus_set_spare(venus, 1ull << 30);
+	took = now();
+	if (!open_device(20) || !context_destroy(20, 10) || now() - took > 1)
+		result(false, "기다리는 동안 다른 프로그램이 돌지 못함");
+	took = ring_drained(&take) + 0.1;
+	expect_own("거절 2번)");
+	again = ring_drained(&take);
+	if (took < 1 || took > 3 || again > 0.2)
+		result(false, "거절까지 %.2f초, 다음 것은 %.2f초", took, again);
+	ring_drained(&take_small);
+	expect_own("바로 잡은 것 1.0MB");
 	ring_drained(&drop);
-	freed = now() - freed;
 	if (!finish(1))
-		result(false, "늦춘 프로그램이 멈춤");
+		result(false, "거절당한 프로그램이 멈춤");
 	if (!context_destroy(1, 10))
-		result(false, "늦춘 프로그램을 없애지 못함");
-	fprintf(stderr, "넉넉할 때 %.3f초, 모자랄 때 %.3f초, 자리가 나기까지 더해 %.3f초\n", plain, slow, freed);
-	others_live("메모리가 모자라 늦춘 프로그램");
+		result(false, "거절당한 프로그램을 없애지 못함");
+	others_live("메모리가 모자라 거절당한 프로그램");
 }
 
 /* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
@@ -1102,7 +1118,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
-	{ "slow-memory", slow_memory },
+	{ "short-memory", short_memory },
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },

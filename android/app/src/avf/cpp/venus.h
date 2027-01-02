@@ -13,6 +13,11 @@
 
 namespace pocketop {
 
+// 렌더러가 폰의 메모리를 얼마까지 주는지 (바이트, 0 이면 렌더러의 기본). 뜻은 pocketop_venus_config 의 outside_max, own_floor, own_hard, heap_max
+struct MemoryLimits {
+    uint64_t outside = 0, ownFloor = 0, ownHard = 0, heap = 0;
+};
+
 class Venus {
 public:
     // 렌더러에 줄 화면. present 는 렌더러의 스레드에서 온다.
@@ -30,9 +35,9 @@ public:
 
     // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에. late 는 게스트가 제때 답하지 않은 것뿐이라 다시 해 볼 만한지.
     // window 는 stop 이 참을 줄 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
-    // mostOutside 는 공유 창 밖에 잡아 줄 메모리의 천장(바이트). 0 이면 렌더러의 기본. driver 는 폰의 Vulkan 대신 쓸 드라이버의 파일 이름, 빈 글이면 폰의 것.
+    // driver 는 폰의 Vulkan 대신 쓸 드라이버의 파일 이름, 빈 글이면 폰의 것.
     // stopped 는 렌더러가 스스로 멈췄을 때 렌더러의 스레드에서 온다. 그 안에서 이 객체를 없애지 않는다.
-    static std::unique_ptr<Venus> start(void* window, size_t size, uint64_t mostOutside, const std::string& driver, int fd, Display display, std::function<void(const char* reason)> stopped, void (*log)(const char*), std::string& why, bool& late);
+    static std::unique_ptr<Venus> start(void* window, size_t size, const MemoryLimits& memory, const std::string& driver, int fd, Display display, std::function<void(const char* reason)> stopped, void (*log)(const char*), std::string& why, bool& late);
 
     // 없애기 전에 부른다. 거짓이면 렌더러가 멈추지 않는다: 그 스레드들이 창과 버퍼와 이 객체를 아직 쥐고 있으니 아무것도 없애지 말고
     // 프로세스를 끝낸다.

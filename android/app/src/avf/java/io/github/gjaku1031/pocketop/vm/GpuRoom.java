@@ -12,6 +12,18 @@ public final class GpuRoom {
     public static final int MOST_MB = 1024;
     /** 폰에 남은 메모리가 여기까지 줄면 더 쓰지 않는다 (MB) */
     static final int STOP_MB = VmEngine.LOW_MB + 256;
+    /**
+     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다: 가상 머신이 아직 만지지
+     * 않은 메모리가 500MB 쯤 더 나갈 수 있고, 그만큼이 끄는 선 위에 남아 있어야 한다
+     */
+    static final int OWN_STOP_MB = RoomAsk.URGENT_MB;
+    /** 작은 것과, 그래픽 드라이버가 쥐고 있던 것으로 되는 것은 여기까지 준다 (MB) */
+    static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
+    /**
+     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 프로그램마다 이것의 8분의 1까지 놓은 버퍼를 쥐고 10분의 8까지 모았다 한꺼번에 그리므로(게스트의 zink),
+     * 폰의 램을 그대로 알리면 그림이 많은 쪽 하나가 몇 GB 를 쓴다
+     */
+    static final int HEAP_MB = 1024;
 
     private GpuRoom() { }
 
@@ -19,7 +31,10 @@ public final class GpuRoom {
      * 1초에 한 번 묻는다. 남은 것의 반만 내준다: 그 1초 동안 스왑과 프로그램들의 다른 메모리도 같은 것을 저마다 쓴다. 통째로 내주면 모두가 한꺼번에 쓸 때 선을 지나친다.
      *
      * @param availableBytes 폰에 남은 메모리
-     * @return 지금보다 더 써도 되는 양 (바이트). 0 이면 프로그램들이 GPU 메모리를 새로 잡는 것도 잠깐씩 세운다 (vm/venus/PROTOCOL.md)
+     * @return 지금보다 더 써도 되는 양 (바이트)
      */
     public static long spareBytes(long availableBytes) { return Math.max(0, availableBytes - ((long) STOP_MB << 20)) / 2; }
+
+    /** @return 렌더러를 켤 때 줄 것 (바이트): {@link #MOST_MB}, {@link #OWN_STOP_MB}, {@link #OWN_LEAST_MB}, {@link #HEAP_MB} */
+    public static long[] limits() { return new long[] {(long) MOST_MB << 20, (long) OWN_STOP_MB << 20, (long) OWN_LEAST_MB << 20, (long) HEAP_MB << 20}; }
 }

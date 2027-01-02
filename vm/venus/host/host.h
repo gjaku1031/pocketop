@@ -121,6 +121,7 @@ struct pv_host {
 	uint32_t align;
 	PFN_vkGetInstanceProcAddr vulkan; /* 쓰는 드라이버의 첫 함수. pv_probe_alignment 가 고른다 */
 	char device[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];
+	uint64_t heap; /* 그 드라이버의 가장 큰 메모리 힙 (바이트) */
 	bool own_driver; /* config.vulkan_driver 로 돈다 */
 
 	pthread_t thread;
@@ -150,9 +151,12 @@ struct pv_host {
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
 	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes, outside_bytes;
-	/* 프로그램이 자원 없이 바로 잡은 GPU 메모리(vkAllocateMemory)와, 남은 메모리가 모자라 그것을 늦춘 시간 */
-	_Atomic int64_t own_bytes, own_spare;
-	_Atomic uint64_t own_held_ns;
+	/* 프로그램이 자원 없이 바로 잡은 GPU 메모리(vkAllocateMemory)와 그 꼭대기 */
+	_Atomic uint64_t own_bytes, own_peak;
+	_Atomic uint64_t own_waited_ns, own_refused; /* 남은 메모리가 모자라 기다린 시간과 거절한 번 */
+	pthread_mutex_t own_mutex;
+	uint64_t own_pending;	  /* 허락했고 드라이버가 아직 잡는 중인 것. own_mutex */
+	uint64_t own_short_until; /* 이때까지는 기다려 보지 않고 거절한다. own_mutex */
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };
 

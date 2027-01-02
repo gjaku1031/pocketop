@@ -780,6 +780,14 @@ class VmEngineTest {
         assertEquals(VmWhy.Kind.LOW_MEMORY, why(), "끄는 선에는 치지 않는다");
     }
 
+    /** S26 에서 꺼진 뒤 본 값 그대로: 꺼진 렌더러가 놓은 것을 드라이버가 쥐고 있어 켜지지 않았다 */
+    @Test void 꺼지며_놓은_그래픽_메모리_때문에_못_켜지는_않는다() throws Exception {
+        phone.available = 3835;
+        phone.pool = 2283;
+        on();
+        assertEquals(1, phone.asks.get(), "그래도 쉬는 앱은 먼저 정리한다");
+    }
+
     @Test void 도는_동안_끄는_선보다_한참_위에서_정리를_부탁한다() throws Exception {
         on();
         phone.maker = () -> main.execute(() -> engine.roomMade(900));
