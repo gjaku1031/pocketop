@@ -26,6 +26,8 @@ public final class CursorBlur {
         OUTDATED,
         /** 판은 맞는데 KWin 이 싣지 않았다 */
         REFUSED,
+        /** 실은 KWin 이 잇달아 죽어 그만 실었다. 껐다가 켜면 다시 해 본다 */
+        STOPPED,
         /** 데스크탑이 떠 있지 않다 */
         CLOSED,
         /** 답이 없거나 모르는 답이다 */
@@ -97,6 +99,7 @@ public final class CursorBlur {
             case "off": s = State.OFF; break;
             case "outdated": s = State.OUTDATED; break;
             case "refused": s = State.REFUSED; break;
+            case "stopped": s = State.STOPPED; break;
             case "closed": s = State.CLOSED; break;
             default: s = State.UNKNOWN; break;
         }

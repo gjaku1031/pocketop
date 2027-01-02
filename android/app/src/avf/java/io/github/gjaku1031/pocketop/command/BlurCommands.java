@@ -53,6 +53,7 @@ public final class BlurCommands {
             case OFF: return Texts.get(R.string.cursor_blur_off);
             case OUTDATED: return Texts.get(R.string.cursor_blur_outdated) + "\n" + Texts.get(R.string.cursor_blur_version, n.detail());
             case REFUSED: return Texts.get(R.string.cursor_blur_refused);
+            case STOPPED: return Texts.get(R.string.cursor_blur_stopped);
             case CLOSED: return Texts.get(R.string.cursor_blur_closed);
             default: return Texts.get(R.string.cursor_blur_unknown);
         }

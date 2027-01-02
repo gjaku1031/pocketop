@@ -15,6 +15,7 @@ class CursorBlurTest {
     @Test void 첫_낱말이_상태이고_갱신된_것은_판을_단다() {
         assertEquals(new Now(State.ON, ""), CursorBlur.parse("on"));
         assertEquals(new Now(State.OUTDATED, "4:6.6.8-0ubuntu0.1"), CursorBlur.parse("outdated 4:6.6.8-0ubuntu0.1"));
+        assertEquals(new Now(State.STOPPED, ""), CursorBlur.parse("stopped"));
         assertEquals(new Now(State.UNKNOWN, ""), CursorBlur.parse("bash: No such file"));
         assertEquals(new Now(State.UNKNOWN, ""), CursorBlur.parse(null));
     }
