@@ -149,18 +149,16 @@ Third-party code in this repository. Every file and asset, with versions and ope
 
 | Path | From | License |
 |---|---|---|
-| `android/app/src/main/cpp/waylandcomp/`, `android/app/src/main/cpp/shaders/`, `android/app/src/hook/java/com/droiddeck/` | [DroidDeck](https://gitlab.com/droiddeck/DroidDeck), modified | GPL-3.0. The shaders include code from AMD, NVIDIA (MIT) and Qualcomm (BSD-3-Clause), see `THIRD_PARTY_NOTICES.txt` in the folder |
-| `android/app/src/main/cpp/adrenotools/` | libadrenotools and linkernsbypass, via DroidDeck | BSD-2-Clause (`LICENSE` files in the folder) |
-| `android/app/src/hook/jniLibs/`, `android/app/src/hook/assets/graphics_driver/` | prebuilt libwayland-server, libffi and Turnip (Mesa), via DroidDeck | MIT (texts in [licenses/](licenses/)) |
-| `guest/libpocketopgpu/drm.c`, `guest/rootfs/etc/droiddeck/`, `guest/rootfs/usr/local/bin/sudo` and `pkexec`; `guest/assets/linux/pocketop-desktop.sh` is based on its desktop scripts | DroidDeck | GPL-3.0 |
-| `tools/hook-build/patches/` (applied to DroidDeck `tools/nativeguest`, which is fetched at build time and shipped in the APK) | DroidDeck | Apache-2.0 |
+| `.../pocketop/childlimit/ChildProcessLimit.java`; `guest/assets/linux/pocketop-ime` follows the structure of its input method daemon | [DroidDeck](https://gitlab.com/droiddeck/DroidDeck), modified | GPL-3.0 |
 | `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/pocketopvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |
 | `android/app/src/main/assets/fonts/` | OpenMono Nerd, D2Coding, Pretendard, Noto Sans Symbols | OFL-1.1, icons in OpenMono Nerd under several licenses (`OFL-*` and `LICENSE-*` files in the folder) |
 
-The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).
+The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation, AndroidHiddenApiBypass (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).
 
-Downloaded by the phone during setup, not part of the APK: Ubuntu base (Canonical), the DroidDeck desktop pack with its Mesa build ([droiddeck/DroidDeck-Components](https://gitlab.com/droiddeck/DroidDeck-Components)), and DD-Turnip ([droiddeck/Drivers](https://gitlab.com/droiddeck/Drivers)). URLs and checksums are in `GuestManifest.java`.
+Built from source fetched at build time and packed in the app: adb, and for the virtual machine the Linux kernel, its modules, virglrenderer, the Mesa Venus driver, the video decoding parts and a few Ubuntu programs. Our changes to them are patches in `tools/adb-build/`, `tools/video-decode-build/` and `vm/`.
+
+Downloaded by the phone during setup, not part of the APK: Ubuntu base and Ubuntu packages (Canonical). The address and checksum are in `vm/system/SOURCE`.
 
 Pocketop is not affiliated with DroidDeck or any of these projects, nor with Canonical, KDE, Google, Samsung, Anthropic or other companies named here. Their names belong to them. Thank you to everyone who made the parts it stands on.
