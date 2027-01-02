@@ -443,7 +443,7 @@ def whole(vm, stage):
     code, out = vm.sh(f"for p in {' '.join(names)}; do dpkg-query -W -f='${{db:Status-Status}}' $p | grep -qx installed || echo $p; done")
     check(f"{stage}/all-listed-packages", out == "", out[:500])
     # 깔린 모든 파일의 md5. 일부러 뺀 자리와 설정 파일 말고는 하나도 달라서는 안 된다
-    code, out = vm.sh("dpkg --verify | awk '$2 != \"c\"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|vulkan/icd\\.d)/|/libvulkan_[^/]*$'", timeout=3600)
+    code, out = vm.sh("dpkg --verify | awk '$2 != \"c\"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|qt6/translations|vulkan/icd\\.d)/|/libvulkan_[^/]*$'", timeout=3600)
     check(f"{stage}/files-match-the-packages", out == "", out[:500])
     code, out = vm.sh("find /etc /usr /var/lib/dpkg -xdev -type f -size 0 -newer /etc/hostname -printf '%p\\n' | head -40")
     info(f"{stage}/empty-files", out.replace("\n", " "))
@@ -776,6 +776,47 @@ def stage_marks():
 
 
 KDE = "ps -eo user:12,comm --no-headers | awk '$1 == \"ubuntu\"' | sort | uniq -c"
+
+
+def stage_update():
+    """전에 다 깔린 우분투(full 이 남긴 것)를 지금의 initrd 로 켠다: 목록에 더한 것이 마저 깔리고, 다시 켠 뒤 커널의 값과 소리의 권한이 걸리고,
+    ssh 와 소리가 되는지. 갱신한 디스크는 updated/ 에 남긴다: vm/session/phone/desktop-test.sh 에 주면 그 위의 둘째 모니터를 본다"""
+    os.makedirs(f"{WORK}/updated", exist_ok=True)
+    d = [f"{WORK}/updated/{n}" for n in ("system.img", "home.img")]
+    for path, name in zip(d, ("system.img", "home.img")):
+        subprocess.run(["cp", "--sparse=always", f"{DONE}/{name}", path], check=True)
+    vm = boot("update", d)
+    e = vm.wait(lambda e: of("install", state="done")(e) or of("install", state="failed")(e), 3600)
+    if not check("update/finished", e and e["state"] == "done", e or vm.last):
+        vm.cut()
+        raise Stop
+    whole(vm, "desktop")
+    vm.power_off()
+    vm = boot("updated", d)
+    vm.wait(of("install", state="done"), 900)
+    want = {"fs.inotify.max_user_watches": "65536", "fs.protected_symlinks": "1", "fs.protected_hardlinks": "1", "fs.protected_fifos": "1", "fs.protected_regular": "2"}
+    code, out = vm.sh(f"systemctl is-active systemd-sysctl; sysctl {' '.join(want)}")
+    check("update/kernel-values", out.splitlines() == ["active", *(f"{k} = {v}" for k, v in want.items())], out)
+    info("update/kernel-values", vm.sh("journalctl -b -u systemd-sysctl -o cat --no-pager")[1].replace("\n", " | "))
+    code, out = vm.sh("echo fs.inotify.max_user_watches=524288 > /etc/sysctl.d/40-max-user-watches.conf; systemctl restart systemd-sysctl; sysctl -n fs.inotify.max_user_watches")
+    check("update/the-person-wins", out == "524288", out)
+    # 값이 정말 듣는지: 남이 /tmp 에 둔 링크는 root 도 따라가지 않는다
+    code, out = vm.sh("echo secret > /root/s; chmod 644 /root/s; chmod 755 /root; setpriv --reuid=1000 --clear-groups ln -s /root/s /tmp/link; cat /tmp/link 2>&1")
+    check("update/links-of-others", "secret" not in out and out, out)
+    code, out = vm.sh("""export XDG_RUNTIME_DIR=/run/user/1000; for i in $(seq 60); do pactl list short sinks 2>/dev/null | grep -qw pocketop && break; sleep 5; done
+        timeout 60 pw-play --volume 0.1 /usr/share/sounds/freedesktop/stereo/bell.oga; echo played $?; systemctl --user --failed --no-legend --plain
+        for p in $(pgrep -x 'pipewire|wireplumber|pipewire-pulse'); do for t in /proc/$p/task/*; do case $(cat $t/comm) in data-loop*) chrt -p ${t##*/} | head -1 | sed 's/.*: //;s/|.*//' ;; esac; done; done""", user="ubuntu", timeout=900)
+    played, *loops = out.splitlines()
+    check("update/sound", played == "played 0" and len(loops) >= 2 and set(loops) == {"SCHED_FIFO"}, out)
+    code, out = vm.sh(LOGIN, user="ubuntu", how="pty", timeout=900)
+    check("update/terminal", out.split() == LOGGED_IN, out)
+    # 사람이 깐 ssh 서버로 들어오기
+    code, out = vm.sh("DEBIAN_FRONTEND=noninteractive; export DEBIAN_FRONTEND; (apt-get -q update && apt-get -qy install --no-install-recommends openssh-server) > /tmp/ssh.log 2>&1 || tail -3 /tmp/ssh.log; systemctl start ssh; systemctl is-active ssh", timeout=1800)
+    check("update/ssh-server", out.endswith("active"), out)
+    code, out = vm.sh("""d=$(mktemp -d); ssh-keygen -qt ed25519 -N '' -f $d/k; mkdir -pm 700 ~/.ssh; cp $d/k.pub ~/.ssh/authorized_keys
+        ssh -i $d/k -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR ubuntu@127.0.0.1 'id -un; echo $XDG_RUNTIME_DIR'; rm -r $d ~/.ssh/authorized_keys""", user="ubuntu", timeout=300)
+    check("update/ssh", out.split() == ["ubuntu", "/run/user/1000"], out)
+    check("update/power-off", vm.power_off() is not None)
 
 
 def used_mb(vm):

@@ -56,9 +56,7 @@ final class PocketopDebugWords {
         d.attach("mouse", DebugWords.mouse(new DebugWords.MouseMeasure() {
             @Override public boolean circle(MouseCircle c) { a.mouse.circle(c, a.capture.mouse()); return a.capture.mouse(); }
             @Override public boolean stop() { return a.mouse.stopCircle("mouse stop"); }
-            @Override public String lag(int seconds, int waitSeconds) { return a.startMouseLag(seconds, waitSeconds); }
             @Override public String unbuffered(boolean on) { return a.setMouseUnbuffered(on); }
-            @Override public String probe(String way) { return a.setMouseProbe(way); }
         }));
         // 고르기(use)는 설정 반영 표를 거친다: 쓰는 중이면 바로 바꾸고 폰 타일 부제도
         d.attach("mic", c -> io.github.gjaku1031.pocketop.media.Mic.of(a).debug(c, mediaHeadline(a)));

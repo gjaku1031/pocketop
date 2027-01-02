@@ -197,7 +197,6 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 | 볼 것 | 재는 법 |
 |---|---|
-| 커서 레이어 | `debug mouse lag 40 12` → `tools/debug/stuffing.py <mouse-lag.tsv>` (안드로이드 15 부터) |
 | 문라이트 영상 | `tools/debug/moon-frames.sh` 의 `집힌 뒤 표시까지` 줄 |
 
 따로 확인하려면 SF 통계(`dumpsys SurfaceFlinger --timestats`)에서 데스크탑의 레이어를 본다. `latch2present` 가 밀림, `post2present` 에서 그것을 뺀 것이 줄이다.
@@ -238,12 +237,10 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 
 ### 마우스
 
-`debug mouse lag [초] [기다림초]` 는 이동마다 사건 → 받음 → 내보냄 → 모니터 표시의 시각을 `mouse-lag.tsv` 에 적는다.
+`debug mouse circle` 은 커서를 일정한 빠르기로 돌린다. 입력 줄을 거치지 않으므로 마우스의 늦음은 이것으로 알 수 없다.
 
-- 사건→받음이 길면 메인 스레드가 바쁘다. 내보냄→표시가 길면 기준 화면과 레이어를 본다.
-- `mouse circle` 은 입력 줄을 거치지 않아 사건→받음은 뜻이 없다.
 - `adb shell uinput` 의 가상 마우스는 폰이 바쁘면 사건을 늦게 낸다. 그 둘레의 흔들림은 앱 탓이 아니다.
-- 스트리밍 중의 커서는 PC 가 그린 영상이라 여기서 재지 못한다.
+- 스트리밍 중의 커서는 PC 가 그린 영상이다.
 
 커서 모션 블러가 늘린 시간은 `pocketop cursor-blur measure [초]` 로 잰다. 1초마다 번갈아 블러를 끄고, 블러가 그려질 만큼 빠르게 움직인 장만 센다. 그동안 마우스를 계속 빠르게 움직인다. CPU 와 GPU 는 KWin 이 한 장을 그리는 데 쓴 시간이고, 늦게 나온 장은 앞 장과 한 박자 반 넘게 벌어진 것이다.
 

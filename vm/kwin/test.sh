@@ -35,6 +35,7 @@ screen() {
     compile "$img" "$work/plugins" "-DID=$(name_of "$version")" -DTESTS=ON
     play "$img" one 480 270 1
     play "$img" two 480 270 2
+    play "$img" swap 480 270 1
     play "$img" measure 480 270 1
     play "$img" command 480 270 1
     COMPOSE=O2ES play "$img" one 480 270 1

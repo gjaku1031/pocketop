@@ -87,15 +87,14 @@ class SettingsPageTest {
     @Test void 모양과_입력의_줄() {
         Values v = values(Map.of(), false, false);
         assertEquals(List.of("phoneColor", "sideColumn", "language"), ids(Group.LOOK, v), "배경 사진은 0.6.0 에서 없앰");
-        assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
+        assertEquals(List.of("hangulToggle", "mouseSpeed", "shellInput"), ids(Group.INPUT, v));
     }
 
     /** 저장 열쇠와 값은 글 그대로 적는다: 상수를 쓰면 열쇠가 바뀌어도 이 시험이 모른다 */
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
         Values v = values(Map.of("mouseSpeed", 2.5f,
-                "cursorScale", 1.5f, "phoneColor", "black", "language", "en"), false, false);
+                "phoneColor", "black", "language", "en"), false, false);
         assertEquals("2.5×", row("mouseSpeed", v).value());
-        assertEquals("1.5×", row("cursorScale", v).value());
         assertEquals("검정", row("phoneColor", v).value());
         assertEquals("English", row("language", v).value());
     }
@@ -128,10 +127,10 @@ class SettingsPageTest {
 
     @Test void 소수_설정은_한_칸씩_가고_끝에서_멈춘다() {
         float at = 1.0f;
-        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(PocketopSettings.CURSOR_SCALE, 1, values(Map.of(PocketopSettings.CURSOR_SCALE, at), false, false)).get("value"));
-        assertEquals("1.25", SettingsPage.step(PocketopSettings.CURSOR_SCALE, 1, values(Map.of(PocketopSettings.CURSOR_SCALE, 1.15f), false, false)).get("value"));
+        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(PocketopSettings.MOUSE_SPEED, 1, values(Map.of(PocketopSettings.MOUSE_SPEED, at), false, false)).get("value"));
+        assertEquals("1.25", SettingsPage.step(PocketopSettings.MOUSE_SPEED, 1, values(Map.of(PocketopSettings.MOUSE_SPEED, 1.15f), false, false)).get("value"));
         assertEquals(1.4f, at);
-        assertEquals("1.4×", row(PocketopSettings.CURSOR_SCALE, values(Map.of(PocketopSettings.CURSOR_SCALE, at), false, false)).value());
+        assertEquals("1.4×", row(PocketopSettings.MOUSE_SPEED, values(Map.of(PocketopSettings.MOUSE_SPEED, at), false, false)).value());
         assertEquals("4.00", SettingsPage.step(PocketopSettings.MOUSE_SPEED, 1, values(Map.of(PocketopSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
     }
 

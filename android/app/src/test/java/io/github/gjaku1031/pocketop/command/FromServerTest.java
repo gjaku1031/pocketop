@@ -44,7 +44,7 @@ class FromServerTest {
     @Test void 서버에서_바꿀_수_있는_설정과_없는_설정의_목록() {
         Set<String> open = new TreeSet<>(), closed = new TreeSet<>();
         for (String k : SettingsCommands.keys()) (ServerLocked.locked(k) ? closed : open).add(k);
-        assertEquals(new TreeSet<>(Set.of("cursorScale", "cursorBlur", "mouseSpeed", "hangulToggle", "keepAwake", "cameraOrientation", "phoneColor")), open);
+        assertEquals(new TreeSet<>(Set.of("cursorBlur", "mouseSpeed", "hangulToggle", "keepAwake", "cameraOrientation", "phoneColor")), open);
         assertEquals(new TreeSet<>(Set.of("autoStart", "cameraFacing", "language", "micDevice", "monitorHz", "pacesetter", "phoneFiles", "phoneScreenOff",
                 "shellInput", "updateChannel", "videoDecode", "wirelessAutoOff", "wirelessDebugging")), closed);
     }

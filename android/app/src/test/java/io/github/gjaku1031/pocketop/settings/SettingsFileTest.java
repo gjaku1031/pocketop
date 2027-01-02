@@ -58,8 +58,8 @@ class SettingsFileTest {
         // 꼴이 다른 값을 넣으면 앱이 읽을 때마다 ClassCastException (#229 리뷰)
         Map<String, Map<String, Object>> file = pocketop(
                 PocketopSettings.LANGUAGE, "ko",              // 맞음
-                PocketopSettings.CURSOR_SCALE, "1.2",         // 꼴이 다름 (실수여야)
                 PocketopSettings.MOUSE_SPEED, 99f,            // 범위 밖
+                PocketopSettings.MONITOR_HZ, 1.2f,            // 꼴이 다름 (글이어야)
                 PocketopSettings.HANGUL_TOGGLE, "lang-key",   // 고를 값
                 PocketopSettings.KEEP_AWAKE, "maybe",         // 고를 값이 아님
                 PocketopSettings.HOME_TILES, Set.of("x"),     // ITEMS 밖 키의 꼴이 다름 (글이어야)

@@ -12,13 +12,13 @@ class ImportPrefsTest {
     private static ImportPrefs of(String store, Map<String, Object> values) { return new ImportPrefs(Map.of(store, values)); }
 
     @Test void 아는_설정만_옮기고_나머지는_이름을_알린다() {
-        ImportPrefs p = of("pocketop", Map.of("cursorScale", 1.5f, "mouseSpeed", 99f, "hangulToggle", 3));
-        assertEquals(Map.of("pocketop", Map.of("cursorScale", 1.5f)), p.kept);
+        ImportPrefs p = of("pocketop", Map.of("monitorHz", "60", "mouseSpeed", 99f, "hangulToggle", 3));
+        assertEquals(Map.of("pocketop", Map.of("monitorHz", "60")), p.kept);
         assertEquals(List.of("pocketop/hangulToggle", "pocketop/mouseSpeed"), p.left.stream().sorted().toList(), "범위 밖, 종류가 다름");
     }
 
-    @Test void 없앤_폰_터미널_설정은_말없이_빠진다() {
-        ImportPrefs p = of("pocketop", Map.of("phoneTextSize", 40, "termTheme", "Dracula", "termFont", "d2coding", "language", "ko"));
+    @Test void 없앤_설정은_말없이_빠진다() {
+        ImportPrefs p = of("pocketop", Map.of("phoneTextSize", 40, "termTheme", "Dracula", "termFont", "d2coding", "cursorScale", 1.5f, "language", "ko"));
         assertEquals(Map.of("pocketop", Map.of("language", "ko")), p.kept);
         assertEquals(List.of(), p.left);
     }

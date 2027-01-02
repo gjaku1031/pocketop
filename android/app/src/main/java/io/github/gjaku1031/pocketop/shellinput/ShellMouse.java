@@ -10,7 +10,7 @@ import java.util.Map;
  * 받는 쪽은 {@code MouseController} 의 지금 입구다. 메인 스레드 전용.
  * <p>
  * <b>이동은 한 번에 받은 덩이만큼 하나로 모은다</b> ({@link #flush}): 메인 스레드가 밀려 여러 보고가 한꺼번에 오면 커서를 한 번만 옮긴다.
- * 안드로이드가 묶어 주던 것과 같은 뜻이라, 모인 보고 수와 첫 보고의 시각이 마우스 지연 재기({@code MouseLag})의 '묶인 사건' 이 된다.
+ * 안드로이드가 묶어 주던 것과 같은 뜻이다.
  * 버튼이 바뀌거나 휠이 든 보고에서는 끊는다: 거기까지의 이동을 먼저 내고 그 자리에서 버튼을 바꾼다 (끌기의 시작과 끝 자리가 밀리지 않게).
  * <p>
  * 버튼은 안드로이드와 같이 푼다 (AOSP {@code CursorButtonAccumulator}): 옆 버튼은 BTN_SIDE·BTN_BACK 이 뒤로, BTN_EXTRA·BTN_FORWARD 가

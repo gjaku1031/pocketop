@@ -2,16 +2,14 @@ package io.github.gjaku1031.pocketop.gui;
 
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.*;
 
-import android.os.DeadObjectException;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
 /**
- * 데스크탑 서비스가 메인 프로세스에 보내는 쪽: 데스크탑의 상태, 커서 그림, 복사한 글. 받는 Binder 는 메인이 붙을 때마다 새로 준다
+ * 데스크탑 서비스가 메인 프로세스에 보내는 쪽: 데스크탑의 상태, 복사한 글. 받는 Binder 는 메인이 붙을 때마다 새로 준다
  * ({@link DesktopStub#watch}). 붙은 메인이 없으면 버린다: 새로 붙을 때 지금 것을 다시 알리는 일은 {@link GuiService} 가 한다. 어느 스레드에서나 부른다
  */
 final class MainReports {
@@ -76,21 +74,6 @@ final class MainReports {
             to.transact(T_GUEST_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
         } catch (Exception e) {   // 큰 글이면 TransactionTooLargeException (oneway 버퍼 한도)
             Log.w(TAG, "데스크탑 복사 " + (utf8 == null ? 0 : utf8.length) + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());
-        } finally { d.recycle(); }
-    }
-
-    /** 게스트가 정한 커서 그림. 꼴은 {@link GuestCursor}, n 은 채운 칸 수 */
-    void cursor(int[] snapshot, int n) {
-        IBinder to = main;
-        if (to == null) return;
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeIntArray(Arrays.copyOf(snapshot, n));
-            to.transact(T_GUEST_CURSOR, d, null, IBinder.FLAG_ONEWAY);
-        } catch (DeadObjectException e) {
-            lost(to);
-        } catch (Exception e) {
-            Log.w(TAG, "게스트 커서 그림 보내기", e);
         } finally { d.recycle(); }
     }
 

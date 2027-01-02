@@ -1,0 +1,49 @@
+background white
+frame 60,60
+frame
+frame 60,60
+frame
+save first
+frame 110,60 160,60 210,60
+save first-stop
+frame
+scale 1.75
+frame
+frame
+frame
+frame 60,60
+frame
+save scaled
+frame 110,60 160,60 210,60
+save scaled-stop
+frame
+scale 1
+frame
+frame
+frame
+frame 60,60
+frame
+save back
+frame 110,60 160,60 210,60
+save back-stop
+frame
+size 48
+frame
+frame
+frame
+frame 60,60
+frame
+save large
+frame 110,60 160,60 210,60
+save large-stop
+frame
+scale 1.75
+frame
+frame
+frame
+frame 60,60
+frame
+save large-scaled
+frame 110,60 160,60 210,60
+save large-scaled-stop
+frame

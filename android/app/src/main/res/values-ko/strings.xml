@@ -450,7 +450,6 @@
     <string name="set_number">%1$s (%2$s)은(는) 숫자여야 합니다: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
-    <string name="setting_cursor_scale">마우스 커서 크기</string>
     <string name="setting_mouse_speed">마우스 속도</string>
     <string name="setting_cursor_blur">커서 모션 블러</string>
     <string name="settings_cursor_blur_sub">켜면 마우스 커서가 빠르게 움직일 때 지난 화면부터 지나온 길을 따라 번짐. 60Hz 모니터에서 움직임이 더 부드러워 보임. 커서 자체는 또렷하고, 천천히 움직일 때와 창을 끌거나 크기를 바꾸는 동안에는 번지지 않음</string>

@@ -127,21 +127,21 @@ class MonitorAppsTest {
         stream();
         int left = android.view.MotionEvent.BUTTON_PRIMARY;
 
-        mouse.shellMoved(0, 0, 0, 0, 0, left);
+        mouse.shellMoved(0, 0, left);
         apps.switchNext();
         assertEquals(MonitorApp.MOONLIGHT, apps.app());
         assertEquals(List.of("↓", "↑"), buttons, "데스크탑에 눌린 채 남지 않는다");
 
         engine.events.started();
         engine.log.clear();
-        mouse.shellMoved(0, 0, 0, 0, 0, left);
-        mouse.shellMoved(0, 0, 0, 0, 0, 0);
+        mouse.shellMoved(0, 0, left);
+        mouse.shellMoved(0, 0, 0);
         assertFalse(engine.log.stream().anyMatch(l -> l.startsWith("button") || l.startsWith("mouse")), engine.log.toString());
-        mouse.shellMoved(0, 0, 0, 0, 0, left);
+        mouse.shellMoved(0, 0, left);
         assertEquals(1, engine.log.size(), engine.log.toString());
         apps.switchNext();
         assertEquals(MonitorApp.DESKTOP, apps.app());
-        mouse.shellMoved(0, 0, 0, 0, 0, 0);
+        mouse.shellMoved(0, 0, 0);
         assertEquals(List.of("↓", "↑"), buttons, "문라이트에서 누른 버튼의 뗌은 데스크탑에 가지 않는다");
     }
 

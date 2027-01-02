@@ -63,8 +63,6 @@ echo "== 5. PocketopMoonlight 로그 (최근) =="
 grep -a -E "PocketopMoonlight.*(연결 시작|디코더 준비|Surface 생김|연결됨)" "$out/logcat.txt" | tail -4 | cut -c1-400
 grep -a -E "PocketopMoonlight.*(stats |프레임 흐름|자체 페이서)" "$out/logcat.txt" | tail -12 | cut -c1-600
 grep -a -E "LimeLog.*(Applied Surface frame rate|Decoder name|Pocketop 저지연 키)" "$out/logcat.txt" | tail -3 | cut -c1-300
-# 커서 레이어(F-23): 만들었으면 `커서 레이어 만듦`, 못 만들어 오버레이가 그리면 `커서 레이어를 만들지 못함`
-grep -a -E "PocketopPresentation.*커서 레이어" "$out/logcat.txt" | tail -2 | cut -c1-300
 
 echo "== 6. 판정 (#217): 끊김 + 안 보낸 프레임 — 페이서의 기록과 SurfaceFlinger 가 본 것을 합친다 =="
 # 페이서가 본 것: 박자가 빈 자리(끊김)와 버린 프레임. SurfaceFlinger 가 본 것: 영상 레이어의 표시 간격이 두 박자 이상인 것과,
@@ -83,7 +81,7 @@ fi
 # 스트림 PC 에서 영상이 돌 때(#285): 30·24fps 는 프레임이 두세 박자마다라 위 합이 뜻이 없다. 영상 박자 줄로 본다
 grep -a -A2 '^\[영상 박자\]' "$out/frames.txt" 2>/dev/null | sed 's/^ */   /' | cut -c1-400
 grep -a -E "PocketopMoonlight.*(기준 화면이 모니터가 아니다|스트림 PC 가 요청한)" "$out/logcat.txt" | tail -2 | cut -c1-400
-# 모니터에 올라간 레이어의 합성 방식 (DEVICE = HWC, CLIENT = GPU): 영상 + 커서 레이어, 모두 DEVICE 여야 한다 (F-23)
-grep -a -E "pocketop-cursor|SurfaceView\[\]@0\(BLAST\)" "$out/surfaceflinger.txt" | grep -a -E "DEVICE|CLIENT" | head -6 | cut -c1-220
+# 모니터에 올라간 레이어의 합성 방식 (DEVICE = HWC, CLIENT = GPU): 영상이 DEVICE 여야 한다 (F-23)
+grep -a -E "SurfaceView\[\]@0\(BLAST\)" "$out/surfaceflinger.txt" | grep -a -E "DEVICE|CLIENT" | head -6 | cut -c1-220
 
 echo "원본: $out (frames.csv, frames.txt, timestats.txt, sf.txt, surfaceflinger.txt, layers.txt, logcat.txt)"

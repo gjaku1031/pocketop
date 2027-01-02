@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""blurtest 가 남긴 그림(ppm)을 본다. usage: check.py one|two|measure|command <폴더> <BLURTEST 줄이 든 파일>"""
+"""blurtest 가 남긴 그림(ppm)을 본다. usage: check.py one|two|swap|measure|command <폴더> <BLURTEST 줄이 든 파일>"""
 import re
 import sys
 
@@ -56,6 +56,29 @@ def contrast(picture, ground, top):
     return sum(rows) / len(rows)
 
 
+def fits(fast, stop, end, middle, top, scale, when):
+    """번짐의 높이가 커서와 같은가. 커서에서 가장 넓은 줄이 번짐에서도 가장 짙다: 그림이 뒤집히거나 밀리거나 크기가 다르면 어긋난다"""
+    rows = range(int(top * scale) - 10, min(stop.h, int((top + 50) * scale)))
+    wide = [sum(255 - stop.at(x, y) for x in range(int((end - 10) * scale), min(stop.w, int((end + 50) * scale)))) for y in rows]
+    deep = [255 - fast.at(int(middle * scale), y) for y in rows]
+    a, b = wide.index(max(wide)), deep.index(max(deep))
+    check(max(deep) > 10 and abs(a - b) <= scale and all(d <= 3 for w, d in zip(wide, deep) if w == 0), f"{when}번짐의 높이가 커서와 같다 ({a}, {b})")
+    return sum(w > 0 for w in wide)
+
+
+def swap():
+    """도는 동안 모니터의 배율과 커서의 크기가 바뀐다"""
+    tall = {}
+    for name, scale, size, when in (("first", 1, 24, "처음: "), ("scaled", 1.75, 24, "배율 1.75 로: "), ("back", 1, 24, "배율 1 로 돌아와: "),
+                                    ("large", 1, 48, "커서를 48 로: "), ("large-scaled", 1.75, 48, "커서 48, 배율 1.75 로: ")):
+        fast, stop = Picture(name), Picture(name + "-stop")
+        tall[name] = fits(fast, stop, 210, 120, 60, scale, when)
+        still = stop.marks(255)
+        check(still == near(still, 210 * scale, 60 * scale, 34 * scale * size / 24), f"{when}멈추면 커서만 남는다")
+        check(box(fast.marks(255))[0] < 80 * scale, f"{when}꼬리가 지난 장의 자리까지 닿는다")
+    check(tall["back"] == tall["first"] and tall["scaled"] > 1.5 * tall["first"] and tall["large"] > 1.6 * tall["first"] and tall["large-scaled"] > 1.5 * tall["large"], f"커서의 크기가 정말 바뀌었다 {tall}")
+
+
 def one():
     white, black = 255, 0
     fast, stop = Picture("w-fast"), Picture("w-stop")
@@ -82,10 +105,7 @@ def one():
     check(rest == near(rest, 300, 220), "검은 바탕에도 남지 않는다")
     lights = [max(dark.at(x, y) for y in range(216, 244)) for x in (100, 180, 255)]
     check(lights == sorted(lights) and lights[-1] > 20, f"검은 바탕에서는 밝게 번진다 {lights}")
-    # 커서에서 가장 넓은 줄이 번짐에서도 가장 짙다. 그림이 뒤집히거나 밀리면 어긋난다
-    wide = [sum(255 - stop.at(x, y) for x in range(290, 330)) for y in range(50, 90)]
-    deep = [255 - fast.at(200, y) for y in range(50, 90)]
-    check(abs(wide.index(max(wide)) - deep.index(max(deep))) <= 1 and all(d <= 3 for w, d in zip(wide, deep) if w == 0), f"번짐의 높이가 커서와 같다 ({wide.index(max(wide))}, {deep.index(max(deep))})")
+    fits(fast, stop, 300, 200, 60, 1, "")
     for ground in ("000000", "1e1e1e", "282c34", "808080", "d0d0d0", "ffffff"):
         seen = contrast(Picture("g-" + ground if ground != "000000" else "b-fast"), ground, 220 if ground == "000000" else 60)
         check(seen >= 7, f"바탕 #{ground} 에서 번짐이 보인다 (L* 차이 {seen:.1f})")
@@ -142,5 +162,5 @@ def command():
     check("KWin 이 죽었다" not in open(log).read(), "KWin 이 살아 있다")
 
 
-{"one": one, "two": two, "measure": measure, "command": command}[what]()
+{"one": one, "two": two, "swap": swap, "measure": measure, "command": command}[what]()
 sys.exit(bad != 0)

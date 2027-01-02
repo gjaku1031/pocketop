@@ -6,7 +6,11 @@
 set -euo pipefail
 # shellcheck source=vm/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
-[ -n "${POCKETOP_IN_DOCKER:-}" ] || { in_docker build --shm-size 1g -- venus/test-host.sh "$@"; exit; }
+if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
+    [ -c /dev/udmabuf ] || die "/dev/udmabuf 가 없다"   # 바로 그리는 길: lavapipe 가 dmabuf 확장을 내는 데 쓴다
+    in_docker build --shm-size 1g --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" -- venus/test-host.sh "$@"
+    exit
+fi
 
 here=$vm/venus work=$vm/build/test-host bad=0
 export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json LP_NUM_THREADS=2
