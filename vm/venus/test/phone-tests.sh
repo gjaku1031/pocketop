@@ -38,10 +38,18 @@ vulkan() {
     run 60 $root/vktest triangle 300
 }
 
+# 통로(vsock)의 인터럽트, 코어 사이의 신호, 통로의 스레드가 잔 횟수
+irqs() { $bb awk -v want="$1" '$0 ~ want { for (i = 2; i <= NF && $i ~ /^[0-9]+$/; i++) n += $i } END { print n + 0 }' /proc/interrupts; }
+link_sleeps() { for p in /proc/[0-9]*; do [ "$($bb cat "$p/comm" 2>/dev/null)" != pocketop-gpu ] || $bb sed -n 's/^voluntary_ctxt_switches:[^0-9]*//p' "$p/status"; done; }
+
 bench() {
-    s0=$(stat submits) k0=$(stat kicks_sent) w0=$(stat wakes)
+    s0=$(stat submits) k0=$(stat kicks_sent) w0=$(stat wakes) v0=$(irqs virtio) i0=$(irqs IPI) l0=$(link_sleeps)
     for size in 256 1024 2048; do run 60 $root/vktest bench "$seconds" $size; done
     say INFO "bench 통로 명령 $(($(stat submits) - s0)), 앱을 깨움 $(($(stat kicks_sent) - k0)), 깨워짐 $(($(stat wakes) - w0))"
+    k=$(($(stat kicks_sent) - k0)) w=$(($(stat wakes) - w0)) l=$(($(link_sleeps) - l0))
+    say INFO "bench virtio 인터럽트 $(($(irqs virtio) - v0)), 코어 사이의 신호 $(($(irqs IPI) - i0)), 통로의 스레드가 잔 횟수 $l"
+    # 앱을 깨운 바이트마다 답 꾸러미에 함께 깨면 k + 2w 번쯤 잔다 (docs/FINDINGS.md F-216)
+    if [ "$l" -lt $((w + k / 4)) ]; then say PASS "앱이 깨울 때만 깸"; else say FAIL "앱이 $w번 깨우는 동안 $l번 깸 (앱을 깨운 것 $k번)"; fi
 }
 
 multi() {

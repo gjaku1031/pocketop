@@ -18,6 +18,8 @@
 #define PV_STR(x) PV_STR_(x)
 #define PV_VERSION_TEXT PV_STR(PV_VERSION)
 #define PV_VSOCK_PORT 7001u
+/* 깨우는 바이트는 받는 쪽이 이만큼 모였을 때만 읽는다: 읽어서 비우면 커널이 그때마다 답 꾸러미를 보낸다 */
+#define PV_KICKS_KEPT 256u
 
 /* 창의 앞 2MB 는 제어 자리, 그 뒤가 GPU 메모리 */
 #define PV_OFF_CTRL 0x000000u

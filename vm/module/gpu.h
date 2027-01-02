@@ -97,6 +97,8 @@ struct pv_dev {
 
 	/* 앱과의 이음. up, gen, sock 은 ring_lock 아래에서 바뀐다. */
 	struct task_struct *thread;
+	wait_queue_head_t link_wq; /* thread 가 잔다 */
+	bool link_kicked, link_changed; /* 앱이 깨웠다, 이음의 상태가 바뀌었다 */
 	struct socket *listen;
 	struct socket *sock;
 	bool up;
