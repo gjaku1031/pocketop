@@ -17,6 +17,7 @@ static struct gbm_device *gbm;
 static EGLDisplay display;
 static GLint uniform_n;
 static PFNEGLCREATEIMAGEKHRPROC create_image;
+static PFNEGLDESTROYIMAGEKHRPROC destroy_image;
 static PFNEGLCREATESYNCKHRPROC create_sync;
 static PFNEGLDESTROYSYNCKHRPROC destroy_sync;
 static PFNEGLDUPNATIVEFENCEFDANDROIDPROC dup_fence;
@@ -58,11 +59,12 @@ void gl_open(int fd)
 	context = eglCreateContext(display, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, attribs);
 	need(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context), "GL 컨텍스트");
 	create_image = (PFNEGLCREATEIMAGEKHRPROC)eglGetProcAddress("eglCreateImageKHR");
+	destroy_image = (PFNEGLDESTROYIMAGEKHRPROC)eglGetProcAddress("eglDestroyImageKHR");
 	create_sync = (PFNEGLCREATESYNCKHRPROC)eglGetProcAddress("eglCreateSyncKHR");
 	destroy_sync = (PFNEGLDESTROYSYNCKHRPROC)eglGetProcAddress("eglDestroySyncKHR");
 	dup_fence = (PFNEGLDUPNATIVEFENCEFDANDROIDPROC)eglGetProcAddress("eglDupNativeFenceFDANDROID");
 	image_target = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)eglGetProcAddress("glEGLImageTargetTexture2DOES");
-	need(create_image && create_sync && destroy_sync && dup_fence && image_target, "EGL 확장");
+	need(create_image && destroy_image && create_sync && destroy_sync && dup_fence && image_target, "EGL 확장");
 
 	const GLuint program = glCreateProgram();
 	glAttachShader(program, shader(GL_VERTEX_SHADER, "attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }"));
@@ -92,7 +94,7 @@ struct gl_buffer gl_buffer_create(uint32_t width, uint32_t height, uint32_t form
 	need(bo != NULL, "GBM 버퍼");
 	b = (struct gl_buffer){
 		.handle = gbm_bo_get_handle(bo).u32, .stride = gbm_bo_get_stride(bo), .offset = gbm_bo_get_offset(bo, 0),
-		.modifier = gbm_bo_get_modifier(bo),
+		.modifier = gbm_bo_get_modifier(bo), .bo = bo,
 	};
 	const int fd = gbm_bo_get_fd(bo);
 	const EGLint attribs[] = {
@@ -105,6 +107,7 @@ struct gl_buffer gl_buffer_create(uint32_t width, uint32_t height, uint32_t form
 	const EGLImageKHR image = create_image(display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attribs);
 
 	need(image != EGL_NO_IMAGE_KHR, "dmabuf 들이기");
+	b.image = image;
 	close(fd);
 	glGenTextures(1, &b.texture);
 	glBindTexture(GL_TEXTURE_2D, b.texture);
@@ -114,6 +117,14 @@ struct gl_buffer gl_buffer_create(uint32_t width, uint32_t height, uint32_t form
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, b.texture, 0);
 	need(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "그릴 자리");
 	return b;
+}
+
+void gl_buffer_destroy(const struct gl_buffer *b)
+{
+	glDeleteFramebuffers(1, &b->framebuffer);
+	glDeleteTextures(1, &b->texture);
+	destroy_image(display, b->image);
+	gbm_bo_destroy(b->bo);
 }
 
 int gl_paint(const struct gl_buffer *b, uint32_t width, uint32_t height, uint8_t n)

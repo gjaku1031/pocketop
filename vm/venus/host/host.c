@@ -92,7 +92,7 @@ void pv_res_ref(struct pv_res *res)
 	atomic_fetch_add(&res->refs, 1);
 }
 
-/* 마지막 참조가 풀리면 게스트에게 자리를 돌려준다 */
+/* 마지막 참조가 풀리면 게스트에게 자리를 돌려준다. 첫째 화면의 mutex 를 쥐고 부르지 않는다 */
 void pv_res_unref(struct pv_res *res)
 {
 	struct pv_host *host = res->host;
@@ -100,8 +100,13 @@ void pv_res_unref(struct pv_res *res)
 
 	if (atomic_fetch_sub(&res->refs, 1) != 1)
 		return;
-	if (res->lent >= 0)
-		pv_display_take_back(host->display, res->lent);
+	if (res->lent >= 0) {
+		pthread_mutex_lock(&host->screens[PV_SCREEN_MAIN].mutex);
+		if (host->screens[PV_SCREEN_MAIN].display)
+			pv_display_take_back(host->screens[PV_SCREEN_MAIN].display, res);
+		pthread_mutex_unlock(&host->screens[PV_SCREEN_MAIN].mutex);
+		close(res->range.dmabuf_fd);
+	}
 	pthread_mutex_lock(&host->live_mutex);
 	*res->link = res->next;
 	if (res->next)
@@ -190,10 +195,12 @@ static const char *create_resource(struct pv_host *host, const struct pv_req *re
 	};
 	res->fd = fd;
 	res->lent = -1;
-	if ((req->flags & PV_REQ_F_SCANOUT) && host->display)
-		res->lent = pv_display_lend(host->display, size, &res->range.dmabuf_fd);
-	if (res->lent >= 0)
-		res->range.scanout = 1u << res->lent;
+	if (req->flags & PV_REQ_F_SCANOUT) {
+		pthread_mutex_lock(&host->screens[PV_SCREEN_MAIN].mutex);
+		if (host->screens[PV_SCREEN_MAIN].display)
+			pv_display_lend(host->screens[PV_SCREEN_MAIN].display, res);
+		pthread_mutex_unlock(&host->screens[PV_SCREEN_MAIN].mutex);
+	}
 	res->host = host;
 	res->id = req->res_id;
 	atomic_init(&res->refs, 1);
@@ -264,42 +271,27 @@ static const char *create_context(struct pv_host *host, const struct pv_req *req
 	return NULL;
 }
 
-/* second_mutex 를 쥔 채로 부른다. 낼 곳이 없는 장도 가져갔다고 해야 게스트가 기다리지 않는다 */
-static void skip_second(struct pv_host *host)
+/* 화면의 mutex 를 쥔 채로 부른다. 낼 곳이 없는 장도 가져갔다고 해야 게스트가 기다리지 않는다 */
+static void skip_frames(struct pv_host *host, uint32_t index)
 {
-	struct pv_disp *shared = (struct pv_disp *)(host->win + PV_OFF_DISP2);
+	struct pv_disp *shared = (struct pv_disp *)(host->win + (index == PV_SCREEN_MAIN ? PV_OFF_DISP : PV_OFF_DISP2));
 
-	__atomic_store_n(&shared->taken, host->second_seen, __ATOMIC_RELEASE);
-	__atomic_store_n(&shared->latched, host->second_seen, __ATOMIC_RELEASE);
+	__atomic_store_n(&shared->taken, host->screens[index].seen, __ATOMIC_RELEASE);
+	__atomic_store_n(&shared->latched, host->screens[index].seen, __ATOMIC_RELEASE);
 	pv_notify_guest(host, false);
 }
 
-/*
- * 둘째 화면은 앱이 아무 때나 끄고 크기를 바꾸는데, 게스트가 그것을 알기까지 옛 크기의 장이 몇 장 더 온다. 그것은 잘못이 아니다.
- * lent 는 첫째 화면의 버퍼에 그려진 그림이라 여기서 읽을 것이 없다.
- */
-static const char *flip_second(struct pv_host *host, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			       uint64_t submit_ns, uint64_t render_ns)
-{
-	const char *error = NULL;
-
-	pthread_mutex_lock(&host->second_mutex);
-	host->second_seen = frame;
-	if (host->second && pv_display_fits(host->second, info) && res->lent < 0)
-		error = pv_display_flip(host->second, res, info, frame, submit_ns, render_ns);
-	else
-		skip_second(host);
-	pthread_mutex_unlock(&host->second_mutex);
-	return error;
-}
-
+/* 앱은 아무 때나 화면을 바꾸거나 빼는데, 게스트가 그것을 알기까지 옛 크기의 장이 몇 장 더 온다. 그것은 잘못이 아니다 */
 static const char *flip(struct pv_host *host, const struct pv_req *req, const uint8_t *body)
 {
+	struct pv_screen *screen;
+	struct pv_res *old = NULL;
+	const char *error = NULL;
 	struct pv_flip info;
 	struct pv_ctx *ctx = NULL;
 	uint64_t submit_ns = 0, render_ns = 0;
 
-	if (!host->display || req->arg1 >= PV_SCREENS)
+	if (!host->has_screens || req->arg1 >= PV_SCREENS)
 		return "화면이 없는데 그림을 냄";
 	if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
 		return "없는 자원을 화면에 냄";
@@ -310,9 +302,17 @@ static const char *flip(struct pv_host *host, const struct pv_req *req, const ui
 		ctx = atomic_load(&host->ctx[info.fence_ctx]);
 	if (ctx)
 		pv_ctx_fence_times(ctx, info.fence, &submit_ns, &render_ns);
-	if (req->arg1 == PV_SCREEN_SECOND)
-		return flip_second(host, host->res[req->res_id], &info, req->arg0, submit_ns, render_ns);
-	return pv_display_flip(host->display, host->res[req->res_id], &info, req->arg0, submit_ns, render_ns);
+	screen = &host->screens[req->arg1];
+	pthread_mutex_lock(&screen->mutex);
+	screen->seen = req->arg0;
+	if (screen->display && pv_display_fits(screen->display, &info))
+		error = pv_display_flip(screen->display, host->res[req->res_id], &info, req->arg0, submit_ns, render_ns, &old);
+	else
+		skip_frames(host, (uint32_t)req->arg1);
+	pthread_mutex_unlock(&screen->mutex);
+	if (old)
+		pv_res_unref(old);
+	return error;
 }
 
 /* 틀리면 까닭을 돌려준다. 그러면 소켓을 끊는다: 우리 게스트 모듈은 이런 것을 보내지 않는다. */
@@ -329,12 +329,12 @@ static const char *handle_request(struct pv_host *host, const struct pv_req *req
 	case PV_REQ_RES_DESTROY:
 		if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
 			return "없는 자원을 없앰";
-		if (host->display)
-			pv_display_forget(host->display, host->res[req->res_id]);
-		pthread_mutex_lock(&host->second_mutex);
-		if (host->second)
-			pv_display_forget(host->second, host->res[req->res_id]);
-		pthread_mutex_unlock(&host->second_mutex);
+		for (uint32_t i = 0; i < PV_SCREENS; i++) {
+			pthread_mutex_lock(&host->screens[i].mutex);
+			if (host->screens[i].display)
+				pv_display_forget(host->screens[i].display, host->res[req->res_id]);
+			pthread_mutex_unlock(&host->screens[i].mutex);
+		}
 		pv_res_unref(host->res[req->res_id]);
 		host->res[req->res_id] = NULL;
 		return NULL;
@@ -523,37 +523,60 @@ static void close_contexts(struct pv_host *host)
 	}
 }
 
-/* 앱이 stop 을 부를 때까지 기다린다. 그 앞에는 vsync, latched, released 가 언제든 온다 */
-static void wait_for_stop(struct pv_host *host)
+/*
+ * 화면을 떼어 내고 없앤다. 화면의 스레드를 기다리므로 그 화면의 mutex 를 쥐지 않고 부른다. 앱(바꾸거나 뺄 때)과 배차 스레드(멈출 때)가 함께
+ * 부를 수 있다: 이미 다른 쪽이 없애는 중이면 끝나기를 기다린다. 돌아온 뒤에는 present 가 없다는 것이 앱과의 약속이다.
+ */
+static void end_screen(struct pv_host *host, uint32_t index, bool closed)
 {
-	struct pollfd pfd = { .fd = host->stop_fd, .events = POLLIN };
+	struct pv_screen *screen = &host->screens[index];
+	struct pv_display *old;
+	uint64_t direct, copied;
 
-	while (!atomic_load(&host->stopping))
-		poll(&pfd, 1, -1);
+	pthread_mutex_lock(&screen->end);
+	pthread_mutex_lock(&screen->mutex);
+	old = screen->display;
+	screen->display = NULL;
+	screen->closed |= closed;
+	pthread_mutex_unlock(&screen->mutex);
+	if (old) {
+		pv_display_stop(old); /* 버퍼를 기다리던 링 스레드도 풀린다 */
+		pthread_mutex_lock(&screen->mutex);
+		while (screen->writers)
+			pthread_cond_wait(&screen->no_writers, &screen->mutex);
+		pv_display_count(old, &direct, &copied);
+		screen->direct += direct;
+		screen->copied += copied;
+		/* 떼어 낸 사이에 건너뛴 장의 번호를 옛 화면이 더 작은 것으로 되돌려 놓았을 수 있다 */
+		skip_frames(host, index);
+		pthread_mutex_unlock(&screen->mutex);
+		pv_display_destroy(old);
+	}
+	pthread_mutex_unlock(&screen->end);
 }
 
 /*
- * 둘째 화면을 떼어 내고 없앤다. 화면의 스레드를 기다리므로 second_mutex 를 쥐지 않고 부른다. 앱(set_second)과 배차 스레드(멈출 때)가 함께
- * 부를 수 있다: 이미 다른 쪽이 없애는 중이면 끝나기를 기다린다. 돌아온 뒤에는 present 가 없다는 것이 앱과의 약속이다.
+ * virglrenderer 의 링 스레드가 부른다 (vkr_wait_scanouts): 첫째 화면의 버퍼에 그리는 제출을 걸려고 한다. 기다리는 동안 화면이
+ * 바뀌면 end_screen 이 풀어 준다
  */
-static void end_second(struct pv_host *host, bool closed)
+static void wait_writable(void *data, uint32_t scanouts)
 {
-	struct pv_display *old;
+	struct pv_screen *screen = &((struct pv_host *)data)->screens[PV_SCREEN_MAIN];
+	struct pv_display *d;
 
-	pthread_mutex_lock(&host->second_end);
-	pthread_mutex_lock(&host->second_mutex);
-	old = host->second;
-	host->second = NULL;
-	host->second_closed |= closed;
-	pthread_mutex_unlock(&host->second_mutex);
-	if (old) {
-		pv_display_destroy(old);
-		/* 떼어 낸 사이에 건너뛴 장의 번호를 옛 화면이 더 작은 것으로 되돌려 놓았을 수 있다 */
-		pthread_mutex_lock(&host->second_mutex);
-		skip_second(host);
-		pthread_mutex_unlock(&host->second_mutex);
-	}
-	pthread_mutex_unlock(&host->second_end);
+	pthread_mutex_lock(&screen->mutex);
+	d = screen->display;
+	scanouts = d ? pv_display_scanouts(d, scanouts) : 0;
+	if (scanouts)
+		screen->writers++;
+	pthread_mutex_unlock(&screen->mutex);
+	if (!scanouts)
+		return;
+	pv_display_wait_writable(d, scanouts);
+	pthread_mutex_lock(&screen->mutex);
+	if (!--screen->writers)
+		pthread_cond_broadcast(&screen->no_writers);
+	pthread_mutex_unlock(&screen->mutex);
 }
 
 static void *dispatch_thread(void *arg)
@@ -589,16 +612,12 @@ static void *dispatch_thread(void *arg)
 	/* 아래의 정리가 막혀도 앱은 알고 다시 띄워야 한다 */
 	if (reason && host->config.stopped)
 		host->config.stopped(host->config.user, reason);
-	if (host->display)
-		pv_display_stop(host->display);
-	end_second(host, true);
+	for (uint32_t i = 0; i < PV_SCREENS; i++)
+		end_screen(host, i, true);
 	close_contexts(host);
 	if (atomic_load(&host->live_res))
 		pv_log(host, "자원 %u개를 놓지 못함", atomic_load(&host->live_res));
 	free(body);
-	wait_for_stop(host);
-	if (host->display)
-		pv_display_destroy(host->display);
 	pthread_mutex_lock(&host->ended_mutex);
 	host->ended = true;
 	pthread_cond_signal(&host->ended_cond);
@@ -667,7 +686,7 @@ static int say_hello(struct pv_host *host)
 		hello.width = display->width;
 		hello.height = display->height;
 		hello.refresh_mhz = display->refresh_mhz;
-		hello.flags |= pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
+		hello.flags |= pv_display_direct(host->screens[PV_SCREEN_MAIN].display) ? PV_HELLO_F_DIRECT : 0;
 	}
 	/* 메모리는 늘 게스트가 창에서 나누고 앱은 그 자리를 들인다 */
 	vkr_get_capset(capset, VIRGL_RENDERER_USE_GUEST_VRAM);
@@ -693,8 +712,11 @@ static void free_host(struct pv_host *host)
 		close(host->fd);
 	if (host->stop_fd >= 0)
 		close(host->stop_fd);
-	pthread_mutex_destroy(&host->second_mutex);
-	pthread_mutex_destroy(&host->second_end);
+	for (uint32_t i = 0; i < PV_SCREENS; i++) {
+		pthread_mutex_destroy(&host->screens[i].end);
+		pthread_mutex_destroy(&host->screens[i].mutex);
+		pthread_cond_destroy(&host->screens[i].no_writers);
+	}
 	pthread_mutex_destroy(&host->freed_mutex);
 	pthread_mutex_destroy(&host->live_mutex);
 	pthread_mutex_destroy(&host->frame_mutex);
@@ -718,6 +740,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 {
 	pthread_condattr_t monotonic;
 	struct pv_host *host;
+	struct pv_screen *first;
 	int error = ENOTSUP;
 
 	if (atomic_flag_test_and_set(&g_running)) {
@@ -728,6 +751,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	host = calloc(1, sizeof(*host));
 	if (!host)
 		goto err_running;
+	first = &host->screens[PV_SCREEN_MAIN];
 	host->config = *config;
 	if (!host->config.outside_max)
 		host->config.outside_max = DEFAULT_OUTSIDE_MAX;
@@ -735,8 +759,11 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	host->win = config->window;
 	host->ctrl = (struct pv_ctrl *)(host->win + PV_OFF_CTRL);
 	host->slots = (struct pv_ctx_slot *)(host->win + PV_OFF_CTX);
-	pthread_mutex_init(&host->second_mutex, NULL);
-	pthread_mutex_init(&host->second_end, NULL);
+	for (uint32_t i = 0; i < PV_SCREENS; i++) {
+		pthread_mutex_init(&host->screens[i].end, NULL);
+		pthread_mutex_init(&host->screens[i].mutex, NULL);
+		pthread_cond_init(&host->screens[i].no_writers, NULL);
+	}
 	pthread_mutex_init(&host->freed_mutex, NULL);
 	pthread_mutex_init(&host->live_mutex, NULL);
 	pthread_mutex_init(&host->frame_mutex, NULL);
@@ -763,16 +790,17 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 		       config->window_size, host->align);
 		goto err_host;
 	}
-	if (config->display && !(host->display = pv_display_create(host, config->display, PV_OFF_DISP)))
+	host->has_screens = config->display;
+	if (config->display && !(first->display = pv_display_create(host, config->display, PV_OFF_DISP)))
 		goto err_host;
-	vkr_wait_scanouts = pv_display_wait_writable;
-	vkr_wait_scanouts_data = host->display;
+	vkr_wait_scanouts = wait_writable;
+	vkr_wait_scanouts_data = host;
 	error = say_hello(host);
 	if (error)
 		goto err_host;
 	pocketop_venus_set_spare((struct pocketop_venus *)host, host->config.outside_max);
 	error = EAGAIN;
-	if (host->display && !pv_display_start(host->display))
+	if (first->display && !pv_display_start(first->display))
 		goto err_host;
 	host->config.display = NULL; /* 앱의 것은 이 함수가 돌아간 뒤 없어질 수 있다 */
 	host->config.vulkan_driver = NULL;
@@ -782,8 +810,8 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	return (struct pocketop_venus *)host;
 
 err_host:
-	if (host->display)
-		pv_display_destroy(host->display);
+	if (first->display)
+		pv_display_destroy(first->display);
 	free_host(host);
 err_running:
 	atomic_flag_clear(&g_running);
@@ -851,8 +879,14 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.outside_max = host->config.outside_max,
 		.own_driver = host->own_driver,
 	};
-	if (host->display)
-		pv_display_count(host->display, &stats->direct_frames, &stats->copied_frames);
+	struct pv_screen *screen = &host->screens[PV_SCREEN_MAIN];
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		pv_display_count(screen->display, &stats->direct_frames, &stats->copied_frames);
+	stats->direct_frames += screen->direct;
+	stats->copied_frames += screen->copied;
+	pthread_mutex_unlock(&screen->mutex);
 }
 
 void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)
@@ -972,144 +1006,194 @@ uint32_t pocketop_venus_take_frames(struct pocketop_venus *venus, struct pocketo
 
 /* ---- 화면 ---- */
 
-static struct pv_display *display_of(struct pocketop_venus *venus)
+/* 게스트에게 그 화면의 크기를 알린다. 폭이 0 이면 뺀다 */
+static void tell_mode(struct pv_host *host, uint32_t index, uint32_t width, uint32_t height, uint32_t refresh_mhz, uint32_t flags)
 {
-	return ((struct pv_host *)venus)->display;
-}
-
-void pocketop_venus_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd)
-{
-	if (display_of(venus))
-		pv_display_released(display_of(venus), buffer, release_fd);
-	else if (release_fd >= 0)
-		close(release_fd);
-}
-
-void pocketop_venus_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns)
-{
-	if (display_of(venus))
-		pv_display_latched(display_of(venus), frame, time_ns);
-}
-
-void pocketop_venus_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns)
-{
-	if (display_of(venus))
-		pv_display_vsync(display_of(venus), time_ns, period_ns);
-}
-
-uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *venus, struct pocketop_venus_display_frame *out,
-					    uint32_t max)
-{
-	return display_of(venus) ? pv_display_take_frames(display_of(venus), out, max) : 0;
-}
-
-int pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba)
-{
-	return display_of(venus) && pv_display_read(display_of(venus), buffer, rgba) ? 0 : -1;
-}
-
-/* ---- 둘째 화면 ---- */
-
-/* 게스트에게 둘째 모니터를 꽂거나(크기) 빼라고(NULL) 한다 */
-static void plug_second(struct pv_host *host, const struct pocketop_venus_display *display)
-{
-	struct pv_mode *mode = (struct pv_mode *)(host->win + PV_OFF_MODE2);
+	struct pv_mode *mode = (struct pv_mode *)(host->win + (index == PV_SCREEN_MAIN ? PV_OFF_MODE : PV_OFF_MODE2));
 	const uint32_t seq = mode->seq | 1u;
 
 	__atomic_store_n(&mode->seq, seq, __ATOMIC_RELAXED);
 	__atomic_thread_fence(__ATOMIC_SEQ_CST);
-	__atomic_store_n(&mode->width, display ? display->width : 0, __ATOMIC_RELAXED);
-	__atomic_store_n(&mode->height, display ? display->height : 0, __ATOMIC_RELAXED);
-	__atomic_store_n(&mode->refresh_mhz, display ? display->refresh_mhz : 0, __ATOMIC_RELAXED);
+	__atomic_store_n(&mode->width, width, __ATOMIC_RELAXED);
+	__atomic_store_n(&mode->height, height, __ATOMIC_RELAXED);
+	__atomic_store_n(&mode->refresh_mhz, refresh_mhz, __ATOMIC_RELAXED);
+	__atomic_store_n(&mode->flags, flags, __ATOMIC_RELAXED);
 	__atomic_store_n(&mode->seq, seq + 1, __ATOMIC_RELEASE);
 	pv_notify_guest(host, true);
+}
+
+/* 돌고 있는 화면을 만들어 앞선 것과 바꾼다. 안 되면 거짓이고 앞선 것은 그대로다 */
+static bool swap_screen(struct pv_host *host, uint32_t index, const struct pocketop_venus_display *display)
+{
+	struct pv_screen *screen = &host->screens[index];
+	struct pv_display *d = pv_display_create(host, display, index == PV_SCREEN_MAIN ? PV_OFF_DISP : PV_OFF_DISP2);
+	uint32_t flags = 0;
+	bool ok = d && pv_display_start(d);
+
+	if (ok) {
+		flags = pv_display_direct(d) ? PV_MODE_F_DIRECT : 0;
+		end_screen(host, index, false);
+		pthread_mutex_lock(&screen->mutex);
+		ok = !screen->closed;
+		if (ok)
+			screen->display = d;
+		pthread_mutex_unlock(&screen->mutex);
+	}
+	if (ok)
+		tell_mode(host, index, display->width, display->height, display->refresh_mhz, flags);
+	else if (d)
+		pv_display_destroy(d);
+	return ok;
+}
+
+bool pocketop_venus_set_display(struct pocketop_venus *venus, const struct pocketop_venus_display *display)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+
+	return host->has_screens && swap_screen(host, PV_SCREEN_MAIN, display);
+}
+
+void pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_mhz)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	struct pv_screen *screen = &host->screens[PV_SCREEN_MAIN];
+	uint32_t width = 0, height = 0;
+	bool direct = false;
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display) {
+		pv_display_size(screen->display, &width, &height);
+		direct = pv_display_direct(screen->display);
+	}
+	pthread_mutex_unlock(&screen->mutex);
+	if (width)
+		tell_mode(host, PV_SCREEN_MAIN, width, height, refresh_mhz, direct ? PV_MODE_F_DIRECT : 0);
 }
 
 bool pocketop_venus_set_second(struct pocketop_venus *venus, const struct pocketop_venus_display *display)
 {
 	struct pv_host *host = (struct pv_host *)venus;
 	struct pocketop_venus_display copied;
-	struct pv_display *d = NULL;
-	bool ok;
 
-	if (!host->display)
+	if (!host->has_screens)
 		return !display;
-	if (!display)
-		plug_second(host, NULL);
-	end_second(host, false);
-	if (!display)
-		return true;
-	copied = *display;
-	copied.direct = 0;
-	d = pv_display_create(host, &copied, PV_OFF_DISP2);
-	ok = d && pv_display_start(d);
-	if (ok) {
-		pthread_mutex_lock(&host->second_mutex);
-		ok = !host->second_closed;
-		if (ok)
-			host->second = d;
-		pthread_mutex_unlock(&host->second_mutex);
+	if (display) {
+		copied = *display;
+		copied.direct = 0;
+		if (swap_screen(host, PV_SCREEN_SECOND, &copied))
+			return true;
 	}
-	if (!ok && d)
-		pv_display_destroy(d);
-	plug_second(host, ok ? display : NULL);
-	return ok;
+	tell_mode(host, PV_SCREEN_SECOND, 0, 0, 0, 0);
+	end_screen(host, PV_SCREEN_SECOND, false);
+	return !display;
+}
+
+static void screen_released(struct pocketop_venus *venus, uint32_t index, uint32_t buffer, int release_fd)
+{
+	struct pv_screen *screen = &((struct pv_host *)venus)->screens[index];
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		pv_display_released(screen->display, buffer, release_fd);
+	else if (release_fd >= 0)
+		close(release_fd);
+	pthread_mutex_unlock(&screen->mutex);
+}
+
+static void screen_latched(struct pocketop_venus *venus, uint32_t index, uint64_t frame, uint64_t time_ns)
+{
+	struct pv_screen *screen = &((struct pv_host *)venus)->screens[index];
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		pv_display_latched(screen->display, frame, time_ns);
+	pthread_mutex_unlock(&screen->mutex);
+}
+
+static void screen_vsync(struct pocketop_venus *venus, uint32_t index, uint64_t time_ns, uint64_t period_ns)
+{
+	struct pv_screen *screen = &((struct pv_host *)venus)->screens[index];
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		pv_display_vsync(screen->display, time_ns, period_ns);
+	pthread_mutex_unlock(&screen->mutex);
+}
+
+static uint32_t screen_take_frames(struct pocketop_venus *venus, uint32_t index, struct pocketop_venus_display_frame *out,
+				   uint32_t max)
+{
+	struct pv_screen *screen = &((struct pv_host *)venus)->screens[index];
+	uint32_t n = 0;
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		n = pv_display_take_frames(screen->display, out, max);
+	pthread_mutex_unlock(&screen->mutex);
+	return n;
+}
+
+static int screen_read(struct pocketop_venus *venus, uint32_t index, uint32_t buffer, void *rgba)
+{
+	struct pv_screen *screen = &((struct pv_host *)venus)->screens[index];
+	int ret;
+
+	pthread_mutex_lock(&screen->mutex);
+	ret = screen->display && pv_display_read(screen->display, buffer, rgba) ? 0 : -1;
+	pthread_mutex_unlock(&screen->mutex);
+	return ret;
+}
+
+void pocketop_venus_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd)
+{
+	screen_released(venus, PV_SCREEN_MAIN, buffer, release_fd);
+}
+
+void pocketop_venus_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns)
+{
+	screen_latched(venus, PV_SCREEN_MAIN, frame, time_ns);
+}
+
+void pocketop_venus_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns)
+{
+	screen_vsync(venus, PV_SCREEN_MAIN, time_ns, period_ns);
+}
+
+uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *venus, struct pocketop_venus_display_frame *out,
+					    uint32_t max)
+{
+	return screen_take_frames(venus, PV_SCREEN_MAIN, out, max);
+}
+
+int pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba)
+{
+	return screen_read(venus, PV_SCREEN_MAIN, buffer, rgba);
 }
 
 void pocketop_venus_second_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd)
 {
-	struct pv_host *host = (struct pv_host *)venus;
-
-	pthread_mutex_lock(&host->second_mutex);
-	if (host->second)
-		pv_display_released(host->second, buffer, release_fd);
-	else if (release_fd >= 0)
-		close(release_fd);
-	pthread_mutex_unlock(&host->second_mutex);
+	screen_released(venus, PV_SCREEN_SECOND, buffer, release_fd);
 }
 
 void pocketop_venus_second_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns)
 {
-	struct pv_host *host = (struct pv_host *)venus;
-
-	pthread_mutex_lock(&host->second_mutex);
-	if (host->second)
-		pv_display_latched(host->second, frame, time_ns);
-	pthread_mutex_unlock(&host->second_mutex);
+	screen_latched(venus, PV_SCREEN_SECOND, frame, time_ns);
 }
 
 void pocketop_venus_second_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns)
 {
-	struct pv_host *host = (struct pv_host *)venus;
-
-	pthread_mutex_lock(&host->second_mutex);
-	if (host->second)
-		pv_display_vsync(host->second, time_ns, period_ns);
-	pthread_mutex_unlock(&host->second_mutex);
+	screen_vsync(venus, PV_SCREEN_SECOND, time_ns, period_ns);
 }
 
 uint32_t pocketop_venus_take_second_frames(struct pocketop_venus *venus, struct pocketop_venus_display_frame *out,
 					   uint32_t max)
 {
-	struct pv_host *host = (struct pv_host *)venus;
-	uint32_t n = 0;
-
-	pthread_mutex_lock(&host->second_mutex);
-	if (host->second)
-		n = pv_display_take_frames(host->second, out, max);
-	pthread_mutex_unlock(&host->second_mutex);
-	return n;
+	return screen_take_frames(venus, PV_SCREEN_SECOND, out, max);
 }
 
 int pocketop_venus_read_second(struct pocketop_venus *venus, uint32_t buffer, void *rgba)
 {
-	struct pv_host *host = (struct pv_host *)venus;
-	int ret;
-
-	pthread_mutex_lock(&host->second_mutex);
-	ret = host->second && pv_display_read(host->second, buffer, rgba) ? 0 : -1;
-	pthread_mutex_unlock(&host->second_mutex);
-	return ret;
+	return screen_read(venus, PV_SCREEN_SECOND, buffer, rgba);
 }
 
 /* 우리 스레드와 virglrenderer 의 스레드는 이름으로 안다: 뒤의 것은 우리가 만들지 않는다 */

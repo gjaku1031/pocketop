@@ -36,7 +36,9 @@ struct pv_res {
 	int fd; /* 앱의 다른 프로세스에 내줄 수 있는 메모리의 memfd. 아니면 -1 */
 	atomic_uint refs;
 	atomic_bool gone; /* 게스트가 없앴다. 화면만 본다 */
-	int lent;	  /* 이 자원에 앞세운 화면의 버퍼. -1 이면 없다 */
+	/* 이 자원에 앞세운 화면의 버퍼(-1 이면 없다)와 그 화면의 번호. 화면이 바뀌어도 그대로다. 그 dma-buf 는 range.dmabuf_fd 이고 자원의 것이다 */
+	int lent;
+	uint32_t lent_by;
 	/* live_mutex: 아직 놓이지 않은 자원의 줄, 처음 붙인 프로그램. 무엇이 얼마를 쓰는지 보이는 데만 쓴다 */
 	struct pv_res *next, **link;
 	uint32_t owner;
@@ -93,14 +95,23 @@ struct pv_ctx {
 	_Atomic uint64_t done[PV_CTX_RINGS]; /* 원본. 창의 done 은 보여 주기만 한다 */
 };
 
+/* 화면 하나의 자리 (PV_SCREEN_*). 안의 것은 도는 동안 앱이 갈아 끼운다 */
+struct pv_screen {
+	pthread_mutex_t end;	   /* 떼어 없애는 동안. mutex 보다 먼저 잡는다 */
+	pthread_mutex_t mutex;	   /* 아래 모두. 이것을 쥔 채 화면의 잠금을 잡는다 */
+	struct pv_display *display; /* 없으면 NULL */
+	uint32_t writers;	   /* display 의 버퍼가 놓이기를 기다리는 링 스레드 */
+	pthread_cond_t no_writers;
+	uint64_t seen;		   /* 게스트가 낸 마지막 장 */
+	bool closed;		   /* 렌더러가 끝나는 중이라 더 만들지 않는다 */
+	uint64_t direct, copied;   /* 없어진 화면들이 낸 장 */
+};
+
 struct pv_host {
 	struct pocketop_venus_config config;
-	struct pv_display *display; /* 화면이 없으면 NULL */
-	pthread_mutex_t second_end;   /* 둘째를 떼어 없애는 동안. second_mutex 보다 먼저 잡는다 */
-	pthread_mutex_t second_mutex; /* 아래 셋. 이것을 쥔 채 화면의 잠금을 잡는다 */
-	struct pv_display *second;    /* 폰의 화면. 도는 동안 생기고 없어진다 */
-	uint64_t second_seen;	      /* 게스트가 둘째 화면에 낸 마지막 장 */
-	bool second_closed;	      /* 렌더러가 끝나는 중이라 더 만들지 않는다 */
+	bool has_screens; /* 앱이 화면을 줬다 */
+	struct pv_screen screens[PV_SCREENS];
+	atomic_uint displays; /* 지금까지 만든 화면 */
 	uint64_t spin_ns;
 	uint8_t *win;
 	struct pv_ctrl *ctrl;
@@ -170,24 +181,27 @@ void pv_ctx_fence_times(struct pv_ctx *ctx, uint64_t fence, uint64_t *read_ns, u
 
 /*
  * display.c: 화면. create 는 인사 전에(버퍼를 못 들이면 시작하지 않는다), start 는 인사 뒤에.
- * stop 은 스레드를 끝내고 쥔 자원을 놓는다. 그 뒤에도 앱이 부르는 셋은 불려도 된다.
+ * stop 은 스레드를 끝내고 쥔 자원을 놓는다.
  */
 struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop_venus_display *config,
 				     uint32_t shared /* pv_disp 의 자리 */);
 bool pv_display_start(struct pv_display *d);
 void pv_display_stop(struct pv_display *d);
 void pv_display_destroy(struct pv_display *d);
+void pv_display_size(const struct pv_display *d, uint32_t *width, uint32_t *height);
 bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info);
 /* 복사 없이 낸 장과 복사해 낸 장 */
 void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied);
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			    uint64_t submit_ns, uint64_t render_ns);
+			    uint64_t submit_ns, uint64_t render_ns, struct pv_res **old);
 void pv_display_forget(struct pv_display *d, struct pv_res *res);
-/* 바로 그리는 길: 이 크기의 자원에 앞세울 버퍼의 번호. 없으면 -1. dma-buf 는 화면의 것이다. */
-int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd);
-void pv_display_take_back(struct pv_display *d, int buffer); /* 그 자원을 아무도 쓰지 않게 된 뒤에 */
+/* 바로 그리는 길: 막 만든 자원에 앞세울 버퍼가 있으면 앞세운다 (res 의 lent, lent_by, range) */
+void pv_display_lend(struct pv_display *d, struct pv_res *res);
+/* 그 자원을 아무도 쓰지 않게 된 뒤에. 이 화면이 빌려준 것이 아니면 아무 일도 없다 */
+void pv_display_take_back(struct pv_display *d, const struct pv_res *res);
 bool pv_display_direct(const struct pv_display *d);
-void pv_display_wait_writable(void *display, uint32_t buffers); /* vkr_wait_scanouts */
+uint32_t pv_display_scanouts(const struct pv_display *d, uint32_t scanouts); /* vkr_host_range.scanout 에서 이 화면의 버퍼들 */
+void pv_display_wait_writable(struct pv_display *d, uint32_t buffers);
 void pv_display_vsync(struct pv_display *d, uint64_t time_ns, uint64_t period_ns);
 void pv_display_latched(struct pv_display *d, uint64_t frame, uint64_t time_ns);
 void pv_display_released(struct pv_display *d, uint32_t buffer, int fd);

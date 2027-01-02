@@ -9,7 +9,7 @@
 #include <linux/types.h>
 
 #define PV_MAGIC 0x31565650u /* "PVV1" */
-#define PV_VERSION 5
+#define PV_VERSION 6
 /*
  * 모듈과 라이브러리에 같은 글로 남겨, 짝이 맞는지 돌리지 않고도 알게 한다(vm/kit.sh 가 견준다).
  * 손으로 볼 때: modinfo -F pocketop_venus_proto pocketop_gpu.ko, strings libpocketop_venus.so | grep pocketop_venus_proto
@@ -24,6 +24,7 @@
 #define PV_OFF_DISP 0x001000u
 #define PV_OFF_DISP2 0x002000u /* 둘째 화면의 pv_disp */
 #define PV_OFF_MODE2 0x003000u /* 둘째 화면의 pv_mode */
+#define PV_OFF_MODE 0x004000u /* 첫째 화면의 pv_mode */
 #define PV_OFF_CTX 0x010000u
 #define PV_OFF_FREED 0x050000u
 #define PV_OFF_REQ 0x080000u
@@ -37,7 +38,7 @@
 #define PV_NAME_MAX 64u
 
 /* 화면의 번호 (PV_REQ_FLIP 의 arg1) */
-#define PV_SCREEN_MAIN 0u   /* 모니터. 크기는 인사(pv_hello)에서 정해진다 */
+#define PV_SCREEN_MAIN 0u   /* 모니터. 처음 크기는 인사(pv_hello)에 있고, 바뀌면 pv_mode 로 온다 */
 #define PV_SCREEN_SECOND 1u /* 폰의 화면. 도는 동안 꽂히고 빠진다(pv_mode) */
 #define PV_SCREENS 2u
 
@@ -73,14 +74,18 @@ struct pv_disp {
 };
 
 /*
- * 둘째 화면의 크기. 앱이 쓰고 게스트를 깨운다(자는지 묻지 않고). 폭이 0 이면 빠진 것이다. 이을 때 게스트가 0 으로 채우므로
- * 이음마다 빠진 채로 시작한다.
+ * 도는 동안 바뀐 화면의 크기와 주사율. 앱이 쓰고 게스트를 깨운다(자는지 묻지 않고). 이을 때 게스트가 0 으로 채운다.
+ *   첫째  seq 가 0 이면 인사의 크기 그대로다. 모니터를 바꿔 꽂으면 앱이 여기에 적는다. 모니터는 뽑히지 않고 모드만 바뀐다.
+ *   둘째  폭이 0 이면 빠진 것이다. 이음마다 빠진 채로 시작한다.
  */
 struct pv_mode {
 	__u32 seq; /* 홀수면 아래를 쓰는 중. 바꿀 때마다 2 씩 는다 */
 	__u32 width, height;
 	__u32 refresh_mhz;
+	__u32 flags; /* PV_MODE_F_* */
 };
+
+#define PV_MODE_F_DIRECT 0x1u /* 첫째: 이제부터 PV_HELLO_F_DIRECT 가 있다. 없으면 없다 */
 
 enum pv_ctx_state {
 	PV_CTX_OK = 0,
@@ -137,7 +142,8 @@ struct pv_req {
 
 /*
  * 화면에 낼 한 장. 다 그려진 뒤에 보낸다. 장 번호는 화면마다 따로이고 이을 때마다 1 부터 하나씩 는다.
- * 그림은 한 줄씩 놓인 R8G8B8A8(DRM 의 XBGR8888, ABGR8888) 이고 크기는 화면과 같다.
+ * 그림은 한 줄씩 놓인 R8G8B8A8(DRM 의 XBGR8888, ABGR8888) 이고 크기는 화면과 같다. 화면의 크기가 막 바뀌어 옛 크기로 온 장은 앱이
+ * 버리고 가져갔다고만 한다.
  */
 struct pv_flip {
 	__u32 width, height;

@@ -54,6 +54,7 @@ struct fake_screen {
 	/* 셈 */
 	atomic_ullong ticks, latched, replaced, out_of_order, good, bad, late, torn, direct, jumped;
 	uint64_t last_frame;
+	uint32_t began; /* 새 화면의 첫 장이 온 수 */
 	uint64_t good_frame; /* 무늬가 맞은 마지막 장과 그 무늬 번호 */
 	uint8_t good_pattern;
 	uint8_t *pixels;
@@ -83,11 +84,25 @@ static uint64_t now_ns(void)
 	return ts.tv_sec * 1000000000ull + ts.tv_nsec;
 }
 
+/* 앞선 화면의 장을 모두 버린다. 그 버퍼는 이제 누구의 것도 아니다. mutex 를 쥐고 */
+static void forget(struct fake_screen *scr)
+{
+	for (; scr->head != scr->tail; scr->head++)
+		if (scr->queue[scr->head % QUEUE].fd >= 0)
+			close(scr->queue[scr->head % QUEUE].fd);
+	scr->now = (struct shown){ 0 };
+	scr->last_frame = scr->good_frame = 0;
+}
+
 static void present(void *user, uint32_t buffer, int ready_fd, uint64_t frame, uint64_t flip_ns)
 {
 	struct fake_screen *scr = user;
 
 	pthread_mutex_lock(&scr->mutex);
+	if (frame == 1) {
+		forget(scr);
+		scr->began++;
+	}
 	if (frame != scr->last_frame + 1 || scr->tail - scr->head == QUEUE)
 		atomic_fetch_add(&scr->out_of_order, 1);
 	scr->last_frame = frame;
@@ -110,7 +125,7 @@ bool fake_screen_parse(struct fake_screen *scr, const char *text, const char *pn
 	scr->lag_ns = lag * 1000000ull;
 	scr->config = (struct pocketop_venus_display){
 		.width = w, .height = h, .refresh_mhz = hz * 1000, .buffer_count = buffers, .present = present,
-		.direct = direct, .user = scr,
+		.direct = direct, .vblank_lead_us = scr->second || !getenv("PV_LEAD_US") ? 0 : atoi(getenv("PV_LEAD_US")), .user = scr,
 	};
 	scr->png_dir = png_dir;
 	scr->check = check;
@@ -380,6 +395,41 @@ bool fake_screen_start(struct fake_screen *scr, struct pocketop_venus *venus)
 	return !pthread_create(&scr->thread, NULL, screen_thread, scr);
 }
 
+bool fake_screen_change(struct fake_screen *scr, const char *text)
+{
+	const struct pocketop_venus_display old = scr->config;
+	uint32_t hz;
+	bool ok;
+
+	if (!scr->on || scr->second)
+		return false;
+	atomic_store(&scr->stopping, true);
+	pthread_join(scr->thread, NULL);
+	atomic_store(&scr->stopping, false);
+	if (sscanf(text, "@%u", &hz) == 1) {
+		scr->config.refresh_mhz = hz * 1000;
+		pocketop_venus_set_refresh(scr->venus, scr->config.refresh_mhz);
+		return !pthread_create(&scr->thread, NULL, screen_thread, scr);
+	}
+	let_go(scr, UINT64_MAX);
+	ok = fake_screen_parse(scr, text, scr->png_dir);
+	if (ok) {
+		const uint32_t began = scr->began;
+
+		ok = pocketop_venus_set_display(scr->venus, &scr->config);
+		pthread_mutex_lock(&scr->mutex);
+		/* 새 화면의 첫 장은 이 함수가 돌아오기 전에도 온다. 아직이면 남은 것은 앞선 화면의 것이다 */
+		if (ok && scr->began == began)
+			forget(scr);
+		pthread_mutex_unlock(&scr->mutex);
+	}
+	if (!ok)
+		scr->config = old;
+	free(scr->pixels);
+	scr->pixels = malloc((size_t)scr->config.width * scr->config.height * 4);
+	return !pthread_create(&scr->thread, NULL, screen_thread, scr) && ok;
+}
+
 void fake_screen_shoot(struct fake_screen *scr)
 {
 	atomic_store(&scr->shoot, true);
@@ -431,11 +481,7 @@ void fake_screen_stop(struct fake_screen *scr)
 	if (scr->second) {
 		pocketop_venus_set_second(scr->venus, NULL);
 		/* 이 뒤로는 present 가 오지 않는다. 셈은 남긴다 */
-		for (; scr->head != scr->tail; scr->head++)
-			if (scr->queue[scr->head % QUEUE].fd >= 0)
-				close(scr->queue[scr->head % QUEUE].fd);
-		scr->now = (struct shown){ 0 };
-		scr->last_frame = scr->good_frame = 0;
+		forget(scr);
 		scr->on = scr->stopping = false;
 	}
 	free(scr->pixels);
