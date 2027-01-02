@@ -45,8 +45,8 @@ public final class DebugCommands {
         RETIRED.put("mouse", "pocketop \"input move <x> <y>\"");
         RETIRED.put("race", "pocketop \"debug race <명령>\"");
     }
-    /** 이름 = 낱말: 명령 전체를 받는 옛 키 (게스트 명령·스트리밍·글꼴) */
-    public static final String GUICMD = "guicmd", MOON = "moon", FONT = "font";
+    /** 이름 = 낱말: 명령 전체를 받는 옛 키 (스트리밍·글꼴) */
+    public static final String MOON = "moon", FONT = "font";
     /** 끝나야 답하는 낱말 (연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     public static final String RACE = "race";
     /** 닫혀 있을 때의 답 */
@@ -65,7 +65,7 @@ public final class DebugCommands {
      */
     static final Map<String, String> AREAS = new LinkedHashMap<>();
     static {
-        for (String w : new String[]{GUICMD, MOON, FONT, RACE, "pocketopquit", "wireless", "pace", "guest", "guide", "mouse"}) AREAS.put(w, NO_SCREEN);
+        for (String w : new String[]{MOON, FONT, RACE, "pocketopquit", "wireless", "guest", "guide", "mouse"}) AREAS.put(w, NO_SCREEN);
         for (String w : new String[]{"usage", "headline", "toast"}) AREAS.put(w, NO_POCKETOP);
         AREAS.put("mic", NO_SCREEN);
         AREAS.put("page", NO_POCKETOP);

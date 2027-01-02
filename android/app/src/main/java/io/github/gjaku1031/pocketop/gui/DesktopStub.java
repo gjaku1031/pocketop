@@ -81,15 +81,6 @@ abstract class DesktopStub extends Binder {
     /** 데스크탑을 내리고 이 프로세스를 끝낸다 */
     abstract void quit();
 
-    /** 디버그: 게스트 명령 하나 */
-    void command(String cmd) { }
-
-    /** 디버그: 박자 설정 ({@link PaceSetting}) */
-    void pace(String setting) { }
-
-    /** 기준 화면이 모니터로 걸렸나 */
-    void pacesetter(boolean monitor) { }
-
     /** 커서의 모션 블러를 켜고 끈다 */
     void cursorBlur(boolean on) { }
 
@@ -151,9 +142,6 @@ abstract class DesktopStub extends Binder {
             case T_DESKTOP: desktopWanted(data.readInt() != 0); return true;
             case T_INSTALLED: installed(); return true;
             case T_QUIT: quit(); return true;
-            case T_CMD: command(data.readString()); return true;
-            case T_PACE: pace(data.readString()); return true;
-            case T_PACESETTER: pacesetter(data.readInt() != 0); return true;
             case T_CURSOR_BLUR: cursorBlur(data.readInt() != 0); return true;
             case T_PHONE_OUTPUT: phoneSize(data.readString()); return true;
             case T_PHONE_SURFACE: phoneSurface(surfaceIn(data), data.readInt(), data.readInt()); return true;

@@ -359,7 +359,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
         clips.start();
         monitor = io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(this);
-        tellPacesetter();   // 지금 상태를 한 번: 관찰자는 바뀔 때만 불린다
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).listen(refreshObserver);
         immersive();
         PocketopService.opened(this);
@@ -428,7 +427,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
 
     /** 모니터 module 의 바뀜: 컴포지터에 기준 화면을 알리고, 모니터 화면을 걷거나 띄우기를 예약한다 ({@link MonitorShow}) */
     private final Runnable monitorObserver = () -> {
-        tellPacesetter();
         io.github.gjaku1031.pocketop.pacesetter.Monitor m = monitor.monitor();
         if (presentation != null && presentation.getDisplay().getDisplayId() != m.displayId()) {
             phoneOutput.off();   // 모니터 없는 데스크탑의 둘째 화면만 남지 않게: 폰은 원래 화면으로
@@ -445,11 +443,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private final Runnable refreshObserver = () -> {
         gui.monitorRefresh((float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).hz());   // 설정의 주사율 줄은 폰 화면 상태 모으기가 따로 듣는다
     };
-
-    /** 컴포지터(:wayland)에 기준 화면이 모니터인지 알린다. GuiLink 가 같은 값은 거른다 */
-    private void tellPacesetter() {
-        gui.pacesetterMonitor(monitor.monitor().onPacesetter());
-    }
 
     /**
      * 입력 장치가 떨어짐 (F-40): 그 장치로 문라이트 PC 에 눌러 둔 키만 뗀다. BT 키보드가 떨어지는 사이 눌려 있던 키의 뗌이

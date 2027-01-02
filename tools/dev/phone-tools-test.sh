@@ -45,7 +45,7 @@ case $1 in
       drop) echo new > "$F/time"; cp "$F/newver" "$F/ver"; echo "adb: failed to install: closed" >&2; exit 1 ;;
       *) cat "$F/install" >&2; exit 1 ;;
     esac; exit ;;
-  push) echo push >> "$F/sent"; echo "$2" > "$F/pushed"; exit ;;
+  push) echo push >> "$F/sent"; exit ;;
   logcat) if [[ $* == *crash* ]]; then cat "$F/crash" 2>/dev/null; else cat "$F/log"; fi; exit ;;
 esac
 [ "$1" = shell ] || [ "$1" = exec-out ] || exit 9
@@ -54,8 +54,6 @@ case $c in
   'getprop ro.serialno') cat "$F/hw" ;;
   'getprop ro.build.version.sdk') cat "$F/sdk" ;;
   'dumpsys audio') cat "$F/audio" ;;
-  'dumpsys window') cat "$F/window" ;;
-  *'uinput - <'*) echo uinput >> "$F/sent"; "$F/keys" "$(cat "$F/pushed")" ;;
   'ls /data/local/tmp/'*) echo done ;;
   'mkdir -p'*|pkill*) echo "$c" >> "$F/sent" ;;
   CLASSPATH=*) echo "$c" >> "$F/sent"; cat "$F/rec" ;;
@@ -70,8 +68,7 @@ case $c in
     sh -c "set -- $c; while [ \$# -gt 1 ]; do shift; done; printf '%s\n' \"\$1\"" > "$F/value"   # 폰의 sh 가 쪼갠 뒤의 값
     case $c in *'pocketop debug files'*|*"pocketop 'debug files'"*) if [ -e "$F/developer" ]; then touch "$F/copied"; echo '12-01 10:00:01.000 I/Pocketop    (  100): pocketop debug → 복사함 2개' >> "$F/log"
       else echo '12-01 10:00:01.000 I/Pocketop    (  100): pocketop debug → 실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)' >> "$F/log"; fi ;; esac
-    cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid"
-    case $c in *' guicmd '*pocketop-key-count.*) : > "$F/app/files/.wayland-rt/pocketop-key-count.bin" ;; esac ;;   # 기록하는 쪽이 떴다
+    cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid" ;;
   'logcat -d'*) cat "$F/log" ;;
   ps*) cat "$F/ps" ;;
   *--display-id) cat "$F/displays" ;;
@@ -226,7 +223,7 @@ with wave.open(sys.argv[1]) as w:
 sys.stdout.buffer.write(b"snd1\0\0\0\0" + x.tobytes())
 P
 vol() { printf -- '- STREAM_MUSIC:\n   Muted: %s\n   Max: 15\n   streamVolume:7\n   Devices: hdmi(400)\n- STREAM_ALARM:\n' "$1" > "$F/audio"; }
-phone() { fresh; mkdir -p "$F/app/files/.wayland-rt"; vol false; echo 33 > "$F/sdk"; python3 "$T/rec.py" "$1" > "$F/rec"; }
+phone() { fresh; vol false; echo 33 > "$F/sdk"; python3 "$T/rec.py" "$1" > "$F/rec"; }
 snd=$dbg/sound-test.sh cache=$HOME/.cache/pocketop/sound
 printf '#!/bin/bash\nwhile [ "$1" != -o ]; do shift; done; echo fake > "$2"\n' > "$T/bin/curl"
 printf '#!/bin/bash\nwhile [ "$1" != -d ]; do shift; done; : > "$2/A.class"\n' > "$T/bin/javac"
@@ -235,78 +232,23 @@ chmod +x "$T/bin/"*
 run "$snd" tone "$T/good.wav" 6; is "시험음을 만든다" 0
 run "$snd" tone "$T/gap.wav" 6 --gap 2.5:0.2; is "끊긴 시험음" 0
 run "$snd" tone "$T/x.wav" 6 --gap x; is "틀린 --gap" 2 usage
-phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "해시가 다른 것은 폰에 넣지 않는다" 3 "해시가 다름" "잴 수 없음"
+phone "$T/good.wav"; run "$snd" app 3; is "해시가 다른 것은 폰에 넣지 않는다" 3 "해시가 다름" "잴 수 없음"
 yes_ "보낸 것도 남긴 것도 없다" bash -c '[ ! -e "$F/sent" ] && [ -z "$(ls "$1")" ]' _ "$cache"
 sed -i -E "s/ [0-9a-f]{64} / $(echo fake | sha256sum | cut -d' ' -f1) /" "$snd"
-phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "우분투에서 틀고 통과" 0 "나가는 곳 hdmi(400)" "끊긴 곳 없음" "sound-test: 통과"
-yes_ "시험음을 우분투에서 틀었다" grep -qx 'debug guicmd timeout 14 paplay /run/pocketop/pocketop-sound.wav' "$F/value"
+phone "$T/good.wav"; run "$snd" app 3; is "끊기지 않은 시험음은 통과" 0 "나가는 곳 hdmi(400)" "끊긴 곳 없음" "sound-test: 통과"
 yes_ "Pocketop 의 소리만 녹음한다" grep -q 'SoundCapture app 10123 3 1000' "$F/sent"
-yes_ "시험음과 녹음 프로그램을 치운다" bash -c '[ -z "$(ls "$F/app/files/.wayland-rt")" ] && tail -1 "$F/sent" | grep -q "pkill.*rm -rf /data/local/tmp/pocketop-sound"'
-phone "$T/gap.wav"; run "$snd" app 4 --no-play; is "끊김을 시각과 길이로 찾는다" 1 "2.50초: 무음 " "sound-test: 소리 문제"
+yes_ "녹음 프로그램을 치운다" bash -c 'tail -1 "$F/sent" | grep -q "pkill.*rm -rf /data/local/tmp/pocketop-sound"'
+phone "$T/gap.wav"; run "$snd" app 4; is "끊김을 시각과 길이로 찾는다" 1 "2.50초: 무음 " "sound-test: 소리 문제"
 yes_ "우분투에는 보내지 않았다" [ ! -e "$F/value" ]
-phone "$T/good.wav"; vol true; run "$snd" mic 3 --no-play; is "음소거면 마이크를 켜지 않고 1" 1 "꺼져 있음" "소리 문제"; yes_ "보내지 않았다" silent
+phone "$T/good.wav"; vol true; run "$snd" mic 3; is "음소거면 마이크를 켜지 않고 1" 1 "꺼져 있음" "소리 문제"; yes_ "보내지 않았다" silent
 phone "$T/good.wav"; : > "$F/audio"; run "$snd" app 3; is "음량을 모르면 통과가 아니다" 3 "읽지 못함"
 phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" app 3; is "안드로이드 13 전의 폰" 3 "API 30"
-phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3 --no-play; is "마이크는 그 폰에서도 된다" 0 "마이크를 4초 켠다" "통과"
-phone "$T/good.wav"; touch "$F/release"; run "$snd" app 3 --wait 1; is "release 종류에는 시험음을 못 넣는다고 알린다" 3 "release 종류" "--no-play"; yes_ "폰에 보낸 것이 없다" [ ! -e "$F/sent" ]
-run "$snd" app 3 --no-play; is "release 종류에서도 다른 데서 튼 시험음은 잰다" 0 "sound-test: 통과"
+phone "$T/good.wav"; echo 30 > "$F/sdk"; run "$snd" mic 3; is "마이크는 그 폰에서도 된다" 0 "마이크를 4초 켠다" "통과"
+phone "$T/good.wav"; touch "$F/release"; run "$snd" app 3; is "release 종류에서도 잰다" 0 "sound-test: 통과"
 phone "$T/good.wav"; run "$snd" app 3 --any; is "시험음이 아닌 소리" 0 "소리가 나오는지만"
-phone "$T/good.wav"; echo "SecurityException: no" > "$F/rec"; run "$snd" app 3 --no-play; is "폰이 녹음을 막으면 까닭과 함께 3" 3 "SecurityException" "잴 수 없음"
+phone "$T/good.wav"; echo "SecurityException: no" > "$F/rec"; run "$snd" app 3; is "폰이 녹음을 막으면 까닭과 함께 3" 3 "SecurityException" "잴 수 없음"
 run "$snd" mic 10; is "마이크는 9초까지" 2 usage
 run "$snd" mic --any; is "--any 는 폰 안 녹음만" 2 usage
 run env POCKETOP_ADB_SERIAL=USB2 "$snd" app; is "폰에 못 붙은 것은 소리 문제가 아니다" 3 "잴 수 없음"
-
-echo "== 키 세기"
-run python3 "$dbg/key-count-test.py"; is "순서 만들기와 견주기의 시험" 0 OK
-# 가짜 폰의 키보드와 기록 창: 넣은 순서 파일의 이름으로 무엇인지 안다.
-#   $F: lang(지금 한/영), lang-key(한/영 키로만 바뀐다), deaf(안 바뀐다), blur(기록 창에 글이 안 간다), wrong(글자 하나가 빠지고 백스페이스 둘이 더 들어간다)
-cat > "$T/keys" <<'K'
-#!/bin/bash
-rec=$F/app/files/.wayland-rt/pocketop-key-count.bin
-case $1 in
-  */probe.jsonl) [ -e "$F/blur" ] || { if [ "$(cat "$F/lang")" = hangul ]; then printf 'ㄱ '; else printf 'r '; fi >> "$rec"; } ;;
-  */toggle.jsonl)
-    [ ! -e "$F/deaf" ] || exit 0
-    if [ -e "$F/lang-key" ] && ! grep -q '\[1, 122, 1,' "$1"; then exit 0; fi
-    if [ "$(cat "$F/lang")" = hangul ]; then echo latin; else echo hangul; fi > "$F/lang.new"; mv "$F/lang.new" "$F/lang" ;;
-  */events.jsonl)
-    python3 - "${1%events.jsonl}expect.txt" "$([ -e "$F/wrong" ] && echo wrong)" >> "$rec" <<'P'
-import sys
-t = open(sys.argv[1], encoding="utf-8", newline="").read()
-if sys.argv[2]:
-    i = next(i for i, c in enumerate(t) if ord(c) > 127)
-    t = t[:i] + t[i + 1:] + "\x7f\x7f"
-sys.stdout.buffer.write(t.encode())
-P
-    echo "12-01 10:00:09.000 I/Pocketop    (  100): 키 갈래 10.0초: GUI $(grep -c ', 1, 0, 0, 0\]' "$1") (키보드 잡기 on, 마우스 잡기 on, 모니터 앱 ubuntu)" >> "$F/log" ;;
-esac
-K
-chmod +x "$T/keys"
-kphone() {
-  fresh; rm -rf "$T/kc"; mkdir -p "$F/app/files/.wayland-rt"; echo "${1:-latin}" > "$F/lang"; cp "$T/keys" "$F/keys"
-  printf '  mCurrentFocus=null\n  mCurrentFocus=Window{1 u0 io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopActivity}\n' > "$F/window"
-}
-kc=$dbg/key-count.sh; export KEY_COUNT_NO_WAIT=1 POCKETOP_KEY_COUNT_DIR=$T/kc
-kept() { find "$T/kc" -name "$1"; }   # 방금 잰 것이 남긴 파일: 앞의 것은 kphone 이 지웠다 (시각으로 고르면 CI 기계의 시계가 뒤로 맞춰질 때 못 찾는다)
-kphone; run "$kc" latin 30; is "넣은 대로 받으면 통과" 0 "missing 0 extra 0 moved 0 통과"
-yes_ "넣은 누름과 앱이 받은 누름을 같이 낸다" bash -c '[[ $1 =~ 넣은\ 누름\ ([0-9]+)\ →\ 앱이\ 데스크탑\ 갈래로\ 받은\ 누름\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]' _ "$out"
-yes_ "기록 창을 데스크탑 안에 띄운다" grep -q "pocketop 'debug guicmd WAYLAND_DISPLAY=wayland-1 ghostty .*pocketop-key-count.sh" "$F/sent"
-yes_ "기록 창을 KILL 로 닫고 우분투에 남기지 않는다" bash -c 'grep -q "pkill -KILL -f \[p\]ocketop-key-count" "$F/sent" && [ -z "$(ls "$F/app/files/.wayland-rt")" ]'
-kphone; run "$kc" hangul 30; is "한글은 한글 상태로 바꾸고 잰다" 0 통과; yes_ "한/영을 한 번 바꿨다" [ "$(cat "$F/lang")" = hangul ]
-kphone hangul; touch "$F/lang-key"; run "$kc" mixed 60; is "Ctrl+Space 가 안 들으면 한/영 키로" 0 통과
-yes_ "잴 순서의 한/영도 그 키로" grep -q '\[1, 122, 1,' "$(kept events.jsonl)"
-kphone hangul; touch "$F/deaf"; run "$kc" latin 30; is "한/영을 못 바꾸면 재지 않는다" 3 "한/영을 바꾸지 못함" "잴 수 없음"
-kphone; touch "$F/blur"; run "$kc" latin 30; is "기록 창에 글이 안 가면 재지 않는다" 3 "시험 글자가 없음" "잴 수 없음"
-kphone; touch "$F/wrong"; run "$kc" hangul 60; is "빠진 것과 더 들어간 것을 센다" 1 "빠짐 1: 글자 1" "더 들어감 2: 백스페이스 2" "다름"
-kphone; run "$kc" stuck; is "뗌이 가지 않던 두 순서" 0 "누름 17 번" 통과
-kphone; run "$kc" --qt mixed 60; is "Qt 입력란으로" 0 "(qt)" 통과
-yes_ "Qt 입력란을 데스크탑 안에 띄운다" grep -q "pocketop 'debug guicmd WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/pocketop/pocketop-key-count.py " "$F/sent"
-kphone; run "$kc" --chrome mixed 400; is "Chrome 의 입력란으로" 0 "(chrome)" 통과
-yes_ "기록 페이지를 띄우고 Chrome 으로 연다" bash -c 'grep -q "debug guicmd python3 /run/pocketop/pocketop-key-count.py /run/pocketop/pocketop-key-count.bin" "$F/sent" && grep -q "pocketop .open http://127.0.0.1:18098/" "$F/sent"'
-yes_ "페이지가 막을 수 없는 Ctrl 조합은 넣지 않는다" python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8", newline="").read(); c = {x for x in t if ord(x) < 32 and x != "\r"}; sys.exit(not (c and c <= set("\x01\x18\x1a")))' "$(kept expect.txt)"
-kphone; echo "  mCurrentFocus=Window{2 u0 com.example.launcher/.Home}" > "$F/window"; run "$kc" latin 30; is "Pocketop 이 앞에 없으면 재지 않는다" 3 "앞에 없음" com.example.launcher; yes_ "보내지 않았다" silent
-kphone; touch "$F/release"; run "$kc" latin 30; is "release 종류" 3 "debug 종류인가" "잴 수 없음"
-run "$kc" bogus; is "모르는 종류" 2 usage
-run env POCKETOP_ADB_SERIAL=USB2 "$kc" latin; is "폰에 못 붙은 것은 키 문제가 아니다" 3 "잴 수 없음"
 
 if [ "$fail" = 0 ]; then echo "모두 통과"; else echo "실패 있음"; exit 1; fi
