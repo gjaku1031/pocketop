@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** AppImage 명령이 게스트의 스크립트에 넘기는 낱말과 답 (ADR-0077). 스크립트의 일은 tools/rootfs/appimage-test.py */
+/** AppImage 명령이 게스트의 스크립트에 넘기는 낱말과 답 (ADR-0077). */
 class AppImageCommandsTest {
     private final List<String> ran = new ArrayList<>();
     private final FakePhone phone = new FakePhone();

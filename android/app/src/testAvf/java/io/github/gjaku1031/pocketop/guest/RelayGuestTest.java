@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 /** 돌리기·받기·파일이 게스트에 무엇을 보내는지, 꺼진 가상 머신을 누가 켜는지. 진짜 relay 와 잇는 시험은 {@code vm/session/terminal/test.sh} */
 @Timeout(30)
 class RelayGuestTest {
-    private static final GuestState WHOLE = new GuestState(true, null, 0, 0, null, true, false, false, null);
+    private static final GuestState WHOLE = new GuestState(true, null, 0, 0, null, true, false);
 
     private FakeMachine machine;
     private GuestState state = WHOLE;

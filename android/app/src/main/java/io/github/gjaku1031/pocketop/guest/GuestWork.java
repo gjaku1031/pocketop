@@ -7,7 +7,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 우분투를 통째로 만지는 일의 자리 하나. 설치 쪽({@code GuestInstall})과 백업 쪽({@link BackupRunner})이 시작할 때 잡는다:
+ * 우분투를 통째로 만지는 일의 자리 하나. 설치 쪽({@link UbuntuSetup})과 백업 쪽({@link BackupRunner})이 시작할 때 잡는다:
  * 백업이 읽는 동안 rootfs 를 갈아 끼우거나, 까는 동안 복원이 바꿔 넣지 않게. 앱에서는 프로세스에 하나({@link #PROCESS}), 시험은 새로 만든다
  */
 public final class GuestWork {

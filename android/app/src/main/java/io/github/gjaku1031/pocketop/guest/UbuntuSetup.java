@@ -31,9 +31,7 @@ public interface UbuntuSetup {
     /** 설치 일의 종류 (위 목록). 이름은 머리줄·알림에 보인다 */
     enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title),
-        DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish),
-        KWIN(R.string.job_name_kwin), VIDEO_DECODE(R.string.job_name_video_decode);
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title);
 
         /** 이름의 리소스 번호 */
         final int title;
@@ -72,49 +70,7 @@ public interface UbuntuSetup {
     interface Host {
         /** 긴 일을 시작한다: 끝날 때까지 프로세스가 죽지 않게 포그라운드 서비스를 띄운다 */
         void keepAlive();
-
-        /** 우분투의 프로그램이 모두 끝났다 (기준 화면의 폰 연결이 다음에 우분투가 새로 켜진 것으로 안다). 게스트는 기준 화면을 모른다 */
-        void ubuntuOff();
     }
-
-    /**
-     * Windows 프로그램 준비({@link Job#WINE_FINISH})와 KWin 바꾸기({@link Job#KWIN}) 동안 데스크탑을 붙잡는 쪽 (조립이 단다: 모니터 앱 module 의 hold·release).
-     * 까닭: 마무리가 apt 로 패키지를 깔고 감싸개를 잇는 동안 사람의 apt·Wine 프로그램과 겹치지 않게, KWin 은 반쯤 바뀐 채로 뜨지 않게
-     */
-    interface DesktopGate {
-        /**
-         * 데스크탑을 내린 채 둔다. 아무 스레드
-         *
-         * @param why 붙잡는 일 ({@link Job#WINE_FINISH} 나 {@link Job#KWIN}). 모니터의 안내가 이것을 따른다
-         */
-        void close(Job why);
-        /**
-         * 그 일이 붙잡은 것만 푼다. 아무 스레드, 여러 번 불려도 된다
-         *
-         * @param why {@link #close} 에 준 일
-         */
-        void open(Job why);
-        /** 데스크톱이 떠 있어 미뤘다: 꺼 둔 데스크톱을 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라. 아무 스레드 */
-        void deferToDesktop();
-    }
-
-    /** Windows 프로그램을 여는 것(Wine)이 깔려 있는지 */
-    enum Wine {
-        /** 깔려 있다 */
-        ON,
-        /** 앱이 깐 뒤 사람이 지웠다: 앱은 다시 깔지 않는다 */
-        REMOVED,
-        /** 없다 */
-        OFF
-    }
-
-    /**
-     * 설정 줄에 붙일 형편 하나.
-     *
-     * @param text     보일 글 (앱의 언어)
-     * @param checking 아직 확인하는 중: 답이 오면 {@link Listener} 로 알린다
-     */
-    record Note(String text, boolean checking) { }
 
     // ================= 화면이 읽는 것 =================
     /**
@@ -186,13 +142,6 @@ public interface UbuntuSetup {
      * @return files/linuxfs 가 있으면 true (망가져 띄울 수 없는 것도)
      */
     boolean replaces();
-
-    /**
-     * 앱이 뜨며 제자리를 잃은 홈을 지금 홈 안에 비켜 두었으면, 그것을 알릴 글.
-     *
-     * @return 사용자 글, 그런 일이 없으면 null
-     */
-    String keptHome();
 
     /**
      * 우분투가 가상 머신에서 도는 판인지. 그 판은 데스크탑까지 한 번에 깔고, 가상 머신을 켤 권한을 adb 로 받아야 해서 무선 디버깅 짝짓기가
@@ -422,14 +371,6 @@ public interface UbuntuSetup {
     default GuestRun begin(Job j, boolean keepHome, Plan agreed) { return begin(j, keepHome); }
 
     /**
-     * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
-     *
-     * @param j 일
-     * @return 도는 중이거나 끝난 일, 이 프로세스에서 시작한 적이 없으면 null
-     */
-    GuestRun lastRun(Job j);
-
-    /**
      * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
      *
      * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
@@ -446,8 +387,6 @@ public interface UbuntuSetup {
 
     /**
      * 앱을 올린 뒤 깔린 우분투를 이 판에 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
-     * GPU 드라이버가 옛 판이면 그것만 갈아 끼우고, KWin 이 화면 버퍼를 잃어버리는 판이면 고친 것으로 바꾸고 (ADR-0084),
-     * Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (ADR-0071). 한 번에 하나만 돌므로 겹치면 뒤의 것이 저마다 미룬다
      */
     void checksAfterStart();
 
@@ -461,65 +400,9 @@ public interface UbuntuSetup {
 
     // ================= 데스크탑의 부품 =================
     /**
-     * 꺼 둔 데스크탑을 다시 띄우기 직전 (모니터 앱 module 의 open, 메인 스레드): 미뤄 둔 KWin 바꾸기나 마무리가 있으면 지금 시작해 데스크탑을 붙잡는다.
-     * 둘 다 있으면 KWin 이 먼저다 (받아 두어 짧다). 남은 하나는 다음에 띄울 때 한다.
-     * 데스크탑은 방금 꺼졌으므로 떠 있는지는 다시 보지 않는다 (메인 스레드에서 /proc 을 훑지 않는다)
-     * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
-     */
-    boolean beforeDesktop();
-
-    /** 설정의 영상 하드웨어 해독이 바뀌었다: 부품을 받아 놓거나 지운다. 메인 스레드에서 불러도 된다 */
-    void videoDecodeChanged();
-
-    /**
-     * 설정 화면에 붙일 영상 하드웨어 해독의 형편. 기다리지 않으므로 메인 스레드에서 불러도 된다: 데몬에 이어지는지는 뒤에서 확인하고,
-     * 답이 오면 {@link Listener} 로 알린다.
-     *
-     * @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 진행. 없으면 null
-     */
-    Note videoDecodeNote();
-
-    /**
      * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}). 데몬에 이어지는지 확인하느라 1초까지 기다릴 수 있다: 뒷 스레드에서.
      *
      * @return 한 줄, 부른 스레드의 언어로
      */
     String videoDecode();
-
-    /**
-     * Windows 프로그램을 여는 것(Wine)이 지금 깔려 있는지. 디스크를 읽는다: 뒷 스레드에서.
-     *
-     * @return 깔림, 사람이 지움, 없음
-     */
-    Wine wine();
-
-    /**
-     * 사람이 '다시 시도' 를 눌렀다 (상시 알림·명령 {@code wine finish}): 이 판의 횟수와 '나중에' 를 따지지 않는다
-     * @return 시작하지 못한 까닭 (사람에게 보일 글), 시작했으면 null
-     */
-    String wineFinishRetry();
-
-    /**
-     * '나중에' (상시 알림·명령 {@code wine later}): 데스크탑을 바로 연다. 도는 스크립트는 끊지 않고 끝까지 간다
-     * (apt·dpkg 를 중간에 끊으면 잠금과 반쯤 깐 패키지가 사람의 apt 에 남는다: 우분투 갱신·데스크톱 설치를 화면에서 멈추지 않는 것과 같은 까닭).
-     * @return 붙잡고 있던 데스크탑을 열었다
-     */
-    boolean wineFinishLater();
-
-    /** @return Windows 프로그램 준비가 돌며 데스크탑을 붙잡고 있다 ('나중에' 를 누를 수 있다) */
-    boolean wineFinishHolding();
-
-    /**
-     * Windows 프로그램 준비가 지금 도는지.
-     *
-     * @return {@link Job#WINE_FINISH} 가 돌고 있으면 true
-     */
-    boolean wineFinishing();
-
-    /**
-     * Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는지: 그러면 '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠).
-     *
-     * @return 권할 때면 true
-     */
-    boolean wineFinishNeeded();
 }

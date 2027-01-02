@@ -21,9 +21,9 @@ import java.util.List;
 /** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고, 끄고, 소리를 잇는다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
 public final class AvfGuest extends RelayGuest {
     /** 다 깔린 우분투. 판을 묻는 것은 우분투를 켜야 알 수 있어 비워 둔다 */
-    private static final GuestState INSTALLED = new GuestState(true, null, 0, 0, "KDE Plasma", true, false, false, null);
+    private static final GuestState INSTALLED = new GuestState(true, null, 0, 0, "KDE Plasma", true, false);
     /** 깔다 만 우분투 ({@link GuestState#stage1Interrupted}) */
-    private static final GuestState CUT = new GuestState(true, "Ubuntu", 0, 0, null, false, false, false, null);
+    private static final GuestState CUT = new GuestState(true, "Ubuntu", 0, 0, null, false, false);
 
     /** 게스트의 마이크가 인사하기를 기다리는 한도 (ms) */
     private static final int MIC_HELLO_MS = 5_000;

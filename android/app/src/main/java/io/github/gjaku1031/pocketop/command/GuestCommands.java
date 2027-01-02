@@ -38,18 +38,6 @@ public final class GuestCommands {
          * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
         GuestRun startDesktopRemove();
-        /**
-         * Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다.
-         *
-         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
-         */
-        GuestRun startWineFinish();
-        /**
-         * Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에').
-         *
-         * @return 열었으면 true, 붙잡고 있지 않았으면 false
-         */
-        boolean wineLater();
         /** 데스크탑을 내린다 (우분투를 만지는 일 앞에) */
         void closeDesktop();
         /** 내린 데스크탑을 다시 띄운다 */
@@ -172,7 +160,7 @@ public final class GuestCommands {
                 .body(call -> port.stopReplace() ? Reply.ok(Texts.get(R.string.ubuntu_replace_stopping)) : Reply.fail(Texts.get(R.string.ubuntu_replace_no_stop))));
     }
 
-    /** 영상 하드웨어 해독의 지금. 두 판이 같은 명령을 쓴다. 넣는 차례가 판마다 달라 {@code EngineCommands} 가 부른다 */
+    /** 영상 하드웨어 해독의 지금. {@code EngineCommands} 가 부른다 */
     static void videoDecode(Commands cs, Port port) {
         cs.add(Command.of("video_decode_status", Texts.get(R.string.cmd_video_decode_title)).grade(Grade.ALWAYS).cli("video-decode status")
                 .desc(Texts.get(R.string.cmd_video_decode_desc))

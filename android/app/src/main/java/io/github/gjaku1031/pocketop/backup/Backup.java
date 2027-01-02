@@ -1252,7 +1252,6 @@ public final class Backup {
 
     /**
      * tar 머리의 수. 8진수 글자, 또는 첫 비트가 서 있으면 이진수다: GNU tar 는 8진수 11자리에 안 들어가는 크기(8GiB 이상)를 이진수로 적는다.
-     * 규칙은 {@code guest/TarReader} 의 것과 같다.
      *
      * @return 그 수. 이진수가 음수이거나 long 에 안 들어가면 -1
      */

@@ -14,7 +14,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import io.github.gjaku1031.pocketop.guest.Guest;
-import io.github.gjaku1031.pocketop.guest.TarExtract;
 
 /**
  * 백업 안의 우분투를 지금 앱의 자리로 옮기는 규칙. 백업을 만든 앱의 패키지 이름은 머리표에서 받는다: 코드에 적어 둔 이름은 없다.
@@ -38,6 +37,11 @@ final class Relocation {
     private static final int MAX_LISTED = 2000;
 
     private final String to, files;
+    /** 심링크가 이 아래를 가리키면 호스트(폰)의 것을 보라는 뜻이라 절대 경로로 둔다 */
+    @android.annotation.SuppressLint("SdCardPath")   // 폰의 저장소를 여는 경로가 아니라, 게스트 심링크의 대상 문자열과 견주는 목록이다
+    private static final String[] HOST = {"/proc", "/dev", "/sys", "/sdcard", "/storage", "/data", "/system", "/vendor", "/apex",
+            "/system_ext", "/product", "/odm", "/linkerconfig", "/mnt"};
+
     private String from;
     private Finder finder;
     /** 이전 앱의 경로가 든 파일의 이름 (tar 이름 그대로) */
@@ -76,7 +80,7 @@ final class Relocation {
             return bytes(files.substring(0, files.lastIndexOf('/')) + (rest == null ? "" : rest));
         }
         if (under(t, RUN)) return bytes(files + RUN_DIR + t.substring(RUN.length()));
-        for (String h : TarExtract.HOST) if (under(t, h)) return target;
+        for (String h : HOST) if (under(t, h)) return target;
         return bytes(files + "/" + BackupEntries.GUEST_DIR + (t.equals("/") ? "" : t));
     }
 
