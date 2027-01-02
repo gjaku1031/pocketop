@@ -6,17 +6,26 @@
 뒤의 다섯은 "0 0 1 1 0".
 
 폰의 화면을 처음 꽂으면 글자가 읽히게 배율을 올리고 모니터의 아래 가운데에 놓는다. 그 뒤의 배율과 자리는 사람이 시스템 설정 › 디스플레이에서
-정한 대로고 KWin 이 기억한다.
+정한 대로고 KWin 이 기억한다. 다만 모니터의 크기가 바뀌면 두 화면이 겹치거나 떨어지므로, 있던 쪽에 다시 붙인다.
+
+"pocketop-screens monitor <너비> <높이> <dpi>" 는 한 번 돌고 끝난다: 데스크탑이 그 크기가 되기를 기다려 배율을 그 모니터에 맞추고, 배율을 찍는다. 우리
+드라이버의 모니터는 다른 것으로 바뀌어도 KWin 에게는 같은 모니터라 배율이 그대로 남는다. 그래서 모니터마다 마지막 배율을 여기서 기억한다.
 """
+import contextlib
+import fcntl
+import json
 import os
 import pathlib
 import socket
 import struct
 import subprocess
 import sys
+import time
 
 MONITOR, PHONE = "Virtual-1", "Virtual-2"    # 우리 드라이버의 커넥터 (vm/module/display.c)
-PLACED = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config", "pocketop/phone-output-set")
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config", "pocketop")
+PLACED = CONFIG / "phone-output-set"      # 폰을 놓은 적이 있다. 속은 마지막 배치: {"monitor": [x, y, w, h], "phone": [x, y, w, h]}
+SCALES = CONFIG / "monitor-scales"        # {"last": 모니터, "scales": {모니터: 배율}}. 모니터는 "너비x높이@dpi"
 GAP = 2        # 두 화면 사이의 틈 (논리 픽셀). 맞닿으면 KWin 이 폰의 화면까지 헛그린다 (docs/FINDINGS.md F-214). 마우스는 앱이 넘긴다 (PhoneOutputLayout.GAP)
 SHORT = 480    # 폰의 짧은 변을 논리 좌표로 이만큼. 1080 픽셀이면 배율이 225% 다
 
@@ -142,44 +151,142 @@ class Desktop:
             output.size = struct.unpack("<ii", payload)
 
 
-class Teller:
-    """바뀐 배치를 한 번씩 적는다"""
+@contextlib.contextmanager
+def turn():
+    """kscreen-doctor 는 모든 화면의 지금 설정을 읽어 통째로 되쓴다: 둘이 겹치면 서로의 것을 되돌린다"""
+    with open(os.path.join(os.environ["XDG_RUNTIME_DIR"], "pocketop-screens.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
-    def __init__(self, out=sys.stdout, place=None):
-        self.out, self.place, self.last = out, place, None
+
+def doctor(*what):
+    """kscreen-doctor 의 답. 안 되면 OSError"""
+    done = subprocess.run(["kscreen-doctor", *what], env=dict(os.environ, QT_QPA_PLATFORM="wayland"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
+    if done.returncode:
+        raise OSError("kscreen-doctor: " + done.stderr.strip()[-200:].replace("\n", " "))
+    return done.stdout
+
+
+def load(path):
+    try:
+        known = json.loads(path.read_text())
+    except (OSError, ValueError):
+        known = None
+    return known if isinstance(known, dict) else {}
+
+
+def save(path, known):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(path.name + ".new")
+    new.write_text(json.dumps(known) + "\n")
+    new.replace(path)
+
+
+class Teller:
+    """바뀐 배치를 한 번씩 적고, 폰을 놓는다"""
+
+    def __init__(self, out=sys.stdout):
+        self.out, self.last = out, None
+        self.placed = load(PLACED) if PLACED.exists() else None    # 마지막 배치. 놓은 적이 없으면 None
 
     def changed(self, outputs):
         known = {o.name: (*o.at, *o.size) for o in outputs}
         monitor, phone = known.get(MONITOR), known.get(PHONE)
         if monitor is None:
             return
-        if phone and self.place:
-            place, self.place = self.place, None
-            place(monitor, next(o.pixels for o in outputs if o.name == PHONE))    # 바뀌면 새 배치가 온다
+        if phone:
+            self.place(monitor, phone, next(o.pixels for o in outputs if o.name == PHONE))    # 바뀌면 새 배치가 온다
         line = " ".join(map(str, (*monitor, *(phone or (0, 0, 1, 1)), 1 if phone else 0)))
         if line != self.last:
             self.last = line
             print(line, file=self.out, flush=True)
 
+    def place(self, monitor, phone, pixels):
+        what, now = [], {"monitor": list(monitor), "phone": list(phone)}
+        if self.placed is None:
+            scale = min(3, max(1, round(min(pixels) / SHORT * 4) / 4))
+            size = [round(n / scale) for n in pixels]
+            now["phone"] = [*below(monitor, size), *size]
+            what = ["output.%s.scale.%g" % (PHONE, scale)]
+        else:
+            at = follow(self.placed.get("monitor"), self.placed.get("phone"), monitor, phone)
+            now["phone"][:2] = at
+            if now == self.placed:
+                return
+        self.placed = now
+        if what or now["phone"][:2] != list(phone[:2]):
+            try:
+                with turn():
+                    doctor(*what, "output.%s.position.%d,%d" % (PHONE, *now["phone"][:2]))
+            except (OSError, subprocess.SubprocessError) as e:
+                print("pocketop-screens: could not place the phone: %s" % e, flush=True)
+                return
+        save(PLACED, now)
 
-def place_below(monitor, pixels):
-    """배율을 정하고 모니터의 아래 가운데로, GAP 만큼 떼어 놓는다. 한 번만 한다. 우리 드라이버는 화면이 몇 mm 인지 알리지 않아 KWin 이 정하는 배율은 늘 100% 다"""
+
+def below(monitor, size):
+    """모니터의 아래 가운데로, GAP 만큼 떼어"""
     x, y, width, height = monitor
-    scale = min(3, max(1, round(min(pixels) / SHORT * 4) / 4))
-    at = "%d,%d" % (x + max(0, width - round(pixels[0] / scale)) // 2, y + height + GAP)
-    done = subprocess.run(["kscreen-doctor", "output.%s.scale.%g" % (PHONE, scale), "output.%s.position.%s" % (PHONE, at)], env=dict(os.environ, QT_QPA_PLATFORM="wayland"),
-                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
-    if done.returncode:
-        print("pocketop-screens: could not set up the phone: " + done.stderr.strip()[-200:].replace("\n", " "), flush=True)
-        return
-    PLACED.parent.mkdir(parents=True, exist_ok=True)
-    PLACED.touch()
+    return [x + max(0, width - size[0]) // 2, y + height + GAP]
+
+
+def follow(before, was, monitor, phone):
+    """모니터의 크기가 before 에서 바뀌었으면 폰이 갈 자리: 있던 쪽에 그만큼 떨어져, 그 변에서의 가운데를 지켜. 사람이 폰을 옮겼으면 그대로"""
+    at = list(phone[:2])
+    if not before or not was or before[2:] == list(monitor[2:]) or was[:2] != at:
+        return at
+    for axis in (1, 0):
+        end, size = before[axis] + before[axis + 2], monitor[axis + 2]
+        gap = was[axis] - end
+        if gap >= 0 or was[axis] + was[axis + 2] <= before[axis]:
+            if gap >= 0:
+                at[axis] = monitor[axis] + size + gap
+            other = 1 - axis
+            middle = (was[other] + was[other + 2] / 2 - before[other]) / before[other + 2]
+            at[other] = max(0, monitor[other] + round(middle * monitor[other + 2] - phone[other + 2] / 2))
+            return at
+    return at    # 겹쳐 놓은 것은 사람이 그렇게 한 것이다
+
+
+def natural(width, height, dpi):
+    """KWin 이 이 모니터를 처음 보면 정하는 배율 (OutputConfigurationStore::chooseScale). 인치를 모르거나 터무니없으면 None"""
+    if not 10 <= dpi <= 400:
+        return None
+    scale = dpi / (30.5 if height / dpi * 25.4 > 500 else 96)    # 높이가 50cm 를 넘으면 멀리서 보는 텔레비전이다
+    scale = round(min(max(scale, 1), 3, max(1, min(width, height) / 800)) * 20) / 20
+    return scale if scale >= 1.2 else 1.0
+
+
+def monitor_changed(width, height, dpi):
+    """배율을 이 모니터에 맞춘다"""
+    end = time.monotonic() + 30
+    with turn():
+        while True:
+            output = next((o for o in json.loads(doctor("-j"))["outputs"] if o["name"] == MONITOR), None)
+            mode = output and next((m["size"] for m in output["modes"] if m["id"] == output["currentModeId"]), None)
+            if mode and (mode["width"], mode["height"]) == (width, height):
+                break
+            if time.monotonic() > end:
+                raise OSError("the desktop is not %dx%d yet: %s" % (width, height, mode))
+            time.sleep(0.3)
+        scale = round(output["scale"], 2)
+        this, known = "%dx%d@%d" % (width, height, dpi), load(SCALES)
+        last, scales = known.get("last"), known.get("scales", {})
+        scales[last or this] = scale    # 지금 배율은 앞의 모니터에서 쓰던 것이다
+        want = scales.get(this) or natural(width, height, dpi) or scale
+        if want != scale:
+            doctor("output.%s.scale.%g" % (MONITOR, want))
+        save(SCALES, {"last": this, "scales": {**scales, this: want}})
+    print("%g -> %g" % (scale, want), flush=True)
 
 
 def main():
     display = os.environ.setdefault("WAYLAND_DISPLAY", "wayland-0")
     try:
-        Desktop(os.path.join(os.environ["XDG_RUNTIME_DIR"], display), Teller(place=None if PLACED.exists() else place_below).changed).run()
+        if sys.argv[1:2] == ["monitor"]:
+            monitor_changed(*map(int, sys.argv[2:5]))
+            return
+        Desktop(os.path.join(os.environ["XDG_RUNTIME_DIR"], display), Teller().changed).run()
     except (OSError, subprocess.SubprocessError) as e:
         print("pocketop-screens: %s" % e, flush=True)
     sys.exit(1)    # 데스크탑이 없어졌다. 앱이 다시 돌린다

@@ -73,6 +73,8 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
     std::optional<Frame> kept;
     Frame newest{UINT32_MAX, -1, 0, 0};
     bool fresh = false;  // control 에 아직 아무것도 올리지 않았다
+    int32_t layer = 0;
+    std::function<void()> first;
 
     std::thread ticker;
     std::atomic<bool> stopping{false};
@@ -98,6 +100,10 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
         else returns.emplace_back(buffer, fd);
     }
 
+    void firstLocked() {
+        if (const auto f = std::exchange(first, nullptr)) f();
+    }
+
     void dropControlLocked() {
         if (!control) return;
         ASurfaceTransaction* t = ASurfaceTransaction_create();
@@ -117,6 +123,7 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
         if (fresh) {
             ASurfaceTransaction_setScale(t, control, place.scale, place.scaleY > 0 ? place.scaleY : place.scale);
             ASurfaceTransaction_setPosition(t, control, place.left, place.top);
+            ASurfaceTransaction_setZOrder(t, control, layer);
             ASurfaceTransaction_setVisibility(t, control, ASURFACE_TRANSACTION_VISIBILITY_SHOW);
             ASurfaceTransaction_setBufferTransparency(t, control, ASURFACE_TRANSACTION_TRANSPARENCY_OPAQUE);
             if (place.wantedHz > 0)
@@ -157,6 +164,7 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
         core.shown.add(static_cast<int64_t>(c->flip), static_cast<int64_t>(c->queued), at);
         core.frames.latched(c->frame, at);
         if (core.sink) core.sink->latched(c->frame, static_cast<uint64_t>(at));
+        core.firstLocked();
     }
 
     static void onVsync(int64_t ns, void* context) {
@@ -222,6 +230,7 @@ Screen::~Screen() {
     {
         std::lock_guard lock(core_->mutex);
         core_->sink = nullptr;
+        core_->first = nullptr;
         core_->stopping = true;
     }
     if (ALooper* l = core_->looper) ALooper_wake(l);
@@ -239,6 +248,8 @@ void Screen::window(ANativeWindow* window, const Place& place) {
     core_->place = place;
     if (window) core_->control = ASurfaceControl_createFromWindow(window, "pocketop-desktop");
     core_->fresh = core_->control != nullptr;
+    static std::atomic<int32_t> layers{0};
+    core_->layer = ++layers;
     core_->wantedBeat = core_->control ? core_->activeBeat.load() : kHiddenBeat;
     if (core_->control) core_->showKeptLocked();
 }
@@ -270,6 +281,11 @@ void Screen::present(uint32_t buffer, int readyFd, uint64_t frame, uint64_t flip
     // 모니터가 없다. 앞의 것은 돌려주고, 게스트가 다음으로 넘어가게 집었다고 알린다
     if (const auto old = std::exchange(core_->kept, Core::Frame{buffer, readyFd, frame, flipNs})) core_->giveBackLocked(old->buffer, old->fd);
     if (core_->sink) core_->sink->latched(frame, static_cast<uint64_t>(now()));
+}
+
+void Screen::onFirst(std::function<void()> first) {
+    std::lock_guard lock(core_->mutex);
+    core_->first = std::move(first);
 }
 
 std::string Screen::shown() {

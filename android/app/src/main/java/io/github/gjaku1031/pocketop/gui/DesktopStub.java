@@ -21,12 +21,13 @@ abstract class DesktopStub extends Binder {
     /**
      * 모니터의 Surface 를 받는다.
      *
-     * @param s  모니터 창의 Surface. 꺼내지 못했으면 null
-     * @param w  너비 (px)
-     * @param h  높이
-     * @param hz 바라는 주사율과 게스트에 알릴 주사율
+     * @param s   모니터 창의 Surface. 꺼내지 못했으면 null
+     * @param w   너비 (px)
+     * @param h   높이
+     * @param hz  바라는 주사율과 게스트에 알릴 주사율
+     * @param dpi 모니터의 1인치에 든 픽셀. 모르면 0
      */
-    abstract void surface(Surface s, int w, int h, OutputRefresh hz);
+    abstract void surface(Surface s, int w, int h, OutputRefresh hz, int dpi);
 
     /** 모니터가 도는 주사율이 바뀌었다 (Hz). Surface 는 그대로다 */
     abstract void refresh(float activeHz);
@@ -126,7 +127,7 @@ abstract class DesktopStub extends Binder {
                 Surface s = surfaceIn(data);
                 int w = data.readInt(), h = data.readInt();
                 float wantedHz = data.readFloat(), activeHz = data.readFloat();
-                surface(s, w, h, new OutputRefresh(wantedHz, activeHz));
+                surface(s, w, h, new OutputRefresh(wantedHz, activeHz), data.readInt());
                 return true;
             }
             case T_REFRESH: refresh(data.readFloat()); return true;

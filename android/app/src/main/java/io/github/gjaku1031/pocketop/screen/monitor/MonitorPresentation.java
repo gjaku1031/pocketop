@@ -168,7 +168,7 @@ public class MonitorPresentation extends Presentation {
         // 커서가 꺼내 둔 바는 이 창에 안 보인다고 온다: 보이는지와 상관없이 바가 있는지를 묻는다
         if (barsHidden || in.getInsetsIgnoringVisibility(bars).equals(android.graphics.Insets.NONE)) return;
         barsHidden = true;
-        // 바 자리를 비우지 않는다: 바가 늦게 숨어도(다른 창이 가림) 데스크탑은 처음부터 모니터 크기다. 데스크탑의 크기는 이을 때 정해지고 바뀌지 않는다
+        // 바 자리를 비우지 않는다: 바가 늦게 숨어도(다른 창이 가림) 데스크탑은 처음부터 모니터 크기다. 크기가 바뀌면 데스크탑이 따라 바뀌며 모니터가 한 번 깜빡인다
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // FLAG_ALT_FOCUSABLE_IM 은 남아 키보드(IME)와는 엮이지 않는다
         android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
@@ -307,13 +307,22 @@ public class MonitorPresentation extends Presentation {
                     if (sc != null && sc.isValid()) new android.view.SurfaceControl.Transaction()
                             .setFrameRate(sc, hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT).apply();
                 } catch (Throwable e) { android.util.Log.w("PocketopPresentation", "setFrameRate", e); }
-                act.gui.setSurface(h.getSurface(), w, hh, hz, actualRefresh());
+                act.gui.setSurface(h.getSurface(), w, hh, hz, actualRefresh(), dpi());
             }
             @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {
                 act.gui.clearSurface();
             }
         });
         return v;
+    }
+
+    /** 모니터의 1인치에 든 픽셀: 가로와 세로 가운데 작은 것. 모르면 0 */
+    private int dpi() {
+        Display d = getDisplay();
+        if (d == null) return 0;
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        d.getRealMetrics(m);
+        return Math.round(Math.min(m.xdpi, m.ydpi));
     }
 
     /**

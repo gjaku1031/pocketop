@@ -4,6 +4,7 @@
 #include <android/native_window.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,7 +37,7 @@ public:
         float scaleY = 0;
     };
 
-    // 모니터 창이 생기거나 사라졌다 (null). 돌아온 뒤에는 앞의 창에 올리지 않는다.
+    // 모니터 창이 생기거나 사라졌다 (null). 돌아온 뒤에는 앞의 창에 올리지 않는다. 같은 창에 먼저 올라간 것이 있으면 그 위에 온다.
     void window(ANativeWindow* window, const Place& place);
 
     // 모니터가 지금 도는 주사율. 게스트의 박자가 이것을 따른다.
@@ -47,6 +48,9 @@ public:
 
     // fd 를 가져간다.
     void present(uint32_t buffer, int readyFd, uint64_t frame, uint64_t flipNs);
+
+    // 첫 장이 창에 나오면 한 번 부른다. present 를 받기 전에 정한다. 이 안에서 이 객체를 부르거나 없애지 않는다
+    void onFirst(std::function<void()> first);
 
     // 지난번에 부른 뒤 낸 장들을 한 줄로.
     std::string shown();

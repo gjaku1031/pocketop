@@ -14,9 +14,10 @@ import java.io.IOException;
  * 정한 것 (단위 시험 {@code ScreenOwnerTest}):
  * <ul>
  * <li>모니터를 뽑아도 이음은 그대로다. 창만 떼고 마지막 그림을 쥐고 있다가, 다시 꽂으면 바로 올린다.</li>
- * <li>이음의 크기는 이을 때의 창으로 정해지고 도중에 바뀌지 않는다. 다른 크기의 창이 오면 그림을 맞춰 늘린다({@link ScreenFit}): 다시 이으면
- *     게스트의 GPU 를 쓰던 프로그램이 모두 죽는다. 새 크기로 잇는 것은 데스크탑을 껐다 켤 때다.</li>
- * <li>주사율은 이음에는 모니터가 낼 수 있는 가장 높은 것을 알리고, 박자는 지금 도는 것을 바로 따른다.</li>
+ * <li>크기나 주사율이 다른 모니터로 바뀌면 이음은 둔 채 데스크탑을 거기에 맞춘다({@link Link#resize}): 다시 이으면 게스트의 GPU 를 쓰던 프로그램이
+ *     모두 죽는다. 창이 {@link #SETTLE_MS} 동안 그대로일 때 하므로 잇달아 바뀌면 마지막 것에만 맞춘다. 그때까지와 맞추지 못했을 때는 있던 그림을 맞춰
+ *     늘린다({@link ScreenFit}). 같은 모니터로 돌아오면 아무것도 바뀌지 않는다.</li>
+ * <li>주사율은 게스트에는 모니터가 낼 수 있는 가장 높은 것을 알리고, 박자는 지금 도는 것을 바로 따른다.</li>
  * <li>렌더러만 멈추면 우분투는 두고 다시 잇는다. 잇달아 멈추면 그만둔다 ({@link LinkEnds}). 새 창은 새 기회다.</li>
  * <li>렌더러를 끝내지 못하면 이 프로세스를 끝낸다: 메인이 새로 띄우고, 가상 머신은 {@code :vm} 에서 그대로 돈다. 새 프로세스는 이것도 렌더러가
  *     한 번 끝난 것으로 센다.</li>
@@ -54,6 +55,13 @@ final class ScreenOwner<S> implements Runnable {
         void refresh(float hz);
 
         /**
+         * 데스크탑의 크기와 주사율을 바꾼다. 프로그램들은 그대로 돈다. 수십 ms 막힌다. 이 뒤에 {@link #show} 를 불러야 보인다
+         *
+         * @throws IOException 못 바꿨다: 앞의 크기 그대로다
+         */
+        void resize(int w, int h, float hz) throws IOException;
+
+        /**
          * 렌더러를 끝낸다. 돌아온 뒤에는 {@link ScreenOwner#painted}·{@link ScreenOwner#stopped} 를 부르지 않는다
          *
          * @return false 면 렌더러가 멈추지 않아 아무것도 놓지 못했다: 이 프로세스에서는 다시 이을 수 없다
@@ -83,6 +91,15 @@ final class ScreenOwner<S> implements Runnable {
 
         void fit(ScreenFit fit);
 
+        /**
+         * 데스크탑이 이 모니터에 맞춰져 있다. 이을 때마다, 모니터가 바뀔 때마다 한 번
+         *
+         * @param w   너비 (px)
+         * @param h   높이
+         * @param dpi 1인치에 든 픽셀. 모르면 0
+         */
+        void monitor(int w, int h, int dpi);
+
         /** 흐른 시각 (ms) */
         long now();
     }
@@ -92,7 +109,10 @@ final class ScreenOwner<S> implements Runnable {
     /** 잇따라 이만큼 거절당하면 그만둔다. 한 번이 아닌 것은 인사하는 사이 게스트가 끊긴 것도 거절로 보여서다 */
     static final int REFUSALS = 3;
 
-    private enum Step { START, OPEN, CLOSE, START_SESSION, STOP_SESSION, QUIT }
+    /** 모니터가 바뀐 뒤 데스크탑을 맞추기까지 (ms): 꽂는 동안 안드로이드가 크기를 한두 번 바꾼다 */
+    static final long SETTLE_MS = 500;
+
+    private enum Step { START, OPEN, CLOSE, FIT, START_SESSION, STOP_SESSION, QUIT }
 
     private final Port<S> port;
     /** 이음이 끝난 뒤 가상 머신도 꺼졌다는 말을 기다리는 한도 (ms). 어차피 {@link #AGAIN_MS} 뒤에 다시 잇는다 */
@@ -101,7 +121,7 @@ final class ScreenOwner<S> implements Runnable {
     // 아래는 모두 this 를 쥐고
     private final LinkEnds ends;
     private S surface;
-    private int w, h;
+    private int w, h, dpi;
     private OutputRefresh hz;
     /** 아직 모르면 null */
     private VmClient.State machine;
@@ -126,8 +146,15 @@ final class ScreenOwner<S> implements Runnable {
     /** 꺼져 있는 가상 머신을 켜지 않기로 했을 때 메인에 알릴 것 ({@code DesktopCodes.DESKTOP_*}) */
     private int offAs = DesktopCodes.DESKTOP_UBUNTU_OFF;
     private Link<S> link;
-    /** 이음의 크기 */
+    /** 이음의 크기와 게스트에 알린 주사율 */
     private int linkW, linkH;
+    private float linkHz;
+    /** 마지막으로 {@link Port#monitor} 에 알린 dpi. 이 이음에서 아직 안 알렸으면 -1 */
+    private int toldDpi;
+    /** 이보다 먼저 데스크탑을 창에 맞추지 않는다 */
+    private long fitNotBefore;
+    /** 지금 창에 맞춰 봤는데 안 됐다 */
+    private boolean fitFailed;
     /** link 의 렌더러가 스스로 멈췄다 */
     private boolean linkDead;
     /** 이보다 먼저 잇지 않는다 ({@link Port#now}) */
@@ -145,11 +172,13 @@ final class ScreenOwner<S> implements Runnable {
 
     // ================= 밖에서 =================
     /** 모니터의 창을 받았다. 이미 이어져 있으면 돌아왔을 때 올라가 있다 */
-    synchronized void surface(S s, int w, int h, OutputRefresh hz) {
+    synchronized void surface(S s, int w, int h, OutputRefresh hz, int dpi) {
         surface = s;
         this.w = w;
         this.h = h;
         this.hz = hz;
+        this.dpi = dpi;
+        unsettled();
         if (ends.takeDied()) {   // 죽은 프로세스를 이어받아 메인이 다시 준 창이다: 새로 꽂은 것이 아니니 세던 것을 잇는다
             mayStart = machine != VmClient.State.UP && !ends.machinesTooMany();
             if (ends.linksTooMany()) giveUp(DesktopCodes.DESKTOP_GAVE_UP);
@@ -171,7 +200,21 @@ final class ScreenOwner<S> implements Runnable {
         if (hz == null) return;
         hz = new OutputRefresh(hz.wantedHz, activeHz);
         if (link != null) link.refresh(hz.guestHz);
+        if (resized()) unsettled();
     }
+
+    /** 창의 크기나 주사율이 바뀌었을 수 있다: 이대로 잠깐 있으면 맞춘다. this 를 쥐고 */
+    private void unsettled() {
+        fitNotBefore = port.now() + SETTLE_MS;
+        fitFailed = false;
+        notifyAll();
+    }
+
+    /** 게스트에 알릴 주사율. this 를 쥐고 */
+    private float most() { return Math.max(hz.wantedHz, hz.guestHz); }
+
+    /** 데스크탑의 크기나 주사율이 창과 다르다. 59.94 와 60 은 같은 것으로 본다: 박자는 어차피 도는 것을 따른다. this 를 쥐고 */
+    private boolean resized() { return w != linkW || h != linkH || Math.abs(most() - linkHz) >= 1; }
 
     synchronized void machine(VmClient.State now) {
         VmClient.State before = machine;
@@ -285,6 +328,7 @@ final class ScreenOwner<S> implements Runnable {
                 + (link == null ? "없음" : linkW + "x" + linkH + (linkDead ? " (멈춤)" : "")) + (up ? ", 뜸" : "") + (gaveUp ? ", 그만둠" : "") + (wanted ? "" : ", 끔")
                 + ", 우분투 " + ubuntu
                 + (trouble == null ? "" : ", 잇지 못함: " + trouble)
+                + (link != null && fitFailed ? ", 모니터에 맞추지 못함" : "")
                 + (sessionTrouble == null ? "" : ", 세션을 켜지 못함: " + sessionTrouble);
     }
 
@@ -298,6 +342,7 @@ final class ScreenOwner<S> implements Runnable {
                     case START: start(); break;
                     case OPEN: open(); break;
                     case CLOSE: ended(); break;
+                    case FIT: fit(); break;
                     case START_SESSION: openSession(); break;
                     case STOP_SESSION: stopSession(); break;
                     case QUIT:
@@ -324,6 +369,11 @@ final class ScreenOwner<S> implements Runnable {
             if (link != null && sessionDue && surface != null && ubuntu != VmClient.Ubuntu.ABSENT) {
                 wait = sessionNotBefore - port.now();
                 if (wait <= 0) return Step.START_SESSION;
+            }
+            if (link != null && surface != null && machine == VmClient.State.UP && !fitFailed && (resized() || dpi != toldDpi)) {
+                long left = fitNotBefore - port.now();
+                if (left <= 0) return Step.FIT;
+                wait = wait == 0 ? left : Math.min(wait, left);
             }
             if (link == null && wanted && surface != null && !gaveUp && machine != null) {
                 switch (machine) {
@@ -357,7 +407,7 @@ final class ScreenOwner<S> implements Runnable {
         synchronized (this) {
             w = this.w;
             h = this.h;
-            hz = Math.max(this.hz.wantedHz, this.hz.guestHz);
+            hz = most();
             up = false;
             // 다시 해 볼 때마다 알리면 메인이 재는 시간(MonitorNotice 90초)이 처음으로 돌아가 오래 걸린다는 안내가 나오지 않는다
             if (misses == 0) port.state(DesktopCodes.DESKTOP_STARTING);
@@ -379,6 +429,8 @@ final class ScreenOwner<S> implements Runnable {
             link = l;
             linkW = w;
             linkH = h;
+            linkHz = hz;
+            toldDpi = -1;
             linkDead = sessionDown = false;
             if (surface != null) showLink();
         }
@@ -393,6 +445,44 @@ final class ScreenOwner<S> implements Runnable {
             trouble = null;
             startSession();
         }
+    }
+
+    /** 데스크탑을 지금 모니터에 맞춘다. 창이 없어지는 것({@link #clear})을 막지 않게 네이티브는 this 를 놓고 부르고, 편 것은 다시 쥐고 편다 */
+    private void fit() {
+        Link<S> l;
+        int w, h, dpi;
+        float hz;
+        boolean resized;
+        synchronized (this) {
+            if (surface == null) return;
+            l = link;
+            w = this.w;
+            h = this.h;
+            dpi = this.dpi;
+            hz = most();
+            resized = resized();
+        }
+        if (resized) {
+            try {
+                l.resize(w, h, hz);
+            } catch (IOException e) {
+                Log.w(DesktopCodes.TAG, "데스크탑을 모니터의 크기로 바꾸지 못함: 그림을 맞춰 늘린다", e);
+                synchronized (this) {
+                    // 그 사이 또 바뀌었으면 그것에는 해 본다
+                    fitFailed = this.w == w && this.h == h && most() == hz;
+                }
+                return;
+            }
+        }
+        synchronized (this) {
+            linkW = w;
+            linkH = h;
+            linkHz = hz;
+            toldDpi = dpi;
+            if (resized && surface != null) showLink();
+            else if (resized) l.hide();
+        }
+        port.monitor(w, h, dpi);
     }
 
     private void openSession() {

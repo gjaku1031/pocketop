@@ -134,11 +134,12 @@ public class GuiClient implements GuiCommands {
      * @param h        Surface 높이 (px)
      * @param wantedHz 이 모니터에 바라는 주사율 (SurfaceFlinger 에 요청, 모니터 시계의 출발점)
      * @param activeHz 모니터가 지금 도는 주사율 (게스트에 알림, F-26)
+     * @param dpi      모니터의 1인치에 든 픽셀. 모르면 0 (데스크탑의 배율을 모니터마다 맞춘다)
      */
-    public void setSurface(Surface s, int w, int h, float wantedHz, float activeHz) {
+    public void setSurface(Surface s, int w, int h, float wantedHz, float activeHz, int dpi) {
         if (phoneOutput != null) phoneOutput.monitorSize(w, h);
         if (desktop.surface(now())) desktopChanged();   // 모니터 Surface 를 받으면 컴포지터가 데스크탑을 띄운다
-        link.setSurface(s, w, h, wantedHz, activeHz);
+        link.setSurface(s, w, h, wantedHz, activeHz, dpi);
     }
 
     // ================= 데스크탑 상태 (모니터 안내) =================
@@ -505,12 +506,12 @@ public class GuiClient implements GuiCommands {
             } finally { d.recycle(); }
         }
 
-        @Override public boolean surface(Surface s, int w, int h, float wantedHz, float activeHz) {
+        @Override public boolean surface(Surface s, int w, int h, float wantedHz, float activeHz, int dpi) {
             Parcel d = Parcel.obtain();
             try {
                 d.writeInt(1);
                 s.writeToParcel(d, 0);
-                d.writeInt(w); d.writeInt(h); d.writeFloat(wantedHz); d.writeFloat(activeHz);
+                d.writeInt(w); d.writeInt(h); d.writeFloat(wantedHz); d.writeFloat(activeHz); d.writeInt(dpi);
                 return b.transact(DesktopCodes.T_SURFACE, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "setSurface", e);
