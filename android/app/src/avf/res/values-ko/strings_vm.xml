@@ -25,6 +25,8 @@
     <string name="vm_swap_failed">연결하지 못함. 자세한 것은 pocketop vm log</string>
     <string name="vm_swap_next">%1$s로 설정함. 가상 머신을 다음에 켤 때 적용됨</string>
     <string name="vm_swap_set">%1$s로 설정함</string>
+    <string name="vm_phone_memory">폰에 남은 메모리: %1$dMB</string>
+    <string name="vm_phone_gpu">그래픽 메모리: %1$dMB 사용, %2$dMB는 놓았지만 드라이버가 보관</string>
     <string name="vm_gpu_system">system: 데스크톱이 폰의 GPU 드라이버를 사용함</string>
     <string name="vm_gpu_radv">radv: 데스크톱이 앱에 든 RADV 드라이버를 사용함</string>
     <string name="vm_gpu_unusable">system: RADV를 시작하지 못해 폰의 드라이버를 사용함. 다시 해 보려면 pocketop vm gpu radv</string>
@@ -51,7 +53,7 @@
     <string name="vm_why_broken">사용할 수 없는 파일: %1$s</string>
     <string name="vm_why_size">메모리 %1$sMB 사용 불가, 이 폰은 %2$s~%3$sMB</string>
     <string name="vm_why_storage">저장 공간 부족: %1$sMB 남음, %2$sMB 필요</string>
-    <string name="vm_why_memory">메모리 부족: %1$sMB 남음, %2$sMB 필요</string>
+    <string name="vm_why_memory">메모리 부족: %1$sMB 남음, %3$sMB 더 필요</string>
     <string name="vm_why_disk_busy">이전 가상 머신이 디스크 사용 중</string>
     <string name="vm_why_disk_unsure">앞 가상 머신이 멈췄는지 알 수 없음. 폰을 다시 시작한 뒤 켜기</string>
     <string name="vm_why_disk_new">우분투의 디스크를 만들 수 없습니다. 폰의 저장 공간을 확인하십시오</string>
@@ -76,7 +78,7 @@
     <string name="notice_updating">Pocketop 업데이트 설치 중</string>
     <string name="cmd_vm_none">가상 머신 없음</string>
     <string name="cmd_vm_status_title">가상 머신 상태</string>
-    <string name="cmd_vm_status_desc">우분투가 도는 가상 머신이 켜져 있는지, 꺼진 이유, 메모리·코어·네트워크, 이 폰의 메모리 한도, 스왑으로 쓰는 폰 메모리.</string>
+    <string name="cmd_vm_status_desc">우분투가 도는 가상 머신이 켜져 있는지, 꺼진 이유, 메모리·코어·네트워크, 이 폰의 메모리 한도, 스왑으로 쓰는 폰 메모리, 폰에 남은 메모리.</string>
     <string name="cmd_vm_start_title">가상 머신 켜기</string>
     <string name="cmd_vm_start_desc">가상 머신을 켜고 우분투가 응답할 때까지 기다린다. 이미 켜져 있으면 아무 일도 하지 않는다.</string>
     <string name="cmd_vm_start_memory_arg">메모리(MB), 이 폰의 한도까지 (기본 2048)</string>

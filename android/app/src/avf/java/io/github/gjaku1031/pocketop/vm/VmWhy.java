@@ -30,7 +30,7 @@ record VmWhy(Kind kind, String... args) {
         SIZE(R.string.vm_why_size),
         /** 폰의 저장 공간이 모자란다 (남은 것, 있어야 할 것) */
         STORAGE(R.string.vm_why_storage),
-        /** 켜기에는 폰의 메모리가 모자란다 (남은 것, 있어야 할 것) */
+        /** 켜기에는 폰의 메모리가 모자란다 (남은 것, 있어야 할 것, 모자란 것) */
         MEMORY(R.string.vm_why_memory),
         /** 앞 가상 머신이 디스크를 아직 쥐고 있다 */
         DISK_BUSY(R.string.vm_why_disk_busy),
@@ -114,6 +114,12 @@ record VmWhy(Kind kind, String... args) {
 
     /** @return 이 까닭으로 켜지 못했다는 예외 */
     Refused refused() { return new Refused(this, null); }
+
+    /** @return {@link VmClient#shortMb} */
+    int shortMb() {
+        if (kind == Kind.LOW_MEMORY) return 0;
+        return kind == Kind.MEMORY && args.length > 2 ? Math.max(1, Integer.parseInt(args[2])) : -1;
+    }
 
     /** @return 사람이 읽을 글. 부른 스레드의 언어 ({@link Texts#inTerminal}) */
     String text() { return Texts.get(kind.text, (Object[]) args); }

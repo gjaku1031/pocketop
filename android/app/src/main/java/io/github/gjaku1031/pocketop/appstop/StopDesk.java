@@ -72,6 +72,9 @@ public final class StopDesk {
         default void log(String line) { log(line, null); }
     }
 
+    /** {@link #trim} 이 한 번에 정리하는 앱의 한도와, 쉬는(캐시된) 프로세스의 {@code oom_score_adj} */
+    static final int TRIM_MOST = 80, CACHED = 900;
+
     private final Port port;
     private final String own, family;
     /** 폰을 바꾸는 일은 한 번에 하나 */
@@ -84,6 +87,8 @@ public final class StopDesk {
     private final Set<String> left = new TreeSet<>(), busy = new TreeSet<>();
     private int stops;
     private long before;
+    /** 지금 지키는 것. 아직 정하지 못했으면 null */
+    private volatile StopList current;
 
     /**
      * @param port   폰에 닿는 길
@@ -160,6 +165,38 @@ public final class StopDesk {
         return new Answer(true, "on");
     }
 
+    /** @return 지금 다른 앱을 끄고 있다 */
+    public synchronized boolean clearing() { return on; }
+
+    /**
+     * 아이콘 없는 시스템 앱까지, 쉬고 있는 앱의 프로세스를 정리한다({@code am kill}). 끄기({@link #start})는 아이콘 있는 앱만 끄므로 이것들이 메모리를 쥔 채 남는다.
+     * 남기기로 한 앱은 두고, 무엇을 남길지 모르면 아무것도 하지 않는다. 앱은 불리면 다시 뜬다.
+     *
+     * @return 정리한 수를 적은 한 줄
+     */
+    public String trim() {
+        StopList l = current;
+        if (l == null) return "trimmed 0";
+        int n = 0;
+        try {
+            Map<String, Integer> all = StopList.packages(port.run("cmd", "package", "list", "packages", "-U", "--user", "0"));
+            Map<Integer, Integer> live = new HashMap<>();
+            for (Proc p : port.processes()) live.merge(p.uid(), p.adj(), Math::min);
+            Set<Integer> spared = new java.util.HashSet<>();
+            Set<String> keeps;
+            synchronized (this) { keeps = asked; }
+            all.forEach((p, uid) -> { if (l.keep().containsKey(p) || keeps.contains(p) || p.equals(own)) spared.add(uid); });
+            for (Map.Entry<String, Integer> e : all.entrySet()) {
+                if (spared.contains(e.getValue()) || live.getOrDefault(e.getValue(), 0) < CACHED) continue;
+                if (n++ >= TRIM_MOST) break;
+                port.run("cmd", "activity", "kill", "--user", "0", e.getKey());
+            }
+        } catch (IOException e) {
+            port.log("쉬는 앱을 정리하다 그만둠", e);
+        }
+        return "trimmed " + n;
+    }
+
     /** @return {@code on|off}, {@code swept}, {@code stops <수>}, {@code memory <앞> <지금>}, {@code squeezed|left|busy <패키지>} 줄들 */
     public synchronized Answer state() {
         StringBuilder b = new StringBuilder(on ? "on\n" : "off\n");
@@ -184,6 +221,7 @@ public final class StopDesk {
         synchronized (this) {
             on = false;
             guard = null;
+            current = null;
             notifyAll();
         }
         synchronized (work) {   // 끄던 한 앱이 끝날 때까지
@@ -278,7 +316,7 @@ public final class StopDesk {
                             giveUp();
                             return;
                         }
-                    } else plan = next;
+                    } else current = plan = next;
                     planned = now;
                 }
                 int n = pass(plan, rules);

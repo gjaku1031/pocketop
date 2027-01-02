@@ -28,6 +28,14 @@ final class DesktopLife {
     /** 되풀이해 죽은 것이 아니라 띄우지 못했다 */
     boolean failed() { return gaveUp && how == DesktopCodes.DESKTOP_FAILED; }
 
+    /** 폰의 메모리가 모자라 우분투를 켜지 못했으면 모자란 양 (MB). 아니면 0 */
+    int shortMb() { return gaveUp && code() == DesktopCodes.DESKTOP_NO_ROOM ? how >> DesktopCodes.DESKTOP_MB_SHIFT : 0; }
+
+    /** 돌다가 폰의 메모리가 모자라 우분투를 껐다 */
+    boolean ranOut() { return gaveUp && how == DesktopCodes.DESKTOP_RAN_OUT; }
+
+    private int code() { return how & (1 << DesktopCodes.DESKTOP_MB_SHIFT) - 1; }
+
     /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다: 열려 있던 프로그램이 닫혔다 */
     boolean lost() { return lost; }
 
@@ -59,7 +67,7 @@ final class DesktopLife {
         since = -1;
     }
 
-    /** @param how 까닭: {@code DesktopCodes.DESKTOP_GAVE_UP}·{@code DESKTOP_OTHER_APP}·{@code DESKTOP_UBUNTU_OFF}·{@code DESKTOP_FAILED} */
+    /** @param how 까닭: {@code DesktopCodes.DESKTOP_GAVE_UP}·{@code DESKTOP_OTHER_APP}·{@code DESKTOP_UBUNTU_OFF}·{@code DESKTOP_FAILED}·{@code DESKTOP_NO_ROOM}·{@code DESKTOP_RAN_OUT} */
     void stopped(int how) {
         ended();
         gaveUp = true;

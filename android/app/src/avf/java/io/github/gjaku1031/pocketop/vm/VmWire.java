@@ -22,10 +22,15 @@ final class VmWire {
     static final int LIMITED = IBinder.FIRST_CALL_TRANSACTION + 6;
     /** 폰의 램을 스왑으로 쓸지 고른다 ({@link SwapPlan.Choice} 의 이름). 답은 안 된 까닭(로그용), 됐으면 null */
     static final int SWAP = IBinder.FIRST_CALL_TRANSACTION + 7;
+    /** 쉬는 앱을 정리했다 (는 메모리 MB, 못 했으면 음수). {@link #ROOM} 의 답 */
+    static final int ROOM_MADE = IBinder.FIRST_CALL_TRANSACTION + 8;
     /** 듣는 쪽이 받는 것: 새 상태 */
     static final int CHANGED = IBinder.FIRST_CALL_TRANSACTION;
     /** 듣는 쪽이 받는 것: 우분투의 사건 (몇 번째로 켠 것인지, 이름, JSON). 같은 켜짐의 {@link #CHANGED} 뒤에 온다 */
     static final int EVENT = IBinder.FIRST_CALL_TRANSACTION + 1;
+
+    /** 듣는 쪽이 받는 것: 폰의 메모리가 모자라니 쉬는 앱을 정리해 달라. 할 수 있는 쪽(메인 프로세스의 {@link PhoneSpare})만 듣는다 */
+    static final int ROOM = IBinder.FIRST_CALL_TRANSACTION + 2;
 
     /** 설치를 부른 쪽이 받는 것: 디스크를 만들 허락을 가져간다 ({@link VmDisks.Permit}). 답은 {@link VmDisks.Fresh} 의 이름이고, 없으면 null */
     static final int TAKE = IBinder.FIRST_CALL_TRANSACTION;

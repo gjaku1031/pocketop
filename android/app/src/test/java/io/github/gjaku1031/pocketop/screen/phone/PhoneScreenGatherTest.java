@@ -45,7 +45,7 @@ class PhoneScreenGatherTest {
     private final Fake<io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot> media = new Fake<>(io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot.NONE);
     private final Fake<Object> toasts = new Fake<>(null);
     private final Fake<MonitorApp> app = new Fake<>(MonitorApp.DESKTOP);
-    private final Fake<Boolean> desktopFailed = new Fake<>(false);
+    private final Fake<String> desktopTrouble = new Fake<>(null);
     private final Fake<PhoneScreenGather.Settings> settings = new Fake<>(new PhoneScreenGather.Settings("builtin", "front", "landscape", 120, "", "", true));
     private final Fake<PhoneScreenGather.Audio> audio = new Fake<>(new PhoneScreenGather.Audio("auto", null, List.of()));
     private final Fake<List<io.github.gjaku1031.pocketop.media.MicChoice.Entry>> mics = new Fake<>(List.of());
@@ -58,7 +58,7 @@ class PhoneScreenGatherTest {
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<PhoneScreenGather.Mine> mine = new Fake<>(PhoneScreenGather.Mine.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, heldHz, limit, notices, mine, settingsPage);
+    private final List<Fake<?>> all = List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopTrouble, settings, audio, mics, cams, display, hz, cable, heldHz, limit, notices, mine, settingsPage);
 
     private PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -66,7 +66,7 @@ class PhoneScreenGatherTest {
     private int changes;
 
     private PhoneScreenGather gather() {
-        PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
+        PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopTrouble, settings,
                 audio, mics, cams, display, hz, cable, heldHz, limit, notices, mine, settingsPage);
         return new PhoneScreenGather(s, () -> page, posted::add);
     }

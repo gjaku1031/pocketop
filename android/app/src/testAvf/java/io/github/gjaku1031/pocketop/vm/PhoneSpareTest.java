@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 /** 뒤 앱 정리의 기준선은 가상 머신이 도는 동안만 올라간다 */
 class PhoneSpareTest {
     private VmClient.StatusListener to;
+    private int made;
 
     private final PhoneSpare spare = new PhoneSpare(new VmDesk.Remote() {
         @Override public void watch(VmClient.StatusListener l) { to = l; }
@@ -18,7 +19,8 @@ class PhoneSpareTest {
         @Override public void swap(SwapPlan.Choice choice) { throw new AssertionError(); }
         @Override public void hold() { throw new AssertionError(); }
         @Override public void close() { throw new AssertionError(); }
-    });
+        @Override public void roomMade(int gainedMb) { made = gainedMb; }
+    }, done -> done.accept(700));
 
     private void say(State s) {
         to.status(new VmStatus(s, null, 2048, 4, true, true, 2048, 1, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE));
@@ -35,5 +37,10 @@ class PhoneSpareTest {
         say(State.UP);
         say(State.DIED);
         assertEquals(0, spare.mb());
+    }
+
+    @Test void 자리를_비워_달라고_하면_정리하고_는_만큼을_답한다() {
+        to.room();
+        assertEquals(700, made);
     }
 }

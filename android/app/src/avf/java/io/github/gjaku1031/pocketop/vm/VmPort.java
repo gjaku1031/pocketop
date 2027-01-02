@@ -15,7 +15,7 @@ public interface VmPort {
      * @param c 아무 Context
      * @return 가상 머신의 서비스에 묶어 일하는 것
      */
-    static VmPort of(Context c) { return new VmDesk(() -> new VmClient(c), new VmLog(VmService.dir(c)), VmDesk.QUIT_MS); }
+    static VmPort of(Context c) { return new VmDesk(() -> new VmClient(c), new VmLog(VmService.dir(c)), VmDesk.QUIT_MS, PhoneMemory::read); }
 
     /**
      * 지금의 상태.

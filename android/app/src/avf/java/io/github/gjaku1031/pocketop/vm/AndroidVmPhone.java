@@ -20,6 +20,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.function.BooleanSupplier;
 
 /** {@link VmPhone} 을 이 폰에서 읽는다 */
 final class AndroidVmPhone implements VmPhone {
@@ -36,6 +37,7 @@ final class AndroidVmPhone implements VmPhone {
     private static final int MEMORY_LIMITER = 17;
     /** 안드로이드가 앱의 메모리에 한도를 건다 */
     private volatile boolean limited;
+    private volatile BooleanSupplier roomMaker;
 
     /** @return 이 폰의 가상 머신의 한도 (MB) */
     static int limit() { return Chip.limitMb(soc(), property("ro.boot.hypervisor.version")); }
@@ -141,15 +143,17 @@ final class AndroidVmPhone implements VmPhone {
         return m.availMem >> 20;
     }
 
-    @Override public long zramFreeMb() {
-        try (BufferedReader in = new BufferedReader(new FileReader("/proc/meminfo"))) {
-            for (String l; (l = in.readLine()) != null; )
-                if (l.startsWith("SwapFree:")) return Long.parseLong(l.replaceAll("\\D", "")) >> 10;
-        } catch (IOException | NumberFormatException e) {
-            Log.w(TAG, "폰의 스왑을 읽지 못함", e);
-        }
-        return -1;
+    @Override public long zramFreeMb() { return memory().swapFreeMb(); }
+
+    @Override public PhoneMemory memory() { return PhoneMemory.read(); }
+
+    @Override public boolean makeRoom() {
+        BooleanSupplier r = roomMaker;
+        return r != null && r.getAsBoolean();
     }
+
+    /** @param r 쉬는 앱을 정리할 쪽(메인 프로세스)에 말하는 길. 말했으면 참 */
+    void roomMaker(BooleanSupplier r) { roomMaker = r; }
 
     @Override public boolean cleared() { return VmFacts.clearedMark(app).exists(); }
 

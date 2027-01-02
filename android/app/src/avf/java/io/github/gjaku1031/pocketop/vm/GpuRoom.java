@@ -16,8 +16,10 @@ public final class GpuRoom {
     private GpuRoom() { }
 
     /**
+     * 1초에 한 번 묻는다. 남은 것의 반만 내준다: 그 1초 동안 스왑과 프로그램들의 다른 메모리도 같은 것을 저마다 쓴다. 통째로 내주면 모두가 한꺼번에 쓸 때 선을 지나친다.
+     *
      * @param availableBytes 폰에 남은 메모리
-     * @return 지금보다 더 써도 되는 양 (바이트)
+     * @return 지금보다 더 써도 되는 양 (바이트). 0 이면 프로그램들이 GPU 메모리를 새로 잡는 것도 잠깐씩 세운다 (vm/venus/PROTOCOL.md)
      */
-    public static long spareBytes(long availableBytes) { return Math.max(0, availableBytes - ((long) STOP_MB << 20)); }
+    public static long spareBytes(long availableBytes) { return Math.max(0, availableBytes - ((long) STOP_MB << 20)) / 2; }
 }

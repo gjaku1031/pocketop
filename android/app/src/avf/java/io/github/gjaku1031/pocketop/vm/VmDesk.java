@@ -31,6 +31,9 @@ final class VmDesk implements VmPort {
         /** 폰의 램을 스왑으로 쓸지 고른다 */
         void swap(SwapPlan.Choice choice) throws IOException;
 
+        /** @param gainedMb 쉬는 앱을 정리해 는 메모리 (MB). 정리하지 못했으면 음수 */
+        default void roomMade(int gainedMb) { }
+
         /** 닫을 때까지 켜라는 말을 모두 거절하게 한다 */
         void hold() throws IOException;
 
@@ -49,7 +52,13 @@ final class VmDesk implements VmPort {
     private final VmLog log;
     private final long quitMs;
 
-    VmDesk(Supplier<Remote> remote, VmLog log, long quitMs) {
+    /** 폰의 메모리의 몫들을 읽는 길 */
+    private final Supplier<PhoneMemory> memory;
+
+    VmDesk(Supplier<Remote> remote, VmLog log, long quitMs) { this(remote, log, quitMs, () -> PhoneMemory.NONE); }
+
+    VmDesk(Supplier<Remote> remote, VmLog log, long quitMs, Supplier<PhoneMemory> memory) {
+        this.memory = memory;
         this.quitMs = quitMs;
         this.remote = remote;
         this.log = log;
@@ -159,7 +168,9 @@ final class VmDesk implements VmPort {
 
     @Override public String status() throws IOException {
         try (Seen seen = new Seen(remote.get())) {
-            return text(seen.until(s -> true, BIND_MS, p -> { }));
+            PhoneMemory m = memory.get();
+            return text(seen.until(s -> true, BIND_MS, p -> { })) + (m.availableMb() < 0 ? "" : '\n' + Texts.get(R.string.vm_phone_memory, m.availableMb()))
+                    + (m.gpuPoolMb() <= 0 ? "" : '\n' + Texts.get(R.string.vm_phone_gpu, Math.max(0, m.gpuMb()), m.gpuPoolMb()));
         }
     }
 

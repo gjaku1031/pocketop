@@ -70,6 +70,18 @@ class VmEngineTest {
         volatile long pinned = -1;
         volatile int page = 4096;
         volatile int cores = 10;
+        volatile long pool = -1;
+        /** 쉬는 앱을 정리해 달라고 하면 할 일. 없으면 부탁할 곳이 없다 */
+        volatile Runnable maker;
+        final java.util.concurrent.atomic.AtomicInteger asks = new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override public PhoneMemory memory() { return new PhoneMemory(available, zramFree, 300, pool); }
+        @Override public boolean makeRoom() {
+            asks.incrementAndGet();
+            if (maker == null) return false;
+            maker.run();
+            return true;
+        }
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
@@ -712,6 +724,88 @@ class VmEngineTest {
         on();
     }
 
+    @Test void 모자라면_쉬는_앱을_정리하고_자리가_나면_켠다() throws Exception {
+        phone.available = 3500;
+        phone.maker = () -> main.execute(() -> {
+            phone.available = 4300;
+            engine.roomMade(800);
+        });
+        on();
+        assertEquals(1, phone.asks.get());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 정리해도_모자라면_켜지_않고_얼마가_모자란지_말한다() throws Exception {
+        phone.available = 3000;
+        phone.maker = () -> main.execute(() -> {
+            phone.available = 3500;
+            engine.roomMade(500);
+        });
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(596, engine.status().why().shortMb());
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 정리했다는_답이_없어도_켜기를_끝없이_기다리지_않는다() throws Exception {
+        times.makeRoom = 50;
+        phone.available = 3000;
+        phone.maker = () -> { };
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+    }
+
+    @Test void 정리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {
+        times.makeRoom = 60_000;
+        phone.available = 3000;
+        phone.maker = () -> { };
+        engine.start(0);
+        await("부탁", () -> phone.asks.get() == 1);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 그래픽_드라이버가_쥔_것은_켤_때만_반까지_친다() throws Exception {
+        phone.available = 3196;
+        phone.pool = 1798;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(1, engine.status().why().shortMb());
+        phone.pool = 1800;
+        on();
+        phone.pool = 3000;
+        phone.available = 1535;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why(), "끄는 선에는 치지 않는다");
+    }
+
+    @Test void 도는_동안_끄는_선보다_한참_위에서_정리를_부탁한다() throws Exception {
+        on();
+        phone.maker = () -> main.execute(() -> engine.roomMade(900));
+        phone.available = 3071;
+        await("부탁", () -> phone.asks.get() == 1);
+        Thread.sleep(100);
+        assertEquals(1, phone.asks.get(), "곧바로 되풀이하지 않는다");
+        assertEquals(State.UP, engine.status().state());
+    }
+
+    @Test void 꺼진_순간의_몫들이_남고_몇_번_켜지_못해도_밀려나지_않는다() throws Exception {
+        times.room = 50;
+        phone.pool = 2000;
+        on();
+        phone.available = 1500;
+        until(State.DIED);
+        phone.pool = 0;
+        for (int i = 0; i < 3; i++) {
+            int asked = phone.asks.get();
+            engine.start(0);
+            await("거절", () -> phone.asks.get() > asked && why() == VmWhy.Kind.MEMORY && !engine.status().live());
+        }
+        assertTrue(log().contains("memory at that moment: 1500 MB left on the phone, GPU 300 MB in use and 2000 MB freed but kept by its driver"), log());
+        assertTrue(log().contains("not started: 1500 MB left"), log());
+    }
+
     @Test void 도는_동안_선_아래로_가면_디스크를_맞추고_끈다() throws Exception {
         on();
         phone.available = 1535;
@@ -1009,7 +1103,7 @@ class VmEngineTest {
         phone.available = 3000;
         for (int i = 0; i < 2; i++) {
             ShownFailure f = assertThrows(ShownFailure.class, () -> desk.start(0, p -> { }));
-            assertEquals("Couldn’t start the virtual machine: Not enough free memory: 3000 MB free, 4096 MB needed", f.text());
+            assertEquals("Couldn’t start the virtual machine: Not enough free memory: 3000 MB free, 1096 MB more needed", f.text());
         }
     }
 

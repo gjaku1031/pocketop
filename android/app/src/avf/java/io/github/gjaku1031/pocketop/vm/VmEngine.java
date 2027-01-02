@@ -63,6 +63,8 @@ final class VmEngine {
     private static final int PINNED_SAY_MB = 128;
     /** 폰의 zram 으로 보낸 것이 이만큼 (MB) 늘 때마다 적는다 */
     private static final int OUT_SAY_MB = 512;
+    /** 폰에 남은 메모리가 {@link SwapPlan#HURRY_MB} 아래에서 이만큼 (MB) 줄 때마다, 드라이버가 쥔 것이 {@link #POOL_SAY_MB} 만큼 늘 때마다 몫들을 적는다 */
+    private static final int LOW_SAY_MB = 256, POOL_SAY_MB = 512;
 
     /** 켜진 우분투에 무엇을 붙이는 쪽 */
     interface Linked {
@@ -94,6 +96,10 @@ final class VmEngine {
         long clockAnswer = 2000;
         /** 폰의 메모리를 보는 틈 */
         long guard = 1000;
+        /** 남은 메모리가 {@link SwapPlan#HURRY_MB} 아래일 때 보는 틈: 1초면 스왑만으로도 1GB 가 준다 */
+        long guardNear = 250;
+        /** 쉬는 앱을 정리해 달라고 하고 답을 기다리는 한도. 정리는 몇 초 걸린다 */
+        long makeRoom = 15_000;
         /** 메모리가 모자라 끄는 동안 보는 틈 */
         long guardLow = 100;
         /** 메모리가 모자랄 때 우분투가 디스크를 맞추고 꺼지기까지 */
@@ -139,6 +145,10 @@ final class VmEngine {
     private long roomBy = now() - 1;
     /** 앞에 돌던 것이 제대로 꺼지지 못한 까닭 */
     private VmWhy before;
+    /** 폰의 쉬는 앱을 정리해 달라고 한 것 */
+    private final RoomAsk room = new RoomAsk();
+    /** 답을 기다리는 부탁이 있다. 켜기만 기다린다: 도는 동안에는 답이 오지 않아도 때가 되면 또 부탁한다 */
+    private boolean roomDue;
     /** {@link VmFiles#lessMb} */
     private int lessMb;
     /** 폰이 꺼진다: 이때까지 꺼지지 않은 우분투는 서비스를 기다리지 않게 한다. 아니면 0 */
@@ -227,6 +237,10 @@ final class VmEngine {
         /** 잇달아 선을 넘은 것을 본 번과, 기록에 적은 가장 큰 늘어난 양 */
         int pinnedLooks;
         long pinnedPeak;
+        /** 붙잡힌 메모리와 몫들을 마지막으로 본 때. vm-guard 만 만진다 */
+        long lookedAt;
+        /** 몫들을 적었을 때의 남은 메모리와 드라이버가 쥔 것 (MB) */
+        long lowSaid = Long.MAX_VALUE, poolSaid;
         /** 디스크의 우분투가 답한 적이 있다. 제어가 끊겨도 남는다: 우분투는 꺼지기 전에 initrd 로 돌아가지 않는다 */
         boolean ubuntu;
 
@@ -585,11 +599,62 @@ final class VmEngine {
         }
     }
 
+    /**
+     * 켜기에 모자라다: 폰의 쉬는 앱을 정리해 달라고 하고, 자리가 나거나 다 했다고 할 때까지 본다.
+     *
+     * @return 마지막에 본 남은 메모리 (MB). 끄라고 했으면 바로 돌아온다
+     */
+    private long makeRoom(int needMb, long had) {
+        if (!askRoom(had)) return had;
+        long by = now() + times.makeRoom;
+        while (true) {
+            boolean over;
+            synchronized (this) {
+                over = !roomDue || stopAsked || now() > by;   // 먼저 보고 읽는다: 답이 온 뒤의 값으로 정한다
+            }
+            long available = phone.availableMb();
+            if (available >= needMb || over) {
+                log.say("room for Ubuntu: " + had + " MB was left on the phone, now " + available + " MB, " + needMb + " MB needed");
+                return available;
+            }
+            synchronized (this) {
+                if (roomDue && !stopAsked) pause(times.dial);
+            }
+        }
+    }
+
+    /** @return 부탁했다. 정리할 쪽이 없으면 거짓 */
+    private boolean askRoom(long available) {
+        synchronized (this) {
+            room.asked(now());
+            roomDue = true;
+        }
+        if (phone.makeRoom()) {
+            Log.i(TAG, "폰에 " + available + "MB 남음: 쉬는 앱을 정리해 달라고 함");
+            return true;
+        }
+        synchronized (this) {
+            roomDue = false;
+        }
+        return false;
+    }
+
+    /**
+     * 쉬는 앱을 정리했다 ({@link VmPhone#makeRoom} 의 답).
+     *
+     * @param gainedMb 는 메모리 (MB). 정리하지 못했으면 음수
+     */
+    void roomMade(int gainedMb) {
+        log.say(gainedMb < 0 ? "could not close idle apps on the phone" : "closed idle apps on the phone: " + gainedMb + " MB more");
+        synchronized (this) {
+            roomDue = false;
+            room.answered(gainedMb);
+            notifyAll();
+        }
+    }
+
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
     private Run launch(VmSpec spec, Wish w) throws IOException {
-        log.begin();
-        VmWhy cut = before;
-        if (cut != null) log.say("the last run did not shut down properly: " + cut);
         Run r;
         try {
             r = boot(spec, false, w, w.permit);
@@ -635,11 +700,24 @@ final class VmEngine {
      */
     private Run boot(VmSpec spec, boolean over, Wish w, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
-        long available = waitForMemory(spec.memMb() + SPARE_MB);
+        int need = spec.memMb() + SPARE_MB;
+        long available = waitForMemory(need);
+        if (available < need) available = makeRoom(need, available);
         synchronized (this) {
             if (stopAsked) return null;
         }
-        if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
+        PhoneMemory shares = phone.memory();
+        long missing = need - available - shares.countedMb();
+        if (missing > 0) {
+            log.say("not started: " + shares.english());
+            throw VmWhy.of(VmWhy.Kind.MEMORY, available, need, missing).refused();
+        }
+        if (!over) {   // 켜지 못한 것은 앞 기록의 끝에 적는다: 몇 번 눌러 보는 사이 꺼진 까닭이 밀려나지 않게
+            log.begin();
+            VmWhy cut = before;
+            if (cut != null) log.say("the last run did not shut down properly: " + cut);
+            log.say("memory before the start: " + shares.english());
+        }
         // 디스크를 쥔 것이 없다고 본 바로 뒤이고, 켜지 못할 까닭도 다 본 뒤다: 여기까지 오지 못하면 쓰던 우분투는 그대로다
         if (permit != null) try {
             files.renewDisks(permit);
@@ -880,6 +958,32 @@ final class VmEngine {
         }
     }
 
+    /** 남은 메모리가 줄면 쉬는 앱을 정리해 달라고 하고, 몫들을 적는다 */
+    private void watchRoom(Run r, long available, boolean second) {
+        boolean ask;
+        synchronized (this) {
+            ask = !r.stopped && !r.urgent() && !stopAsked && room.due(available, now());
+        }
+        boolean low = available < SwapPlan.HURRY_MB && available <= r.lowSaid - LOW_SAY_MB;
+        long pool = second ? phone.memory().gpuPoolMb() : -1;
+        if (low || pool >= r.poolSaid + POOL_SAY_MB) {
+            if (low) r.lowSaid = available;
+            r.poolSaid = Math.max(r.poolSaid, pool);
+            log.say("memory: " + shares(r));
+        }
+        if (ask && askRoom(available)) log.say("asking the phone to close idle apps: " + available + " MB left");
+    }
+
+    /** 지금 메모리를 누가 얼마나 쓰는지 영어 한 줄 */
+    private String shares(Run r) {
+        SwapHost.Held h;
+        synchronized (this) {
+            h = r.swap;
+        }
+        SwapHost.Look l = h == null ? null : h.look();
+        return phone.memory().english() + (l == null ? "" : ", held for Ubuntu " + l.mb() + " MB, " + l.outMb() + " MB of it compressed");
+    }
+
     /** @return 켠 뒤로 폰이 붙잡은 메모리가 늘어난 양 (MB). 다른 앱이 붙잡은 것도 든다. 보지 않으면 0 */
     private long pinned(Run r) {
         long now = r.spec.swapMb() == 0 || r.pinnedBefore < 0 ? -1 : phone.pinnedMb();
@@ -949,9 +1053,11 @@ final class VmEngine {
     private void guard(Run r) {
         while (true) {
             long available = phone.availableMb();
-            boolean unpaid = unpaid(r);
+            boolean unpaid = unpaid(r), second = now() - r.lookedAt >= times.guard;
             watchSwap(r);
-            long pinned = pinned(r);
+            watchRoom(r, available, second);
+            long pinned = second ? pinned(r) : 0;
+            if (second) r.lookedAt = now();
             synchronized (this) {
                 if (r.stopped) return;
                 if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
@@ -961,11 +1067,12 @@ final class VmEngine {
                     r.offBy = now() + times.low;
                     Log.w(TAG, "폰의 메모리가 " + available + "MB 라 끔");
                     log.say("the phone has only " + available + " MB of memory left, powering off");
+                    log.say("memory at that moment: " + shares(r));
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
                 }
-                r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
+                if (second) r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
                 if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
                     r.pinnedMb = pinned;
                     r.offBy = now() + times.low;
@@ -998,7 +1105,7 @@ final class VmEngine {
                 boolean hopeless = r.low && available < WORST_MB || r.urgent() && r.control == null && !r.powerOffSent;
                 r.kill |= forceAsked || r.late || hopeless || r.offBy != 0 && now() > r.offBy;
                 if (!r.kill) {
-                    pause(r.urgent() ? times.guardLow : times.guard);
+                    pause(r.urgent() ? times.guardLow : available < SwapPlan.HURRY_MB ? Math.min(times.guard, times.guardNear) : times.guard);
                     continue;
                 }
             }
