@@ -10,7 +10,9 @@ public final class DesktopCodes {
             /** 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 크기·배치 글, Surface, 터치와 폰 위의 마우스 이동(0 누름·1 뗌·2 움직임) */
             T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30,
             /** 폰 출력을 켠다(1)·끈다(0) */
-            T_PHONE_ON = 31;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
+            T_PHONE_ON = 31,
+            /** 커서의 모션 블러: 켬 1, 끔 0. 31 은 둘째 화면의 켜고 끄기가 쓴다 */
+            T_CURSOR_BLUR = 32;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 데스크탑에서 복사한 글 (UTF-8 바이트. 넘기지 않는 것을 복사했으면 null), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
      * 폰 출력의 상태 ({@link #PHONE_ABSENT} 등), 두 출력의 배치 ({@code PhoneOutputLayout.line}. 모르면 null)

@@ -8,7 +8,7 @@ permissions:
 
 on:
   pull_request:
-    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/radv/**', 'vm/video/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'tools/video-decode-build/**', 'tools/video-decode-test/fake-ndk/**', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
+    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/radv/**', 'vm/video/**', 'vm/kwin/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'tools/video-decode-build/**', 'tools/video-decode-test/fake-ndk/**', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
   push:
     branches: [avf, main]
     paths: *paths
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스크립트 검사
-        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/radv/*.sh vm/video/*.sh vm/video/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/video/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/radv/*.sh vm/video/*.sh vm/video/test/*.sh vm/kwin/*.sh vm/kwin/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/{video,cursor}/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
       - run: vm/system/test/watch.sh
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
@@ -97,6 +97,23 @@ jobs:
       - name: 영상 해독의 드라이버와 데몬
         if: steps.video.outputs.cache-hit != 'true'
         run: vm/video/build.sh
+
+      - name: KWin 효과 캐시
+        id: kwin
+        if: ${{ !inputs.scratch }}
+        uses: actions/cache@v4
+        with:
+          path: vm/kwin/out
+          key: vm-kwin-${{ hashFiles('vm/common.sh', 'vm/kwin/SOURCE', 'vm/kwin/Dockerfile', 'vm/kwin/build.sh', 'vm/kwin/effect/**') }}
+
+      - name: KWin 의 효과
+        if: steps.kwin.outputs.cache-hit != 'true'
+        run: vm/kwin/build.sh
+
+      # 가상 화면에서 보는 것(test.sh screen)은 손으로 돌린다: 러너에 /dev/dri 가 없다
+      - name: 커서의 길의 셈
+        if: ${{ !inputs.build_only }}
+        run: vm/kwin/test.sh trail
 
       - uses: actions/setup-go@v5
         with:

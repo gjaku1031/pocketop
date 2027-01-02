@@ -45,8 +45,17 @@ final class GuiLink<S> {
     /** 지금 연결에 지금 Surface 를 넘겼다 = 컴포지터가 떠 있다 (GuiService.attach 가 동기로 띄운다) */
     private boolean surfaceSent;
     private String audio = AudioOut.AUTO;
+    /** 커서의 모션 블러. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 */
+    void cursorBlur(boolean on) {
+        if (Boolean.valueOf(on).equals(cursorBlur)) return;
+        cursorBlur = on;
+        if (wire != null) wire.ints(DesktopCodes.T_CURSOR_BLUR, on ? 1 : 0, 0, true);
+    }
+
     /** 데스크탑이 키를 풀 XKB 배열. 이 프로세스에서 정한 적 없으면 null */
     private String keyboardLayout;
+    /** 커서의 모션 블러. 끈 것도 보낸다: 켜 둔 우분투는 앱이 새로 떠도 그대로 돈다. 모르면 null */
+    private Boolean cursorBlur;
     /** 마지막으로 원한 박자 (PaceSetting 글자). 이 프로세스에서 정한 적 없으면 null: :wayland 가 저장한 값을 그대로 둔다 */
     private String pace;
     /** 기준 화면이 모니터로 걸렸나. 이 프로세스에서 알린 적 없으면 null */
@@ -100,6 +109,7 @@ final class GuiLink<S> {
         to.text(DesktopCodes.T_AUDIO, audio);
         // Surface 보다 먼저: 데스크탑이 뜰 때 이 배열을 들고 뜬다
         if (keyboardLayout != null) to.text(DesktopCodes.T_KEYBOARD_LAYOUT, keyboardLayout);
+        if (cursorBlur != null) to.ints(DesktopCodes.T_CURSOR_BLUR, cursorBlur ? 1 : 0, 0, true);
         if (!desktopWanted) to.ints(DesktopCodes.T_DESKTOP, 0, 0, false);
         // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
         if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz, dpi);

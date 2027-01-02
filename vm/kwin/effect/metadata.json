@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Smears the pointer along the path it took since the last frame",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Pocketop cursor motion blur"
+    }
+}

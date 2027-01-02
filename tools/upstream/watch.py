@@ -316,7 +316,7 @@ def look_git(up, pin, report, run):
 # ---- 태그만, Maven ----
 
 def look_tags(up, pin, report, run):
-    versions = remote_versions(up["url"], up["tag"])
+    versions = {v: c for v, c in remote_versions(up["url"], up["tag"]).items() if not re.fullmatch(up.get("skip", ""), v)}
     say_versions(report, pin, *newest(versions, pin, up.get("series")))
     if "osv" in up:
         say_osv(report, up, {"version": pin, "package": up["osv"]})

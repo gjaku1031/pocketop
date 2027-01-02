@@ -141,7 +141,7 @@ including the Linux kernel, its modules, the GPU renderer and the programs in
 the initrd.
 
 - 앱을 짓는 법: CONTRIBUTING.md
-- 가상 머신에 드는 것(커널, 모듈, 렌더러, RADV, 영상 해독, initrd)을 짓는 법: vm/README.md. 상류와 우분투의 소스가 vm/dl/ 에 있어 다시 받지 않는다.
+- 가상 머신에 드는 것(커널, 모듈, 렌더러, RADV, 영상 해독, KWin 의 효과, initrd)을 짓는 법: vm/README.md. 상류와 우분투의 소스가 vm/dl/ 에 있어 다시 받지 않는다.
   docker 가 있는 arm64 리눅스와 Go(vm/relay/go.mod 의 버전)가 있어야 하고, 받는 것은 짓는 도구뿐이다
   (\`vm/Dockerfile\` 의 이미지, \`vm/venus/build.sh ndk\`):
 

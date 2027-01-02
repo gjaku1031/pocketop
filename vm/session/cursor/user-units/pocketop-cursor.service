@@ -1,0 +1,6 @@
+# 커서의 모션 블러를 켜 둔 동안만 돈다: pocketop-cursor-blur 의 on 이 띄우고 off 가 멈춘다
+[Unit]
+Description=Pocketop: keep cursor motion blur loaded when KWin restarts
+PartOf=graphical-session.target
+[Service]
+ExecStart=/run/pocketop/bin/pocketop-cursor-blur keep

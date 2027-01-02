@@ -13,6 +13,7 @@ final class EngineCommands {
     static void add(Commands cs, GuestCommands.Port port) {
         VmCommands.add(cs);
         GuestCommands.videoDecode(cs, port);
+        BlurCommands.add(cs, BlurCommands.GUEST);
         PortCommands.add(cs);
         OnlyCommands.add(cs);
         ImportCommands.add(cs);

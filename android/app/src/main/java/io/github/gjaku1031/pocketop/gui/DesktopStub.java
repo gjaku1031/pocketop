@@ -90,6 +90,9 @@ abstract class DesktopStub extends Binder {
     /** 기준 화면이 모니터로 걸렸나 */
     void pacesetter(boolean monitor) { }
 
+    /** 커서의 모션 블러를 켜고 끈다 */
+    void cursorBlur(boolean on) { }
+
     /** 폰 출력의 크기 "너비 높이" */
     void phoneSize(String spec) { }
 
@@ -151,6 +154,7 @@ abstract class DesktopStub extends Binder {
             case T_CMD: command(data.readString()); return true;
             case T_PACE: pace(data.readString()); return true;
             case T_PACESETTER: pacesetter(data.readInt() != 0); return true;
+            case T_CURSOR_BLUR: cursorBlur(data.readInt() != 0); return true;
             case T_PHONE_OUTPUT: phoneSize(data.readString()); return true;
             case T_PHONE_SURFACE: phoneSurface(surfaceIn(data), data.readInt(), data.readInt()); return true;
             case T_PHONE_ON: phoneOn(data.readInt() != 0); return true;

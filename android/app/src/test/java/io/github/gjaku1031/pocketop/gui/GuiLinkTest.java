@@ -41,6 +41,7 @@ class GuiLinkTest {
                 case DesktopCodes.T_PACESETTER: return "pacesetter";
                 case DesktopCodes.T_KEYBOARD_LAYOUT: return "keyboard";
                 case DesktopCodes.T_DESKTOP: return "desktop";
+                case DesktopCodes.T_CURSOR_BLUR: return "blur";
                 default: return "code" + code;
             }
         }
@@ -104,6 +105,17 @@ class GuiLinkTest {
         FakeWire w2 = new FakeWire();
         link.connected(w2);
         assertEquals(List.of("audio auto", "keyboard ch:fr"), w2.sent);
+    }
+
+    @Test
+    void 커서_블러는_끈_것도_다시_연결될_때_보낸다() {
+        link.cursorBlur(false);
+        assertEquals(0, binds);
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        link.cursorBlur(false);
+        link.cursorBlur(true);
+        assertEquals(List.of("audio auto", "blur 0 0", "blur 1 0"), w.sent, "우분투는 앱이 죽어 있던 동안에도 켠 채로 돌 수 있다");
     }
 
     @Test
