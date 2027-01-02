@@ -43,8 +43,7 @@ final class FramePipe {
     /**
      * @param end     보내는 쪽
      * @param clock   지금 (ms)
-     * @param stallMs 하나도 받지 않는 것을 봐주는 시간 (ms). 0 이면 한 장이 다 가지 못한 때 바로 끊긴 것으로 친다: 보내기가 스스로 기다리는
-     *                소켓({@code SO_SNDTIMEO})의 것이다
+     * @param stallMs 하나도 받지 않는 것을 봐주는 시간 (ms)
      */
     FramePipe(End end, LongSupplier clock, long stallMs) {
         this.end = end;

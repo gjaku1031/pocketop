@@ -19,7 +19,7 @@ static long pocketopcam_ms(void) {
 }
 
 /* 보낸 바이트 수를 돌려준다. len 보다 작으면 자리가 없어 그만둔 것이다. 끊겼으면 -errno.
- * 막히는 소켓(지금 판)은 스스로 SO_SNDTIMEO 만큼 기다린 뒤 EAGAIN 을 낸다. 막히지 않는 소켓(avf 의 vsock. 앱은 그 옵션을 바꾸지 못한다)은 여기서 기다린다. */
+ * 막히지 않는 소켓(가상 머신의 vsock. 앱은 그 옵션을 바꾸지 못한다)은 여기서 기다린다. 막히는 소켓은 제 시간 한도(SO_SNDTIMEO)만큼 기다린 뒤 EAGAIN 을 낸다. */
 static ssize_t pocketopcam_send(int fd, const uint8_t *p, size_t len, int nonblock) {
     size_t sent = 0;
     long end = pocketopcam_ms() + POCKETOPCAM_WAIT_MS;

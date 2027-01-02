@@ -3,10 +3,6 @@ package io.github.gjaku1031.pocketop.camera;
 import android.content.Context;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
-import android.system.ErrnoException;
-import android.system.Os;
-import android.system.OsConstants;
-import android.system.StructTimeval;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.guest.Guest;
@@ -24,20 +20,12 @@ import java.util.List;
 /**
  * 게스트 웹캠의 앱 쪽: 게스트의 {@code /run/pocketop/camera.sock} 에 붙은 연결을 맡는다.
  * <p>
- * 기존 방식에서는 게스트 훅의 가짜 V4L2 장치(태그 v0.7.1 의 tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다. 규약은 그 파일 머리말:
- * <ul>
- * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code PocketopSettings.CAMERA_ORIENTATION} 의 크기 하나.</li>
- * <li>{@code on} → {@code ok} 뒤 프레임(머리 16바이트 + I420). 카메라는 여기서만 켠다.
- *     다른 연결이 찍는 중이면 {@code busy}(게스트 EBUSY), 권한이 없으면 {@code denied}(게스트 EACCES)와 폰 권한 창.
- *     카메라 고르기가 '끄기' 면 권한을 보지 않고 켜서 검은 프레임을 보낸다 (사용자 12-06).</li>
- * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
- * </ul>
- * avf 판에서는 데몬(vm/session/camera) 하나가 연결 하나를 늘 쥐고 있다. 규약은 docs/avf/PROTOCOL.md 의 "카메라":
+ * 게스트의 데몬(vm/session/camera) 하나가 연결 하나를 늘 쥐고 있다. 규약은 docs/avf/PROTOCOL.md 의 "카메라":
  * <ul>
  * <li>{@code sizes} → 지금 설정의 크기를 끝 머리로 바로 한 번, 쉬는 동안 바뀔 때마다.</li>
  * <li>{@code stream <가로> <세로> <프로그램>} → 답 없이 바로 프레임. 권한이 없으면 거절하지 않고 검은 프레임을 보내며 폰에 묻는다:
  *     허용하면 그대로 이어지고, 거절하면 프로그램이 다시 시작할 때까지 묻지 않는다.</li>
- * <li>{@code off} 는 같다.</li>
+ * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
  * 메인 프로세스({@code PocketopService})에서 돈다: '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
  * 소켓을 열고 붙은 쪽의 uid 를 보는 것은 {@link Guest#listen} 이다 ({@code command.CommandSocket} 과 같다).
@@ -65,37 +53,19 @@ public final class CameraFeed {
     private boolean listening;
     /** 지금 찍는 연결 (한 번에 하나) */
     private Conn owner;
-    private String lastDenied;
-    /** 권한이 없어 STREAMON 을 거절하고 막힘 까닭 '카메라 권한 없음' 을 켠 연결들: 다 끝나거나 권한이 오면 그 까닭을 끈다 */
-    private final java.util.Set<Conn> denied = new java.util.HashSet<>();
     /** 크기가 바뀌면 알려 달라고 한 연결들 */
     private final java.util.Set<Conn> sizeWatchers = new java.util.HashSet<>();
 
     private CameraFeed(Context app) {
         this.app = app;
-        // 권한 답이 왔다: 권한이 없어 막혔던 카메라가 다시 해 본다 (끄기에서 카메라로 바꿨을 때).
-        // 받았으면 거절된 연결이 건 '카메라 권한 없음' 도 지운다 (게스트는 다시 STREAMON 해야 켜진다)
+        // 권한 답이 왔다: 권한이 없어 막혔던 카메라가 다시 해 본다
         MediaPermission.addObserver(() -> {
             CameraSession s = session();
             if (s != null) s.retry();
-            if (MediaPermission.granted(app, MediaInUse.Kind.CAMERA)) clearDenied(null);
         });
     }
 
     private synchronized CameraSession session() { return owner == null ? null : owner.session; }
-
-    /**
-     * 거절된 연결 c 가 켠 '카메라 권한 없음' 을 끈다 (c 가 null 이면 모두). 다른 거절된 연결이 남았으면 그대로 둔다.
-     * 찍는 세션의 까닭은 세션이 제 자리로 따로 켜고 끈다. 리뷰 지적: 세션이 없으니 연결이 끝나도 아무도 지우지 않았다
-     */
-    private void clearDenied(Conn c) {
-        synchronized (this) {
-            if (c == null) denied.clear();
-            else if (!denied.remove(c)) return;
-            if (!denied.isEmpty()) return;
-        }
-        MediaInUse.unblock(BlockReasons.Source.CAMERA_DENIED);
-    }
 
     /**
      * 고른 카메라나 가로·세로가 바뀌었다 (폰 타일·명령·디버그가 설정 반영 표 {@code settings.SettingEffects} 를 거쳐 부른다, 설정은 이미 바뀐 뒤): 찍는 중이면 바로 바꾼다. 아니면 다음에 켤 때 읽는다.
@@ -143,14 +113,13 @@ public final class CameraFeed {
         synchronized (CameraFeed.class) { f = instance; }
         if (f == null) return "카메라: 소켓이 열리지 않음 (PocketopService 가 뜨기 전)";
         Conn o;
-        String denied;
-        synchronized (f) { o = f.owner; denied = f.lastDenied; }
+        synchronized (f) { o = f.owner; }
         String perm = MediaPermission.granted(f.app, MediaInUse.Kind.CAMERA) ? "권한 있음" : "권한 없음";
         CameraChoice c = CameraChoice.read(f.app);
         List<CameraList.Entry> list = CameraChoice.entries(f.app);
         String choice = CameraList.label(c.key, list) + " [" + c.key + "]·" + (c.portrait ? "세로" : "가로");
         StringBuilder sb = new StringBuilder();
-        if (o == null) sb.append("카메라: 꺼짐, ").append(perm).append(", 설정 ").append(choice).append(denied != null ? ", 마지막 거절 " + denied : "");
+        if (o == null) sb.append("카메라: 꺼짐, ").append(perm).append(", 설정 ").append(choice);
         else {
             CameraSession s = o.session;
             sb.append("카메라: 켜짐 · ").append(o.prog).append(", ").append(perm).append(", 설정 ").append(choice).append(", ")
@@ -217,23 +186,11 @@ public final class CameraFeed {
                 String line;
                 CameraProtocol.Stream stream;
                 while ((line = CameraProtocol.readLine(in)) != null) {
-                    String program = CameraProtocol.openProgram(line);
-                    if (program != null) {
-                        prog = program;
-                        CameraChoice c = CameraChoice.read(app);
-                        w = c.width();
-                        h = c.height();
-                        CameraProtocol.answer(out, CameraProtocol.size(w, h));
-                    } else if (line.equals("on") && w > 0) {
-                        CameraSession had = session;
-                        CameraProtocol.answer(out, on());
-                        // 답을 보낸 뒤에 시작한다: 카메라 스레드가 같은 소켓에 프레임을 쓴다. 프레임이 답보다 먼저 가면 훅이 켜기를 실패로 본다
-                        if (session != had) session.start();
-                    } else if (line.equals("off")) {
+                    if (line.equals("off")) {
                         FramePipe sent = pipe;
                         off();
                         if (sent != null) sent.finish(out);
-                        // 스트림 끝 머리: 크기 0 (훅이 여기까지 받고 STREAMOFF 를 마친다)
+                        // 스트림 끝 머리: 크기 0
                         end();
                     } else if (line.equals("sizes")) {
                         synchronized (CameraFeed.this) { sizeWatchers.add(this); }
@@ -245,7 +202,7 @@ public final class CameraFeed {
                         h = stream.h();
                         synchronized (this) { idle = false; }
                         // 다른 연결이 찍는 중: 앞선 데몬의 것이 아직 닫히는 중이다. 끊으면 데몬이 조금 뒤 다시 부른다
-                        if (session != null || !film(CameraChoice.read(app), true)) break;
+                        if (session != null || !film(CameraChoice.read(app))) break;
                         session.start();
                     } else {
                         Log.w(TAG, "모르는 요청: " + (line.length() > 40 ? line.substring(0, 40) : line));
@@ -257,7 +214,6 @@ public final class CameraFeed {
             } finally {
                 synchronized (CameraFeed.this) { sizeWatchers.remove(this); }
                 off();
-                clearDenied(this);
             }
         }
 
@@ -278,34 +234,14 @@ public final class CameraFeed {
             }
         }
 
-        /** STREAMON 의 답. ok 면 세션을 만들어 둔 뒤다: 시작은 답을 보낸 뒤 {@link #run} 이 한다 */
-        private String on() {
-            if (session != null) return "ok";
-            CameraChoice c = CameraChoice.read(app);
-            if (!c.off() && !MediaPermission.granted(app, MediaInUse.Kind.CAMERA)) {
-                Log.w(TAG, prog + " 가 카메라를 켜려 했지만 권한이 없음: 폰에 권한 창");
-                MediaInUse.block(BlockReasons.Source.CAMERA_DENIED, BlockReasons.Grade.PERMISSION, BlockReasons.permission(MediaInUse.Kind.CAMERA));
-                synchronized (CameraFeed.this) { lastDenied = prog; denied.add(this); }
-                MediaPermission.request(app);
-                return "denied";
-            }
-            try {
-                return film(c, false) ? "ok" : "busy";
-            } catch (IOException e) {
-                Log.w(TAG, "게스트 소켓을 쓸 수 없음", e);
-                return "denied";
-            }
-        }
-
         /**
          * 찍을 세션을 만들어 둔다. 시작은 부른 쪽이 한다.
          *
-         * @param limited 보통 영상의 색 범위로 보낼까 ({@link FrameSender#send}). 지금 판의 훅은 full range 라고 알리므로 그대로 보낸다
          * @return 다른 연결이 찍는 중이면 false
          */
-        private boolean film(CameraChoice c, boolean limited) throws IOException {
+        private boolean film(CameraChoice c) throws IOException {
             if (!claim(this)) {
-                Log.w(TAG, prog + " 의 켜기를 거절: 다른 장치가 찍는 중 (게스트 EBUSY)");
+                Log.w(TAG, prog + " 의 켜기를 거절: 다른 장치가 찍는 중");
                 return false;
             }
             try {
@@ -315,30 +251,14 @@ public final class CameraFeed {
                 throw e;
             }
             int number = fd.getFd();
-            pipe = new FramePipe((b, from, len) -> FrameSender.sendRaw(b, from, len, number), SystemClock::elapsedRealtime, stallMs(fd));
+            pipe = new FramePipe((b, from, len) -> FrameSender.sendRaw(b, from, len, number), SystemClock::elapsedRealtime, FramePipe.STALL_MS);
             // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (마이크와 같은 길)
             io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
             Log.i(TAG, "켬: " + prog + " 가 " + w + "x" + h + " 를 엶 (" + c.key + ")");
-            CameraSession s = new CameraSession(app, c.portrait, w, h, number, pipe, limited, prog, this::gone);
+            CameraSession s = new CameraSession(app, c.portrait, w, h, number, pipe, prog, this::gone);
             session = s;
-            // 권한을 받은 뒤의 켜기: 앞서 거절된 연결이 켠 권한 없음은 더 맞지 않다 ('끄기' 로 켠 것이면 권한은 여전히 없다).
-            // 권한 요청 결과 callback 으로만 풀면 모자란다: 사용자가 설정 앱에서 권한을 켜면 Pocketop 에는 callback 이 오지 않는다
-            if (MediaPermission.granted(app, MediaInUse.Kind.CAMERA)) clearDenied(null);
             // 머리줄 '카메라 사용 중 · chrome' 또는 '카메라 꺼짐 · chrome' 은 시작한 세션이 고른 것을 보고 적는다
             return true;
-        }
-
-        /** 게스트가 멈춰 읽지 않을 때 언제 끊긴 것으로 볼지. 끝없이 기다리면 카메라가 켜진 채 남는다 */
-        private static long stallMs(ParcelFileDescriptor fd) {
-            try {
-                // 가상 머신의 소켓: 막히지 않는 꼴이고 앱은 옵션을 바꾸지 못한다 (relay.FdLink)
-                if ((Os.fcntlInt(fd.getFileDescriptor(), OsConstants.F_GETFL, 0) & OsConstants.O_NONBLOCK) != 0) return FramePipe.STALL_MS;
-                // 폰 안의 소켓: 보내기가 스스로 2초를 기다린다
-                Os.setsockoptTimeval(fd.getFileDescriptor(), OsConstants.SOL_SOCKET, OsConstants.SO_SNDTIMEO, StructTimeval.fromMillis(2000));
-            } catch (ErrnoException e) {
-                Log.w(TAG, "게스트 소켓의 보내기 시간 한도를 걸지 못함", e);
-            }
-            return 0;
         }
 
         /** 카메라를 끈다 (여러 번 불러도 된다) */

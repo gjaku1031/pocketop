@@ -19,8 +19,6 @@ import java.util.Map;
 
 /** 사람마다 다른 처음 값 (#134): 쓰던 사람의 홈 타일 자리는 업데이트 뒤에도 그대로, 처음 깐 사람은 지금의 처음 배치다 */
 class FirstValuesTest {
-    /** v0.1.0 부터 앱이 적던 위젯 배치 (지금은 없앤 열쇠, ADR-0069) */
-    private static final String OLD_WIDGETS = "widgets", FIRST = "pocketop/clock,pocketop/battery";
     private final Map<String, Object> stored = new HashMap<>();
     @TempDir File files;
 
@@ -34,7 +32,6 @@ class FirstValuesTest {
         ClassLoader l = getClass().getClassLoader();
         Object edit = Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.Editor.class}, (self, m, a) -> {
             if (m.getName().equals("putString")) stored.put((String) a[0], a[1]);
-            if (m.getName().equals("remove")) stored.remove((String) a[0]);
             return m.getReturnType() == SharedPreferences.Editor.class ? self : null;
         });
         SharedPreferences p = (SharedPreferences) Proxy.newProxyInstance(l, new Class<?>[]{SharedPreferences.class}, (self, m, a) -> switch (m.getName()) {
@@ -58,16 +55,6 @@ class FirstValuesTest {
 
     /** v0.1.0 앞의 판은 설정에 아무것도 적지 않았다 */
     @Test void 저장된_설정이_없어도_앞_판의_폴더가_있으면_쓰던_사람() { assertEquals(HomeSlots.HOME_WITH_MONITOR, decide(true)); }
-
-    /** v0.1.0 은 위젯 배치만 적었다. 그 열쇠는 정한 뒤에 지운다 */
-    @Test void 설정을_바꾼_적_없이_v0_1_0_을_쓰던_사람은_그대로다() {
-        for (boolean left : new boolean[]{true, false}) {
-            stored.clear();
-            stored.put(OLD_WIDGETS, FIRST);
-            assertEquals(HomeSlots.HOME_WITH_MONITOR, decide(left));
-            assertFalse(stored.containsKey(OLD_WIDGETS));
-        }
-    }
 
     @Test void 정한_것은_다시_정하지_않는다() {
         for (String tiles : List.of("", HomeSlots.HOME_WITH_MONITOR)) {
@@ -108,15 +95,12 @@ class FirstValuesTest {
         assertEquals(expected, stored);
     }
 
-    @Test void 폰_터미널을_꾸며_둔_폰도_기본으로_뜨고_그_값은_옮겨지지_않는다() {
+    @Test void 폰_터미널을_꾸며_둔_값은_옮겨지지_않는다() {
         // 결정 142. 바로 앞 판의 셋과 0.6.0 에서 없앤 것들 (결정 114)
         Map<String, Object> dressed = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", "phoneTextSize", 40, "termFont", "d2coding",
                 "termTheme", "Dracula", "termThemes", "[]", "lineHeight", 1.2f, "cellWidth", 1.1f, "cursorShape", "bar");
         Map<String, Object> plain = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "");
         assertEquals(plain, PocketopSettings.portable(dressed), "설정 파일과 백업");
-        stored.putAll(dressed);
-        decide(true);
-        assertEquals(plain, stored, "올린 폰");
     }
 
     @Test void 옮길_값에는_없앤_열쇠와_배경_사진이_없다() {
@@ -124,23 +108,11 @@ class FirstValuesTest {
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));
     }
 
-    @Test void 배경_사진을_골라_둔_폰은_올리면_배경색으로_돌아간다() {
-        stored.put(PocketopSettings.LANGUAGE, "ko");
-        stored.put("phoneWallpaper", "photo-1.jpg");
-        decide(true);
-        assertFalse(stored.containsKey("phoneWallpaper"));
-    }
-
-    @Test void 확장_테마를_골랐던_폰과_옛_백업은_기본_모습이_되고_배경색은_남는다() {
+    @Test void 확장_테마를_담은_옛_백업은_기본_모습이_되고_배경색은_남는다() {
         Map<String, Object> themed = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", PocketopSettings.PHONE_COLOR, "#203040",
                 "phoneColors", "card=#ffffff text=#1d1d1f", "phoneFont", "mono");
         Map<String, Object> plain = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", PocketopSettings.PHONE_COLOR, "#203040");
-        stored.putAll(themed);   // 올린 폰. 전체 백업을 복원한 폰도 저장소가 이렇게 놓인 채 열린다
-        decide(true);
-        assertEquals(plain, stored);
-        assertEquals(plain, PocketopSettings.portable(themed), "옛 설정 파일에서 가져와도");
-        decide(true);
-        assertEquals(plain, stored, "테마를 고른 적 없는 폰은 그대로");
+        assertEquals(plain, PocketopSettings.portable(themed));
     }
 
     @Test void 없앤_미리_둔_배경색은_같은_색의_직접_고른_색으로_잇는다() {

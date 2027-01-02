@@ -63,7 +63,7 @@ static int plane(const uint8_t *src, size_t cap, int stride, int pix, int cx, in
     return 1;
 }
 
-/* 소켓이 막히지 않는 꼴이면 자리가 나기를 여기서 기다린다. 앱의 fd 는 판마다 다르다 (camera_send.h) */
+/* 소켓이 막히지 않는 꼴이면 자리가 나기를 여기서 기다린다 (camera_send.h) */
 static jint send_frame(int fd, const uint8_t *p, size_t len) {
     int flags = fcntl(fd, F_GETFL);
     if (flags < 0) return -errno;
@@ -74,7 +74,7 @@ JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_send)(JNIEnv *env, jclass
                                                                  jint y_stride, jint uv_stride, jint uv_pix, jint crop_x,
                                                                  jint crop_y, jint crop_w, jint crop_h, jint rot, jobject out,
                                                                  jint out_w, jint out_h, jint box_x, jint box_y, jint box_w,
-                                                                 jint box_h, jboolean limited, jint fd) {
+                                                                 jint box_h, jint fd) {
     (void)cls;
     const uint8_t *py = (*env)->GetDirectBufferAddress(env, y), *pu = (*env)->GetDirectBufferAddress(env, u),
                   *pv = (*env)->GetDirectBufferAddress(env, v);
@@ -91,7 +91,7 @@ JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_send)(JNIEnv *env, jclass
     memcpy(po, head, sizeof(head));
     uint8_t *dy = po + 16, *du = dy + ys, *dv = du + cs;
     if (box_w != out_w || box_h != out_h) {
-        /* 상자 밖은 검정 (full range: 밝기 0, 색차 128) */
+        /* 상자 밖은 검정 (full range: 밝기 0, 색차 128). 아래에서 영상과 함께 보통 범위로 옮긴다 */
         memset(dy, 0, ys);
         memset(du, 128, 2 * cs);
     }
@@ -103,7 +103,7 @@ JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_send)(JNIEnv *env, jclass
         !plane(pv, (size_t)cv, uv_stride, uv_pix, crop_x / 2, crop_y / 2, crop_w / 2, crop_h / 2, rot,
                dv + (size_t)(box_y / 2) * ow + box_x / 2, ow, box_w / 2, box_h / 2))
         return -EINVAL;
-    if (limited) pocketopcam_limit(dy, ys, du, 2 * cs);
+    pocketopcam_limit(dy, ys, du, 2 * cs);
     return send_frame(fd, po, 16 + size);
 }
 
