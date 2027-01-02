@@ -13,14 +13,18 @@ public final class GpuRoom {
     /** 폰에 남은 메모리가 여기까지 줄면 더 쓰지 않는다 (MB) */
     static final int STOP_MB = VmEngine.LOW_MB + 256;
     /**
-     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다. 그 아래에서는 모두 합쳐 128MB 만
+     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다. 그 아래에서는 모두 합쳐 {@link #OWN_EXTRA_MB} 만
      * 늘 수 있고, 놓았다 다시 잡는 것과 그래픽 드라이버가 넉넉히 쥐고 있던 것에서 나오는 것은 는 것으로 세지 않는다 ({@code own_fits}, vm/venus/host/host.c). 이 값은 그
-     * 128MB 에, 가상 머신이 아직 만지지 않은 메모리(꺼졌을 때 crosvm 이 쥔 것이 1517MB 라 531MB)와 {@link SwapPlan#STOP_MB} 까지의 스왑이 더 나가도 끄는 선에 닿지 않게
+     * 늘 수 있는 것에, 가상 머신이 아직 만지지 않은 메모리(꺼졌을 때 crosvm 이 쥔 것이 1517MB 라 531MB)와 {@link SwapPlan#STOP_MB} 까지의 스왑이 더 나가도 끄는 선에 닿지 않게
      * 정했다. 셈은 {@code GpuRoomTest} 에 있다
      */
     static final int OWN_STOP_MB = 2432;
-    /** 그 128MB 도, 드라이버가 폰에서 새로 얻어야 하는 것은 여기까지만 준다 (MB) */
+    /** 그 아래에서 늘 수 있는 것도, 드라이버가 폰에서 새로 얻어야 하는 것은 여기까지만 준다 (MB) */
     static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
+    /** {@link #OWN_STOP_MB} 아래에서 프로그램들이 모두 합쳐 늘어도 되는 양 (MB): 창을 열고 메뉴를 펴는 데 드는 것들이다 */
+    static final int OWN_EXTRA_MB = 128;
+    /** 그래픽 드라이버가 쥔 것 가운데 폰의 몫으로 남기는 것 (MB). 다른 것이 메모리를 더 쓸 때 커널이 여기서 돌려받는다 */
+    static final int OWN_KEEP_MB = 256;
 
     private GpuRoom() { }
 
@@ -32,6 +36,6 @@ public final class GpuRoom {
      */
     public static long spareBytes(long availableBytes) { return Math.max(0, availableBytes - ((long) STOP_MB << 20)) / 2; }
 
-    /** @return 렌더러를 켤 때 줄 것 (바이트): {@link #MOST_MB}, {@link #OWN_STOP_MB}, {@link #OWN_LEAST_MB} */
-    public static long[] limits() { return new long[] {(long) MOST_MB << 20, (long) OWN_STOP_MB << 20, (long) OWN_LEAST_MB << 20}; }
+    /** @return 렌더러를 켤 때 줄 것 (바이트): {@link #MOST_MB}, {@link #OWN_STOP_MB}, {@link #OWN_LEAST_MB}, {@link #OWN_EXTRA_MB}, {@link #OWN_KEEP_MB} */
+    public static long[] limits() { return java.util.stream.LongStream.of(MOST_MB, OWN_STOP_MB, OWN_LEAST_MB, OWN_EXTRA_MB, OWN_KEEP_MB).map(mb -> mb << 20).toArray(); }
 }

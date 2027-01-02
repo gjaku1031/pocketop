@@ -14,6 +14,7 @@ fi
 
 here=$vm/venus work=$vm/build/test-host bad=0
 export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json LP_NUM_THREADS=2
+export PT_OWN_ROOM=$here/testdata/own-room.txt
 # 새는 것은 test-qemu.sh 의 churn 이 본다: 여기서는 일부러 막힌 채로 끝내기도 한다
 export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
 rm -rf "$work"; mkdir -p "$work"

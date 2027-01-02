@@ -165,7 +165,7 @@ struct pv_host {
 	_Atomic uint64_t own_waited_ns, own_refused; /* 남은 메모리가 모자라 기다린 시간과 거절한 번 */
 	pthread_mutex_t own_mutex;
 	uint64_t own_pending;	  /* 허락했고 드라이버가 아직 잡는 중인 것. own_mutex */
-	uint64_t own_mark, own_keep; /* own_floor 아래에서 얼마나 늘었는지 세기 시작하는 값과, 드라이버가 쥔 것 가운데 폰의 몫 (own_fits). own_mutex */
+	uint64_t own_mark, own_keep; /* own_floor 아래에서 얼마나 늘었는지 세기 시작하는 값과, 드라이버가 쥔 것 가운데 지금 폰의 몫으로 치는 것 (own_fits). own_mutex */
 	struct pv_own own[PV_OWN_MAX]; /* 프로그램의 이름마다. own_mutex */
 	uint64_t own_base, own_base_ns; /* 얼마나 빨리 느는지 재기 시작한 때의 own_bytes. own_mutex */
 	uint64_t own_told, own_told_ns; /* 마지막으로 나눠 적은 때의 own_bytes. own_mutex */

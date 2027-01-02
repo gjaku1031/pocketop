@@ -94,6 +94,8 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, const MemoryLimit
     c.outside_max = memory.outside;
     c.own_floor = memory.ownFloor;
     c.own_hard = memory.ownHard;
+    c.own_extra = memory.ownExtra;
+    c.own_keep = memory.ownKeep;
     c.vulkan_driver = driver.empty() ? nullptr : driver.c_str();
     c.fd = fd;
     c.log = [](void* self, const char* line) {

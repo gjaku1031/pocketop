@@ -1,9 +1,17 @@
 package io.github.gjaku1031.pocketop.vm;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 class GpuRoomTest {
     private static final long MB = 1 << 20;
@@ -21,14 +29,15 @@ class GpuRoomTest {
 
     /**
      * 그림이 많은 쪽 하나로 5초에 2~3GB 가 줄어 꺼진 일의 셈이다. GPU 메모리 2500MB, 가상 머신이 아직 만지지 않은 531MB(2048 − 그때의 1517), 스왑 1000MB 를 한꺼번에 바라고,
-     * 폰은 아무 앱도 정리하지 못한다. 주는 규칙은 host.c 의 own_fits 와 같다.
+     * 폰은 아무 앱도 정리하지 못한다. 주는 규칙은 host.c 의 own_fits 를 옮긴 것이고,
+     * 렌더러와 같은 사례를 풀어 맞는지 본다 ({@link #렌더러와_같은_사례를_같게_푼다}).
      */
     private static final class Phone {
         /** 폰에 남은 것, 드라이버가 쥔 것, 프로그램들이 쓰는 것 (MB) */
         double left, pool, own = 1000;
         /** 가상 머신과 스왑이 쓰는 것 가운데 커널이 드라이버가 쥔 것에서 돌려받아 대는 몫. 폰에서 0.54 와 0.83 을 봤다 */
         double share;
-        double mark = Double.MAX_VALUE, keep = 256;
+        double mark = Double.MAX_VALUE, keep = GpuRoom.OWN_KEEP_MB;
 
         Phone(double left, double pool, double share) {
             this.left = left;
@@ -36,19 +45,24 @@ class GpuRoomTest {
             this.share = share;
         }
 
-        boolean take(double mb) {
+        boolean fits(double mb) {
             double fresh = Math.max(0, mb - pool), then = Math.max(0, pool - mb);
             if (left >= GpuRoom.OWN_STOP_MB + fresh) {
-                keep = Math.min(256, then);
+                keep = Math.min(GpuRoom.OWN_KEEP_MB, then);
                 mark = own + mb + then - keep;
             } else {
                 keep = Math.min(keep, pool);
                 double before = own + pool - keep, after = own + mb + Math.max(0, then - keep);
                 mark = Math.min(mark, before);
-                if (fresh > 0 && left < GpuRoom.OWN_LEAST_MB + fresh || after > before + 1e-6 && after > mark + 128) return false;
+                if (fresh > 0 && left < GpuRoom.OWN_LEAST_MB + fresh || after > before + 1e-6 && after > mark + GpuRoom.OWN_EXTRA_MB) return false;
             }
-            give(mb);
             return true;
+        }
+
+        boolean take(double mb) {
+            boolean fits = fits(mb);
+            if (fits) give(mb);
+            return fits;
         }
 
         void give(double mb) {
@@ -129,7 +143,37 @@ class GpuRoomTest {
         for (int i = 0; i < 500; i++) assertTrue(phone.take(1));
     }
 
-    @Test void 렌더러에_주는_차례() {
-        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[] {1024 * MB, 2432 * MB, 1664 * MB}, GpuRoom.limits());
+    /** 꼴은 그 파일의 머리에 있다. 렌더러는 {@code vm/venus/test/bad-guest.c} 의 short-total 에서 푼다 */
+    @Test void 렌더러와_같은_사례를_같게_푼다() throws IOException {
+        Phone phone = new Phone(0, 0, 0);
+        Map<Integer, Integer> held = new HashMap<>();
+        int answers = 0;
+        for (String line : Files.readAllLines(Path.of("../../vm/venus/testdata/own-room.txt"))) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] w = line.split(" ");
+            if (w[0].equals("limits")) {
+                assertArrayEquals(GpuRoom.limits(), Arrays.stream(w).skip(1).mapToLong(mb -> Long.parseLong(mb) << 20).toArray());
+                continue;
+            }
+            if (w[0].equals("phone")) {
+                phone.left = Integer.parseInt(w[1]);
+                phone.pool = Integer.parseInt(w[2]);
+                continue;
+            }
+            String[] range = w[1].split("-");
+            for (int i = Integer.parseInt(range[0]); i <= Integer.parseInt(range[range.length - 1]); i++)
+                for (int n = w[0].equals("again") ? Integer.parseInt(w[3]) : 1; n > 0; n--) {
+                    if (!w[0].equals("take")) phone.own -= held.remove(i);
+                    if (w[0].equals("free")) continue;
+                    int mb = Integer.parseInt(w[2]);
+                    boolean fits = phone.fits(mb);
+                    assertEquals(!w[3].equals("no"), fits, line + ": " + i);
+                    answers++;
+                    if (!fits) continue;
+                    phone.own += mb;
+                    held.put(i, mb);
+                }
+        }
+        assertTrue(answers > 100);
     }
 }
