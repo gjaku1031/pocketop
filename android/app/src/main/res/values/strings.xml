@@ -452,6 +452,9 @@
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_cursor_scale">Mouse cursor size</string>
     <string name="setting_mouse_speed">Mouse speed</string>
+    <string name="setting_cursor_blur">Cursor motion blur</string>
+    <string name="settings_cursor_blur_sub">When on, a fast-moving mouse cursor leaves a blur along the path it took since the last frame. It makes motion look smoother on 60Hz monitors. The cursor itself stays sharp, and there is no blur when it moves slowly or while you drag or resize a window</string>
+    <string name="cursor_blur_outdated">Paused because Ubuntu’s display software was updated. It comes back when you update Pocketop</string>
     <string name="setting_hangul_toggle">Korean/English switch key</string>
     <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
     <string name="setting_toggle_lang_key">Korean/English key only</string>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmd_cursor_blur_status_title">커서 모션 블러 상태</string>
+    <string name="cmd_cursor_blur_status_desc">데스크톱에서 커서 모션 블러가 돌고 있는지, 아니면 그 이유를 보인다. 켜고 끄기는 settings set cursorBlur on|off</string>
+    <string name="cmd_cursor_blur_measure_title">커서 모션 블러 재기</string>
+    <string name="cmd_cursor_blur_measure_desc">커서 모션 블러가 화면 한 장을 그리는 시간을 얼마나 늘리는지 잰다. 1초마다 번갈아 블러를 끄므로 끝날 때까지 마우스를 빠르게 움직인다</string>
+    <string name="cmd_cursor_blur_seconds_arg">잴 시간, 4~300초. 기본 20</string>
+    <string name="cursor_blur_on">커서 모션 블러: 켜짐</string>
+    <string name="cursor_blur_off">커서 모션 블러: 꺼짐</string>
+    <string name="cursor_blur_version">우분투의 KWin 판: %1$s</string>
+    <string name="cursor_blur_refused">커서 모션 블러: 작동하지 않음. 데스크톱을 닫았다가 다시 열기</string>
+    <string name="cursor_blur_closed">커서 모션 블러: 데스크톱이 열려 있지 않음</string>
+    <string name="cursor_blur_unknown">커서 모션 블러: 우분투가 답하지 않음</string>
+    <string name="cursor_blur_move">%1$d초 동안 마우스를 빠르게 움직이기</string>
+    <string name="cursor_blur_no_frames">빠르게 움직인 화면이 없어 재지 못함. 다시 실행하고 마우스를 계속 빠르게 움직이기</string>
+    <string name="cursor_blur_cpu">한 장의 CPU 시간: 블러 %1$s ms, 블러 없이 %2$s ms (느린 5%%: %3$s ms, %4$s ms)</string>
+    <string name="cursor_blur_gpu">한 장의 GPU 시간: 블러 %1$s ms, 블러 없이 %2$s ms (느린 5%%: %3$s ms, %4$s ms)</string>
+    <string name="cursor_blur_no_gpu">한 장의 GPU 시간: 이 드라이버에서는 잴 수 없음</string>
+    <string name="cursor_blur_late">늦게 나온 장: 블러 %2$d장 중 %1$d, 블러 없이 %4$d장 중 %3$d</string>
+</resources>

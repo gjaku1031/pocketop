@@ -62,6 +62,7 @@ pocketop remote close
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
 | `ubuntu refresh`·`ubuntu desktop install` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
 | `video-decode status` | 켜고 끄는 설정(`videoDecode`)이 서버에서 안 된다: 폰 앞의 사람이 본다 |
+| `cursor-blur status`·`cursor-blur measure` | 모니터 앞에서 마우스를 움직이는 사람이 본다 |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |
 | `monitor retry`, `phone-screen on`·`phone-screen off`·`phone-screen status` | 모니터 모드를 다시 걸고, 잠기지 않은 폰의 화면을 켜고 끈다. 상태도 폰 앞에 사람이 있는지를 말한다 |

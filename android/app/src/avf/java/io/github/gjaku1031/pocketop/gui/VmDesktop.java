@@ -51,7 +51,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopSound sound;
     private final DesktopClip clip;
     private final DesktopMarks marks;
-    private final DesktopLayout layout;
+    private final DesktopSetting layout, cursorBlur;
     private final SecondScreen<Surface> second;
     private final LayoutFeed screens;
     /** 꽂아 둔 둘째 화면의 {너비, 높이}. 없으면 둘 다 0 */
@@ -81,7 +81,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void state(int state) { reports.phone(state); }
             @Override public void plugged(int w, int h) { secondPlugged(w, h); }
         });
-        layout = new DesktopLayout(machine);
+        layout = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-keyboard-layout", "--live");
+        cursorBlur = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-cursor-blur");
         order = new InputOrder((code, a, b) -> {
             RendererLink l = link;
             if (l != null) l.touched();
@@ -137,6 +138,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void preedit(String s) { order.text('P', s); }
     @Override void awaitField() { order.text('F', ""); }
     @Override void keyboardLayout(String xkb) { layout.set(xkb); }
+    @Override void cursorBlur(boolean on) { cursorBlur.set(on ? "on" : "off"); }
     @Override void clipboard(String s, boolean secret) { clip.phoneCopied(s, secret); }
     @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
@@ -208,6 +210,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         clip.up(up);
         marks.up(up);
         layout.up(up);
+        cursorBlur.up(up);
         if (!up) {
             second.on(false);   // 메인도 끈다 (PhoneOutputLife.changed). 다음 데스크탑에 잠깐 꽂혔다 빠지지 않게
             oneScreen();
