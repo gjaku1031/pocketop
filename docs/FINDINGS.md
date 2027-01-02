@@ -273,6 +273,14 @@
 - KWin 의 `master` (01-02) 도 같다. 상류에서 고쳐지면 틈을 없앤다.
 - 시험: `vm/session/phone/desktop-test.sh`.
 
+<a id="f-215"></a>
+### F-215. RADV 로 켠 가상 머신에서 가로나 세로가 2560 을 넘는 창의 그림을 들이지 못한다: RADV 가 AMD 화면 장치의 한도를 답한다
+- 증상: `vkCreateImage failed (VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT)` 과 `eglCreateImage` 의 0x3003. S26 에서는 크롬의 GPU 프로세스가 이 오류로 세 번 잇달아 끝나고 소프트웨어로 그렸다 (01-02).
+- 원인: RADV 는 64B 블록이 독립이 아닌 압축(DCC) 수정자의 한도를 2560x2560 이라고 답하지만(`ac_modifier_max_extent`), 만들 때는 보지 않는다. zink 은 만들 때 수정자의 목록을 그대로 넘겨 RADV 가 DCC 를 고르고, 들일 때는 한도를 물어 안 된다는 답에 LINEAR 로 바꿔 부른다. 면의 수와 줄 길이가 맞지 않아 거절된다.
+- 서버에서 본 것 (S26 을 흉내 낸 가짜 amdgpu, 우분투의 Mesa 26.2.4, Venus 없이): GBM 으로 만들어 EGL 로 들이면 폭 2560 까지는 모두 되고 2562 부터 같은 오류가 난다. 한도를 빼면 2500~2700 에서 오류가 없다. 이 장치는 그리지 않아 그림의 바이트는 볼 수 없다.
+- 대처: RADV 가 Xclipse 에는 이 한도를 답하지 않는다 (`vm/radv/patches/0004`, 걷는 조건은 [UPSTREAM](UPSTREAM.md) 의 U-54).
+- 시험: 폰에서 `gpu-probe modifier`. 2560 의 앞뒤와 3840x2160 에서, 한쪽이 그린 그림을 다른 쪽이 바이트까지 똑같이 읽는지 본다.
+
 ## 영상 해독
 
 <a id="f-207"></a>

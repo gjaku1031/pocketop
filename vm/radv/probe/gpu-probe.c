@@ -40,7 +40,7 @@
 
 #define INSTANCE_FUNCS(X) X(EnumeratePhysicalDevices) X(EnumerateDeviceExtensionProperties) X(GetPhysicalDeviceProperties2) \
 	X(GetPhysicalDeviceFeatures) X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceQueueFamilyProperties) \
-	X(GetPhysicalDeviceFormatProperties2) X(CreateDevice) X(GetDeviceProcAddr)
+	X(GetPhysicalDeviceFormatProperties2) X(GetPhysicalDeviceImageFormatProperties2) X(CreateDevice) X(GetDeviceProcAddr)
 #define DEVICE_FUNCS(X) X(GetDeviceQueue) X(AllocateMemory) X(FreeMemory) X(CreateBuffer) X(DestroyBuffer) X(BindBufferMemory) \
 	X(GetBufferMemoryRequirements) X(CreateImage) X(DestroyImage) X(BindImageMemory) X(GetImageMemoryRequirements) \
 	X(GetImageSubresourceLayout) X(CreateCommandPool) X(AllocateCommandBuffers) X(BeginCommandBuffer) X(EndCommandBuffer) \
@@ -846,10 +846,9 @@ static void paint(struct gpu *g, VkRenderPass pass, VkFramebuffer fb, uint32_t w
 }
 
 /* 게스트의 프로그램과 KWin 이 하는 대로: 한쪽이 수정자를 골라 그림을 만들고, 다른 장치가 면의 자리를 받아 같은 메모리를 들인다 */
-static void test_modifier(struct gpu *w, struct gpu *r)
+static void modifier_size(struct gpu *w, struct gpu *r, uint8_t *win, uint32_t width, uint32_t height, uint32_t frames)
 {
-	const uint32_t width = 1100, height = 700, bytes = width * height * 4;
-	uint8_t *win = window(64 * MB);
+	const uint32_t bytes = width * height * 4;
 	const uint32_t type = (uint32_t)__builtin_ctz(host_types(w, win));
 	VkDrmFormatModifierPropertiesEXT mods[64];
 	VkDrmFormatModifierPropertiesListEXT list = {
@@ -869,7 +868,7 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 	const VkBufferImageCopy region = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { width, height, 1 } };
 	VkRenderPass pass;
 	VkDeviceMemory a, b;
-	VkBuffer from = host_buffer(w, win, 4 * MB, type, &a), to = host_buffer(r, win + 8 * MB, 4 * MB, type, &b);
+	VkBuffer from = host_buffer(w, win, 36 * MB, type, &a), to = host_buffer(r, win + 36 * MB, 36 * MB, type, &b);
 
 	VK(w->CreateRenderPass(w->dev, &pass_info, NULL, &pass));
 	w->GetPhysicalDeviceFormatProperties2(w->phys, VK_FORMAT_B8G8R8A8_UNORM, &props);
@@ -902,7 +901,22 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 		uint32_t drawn = 0, copied = 0;
 		char what[48];
 
-		snprintf(what, sizeof(what), "0x%llx", (unsigned long long)mods[m].drmFormatModifier);
+		snprintf(what, sizeof(what), "%ux%u-0x%llx", width, height, (unsigned long long)mods[m].drmFormatModifier);
+		/* zink 은 만들 때는 이 한도를 보지 않고, 들일 때는 한도를 넘으면 LINEAR 로 바꿔 불러 실패한다 */
+		const VkPhysicalDeviceImageDrmFormatModifierInfoEXT ask_modifier = {
+			.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT, .drmFormatModifier = mods[m].drmFormatModifier,
+		};
+		const VkPhysicalDeviceImageFormatInfo2 ask = {
+			.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2, .pNext = &ask_modifier, .format = info.format,
+			.type = info.imageType, .tiling = info.tiling, .usage = info.usage,
+		};
+		VkImageFormatProperties2 most = { .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2 };
+		const VkResult allowed = r->GetPhysicalDeviceImageFormatProperties2(r->phys, &ask, &most);
+		const VkExtent3D limit = most.imageFormatProperties.maxExtent;
+		if (allowed != VK_SUCCESS || limit.width < width || limit.height < height) {
+			result(what, false, "드라이버가 못 들인다고 답함: %d, 한도 %ux%u", allowed, limit.width, limit.height);
+			continue;
+		}
 		VkResult ret = w->CreateImage(w->dev, &info, NULL, &wi);
 		if (ret != VK_SUCCESS) {
 			result(what, false, "쓰는 그림 만들기 %d", ret);
@@ -917,12 +931,12 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 		}
 		external.pNext = &given;
 		ret = r->CreateImage(r->dev, &info, NULL, &ri);
-		if (ret != VK_SUCCESS || req.size > 24 * MB) {
+		if (ret != VK_SUCCESS || req.size > 40 * MB) {
 			result(what, false, "읽는 그림 만들기 %d, %llu 바이트", ret, (unsigned long long)req.size);
 			continue;
 		}
-		VK(import_host(w, win + 20 * MB + 4096, 24 * MB, type, &wm));
-		VK(import_host(r, win + 20 * MB + 4096, 24 * MB, type, &rm));
+		VK(import_host(w, win + 76 * MB + 4096, 40 * MB, type, &wm));
+		VK(import_host(r, win + 76 * MB + 4096, 40 * MB, type, &rm));
 		VK(w->BindImageMemory(w->dev, wi, wm, 0));
 		VK(r->BindImageMemory(r->dev, ri, rm, 0));
 		const VkImageViewCreateInfo view_info = {
@@ -935,7 +949,7 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 			.width = width, .height = height, .layers = 1,
 		};
 		VK(w->CreateFramebuffer(w->dev, &fb_info, NULL, &fb));
-		for (uint32_t i = 0; i < 20; i++) {
+		for (uint32_t i = 0; i < frames; i++) {
 			const bool draw = i % 2 == 0; /* 그리기와 베끼기를 번갈아: 앞 장이 눌러 담긴 채 남지 않는지도 본다 */
 
 			begin(w);
@@ -956,7 +970,7 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 			barrier(r, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
 			submit(r);
 			wait_gpu(r);
-			const uint32_t *got = (const uint32_t *)(win + 8 * MB);
+			const uint32_t *got = (const uint32_t *)(win + 36 * MB);
 			if (!draw) {
 				copied += wrong(got, bytes, 500 + i) != 0;
 				continue;
@@ -967,13 +981,31 @@ static void test_modifier(struct gpu *w, struct gpu *r)
 					n += got[y * width + x] != painted(x, y, i);
 			drawn += n != 0;
 		}
-		result(what, !drawn && !copied, "면 %u, %llu 바이트: 그린 10 장 가운데 틀림 %u, 베낀 10 장 가운데 틀림 %u", planes,
-		       (unsigned long long)req.size, drawn, copied);
+		result(what, !drawn && !copied, "면 %u, %llu 바이트: 그린 %u 장 가운데 틀림 %u, 베낀 %u 장 가운데 틀림 %u", planes,
+		       (unsigned long long)req.size, frames / 2, drawn, frames / 2, copied);
 		w->DeviceWaitIdle(w->dev);
 		r->DeviceWaitIdle(r->dev);
+		w->DestroyImage(w->dev, wi, NULL);
+		r->DestroyImage(r->dev, ri, NULL);
 		w->FreeMemory(w->dev, wm, NULL);
 		r->FreeMemory(r->dev, rm, NULL);
 	}
+	w->DestroyBuffer(w->dev, from, NULL);
+	r->DestroyBuffer(r->dev, to, NULL);
+	w->FreeMemory(w->dev, a, NULL);
+	r->FreeMemory(r->dev, b, NULL);
+}
+
+/* 2560 은 AMD 의 화면 장치가 압축된 그림에 두는 한도다 (patches/0004). 그 앞뒤와 4K 를 본다 */
+static void test_modifier(struct gpu *w, struct gpu *r)
+{
+	static const struct { uint32_t w, h, frames; } sizes[] = {
+		{ 1100, 700, 20 }, { 2560, 1440, 6 }, { 2562, 1440, 6 }, { 2620, 1500, 6 }, { 1440, 2562, 6 }, { 3840, 2160, 6 },
+	};
+	uint8_t *win = window(128 * MB);
+
+	for (uint32_t i = 0; i < sizeof(sizes) / sizeof(*sizes); i++)
+		modifier_size(w, r, win, sizes[i].w, sizes[i].h, sizes[i].frames);
 }
 
 #ifdef __ANDROID__
