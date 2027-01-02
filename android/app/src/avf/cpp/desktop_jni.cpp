@@ -179,21 +179,28 @@ struct Link {
             old->screen->refresh(hz);
             return "";
         }
+        // 화면 버퍼는 두 벌까지만: 앞 모니터의 첫 장이 나오기 전에 또 바뀌었으면 그 아래 남겨 둔 그림은 여기서 놓는다
+        sweep(true);
         std::string why;
+        const int64_t began = monotonic();
         const auto next = Monitor::open(w, h, mhz, why);
         if (!next) return why;
         next->screen->refresh(hz);
+        const int64_t opened = monotonic();
         old->screen->attach(nullptr);
-        if (!venus->display(described(next))) {
+        const bool ok = venus->display(described(next));
+        // 둘째 시간 동안은 앞 화면의 버퍼가 돌아오지 않는다: 100ms 를 넘으면 게스트가 그 장을 스스로 끝낸다
+        log(("모니터를 " + std::to_string(w) + "x" + std::to_string(h) + " " + std::to_string(mhz / 1000) + "Hz 로 " + (ok ? "바꿈" : "바꾸지 못함") + ": 버퍼 " +
+             std::to_string((opened - began) / 1'000'000) + "ms, 렌더러의 화면 " + std::to_string((monotonic() - opened) / 1'000'000) + "ms")
+                .c_str());
+        if (!ok) {
             old->screen->attach(&sink);
             return "렌더러가 모니터를 바꾸지 못함";
         }
         next->screen->attach(&sink);
-        std::shared_ptr<Monitor> gone;
         set([&] {
             main = next;
-            // 잇달아 바뀌면 그림을 보인 적 있는 것을 남긴다
-            gone = before && !old->shown ? old : std::exchange(before, old);
+            if (old->shown) before = old;
         });
         return "";
     }
