@@ -26,20 +26,6 @@ public final class Trees {
     private static final List<String> PHONE = List.of("/storage", "/sdcard", "/mnt", "/data/media");
 
     /**
-     * 지금까지 쓴 것을 모두 디스크에 내린다 (셸의 sync). 파일이 수만 개라 하나씩 fsync 할 수 없는 때에. 안 되면 로그만: 하던 일은 이미 됐다.
-     */
-    public static void flush() {
-        try {
-            int code = new ProcessBuilder(sh(), "-c", "sync").redirectErrorStream(true).redirectOutput(new File("/dev/null")).start().waitFor();
-            if (code != 0) Log.w("Trees", "sync 종료 " + code);
-        } catch (IOException e) {
-            Log.w("Trees", "sync 를 돌리지 못함", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /**
      * f 와 그 아래를 셸로 지운다 (링크는 따라가지 않는다). 없으면 그대로.
      *
      * @param f 지울 것 (얕은 경로와 폰의 사용자 파일은 거절한다)

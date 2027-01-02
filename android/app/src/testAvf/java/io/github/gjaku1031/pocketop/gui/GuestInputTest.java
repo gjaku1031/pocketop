@@ -14,8 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.relay.InputRecord;
-import io.github.gjaku1031.pocketop.relay.RelayDialer;
-import io.github.gjaku1031.pocketop.relay.TcpLink;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,8 +21,6 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,31 +29,19 @@ import java.util.concurrent.TimeUnit;
 
 @Timeout(30)
 class GuestInputTest {
-    private final ServerSocket guest = listen();
+    private final SessionGuest.Door guest = new SessionGuest.Door();
     private GuestInput input;
-
-    private static ServerSocket listen() {
-        try {
-            return new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
-        } catch (IOException e) {
-            throw new AssertionError(e);
-        }
-    }
 
     @AfterEach void close() throws IOException {
         input.close();
         guest.close();
     }
 
-    private GuestInput input() {
-        // 어느 포트로 걸든 이 서버다: 걸 때마다 포트 0번 자리를 맞춘다
-        RelayDialer d = port -> TcpLink.dialer(guest.getInetAddress().getHostAddress(), guest.getLocalPort() - (port - 7000)).dial(port);
-        return input = new GuestInput(d);
-    }
+    private GuestInput input() { return input = new GuestInput(port -> guest.dial()); }
 
     /** 게스트가 붙은 앱을 받아 첫 기록을 보낸다 */
     private Socket accept() throws IOException {
-        Socket s = guest.accept();
+        Socket s = guest.accept(5000);
         byte[] hello = new byte[InputRecord.SIZE];
         InputRecord.put(hello, 0, InputRecord.PING, 0, InputRecord.FORMAT, 0, 0);
         s.getOutputStream().write(hello);

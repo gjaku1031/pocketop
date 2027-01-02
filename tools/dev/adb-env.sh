@@ -3,7 +3,7 @@
 # 기기: 환경 변수 POCKETOP_ADB_SERIAL, 없으면 저장소 밖 ~/.config/pocketop/adb-serial 의 첫 줄. 값은 셋 중 하나다:
 #   USB 시리얼이나 `adb devices` 에 보이는 이름 · <주소>:<포트> · <주소> (무선 디버깅. 포트는 켤 때마다 바뀌어, 없으면 찾는다)
 # 둘 다 없으면 멈춘다: 기기가 하나만 붙어 있어도 대신 고르지 않는다. 처음 쓰는 컴퓨터는 먼저 `adb pair <주소>:<페어링 포트> <코드>`.
-export PKG=io.github.gjaku1031.pocketop
+export PKG=io.github.gjaku1031.pocketop.avf
 dev_here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { echo "${0##*/}: $*" >&2; exit 1; }
 online() { [ "$(adb -s "$1" get-state 2>/dev/null)" = device ]; }
@@ -73,4 +73,4 @@ need_free() {
   exit 5
 }
 # pocketop 명령 하나를 adb 디버그 입구로 (PRD 결정 110: 키는 pocketop 하나): intent "<명령>"
-intent() { a shell "am start -n $PKG/.PocketopDebug --es pocketop $(quote "$1")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }
+intent() { a shell "am start -n $PKG/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop $(quote "$1")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }

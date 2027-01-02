@@ -92,24 +92,21 @@ abstract class DesktopStub extends Binder {
     /** 폰 출력의 크기 "너비 높이" */
     void phoneSize(String spec) { }
 
-    /** 폰 출력을 그릴 Surface. null 이면 거둔다: 손을 뗀 뒤에 돌아와야 한다 */
-    void phoneSurface(Surface s) { }
-
     /**
-     * 폰 출력을 그릴 Surface 와 그 크기. 크기가 쓸데없는 판은 위의 것만 받는다.
+     * 폰 출력을 그릴 Surface 와 그 크기
      *
      * @param s 폰 화면의 Surface. null 이면 거둔다: 손을 뗀 뒤에 돌아와야 한다
      * @param w 너비 (px)
      * @param h 높이
      */
-    void phoneSurface(Surface s, int w, int h) { phoneSurface(s); }
+    void phoneSurface(Surface s, int w, int h) { }
 
     /**
-     * 게스트의 폰 출력을 켜거나 끈다. 기존 방식은 게스트의 명령이 한다.
+     * 게스트의 폰 출력을 켜거나 끈다
      *
      * @param on 켜려면 true
      */
-    void phoneOn(boolean on) { command("/usr/local/bin/pocketop-phone-output " + (on ? "on" : "off")); }
+    void phoneOn(boolean on) { }
 
     /** 폰 출력의 터치: 0 누름 · 1 뗌 · 2 움직임 */
     void phoneTouch(int action, int x, int y) { }

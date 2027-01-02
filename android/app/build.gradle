@@ -1,50 +1,6 @@
 plugins { id 'com.android.application' }
 
 /**
- * 게스트에 넣을 파일을 APK assets 로 묶는다 (#230, ADR-0024): assets/rootfs/<경로> 와 목록 assets/rootfs.index ("8진수 권한 경로").
- * 앱의 guest/GuestFiles 가 이 목록대로 rootfs 에 맞춘다. 들어가는 것:
- *  - 저장소 guest/rootfs/** (스크립트·설정)
- *  - guest/build/rootfs/** (tools/guest-bin/build.sh 가 만든 훅·libpocketopgpu. CI 의 guest-bin job 이 넘겨준다)
- * assets 는 실행 권한을 담지 못해 권한을 목록에 적는다.
- */
-abstract class GuestAssets extends DefaultTask {
-    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getRootfs()
-    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getBuilt()
-    @Input abstract Property<Boolean> getRequireBuilt()
-    @OutputDirectory abstract DirectoryProperty getOutputDir()
-
-    @TaskAction void run() {
-        File out = outputDir.get().asFile
-        out.deleteDir()
-        File dest = new File(out, 'rootfs')
-        def entries = new TreeMap<String, Integer>()
-        def roots = [rootfs.get().asFile] + built.files.findAll { it.isDirectory() }
-        roots.each { File root ->
-            root.eachFileRecurse(groovy.io.FileType.FILES) { File f ->
-                String rel = root.toPath().relativize(f.toPath()).toString()
-                // aapt 는 . 으로 시작하는 파일과 _ 로 시작하는 폴더를 assets 에서 뺀다: 목록에만 남아 설치가 깨지지 않게 막는다
-                if (rel.split('/').any { it.startsWith('.') || it.startsWith('_') })
-                    throw new GradleException("게스트 파일 이름이 . 이나 _ 로 시작하면 assets 에 들어가지 않는다: ${rel}")
-                File to = new File(dest, rel)
-                to.parentFile.mkdirs()
-                to.bytes = f.bytes
-                entries[rel] = f.canExecute() ? 0755 : 0644
-            }
-        }
-        if (requireBuilt.get() && !entries.containsKey('usr/lib/libddnatv-hook.so'))
-            throw new GradleException('게스트 훅이 없다: tools/guest-bin/build.sh 를 먼저 돌린다 (CI 는 guest-bin job 의 아티팩트)')
-        new File(out, 'rootfs.index').text = entries.collect { path, mode -> "${Integer.toOctalString(mode)} ${path}\n" }.join('')
-    }
-}
-
-def guestAssets = tasks.register('guestAssets', GuestAssets) {
-    rootfs = rootProject.layout.projectDirectory.dir('../guest/rootfs')
-    built.from(rootProject.layout.projectDirectory.dir('../guest/build/rootfs'))
-    // CI 는 -PpocketopRequireGuestBin=true: 훅 없는 APK(우분투를 설치할 수 없다)가 배포되지 않게. 로컬 빌드는 없어도 된다
-    requireBuilt = (project.findProperty('pocketopRequireGuestBin') ?: 'false').toString().toBoolean()
-}
-
-/**
  * 저장소의 라이선스와 고지를 APK 에 담는다 (#15): assets/legal/<저장소 경로> 와 목록 assets/legal.index (줄마다 경로). 앱은 Legal 이 읽는다.
  * 빠진 것은 tools/ci/legal-check.py 가 APK 에서 잡는다.
  */
@@ -82,8 +38,6 @@ androidComponents {
     // 밖에 내는 release 도 단위 시험을 돌린다. 종류에 따라 다른 것은 src/testDebug·src/testRelease (#28). AGP 는 debug 의 단위 시험만 켜 둔다
     beforeVariants(selector().withBuildType('release')) { it.hostTests['UnitTest'].enable = true }
     onVariants(selector().all()) { variant ->
-        // 훅으로 도는 우분투에 넣는 파일이라 지금 판만 담는다. avf 판이 게스트에 넣는 것은 src/avf/assets/vm 에 있다
-        if (variant.flavorName == 'hook') variant.sources.assets.addGeneratedSourceDirectory(guestAssets, { it.outputDir })
         variant.sources.assets.addGeneratedSourceDirectory(legalAssets, { it.outputDir })
     }
 }
@@ -96,7 +50,8 @@ android {
     defaultConfig {
         applicationId 'io.github.gjaku1031.pocketop'
         minSdk 30
-        // targetSdk 28: 앱 데이터 디렉터리의 실행 파일(우분투 ld.so)을 직접 exec 하려면 29 미만이어야 함 (W^X)
+        // targetSdk 28: 기존 방식의 판(태그 v0.7.1 까지)이 앱 데이터 폴더의 우분투 실행 파일을 직접 돌리느라 29 미만이어야 했다 (W^X).
+        // 가상 머신에는 그 까닭이 없지만, 올리면 안드로이드가 앱을 대하는 방식이 여럿 바뀌므로 따로 확인하고 올린다
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
         // CI 가 -PpocketopVersionCode=<빌드 시각(분), tools/ci/version-code.sh> -PpocketopVersionName=<tools/ci/version-name.sh> 로 넘긴다 (#5, #231, #28).
@@ -109,23 +64,16 @@ android {
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
     }
-    // 두 판 (docs/avf/DESIGN.md "앱 안의 이음새"): 우분투를 앱의 프로세스로 돌리는 지금 판(hook)과 가상 머신에서 돌리는 판(avf).
-    // 둘이 쓰는 코드는 src/main, 한쪽 것은 src/hook·src/avf, 단위 시험도 src/test·src/testHook·src/testAvf 로 가른다.
-    // 갈래가 있으면 작업과 산출물 이름에 갈래가 든다: testHookDebugUnitTest, outputs/apk/hook/debug/app-hook-debug.apk
+    // 갈래는 가상 머신에서 우분투를 돌리는 avf 하나다. 코드는 src/main 과 src/avf, 단위 시험은 src/test 와 src/testAvf 에 있다.
+    // 작업과 산출물 이름에 갈래가 든다: testAvfDebugUnitTest, outputs/apk/avf/debug/app-avf-debug.apk
     flavorDimensions = ['engine']
     productFlavors {
-        // 밖에 내는 판. 앱 ID·판 번호·서명은 가르기 전과 같다: 쓰던 폰에 덮어 깔린다
-        hook {
-            dimension = 'engine'
-            isDefault = true
-            buildConfigField 'String', 'SHELL_NAME', '"pocketop"'   // 셸 쪽 파일의 이름 (door/ShellFiles). 폰 전체에 하나라 판마다 다르다
-        }
-        // 만드는 중이고 밖에 내지 않는다. 앱 ID 가 달라 지금 판과 한 폰에 같이 깔린다. 네이티브는 src/main/cpp/CMakeLists.txt 가 src/avf/cpp 를 더한다
+        // 앱 ID 가 기존 방식의 판(태그 v0.7.1 까지)과 다르다: 그 판과 한 폰에 같이 깔리고, 거기서 홈을 옮겨 온다
         avf {
             dimension = 'engine'
+            isDefault = true
             applicationId = 'io.github.gjaku1031.pocketop.avf'
-            buildConfigField 'String', 'SHELL_NAME', '"pocketop-avf"'
-            externalNativeBuild { cmake { arguments '-DPOCKETOP_ENGINE=avf' } }
+            buildConfigField 'String', 'SHELL_NAME', '"pocketop-avf"'   // 셸 쪽 파일의 이름 (door/ShellFiles). 폰 전체에 하나라 앱마다 다르다
         }
     }
     ndkVersion '27.1.12297006'
@@ -168,7 +116,7 @@ android {
         warningsAsErrors true
         checkReleaseBuilds false
         // 새 버전(라이브러리·AGP·SDK)이 나올 때마다 코드 변경 없이 경고가 생겨 CI 가 저절로 빨개지는 검사는 끈다.
-        // OldTargetApi: targetSdk 28 은 일부러다 (W^X, 위 defaultConfig 주석)
+        // OldTargetApi: targetSdk 28 은 일부러다 (위 defaultConfig 주석)
         disable 'GradleDependency', 'AndroidGradlePluginVersion', 'NewerVersionAvailable', 'OldTargetApi'
         // AppBundleLocaleChanges: 앱 안에서 언어를 고르지만(text/Texts) App Bundle 이 아니라 모든 언어가 든 APK 하나로 낸다
         disable 'AppBundleLocaleChanges'
@@ -179,12 +127,10 @@ android {
     //   위험: Log 말고 다른 안드로이드 API(Handler, Base64 등)도 예외 없이 0·null·false 를 돌려줘, 테스트가
     //   그 API 에 기대는 경로를 지나도 실패하지 않고 가짜 값으로 계속 간다. 시험할 코드는 안드로이드 API 를 seam(Session.Platform 등) 뒤로 빼 둔다.
     testOptions { unitTests.all { useJUnitPlatform() }; unitTests.returnDefaultValues = true }
-    // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다 (훅으로 도는 지금 판만)
-    sourceSets { hook { assets.srcDirs += ['../../guest/assets'] } }
     packaging {
         jniLibs {
             useLegacyPackaging true
-            // avf 판에 담는 adb (tools/adb-build 가 지으면서 이미 줄였다): 다시 줄이지 않아야 APK 의 것이 지은 것과 같은지 볼 수 있다 (tools/ci/avf-adb-check.py)
+            // 앱에 담는 adb (tools/adb-build 가 지으면서 이미 줄였다): 다시 줄이지 않아야 APK 의 것이 지은 것과 같은지 볼 수 있다 (tools/ci/avf-adb-check.py)
             keepDebugSymbols += '**/libpocketop_adb.so'
             // 가상 머신의 렌더러와 영상 해독(vm/kit.sh)도 같은 까닭으로 (tools/ci/avf-vm-check.py)
             keepDebugSymbols += '**/libpocketop_venus.so'
@@ -201,7 +147,7 @@ dependencies {
     implementation project(':moonlight')
     // @RequiresApi: 안드로이드 13 부터인 것(박자 재기 ActualRefreshFeed.Burst, 레이어 ui/BufferLayer)을 lint 가 부르는 쪽까지 확인하게 한다 (:moonlight 와 같은 버전)
     implementation 'androidx.annotation:annotation:1.9.1'
-    // avf 판만: 가상 머신의 숨은 API(android.system.virtualmachine)를 부르게 한다 (vm/AvfHypervisor)
+    // 가상 머신의 숨은 API(android.system.virtualmachine)를 부르게 한다 (vm/AvfHypervisor)
     avfImplementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     testImplementation platform('org.junit:junit-bom:6.0.3')   // JUnit 묶음의 버전을 여기 한 곳에서 맞춘다
     testImplementation 'org.junit.jupiter:junit-jupiter'

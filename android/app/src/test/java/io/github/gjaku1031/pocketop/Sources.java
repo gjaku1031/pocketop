@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** 소스를 훑는 시험이 볼 앱의 자바 파일: 두 판이 쓰는 것과 한쪽 판의 것 모두. 시험은 어느 판으로 돌든 같은 것을 본다 */
+/** 소스를 훑는 시험이 볼 앱의 자바 파일 */
 public final class Sources {
-    private static final String[] ROOTS = {"src/main/java", "src/hook/java", "src/avf/java"};
+    private static final String[] ROOTS = {"src/main/java", "src/avf/java"};
 
     private Sources() { }
 

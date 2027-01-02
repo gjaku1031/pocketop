@@ -1,11 +1,11 @@
 #!/bin/bash
 # CI 가 만든 시험판(debug 종류)을 받아 폰에 덮어 깐다. 앱 데이터는 남는다.
 # usage: tools/dev/deploy.sh install [브랜치]        받아서 깔기 (기본: 지금 브랜치)
-#        tools/dev/deploy.sh download [브랜치]       받기만 (~/.cache/pocketop/app-debug.apk)
+#        tools/dev/deploy.sh download [브랜치]       받기만 (~/.cache/pocketop/app-avf-debug.apk)
 #        tools/dev/deploy.sh install --apk <파일>    받아 둔 것이나 직접 빌드한 것 깔기
 #   예: POCKETOP_ADB_SERIAL=192.0.2.10 tools/dev/deploy.sh install main
 # 기기를 정하는 법은 tools/dev/adb-env.sh. 받으려면 저장소를 볼 수 있는 계정으로 `gh auth login` 을 해 둔다.
-# 받는 곳: 그 브랜치에서 성공한 가장 새 build 실행의 아티팩트(3일 보관), 없으면 같은 커밋의 개발판 Release build-*(main 만, release 종류라 run-as 가 안 된다).
+# 받는 곳: 그 브랜치에서 성공한 가장 새 build 실행의 아티팩트(3일 보관).
 # 깔린 것과 서명이 다르면 안드로이드가 거절한다. 그때는 무엇을 할지 알리고 멈춘다. 이 도구는 앱을 지우지 않는다.
 set -euo pipefail
 # shellcheck source=tools/dev/adb-env.sh
@@ -33,30 +33,21 @@ if [ -z "$apk" ]; then
   runs=$(gh api "repos/{owner}/{repo}/actions/workflows/build.yml/runs?status=success&per_page=10&branch=$(jq -rn --arg b "$branch" '$b | @uri')" \
     -q '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | "\(.id) \(.head_sha)"') \
     || die "GitHub 에서 빌드 목록을 읽지 못함 (gh auth status). 직접 빌드했으면 install --apk <파일>"
-  tags=$(gh api "repos/{owner}/{repo}/releases?per_page=100" \
-    -q '.[] | select((.draft | not) and (.tag_name | test("^build-[0-9]+$"))) | "\(.target_commitish) \(.tag_name)"') || die "Release 목록을 읽지 못함"
   while read -r run c; do
     [ -n "$run" ] || continue
-    if [ -n "$(gh api "repos/{owner}/{repo}/actions/runs/$run/artifacts" -q '.artifacts[] | select(.name == "app-debug" and (.expired | not)) | .id')" ]; then
+    if [ -n "$(gh api "repos/{owner}/{repo}/actions/runs/$run/artifacts" -q '.artifacts[] | select(.name == "app-avf-debug" and (.expired | not)) | .id')" ]; then
       from="아티팩트 (실행 $run)"; sha=$c
-      gh run download "$run" -n app-debug -D "$tmp"; break
-    fi
-    tag=$(awk -v c="$c" '$1 == c { print $2; exit }' <<< "$tags")
-    if [ -n "$tag" ]; then
-      from="Release $tag"; sha=$c
-      gh release download "$tag" -p '*.apk' -D "$tmp"; break
+      gh run download "$run" -n app-avf-debug -D "$tmp"; break
     fi
   done <<< "$runs"
   if [ -z "$sha" ] && [ -n "$runs" ]; then
     # 계정의 아티팩트 한도가 차면 올리기만 실패하고 실행은 성공으로 남는다
-    die "'$branch' 의 빌드는 성공했지만 APK 가 남아 있지 않음 (3일이 지났거나 아티팩트 한도가 참). 시험 Release 로 받는다:
-  gh workflow run build --ref $branch -f release_tag=test-1    # 끝나면
-  gh release download test-1 -p '*.apk' -D <폴더>  뒤  tools/dev/deploy.sh install --apk <파일>"
+    die "'$branch' 의 빌드는 성공했지만 APK 가 남아 있지 않음 (3일이 지났거나 아티팩트 한도가 참). 다시 짓는다: gh workflow run build --ref $branch"
   fi
   [ -n "$sha" ] || die "'$branch' 에 받을 빌드가 없음. push 한 뒤 CI 를 기다리거나 (gh workflow run build --ref $branch), 직접 빌드해 install --apk <파일>"
   got=$(find "$tmp" -name '*.apk' | head -1)
   [ -n "$got" ] || die "$from 에 APK 가 없음"
-  apk=$HOME/.cache/pocketop/app-debug.apk
+  apk=$HOME/.cache/pocketop/app-avf-debug.apk
   mkdir -p "${apk%/*}"; mv "$got" "$apk"
   echo "받음: $from, 커밋 ${sha:0:7} → $apk"
   # 옛 빌드를 깔고 고침이 안 듣는다고 헤매지 않게

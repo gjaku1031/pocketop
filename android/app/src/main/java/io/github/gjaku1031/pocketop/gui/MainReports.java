@@ -20,9 +20,6 @@ final class MainReports {
     /** 이제 이 메인에 보낸다 */
     void to(IBinder main) { this.main = main; }
 
-    /** 받을 메인이 있다 */
-    boolean listening() { return main != null; }
-
     /** 데스크탑의 상태 ({@link DesktopCodes#DESKTOP_UP} 등) */
     void desktop(int state) { number(T_DESKTOP_STATE, state); }
 

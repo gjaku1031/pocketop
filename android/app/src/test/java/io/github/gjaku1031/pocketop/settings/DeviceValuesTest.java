@@ -24,6 +24,9 @@ class DeviceValuesTest {
     private static final Pattern LITERAL = Pattern.compile("getSharedPreferences\\(\\s*\"([^\"]+)\"");
     private static final Pattern CONSTANT = Pattern.compile("\\b[A-Z_]*PREFS\\s*=\\s*\"([^\"]+)\"");
 
+    /** 기존 방식의 판만 쓰던 저장소: 소스에는 없지만 그 판의 백업에 들어 있을 수 있다 */
+    private static final Set<String> BEFORE = Set.of("gui-pace", "gui-phone-output", "wine-finish", "kwin-update");
+
     /** @return 소스에 나오는 저장소 이름 전부 */
     private static Set<String> storesInSource() throws IOException {
         Set<String> out = new TreeSet<>();
@@ -42,7 +45,7 @@ class DeviceValuesTest {
         assertTrue(found.contains("pocketop-pacesetter") && found.contains("pocketop"), "소스에서 이름을 모으지 못함: " + found);
         for (String s : found)
             assertTrue(DeviceValues.STORES.contains(s) ^ DeviceValues.CARRIED.contains(s), "settings.DeviceValues 에 이 폰의 것(STORES)인지 옮기는 것(CARRIED)인지 적는다: " + s);
-        for (String s : DeviceValues.STORES) assertTrue(found.contains(s), "소스에 없는 이름: " + s);
+        for (String s : DeviceValues.STORES) assertTrue(found.contains(s) ^ BEFORE.contains(s), "소스에 없는 이름이거나, 앞 판의 것인데 다시 쓴다: " + s);
     }
 
     @Test void 이_폰의_저장소는_백업에_담지도_넣지도_않는다() {

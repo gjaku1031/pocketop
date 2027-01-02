@@ -13,17 +13,6 @@
     </issue>
 
     <issue
-        id="SetWorldReadable"
-        message="Setting file permissions to world-readable can be risky, review carefully"
-        errorLine1="                tmp.setReadable(true, false);"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/hook/java/io/github/gjaku1031/pocketop/guest/GlibcPatch.java"
-            line="104"
-            column="17"/>
-    </issue>
-
-    <issue
         id="WakelockTimeout"
         message="Provide a timeout when requesting a wakelock with `PowerManager.Wakelock.acquire(long timeout)`. This will ensure the OS will cleanup any wakelocks that last longer than you intend, and will save your user&apos;s battery."
         errorLine1="            wake.acquire();"
@@ -31,17 +20,6 @@
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/PocketopService.java"
             line="257"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields; this is a memory leak"
-        errorLine1="    private static Context app;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/hook/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java"
-            line="33"
             column="13"/>
     </issue>
 

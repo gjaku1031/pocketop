@@ -27,8 +27,8 @@ jobs:
       - name: 기능·명령 목록 검사
         run: python3 tools/ci/features-check.py --selftest && python3 tools/ci/features-check.py
 
-      # 상류 위에 얹은 고침 목록(docs/UPSTREAM.md): 훅의 고침 파일·패치마다 표에 줄이 있고, 표가 가리키는 파일이 있고, 코드에 그 id 가 있는지.
-      # 상류를 받아 견주는 것은 손으로 돌리는 tools/upstream/watch.py 다 (여기서는 밖으로 나가지 않는다). 자체 시험 포함, 1초
+      # 상류 위에 얹은 고침 목록(docs/UPSTREAM.md): 표가 가리키는 파일이 있고, 코드에 그 id 가 있는지.
+      # 밖으로 나가지 않는다. 자체 시험 포함, 1초
       - name: 상류 고침 목록 검사
         run: python3 tools/ci/upstream-ledger-check.py --selftest && python3 tools/ci/upstream-ledger-check.py
 

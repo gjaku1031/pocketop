@@ -1,28 +1,17 @@
-# android/ 를 debug·release 두 종류로 빌드한다 (#3, #28). 밖에 내는 것은 release 뿐이고, debug 는 폰에서 시험할 아티팩트다 (ADR-0039).
+# android/ 를 빌드하고 검사한다 (#3). 밖에 내는 판은 avf-release.yml 이 태그 avf-N 으로 낸다. 여기서는 Release 를 만들지 않고 릴리스 키를 쓰지 않는다.
 # PR 에서 통과해야 머지.
-# main push 에서는 이어서 개발판 Release build-<versionCode> 로, 태그 vX.Y.Z 를 올리면 안정판 Release 로 올린다. PR 은 APK 를 묶지 않는다 (아래 "세 층").
-# 안정판 내는 법: main 의 VERSION 과 같은 번호로 태그 vX.Y.Z 를 올린다. 그 뒤 main 의 VERSION 을 다음 번호로 올린다 (안 올리면 개발판 발행이 멈춘다).
-# versionCode 는 빌드 시각(분, tools/ci/version-code.sh. 안정판은 커밋 시각)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
-# 서명: 시크릿 POCKETOP_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs). PR 에서는 키를 풀지 않는다 (push·수동 실행만, tools/ci/workflow-check.py).
-#   시크릿을 넣는 순간이 서명 키 교체다. fork PR 에는 시크릿이 오지 않아 debug 키로 서명된다.
 # runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
-#   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
-# 무엇을 돌리나: 세 층 (사용자 12-20, preflight job 이 정한다, tools/ci/ci-plan.sh)
-#   - 빠른 층 = PR 마다 (5분 안팎): preflight, shellcheck job(셸·글·규칙 검사들), android job(Java 컴파일 debug·release, 단위 시험 debug, lint,
-#     게스트 assets). 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·훅 빌드와 시험·KWin 시험은 돌지 않는다
-#     (훅을 고친 PR 도). 이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
-#   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
-#     debug·release, lint, APK 검사) + apk-avf(만드는 중인 avf 판의 debug APK 와 거기 담는 adb) + guest-bin(훅 빌드·arm64 흉내 시험·libc6 진짜 apt 시험) + kwin-death.
-#   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
-#   - avf 판에 담는 adb 는 tools/adb-build 가, 가상 머신의 커널과 렌더러는 vm/ 의 그 폴더들이 같으면 캐시한 것을 쓴다
-#   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
-#   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
-#     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
+#   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022).
+# 무엇을 돌리나: 두 층 (preflight job 이 정한다, tools/ci/ci-plan.sh)
+#   - 빠른 층 = PR 마다 (5분 안팎): preflight, shellcheck job(셸·글·규칙 검사들), android job(Java 컴파일 debug·release, 단위 시험 debug, lint).
+#     네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. vm/relay 를 고친 PR 은 relay job 도. APK 는 묶지 않는다.
+#     이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
+#   - 느린 층 = 손 실행(workflow_dispatch, 예: tools/gh workflow run build.yml --ref avf)과 main push: 빠른 층의 셸·글 검사 + vm-kit(커널과 렌더러) +
+#     apk-avf(debug APK 묶기, 단위 시험, lint, APK 검사).
+#   - 앱에 담는 adb 는 tools/adb-build 가, 가상 머신의 커널과 렌더러는 vm/ 의 그 폴더들이 같으면 캐시한 것을 쓴다
 #   - 문서를 보는 가벼운 검사(기능·명령 목록, 옛 이름)는 docs.yml 이 모든 PR·main push 에서 돌린다 (문서만 고친 PR 도)
-#   - 릴리스 키 시크릿이 빠진 main·태그 push 는 preflight 에서 바로 실패한다 (0.5.4 는 41분 뒤 apk 에서 실패했다)
 name: build
 
-# 기본은 읽기만. Release 를 올리는 publish 잡만 contents: write
 permissions:
   contents: read
 
@@ -32,16 +21,8 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   push:
     branches: [main]
-    # 안정판. 태그만 올린 push 에는 paths-ignore 가 걸리지 않는다
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
-    inputs:
-      release_tag:
-        # test-*: 브랜치에서 릴리스 단계를 시험할 때 (예: test-1). 시험 릴리스는 prerelease·latest 아님, 확인 뒤 지운다
-        description: '이 태그로 시험 릴리스를 만든다: test-* (비우면 릴리스 없음)'
-        required: false
-        default: ''
 
 # 분 한도(비공개 월 2,000분) 아끼기: 같은 PR 의 이전 실행은 취소.
 # main push 는 취소하지 않고 줄 세운다 (GitHub 은 그룹당 대기 실행을 하나만 두므로, 연달아 3번 넘게 머지하면 중간 것은 건너뛴다).
@@ -51,51 +32,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 이 실행에서 무엇을 돌릴지와 릴리스 키 (tools/ci/ci-plan.sh). 다른 job 이 모두 이것을 기다린다.
-  # 태그는 main build 를 기다리느라 오래 걸릴 수 있어 GitHub 호스트 runner 에서 (비공개 저장소의 분을 쓴다, 판 하나에 20분 안팎)
+  # 이 실행에서 무엇을 돌릴지 (tools/ci/ci-plan.sh). 다른 job 이 모두 이것을 기다린다
   preflight:
-    runs-on: ${{ github.ref_type == 'tag' && 'ubuntu-latest' || (github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest') }}
-    timeout-minutes: ${{ github.ref_type == 'tag' && 100 || 10 }}
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read # 태그: 같은 커밋의 main build 실행 보기
     outputs:
-      tests: ${{ steps.tag.outputs.tests || 'true' }}
       full: ${{ steps.plan.outputs.full }}
       native: ${{ steps.plan.outputs.native }}
       relay: ${{ steps.plan.outputs.relay }}
     steps:
-      # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
-      # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201·0.5.4). 값은 비었는지만 본다. 키를 푸는 것은 apk job
-      - name: 릴리스 키 시크릿 (main·태그 push)
-        if: github.event_name == 'push' && !github.event.repository.fork
-        env:
-          KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
-          STORE_PASSWORD: ${{ secrets.POCKETOP_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.POCKETOP_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}
-        run: |
-          missing=()
-          for n in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do [ -n "${!n}" ] || missing+=("POCKETOP_RELEASE_$n"); done
-          if [ ${#missing[@]} -gt 0 ]; then echo "::error::릴리스 키 시크릿이 없다: ${missing[*]} — 저장소 설정에 만든다"; exit 1; fi
-          echo "릴리스 키 시크릿 넷 있음"
-
-      # PR 은 바뀐 파일을 보려고 이력 전체, 그 밖(손 실행·main·태그)은 경로를 보지 않아 스크립트만
+      # PR 은 바뀐 파일을 보려고 이력 전체, 그 밖(손 실행·main)은 경로를 보지 않아 스크립트만
       - uses: actions/checkout@v4
         with:
           fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
-
-      - name: 태그 — main build 를 기다려 시험을 건너뛸지
-        id: tag
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        # 스크립트가 죽거나 답이 이상하면 시험을 다 도는 쪽으로
-        run: |
-          out=$(tools/ci/ci-plan.sh main-run "$GITHUB_SHA") || { echo "::warning::ci-plan.sh main-run 실패 → 태그에서 시험을 다 돈다"; out=tests=true; }
-          [[ $out =~ ^tests=(true|false)$ ]] || { echo "::warning::ci-plan.sh main-run 의 답이 이상함($out) → 시험을 다 돈다"; out=tests=true; }
-          echo "$out" | tee -a "$GITHUB_OUTPUT"
 
       - name: 어느 층을 돌릴지 (PR 은 바뀐 경로)
         id: plan
@@ -103,7 +54,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        # PR 이 아니면(손 실행·main·태그) 느린 층까지 모두. PR 은 ci-plan.sh 가 정하고, 판단할 수 없으면(스크립트가 죽음, 답이 둘이 아님) 모두.
+        # PR 이 아니면(손 실행·main) 느린 층까지 모두. PR 은 ci-plan.sh 가 정하고, 판단할 수 없으면(스크립트가 죽음, 답이 둘이 아님) 모두.
         # 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로: full 이 'false' 일 때만)
         run: |
           all=$'full=true\nnative=true'
@@ -123,12 +74,9 @@ jobs:
 
   shellcheck:
     needs: preflight
-    # 태그에서 main 이 이미 초록이면 건너뛴다
-    if: needs.preflight.outputs.tests != 'false'
     # 비공개: self-hosted x64. 공개: GitHub-hosted (ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    # 공개(GitHub-hosted)는 Wine·KWin 시험이 사용자 네임스페이스 대신 docker 로 가고 우분투 이미지를 실행마다 받는다
-    timeout-minutes: ${{ github.event.repository.private && 10 || 20 }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -149,10 +97,6 @@ jobs:
       # 단위 시험을 빌드 PC 로 보내는 길: 가짜 ssh·scp 와 가짜 gradlew 로, 1초
       - name: tools/dev/unit-test.sh 시험
         run: bash tools/dev/unit-test-test.sh
-
-      # 훅 시험의 시간 한도: 멎은 것을 찍고 모두 죽이는지. 훅 시험은 느린 층의 guest-bin 에서 돈다
-      - name: 훅 시험의 한도 (tools/hook-build/test/limited.sh)
-        run: tools/hook-build/test/limited.sh --selftest
 
       # 폰에 붙는 도구(설치·잠금·로그·화면·재기): 가짜 adb·gh 로 폰 없이, 10초 안쪽
       - name: 폰 도구 시험 (tools/dev, tools/debug)
@@ -182,11 +126,11 @@ jobs:
       - name: tools/ci/release.sh 자체 시험
         run: tools/ci/release.sh --selftest
 
-      # 이 워크플로가 무엇을 돌릴지 고르는 것(ci-quick): 경로 고르기와 태그의 main build 기다리기를 가짜 gh 로, 1초
+      # 이 워크플로가 무엇을 돌릴지 고르는 것(ci-quick): 경로 고르기, 1초
       - name: tools/ci/ci-plan.sh 자체 시험
         run: tools/ci/ci-plan.sh --selftest
 
-      # 소스 묶음(#9): 목록이 build.gradle 의 의존성과 맞는지, 저장소를 꺼낸 것이 개인 정보 검사를 지나가는지. 몇 초 (받는 것은 publish 잡에서)
+      # 소스 묶음(#9): 목록이 build.gradle 의 의존성과 맞는지, 저장소를 꺼낸 것이 개인 정보 검사를 지나가는지. 몇 초 (받는 것은 avf-release.yml 에서)
       - name: 소스 묶음 검사 (tools/ci/source-bundle.sh --check)
         run: tools/ci/source-bundle.sh --check
 
@@ -223,11 +167,6 @@ jobs:
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)
         run: python3 tools/ci/process-check.py --selftest && python3 tools/ci/process-check.py
 
-      # 게스트 프로그램(#30): LinuxRuntime.process·argv 의 첫 인자가 실행 파일 목록에 없으면 실패 — ld.so 는 스크립트를 띄우지 못해 폰에서만 127 로 죽는다.
-      # 자체 시험 포함, 1초
-      - name: 게스트 프로그램 검사 (스크립트는 bash 로 부르기)
-        run: python3 tools/ci/guest-program-check.py --selftest && python3 tools/ci/guest-program-check.py
-
       # 안드로이드 판 검사(#20): 앱 코드가 SDK_INT 를 능력표(capability/) 밖에서 보면 실패. 자체 시험 포함, 1초
       - name: SDK_INT 검사 (판 검사는 능력표 안에만)
         run: python3 tools/ci/sdk-int-check.py --selftest && python3 tools/ci/sdk-int-check.py
@@ -238,7 +177,7 @@ jobs:
         run: python3 tools/ci/glyph-check.py --selftest && python3 tools/ci/glyph-check.py
 
       # 임시방편: Pocketop 코드의 주석 TODO·FIXME·HACK·XXX 에 이슈 번호가 없으면 실패 — 임시방편을 남기려면 까닭과 이슈를 (#156).
-      # 상류 코드(android/moonlight, cpp/adrenotools)는 안 본다. 더한 줄의 후보 경고(--diff)는 리뷰어 몫. 1초
+      # 상류 코드(android/moonlight)는 안 본다. 더한 줄의 후보 경고(--diff)는 리뷰어 몫. 1초
       - name: 임시방편 검사 (할 일 표시에 이슈 번호)
         run: python3 tools/ci/stopgap-check.py --selftest && python3 tools/ci/stopgap-check.py
 
@@ -247,20 +186,7 @@ jobs:
       - name: Javadoc 검사 (공개 선언의 Javadoc, 옛 #번호)
         run: python3 tools/ci/javadoc-check.py --selftest && python3 tools/ci/javadoc-check.py
 
-      # DD-Turnip 고정값(#455): GuestManifest.TURNIP 의 zip 을 받아 크기·sha256 과 zip 안 linux/libvulkan_freedreno.so·판 이름을 본다.
-      # 틀리면 폰의 2단계(데스크탑 설치)에서야 드러난다. 6 MB 받기, 몇 초
-      - name: DD-Turnip 고정값 검사 (받는 zip 의 해시·안 경로)
-        run: python3 tools/ci/turnip-pin-check.py --selftest && python3 tools/ci/turnip-pin-check.py
-
-      # 옛 판이 우분투의 ~/.claude.json 에 넣은 MCP 항목 치우기(ADR-0070): 앱이 쓴 꼴만 빼고 사람이 고친 것·다른 값·차례·권한은 둔다. 1초
-      - name: 옛 MCP 항목 치우기 시험
-        run: python3 tools/rootfs/mcp-unlink-test.py
-
-      # 클립보드 다리(#87): 가짜 합성기 둘(wlr·ext data-control)에 진짜 다리를 붙여 처음 맞추기·양쪽 옮기기·고리 막기·상한, 죽었을 때 되살리기(F-170). 40초
-      - name: 게스트 클립보드 다리 시험
-        run: python3 tools/dev/clip-bridge-test.py
-
-      # avf 판의 클립보드 데몬: 같은 가짜 KWin 에 붙이고 앱 노릇을 한다. 글, 비밀번호, 넘기지 않는 그림, Klipper 의 옛 글, 끊겼다 붙기. 40초
+      # 클립보드 데몬: 가짜 KWin 에 붙이고 앱 노릇을 한다. 글, 비밀번호, 넘기지 않는 그림, Klipper 의 옛 글, 끊겼다 붙기. 40초
       - name: 가상 머신의 클립보드 데몬 시험
         run: python3 vm/session/clip/test.py
 
@@ -268,60 +194,27 @@ jobs:
       - name: 가상 머신의 화면 배치 알림 시험
         run: python3 vm/session/phone/test/test.py
 
-      # 안드로이드 없이 도는 네이티브 코드(모니터 시계·모니터 박자 #13, 문라이트의 암호 #9)의 시험: 호스트 cc + ASan/UBSan, 몇 초.
+      # 안드로이드 없이 도는 네이티브 코드(카메라의 장, 화면 내기, 문라이트의 암호 #9)의 시험: 호스트 cc + ASan/UBSan, 몇 초.
       # 암호 시험이 쓰는 OpenSSL 은 build.sh 가 바뀌었을 때만 짓는다 (한두 분)
       - name: 시험용 OpenSSL 캐시
         uses: actions/cache@v4
         with:
           path: ~/.cache/pocketop-openssl
           key: openssl-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/moonlight/src/main/jni/moonlight-core/openssl/build.sh') }}
-      - name: 네이티브 시험 (모니터 시계·박자, 문라이트 암호)
+      - name: 네이티브 시험 (카메라, 화면 내기, 문라이트 암호)
         run: tools/ci/native-test.sh
-
-      # 데스크탑 팩의 dpkg 상태를 공식 base rootfs 에 합치는 규칙(#230): 임시 폴더의 작은 rootfs 로, 1초
-      - name: guest desktop_pack.py 시험
-        run: python3 tools/rootfs/desktop_pack_test.py
-
-      # 기본에 넣었는데 지금 없는 앱(결정 104): 무엇을 적고 걷는지, 임시 폴더로 1초.
-      # 진짜 apt 가 되살리지 않고 apt install 은 깔리는지는 손으로: tools/rootfs/removed-apps-apt-test.sh (docker, 1~2분)
-      - name: 지운 앱 시험
-        run: python3 tools/rootfs/removed_apps_test.py
 
       # 파일 관리자 옆 목록의 폰 폴더(ADR-0078): 사용자의 목록에서 우리 줄만 넣고 빼는지, 임시 폴더로 1초
       - name: 옆 목록의 폰 폴더 시험
         run: python3 tools/rootfs/phone-place-test.py
 
-      # 패키지가 청하는 시스템 계정을 만드는 게스트 프로그램(#167): 임시 폴더의 passwd·group 으로, 1초
-      - name: guest sysusers 시험
-        run: python3 tools/rootfs/sysusers_test.py
-
-      # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), 브라우저는 깔지 않음, 주소 열기. 가짜 KDE 명령으로, 몇 초
-      - name: 기본 데스크탑 시험
-        run: bash tools/rootfs/desktop-default-test.sh
-
-      # 폰의 시간대를 따르는 시계(#61): 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
-      - name: 시간대 시험
-        run: bash tools/rootfs/timezone-test.sh
-
       # 게스트 스크립트가 터미널에 찍는 글이 언어와 상관없이 영어인지(결정 128): 실제 스크립트를 POCKETOP_LANG·LANG 을 바꿔 가며, 1초
       - name: 게스트 글 언어 시험
         run: bash tools/rootfs/guest-lang-test.sh
 
-      # libc6 다시 패치가 ld.so 와 libc 를 한 짝으로 다루는지 (ADR-0004): 가짜 ELF 로, 1초. 진짜 apt 로 올리는 glibc-apt-test.sh 는 느린 층의 guest-bin job (arm64 가상 머신)
-      - name: glibc 짝 시험
-        run: bash tools/rootfs/glibc-pair-test.sh
-
-      # 데스크탑 지우기(#17)가 사용자가 깐 것과 전부터 있던 것을 남기는지: 가짜 apt 로, 1초
-      - name: 데스크탑 지우기 시험
-        run: bash tools/rootfs/desktop-remove-test.sh
-
-      # 고친 KWin 넣기(ADR-0084): 뜨지 않거나 의존성이 안 맞으면 앞 판이 남는지, hold 를 다시 거는지, 끊긴 자리마다 이어서 끝나는지. 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 20초
-      - name: KWin 바꾸기 시험
-        run: bash tools/rootfs/kwin-install-test.sh
-
-      # 다른 apt 가 도는 중일 때 설치·지우기 스크립트 다섯이 바로 실패하지 않고 기다리는지, 끊긴 설치를 마저 하는지: 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
-      - name: apt 잠금 기다리기 시험
-        run: bash tools/rootfs/apt-lock-test.sh
+      # 기본 브라우저를 여는 스크립트(F-156): 세션 환경으로 열고 끝나지 않는 kstart 를 남기지 않는지, 가짜 KDE 명령으로. 몇 초
+      - name: 기본 브라우저 열기 시험
+        run: bash tools/rootfs/browser-fake-test.sh
 
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
@@ -349,21 +242,11 @@ jobs:
       - name: 즐겨찾기 타일 시험
         run: python3 tools/rootfs/favourite-test.py
 
-      # AppImage 열기(ADR-0077): 여기서 만든 가짜 AppImage 로 묻기·풀기·다시 열기·끊김·이상한 이름·메뉴. squashfs-tools 가 있어야 한다, 10초
-      - name: AppImage 열기 시험
-        run: python3 tools/rootfs/appimage-test.py
-
-      # 앱의 Wine(설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너(사용자 네임스페이스 + chroot)에서 진짜 dpkg·apt 로
-      # pocketop-wine-install·remove 와 deb 줄이기를 돌린다. 처음 한 번은 우분투 base 를 받아 runner 사용자의 ~/.cache/pocketop-wine-test 에 둔다 (1분),
-      # 그 뒤는 시험만. 빠른 층(PR)에서도 돈다: 이 job 은 android job 보다 짧아 PR 의 시간을 늘리지 않는다
-      - name: Wine 스크립트 시험 (tools/rootfs/wine-script-test.sh)
-        run: bash tools/rootfs/wine-script-test.sh
-
   # 가상 머신 안 우분투의 데몬 (vm/relay, docs/avf/PROTOCOL.md): Go 시험(TCP 로)과 두 아키텍처로 짓기, 1분 안팎.
-  # root·진짜 커널·진짜 자바로 하는 시험은 손으로 (vm/relay/test.sh 의 머리). AVF 판은 아직 내지 않으므로 publish 는 이 job 을 기다리지 않는다
+  # root·진짜 커널·진짜 자바로 하는 시험은 손으로 (vm/relay/test.sh 의 머리).
   relay:
     needs: preflight
-    if: needs.preflight.outputs.relay != 'false' && needs.preflight.outputs.tests != 'false'
+    if: needs.preflight.outputs.relay != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
@@ -381,113 +264,14 @@ jobs:
       - name: relay 시험
         run: vm/relay/test.sh
 
-  # KWin 이 죽은 데스크탑(#114, F-61): 저장소의 pocketop-desktop·pocketop-kwin 을 진짜 Plasma 로 띄우고 KWin 을 죽여, 앱이 지켜보는 프로세스가 끝나는지 본다.
-  # 컨테이너는 Wine 스크립트 시험과 같은 길(사용자 네임스페이스 + chroot)이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분.
-  # 느린 층·릴리스 층에서 (PR 은 돌지 않는다). 태그에서 main 이 이미 초록이면 건너뛴다
-  kwin-death:
-    needs: preflight
-    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    # 공개(GitHub-hosted)는 Plasma docker 이미지를 실행마다 짓는다 (몇 분)
-    timeout-minutes: ${{ github.event.repository.private && 30 || 45 }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: KWin 이 죽은 데스크탑 시험 (tools/rootfs/kwin-death-test.sh)
-        run: bash tools/rootfs/kwin-death-test.sh
-
-  # 게스트(glibc aarch64)에 넣을 바이너리: 훅 libddnatv-hook.so(DroidDeck 고정 commit)·libpocketopgpu.so (#230, ADR-0024).
-  # x64 runner 에서 우분투 26.04 의 교차 컴파일러로 만들고, 시험은 진짜 arm64 커널을 띄운 qemu 가상 머신에서 한다 (tools/guest-bin/cross-setup.sh).
-  # 환경은 처음 한 번(또는 cross-setup.sh 를 고쳤을 때) 2분쯤 걸려 runner 사용자의 ~/.cache/pocketop-guest-cross 에 만든다.
-  # apk job 에는 job output(tar.gz 의 base64, 약 170 KB)으로 넘긴다. 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면 올리기가 실패한다(12-01).
-  # 공개 저장소가 되면 GitHub-hosted arm64 (x64 ubuntu-latest 에는 aarch64 gcc 가 없다).
-  #   hosted 이미지의 gcc·glibc 는 우분투 26.04 보다 옛 판이라 훅의 바이트가 달라진다 — 공개 전환 뒤 첫 빌드에서 폰으로 확인할 것
-  # 결과물은 입력의 해시로 캐시한다: 맞으면 빌드·시험을 건너뛴다. 캐시는 시험까지 통과한 job 끝에만 저장되므로, 캐시에 든 것은 늘 시험을 지난 바이트다.
-  #   PR(빠른 층)은 이 job 을 돌지 않는다. main 이 만든 캐시는 모든 브랜치의 손 실행·태그가 읽고, 손 실행이 만든 캐시는 그 브랜치만 읽는다. 키에 runner 종류를 넣어 공개 전환 뒤(arm64 hosted, 바이트가 다를 수 있음)에는 새로 짓는다
-  # 느린 층·릴리스 층에서 (PR 은 돌지 않는다, 훅을 고친 PR 도)
-  guest-bin:
-    needs: preflight
-    if: needs.preflight.outputs.full != 'false'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 45   # 훅 시험 5~10분 + libc6 진짜 apt 시험 7~13분 (둘 다 흉내 낸 CPU)
-    outputs:
-      tgz: ${{ steps.pack.outputs.tgz }}
-    steps:
-      - uses: actions/checkout@v4
-
-      # 입력: 빌드·시험 스크립트와 DroidDeck 고정 commit(tools/guest-bin), 훅 패치·시험(tools/hook-build), libpocketopgpu.
-      # 빌드 방법을 이 파일 밖에서 바꾸면 v 번호를 올린다
-      - name: 게스트 훅 캐시
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: guest/build/rootfs
-          key: guest-bin-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/guest-bin/**', 'tools/hook-build/**', 'guest/libpocketopgpu/**') }}
-
-      - name: 게스트 훅 캐시 맞음 — 빌드·시험 건너뜀
-        if: steps.cache.outputs.cache-hit == 'true'
-        run: |
-          echo "게스트 훅 캐시 맞음: 입력이 같아 시험을 지난 결과물을 쓴다"
-          (cd guest/build/rootfs && sha256sum usr/lib/libddnatv-hook.so usr/local/lib/libpocketopgpu.so)
-
-      - name: 훅·libpocketopgpu 빌드 (tools/guest-bin/build.sh)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/guest-bin/build.sh
-
-      # 방금 빌드한 훅으로 작은 rootfs 를 만들어 돌려 본다: Bun(Claude Code) 같은 프로그램이 libc 를 거치지 않고 부르는 시스템 콜을 훅이 받는지 (F-37),
-      # readlink 답 끝의 NUL (DroidDeck#3386, #386), Chrome 이 웹캠을 쓰는 ioctl 순서의 가짜 V4L2 카메라 (#420),
-      # 옛 커널에서 ghostty 가 셸의 끝을 아는 pidfd (#59), ghostty 1.3 의 쓰기 칸 늘리기 (ghostty-pool 시험), 긴 유닉스 소켓 이름 (long-sock 시험),
-      # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174), 막힌 uevent 소켓 대신 주는 조용한 감시 (F-186), 막힌 망 장치 목록을 netlink 로 묻는 프로그램에도 주기 (F-187)
-      - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/guest-bin/test.sh
-
-      # 앱이 만드는 인자·환경 그대로 영상 해독 데몬이 드라이버가 여는 주소에서 듣고 앱의 신호로 끝나는지 (ADR-0085). MediaCodec 만 흉내 낸 데몬을 지어
-      # 우분투 컨테이너에서, 1~2분. 드라이버로 영상을 푸는 데까지는 arm64 에서만 본다 (Release 의 드라이버가 arm64 뿐이다).
-      # 태그에서 main 이 이미 초록이면 건너뛴다
-      - name: 영상 해독 이어지기 시험
-        if: needs.preflight.outputs.tests != 'false'
-        run: tools/video-decode-test/link-test.sh
-
-      # libc6 를 진짜 apt 로 올렸을 때 다시 패치가 ld.so 와 libc 를 한 짝으로 지키는지 (ADR-0004). seccomp 가 걸려야 하므로
-      # x64 에서는 arm64 가상 머신 안에서 돈다 (tools/guest-bin/vm.sh, 7~13분: 빌드 PC 가 바쁠수록 길다). 우분투 base·deb 는 밖에서 받아 넣는다 (가상 머신에는 망이 없다).
-      # 시험·패처·apt 훅·가상 머신·훅 바이트가 같으면 지난 통과를 믿고 건너뛴다 (표시 파일은 통과한 job 끝에만 캐시된다).
-      # 빠른 층에는 가짜 ELF 로 보는 glibc-pair-test 가 있다
-      - name: libc6 진짜 apt 시험 캐시
-        id: glibc-apt
-        uses: actions/cache@v4
-        with:
-          path: .glibc-apt-ok
-          key: glibc-apt-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/rootfs/glibc-apt-test.sh', 'tools/guest-bin/vm.sh', 'tools/guest-bin/cross-setup.sh', 'tools/guest-bin/cross-run.sh', 'guest/rootfs/usr/local/sbin/pocketop-glibc-patch', 'guest/rootfs/etc/apt/apt.conf.d/60pocketop-glibc', 'guest/build/rootfs/usr/lib/libddnatv-hook.so') }}
-
-      - name: libc6 진짜 apt 시험 (tools/rootfs/glibc-apt-test.sh)
-        if: steps.glibc-apt.outputs.cache-hit != 'true'
-        run: |
-          tools/rootfs/glibc-apt-test.sh guest/build/rootfs/usr/lib/libddnatv-hook.so
-          date -u > .glibc-apt-ok
-
-      # job output 은 하나에 1 MB 까지. tar 는 실행 권한을 지킨다
-      - name: apk job 에 넘기기 (job output)
-        id: pack
-        run: |
-          b64=$(tar -C guest/build/rootfs -czf - . | base64 -w0)
-          echo "guest-bin tar.gz base64: ${#b64} 글자"
-          if [ "${#b64}" -ge 900000 ]; then echo "::error::job output 한도(1 MB)에 가까움: ${#b64} 글자 — 넘기는 길을 바꿀 것"; exit 1; fi
-          echo "tgz=$b64" >> "$GITHUB_OUTPUT"
-
-  # 빠른 층(PR)의 앱 검사: Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험 debug, :app lint, 게스트 assets.
+  # 빠른 층(PR)의 앱 검사: Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험 debug, :app lint.
   # 네이티브(C/JNI·CMake·gradle, tools/ci/ci-plan.sh 의 native_path)를 고친 PR 은 debug 네이티브도 컴파일한다 (app·moonlight, 40초쯤).
-  # 두 판(app/build.gradle 의 productFlavors)을 따로 본다: hook = 밖에 내는 지금 판, avf = 만드는 중인 판.
-  # APK 묶기·APK 검사는 하지 않으므로 guest-bin 을 기다리지 않는다. preflight 의 답이 비거나 이상하면 이 job 대신 느린 층이 돈다 ('false' 일 때만 여기)
+  # APK 묶기·APK 검사는 하지 않으므로 vm-kit 을 기다리지 않는다. preflight 의 답이 비거나 이상하면 이 job 대신 느린 층이 돈다 ('false' 일 때만 여기)
   android:
     needs: preflight
     if: needs.preflight.outputs.full == 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
-    strategy:
-      fail-fast: false # 한 판이 깨져도 다른 판이 되는지 본다
-      matrix:
-        engine: [hook, avf]
     env:
       ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
     steps:
@@ -498,7 +282,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # NDK·CMake 는 네이티브를 고친 PR 만 쓰지만 AGP 가 설정 단계에서 찾을 수 있어 apk job 과 같은 목록
+      # NDK·CMake 는 네이티브를 고친 PR 만 쓰지만 AGP 가 설정 단계에서 찾을 수 있어 apk-avf job 과 같은 목록
       - name: Android SDK 패키지 (러너에 없는 것만 받는다)
         run: |
           need=()
@@ -512,26 +296,23 @@ jobs:
             "$sdk" --install "${need[@]}"
           fi
 
-      # ~/.gradle 캐시: main push·손 실행(060·rc 브랜치)은 쓰고, PR 은 읽기만 한다 (남의 PR 이 캐시를 채우지 않게, tools/ci/workflow-check.py)
+      # ~/.gradle 캐시: main push·손 실행은 쓰고, PR 은 읽기만 한다 (남의 PR 이 캐시를 채우지 않게, tools/ci/workflow-check.py)
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
-      # release 종류의 단위 시험(testRelease)은 느린 층·릴리스 층의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
-      # :app:merge<판>DebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native).
-      # :app:guestAssets 는 게스트 파일을 assets 꼴로 모으며 이름 규칙(. 이나 _ 로 시작하면 aapt 가 뺌)을 본다. 훅은 없어도 된다 (apk job 만 요구)
-      - name: 컴파일 · 단위 시험 · lint · 게스트 assets
+      # release 종류의 단위 시험(testRelease)은 판을 낼 때 avf-release.yml 에서. :moonlight 의 lint 는 apk-avf job 에서.
+      # :app:mergeAvfDebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native)
+      - name: 컴파일 · 단위 시험 · lint
         id: check
         working-directory: android
         env:
           NATIVE: ${{ needs.preflight.outputs.native }}
-          ENGINE: ${{ matrix.engine }}
         run: |
-          e=${ENGINE^}; tasks=(":app:test${e}DebugUnitTest" ":app:compile${e}ReleaseJavaWithJavac" ":app:lint${e}Debug")
-          # 판과 상관없는 것은 한쪽에서만. 작업 이름에 모듈을 적는다: 맨 이름은 그 작업이 있는 모듈만 돌고 없는 모듈을 조용히 건너뛴다
-          if [ "$ENGINE" = hook ]; then tasks+=(:moonlight:testDebugUnitTest :app:guestAssets); fi
-          if [ "$NATIVE" != false ]; then tasks+=(":app:merge${e}DebugNativeLibs"); echo "네이티브도 컴파일한다"; fi
+          # 작업 이름에 모듈을 적는다: 맨 이름은 그 작업이 있는 모듈만 돌고 없는 모듈을 조용히 건너뛴다
+          tasks=(:app:testAvfDebugUnitTest :app:compileAvfReleaseJavaWithJavac :app:lintAvfDebug :moonlight:testDebugUnitTest)
+          if [ "$NATIVE" != false ]; then tasks+=(:app:mergeAvfDebugNativeLibs); echo "네이티브도 컴파일한다"; fi
           # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
           ../tools/ci/gradle-retry.sh "${tasks[@]}" --continue --no-daemon
 
@@ -539,257 +320,25 @@ jobs:
         if: failure() && steps.check.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
-          name: android-check-report-${{ matrix.engine }}
+          name: android-check-report
           path: |
             android/app/build/reports/tests
             android/app/build/reports/lint-results-*
           if-no-files-found: ignore
           retention-days: 7
 
-  # 태그에서 main 이 이미 초록이면(preflight 의 tests=false) release APK 만 짓고 검사해 넘긴다: 단위 시험·lint·debug 빌드는 main 에서 돌았다.
-  # 느린 층(손 실행)·릴리스 층(main·태그)에서. PR 은 위 android job (이 파일·ci-plan.sh 를 고쳤거나 판단할 수 없으면 여기)
-  apk:
-    needs: [preflight, guest-bin]
-    if: needs.preflight.outputs.full != 'false'
-    # x64 runner(공식 도구)에서만 만든다. 꺼져 있으면 대기하다 24시간 뒤 취소된다.
-    # 공개 저장소면 GitHub-hosted (x64, 공식 도구 — 폰에 깔아도 되는 빌드, ADR-0022)
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    # 공개(GitHub-hosted)는 SDK 의 NDK·CMake 와 네이티브 캐시가 처음에 없다
-    timeout-minutes: ${{ github.event.repository.private && 45 || 60 }}
-    outputs:
-      # publish 잡이 같은 번호로 릴리스를 만든다
-      version_code: ${{ steps.version.outputs.code }}
-      version_name: ${{ steps.version.outputs.name }}
-      # 릴리스 키로 서명했는지 (true | false)
-      release_key: ${{ steps.key.outputs.release }}
-    env:
-      # 업데이트 확인창이 덮어쓸 개발 빌드의 브랜치를 보여 준다 (BuildConfig.POCKETOP_BRANCH, #109). PR 은 head 브랜치
-      ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
-      # 게스트 훅이 빠진 APK(우분투를 설치할 수 없다)는 만들지 않는다 (app/build.gradle 의 guestAssets, #230)
-      ORG_GRADLE_PROJECT_pocketopRequireGuestBin: 'true'
-    steps:
-      - uses: actions/checkout@v4
-
-      # guest-bin job 이 만든 훅·libpocketopgpu 를 Gradle 이 읽는 자리(guest/build/rootfs)에.
-      # 값을 env 로 넘기지 않고 스크립트에 바로 넣는다: 환경 변수 하나는 128 KB(MAX_ARG_STRLEN)를 넘으면 실행이 안 된다. 값은 base64 글자만이다
-      - name: 게스트 바이너리 (guest-bin job 의 output)
-        run: |
-          mkdir -p guest/build/rootfs
-          echo '${{ needs.guest-bin.outputs.tgz }}' | base64 -d | tar -C guest/build/rootfs -xzf -
-          ls -l guest/build/rootfs/usr/lib/libddnatv-hook.so guest/build/rootfs/usr/local/lib/libpocketopgpu.so
-
-      # Gradle 이 ORG_GRADLE_PROJECT_* 를 프로젝트 속성으로 읽는다 (app/build.gradle 의 versionCode·versionName, #5).
-      # 개발판·PR: versionCode = 빌드 시각(분, #231), versionName = 다음 안정판 번호에 꼬리 (#28).
-      # 안정판: versionCode = 그 커밋의 시각. 같은 커밋이나 더 새 커밋의 개발판보다 늘 작아, 개발판에서 안정판으로 바꾼 폰이
-      #   옛 코드로 내려가지 않고 다음 안정판부터 받는다 (ADR-0039)
-      - name: versionCode·versionName
-        id: version
-        env:
-          # PR 은 GITHUB_SHA 가 머지 커밋이라 head 커밋을 쓴다
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          STABLE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
-        run: |
-          if [ -n "$STABLE_TAG" ]; then
-            code=$(tools/ci/version-code.sh "$(git show -s --format=%ct HEAD)")
-            name=$(tools/ci/version-name.sh stable "$STABLE_TAG")
-          else
-            code=$(tools/ci/version-code.sh)
-            name=$(tools/ci/version-name.sh dev "$code" "$SHA")
-          fi
-          echo "versionCode $code, versionName $name"
-          {
-            echo "ORG_GRADLE_PROJECT_pocketopVersionCode=$code"
-            echo "ORG_GRADLE_PROJECT_pocketopVersionName=$name"
-          } >> "$GITHUB_ENV"
-          { echo "code=$code"; echo "name=$name"; } >> "$GITHUB_OUTPUT"
-
-      # checkout 은 모든 파일 mtime 을 "지금"으로 만들어, 캐시한 .cxx 의 목적 파일이 전부 낡아 보인다.
-      # .cxx 캐시는 네이티브 입력의 해시가 정확히 같을 때만 복원하므로(restore-keys 없음),
-      # 소스를 모두 옛 시각으로 돌려도 빠지는 변경이 없다. 키가 다르면 .cxx 가 없어 처음부터 빌드한다.
-      - name: android/ 소스 mtime 을 옛 시각으로
-        run: git ls-files -z android | xargs -0 touch -m -d @1000000000
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Android SDK 패키지 (러너에 없는 것만 받는다)
-        run: |
-          # sdkmanager 는 이미 있어도 한 번 부르는 데 수십 초라, 폴더가 없는 것만 넘긴다
-          need=()
-          for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
-            [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
-          done
-          echo "설치할 것: ${need[*]:-없음}"
-          if [ ${#need[@]} -gt 0 ]; then
-            sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-            # yes 가 SIGPIPE 로 끝나는 것만 무시하고, sdkmanager 실패는 그대로 드러낸다
-            (yes || true) | "$sdk" --licenses > /dev/null
-            "$sdk" --install "${need[@]}"
-          fi
-
-      # ~/.gradle 캐시: 위 android job 과 같다. 기본값(기본 브랜치에서만 씀)이면 손 실행이 매번 의존성을 전부 새로 받아 Maven Central 의 429 를 부른다
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
-
-      - name: 네이티브 빌드 캐시 (android/app/.cxx)
-        uses: actions/cache@v4
-        with:
-          path: android/app/.cxx
-          # 정확한 키만. 다른 소스로 만든 .cxx 를 대체 복원하면 위 mtime 때문에 ninja 가 바뀐 소스를 다시 컴파일하지 않는다
-          key: cxx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/app/src/main/cpp/**', 'android/third_party/**') }}
-
-      # 문라이트 네이티브(:moonlight 의 moonlight-core)는 따로 캐시한다: 한쪽 소스만 바뀌어도 다른 쪽은 그대로 쓴다
-      - name: 네이티브 빌드 캐시 (android/moonlight/.cxx)
-        uses: actions/cache@v4
-        with:
-          path: android/moonlight/.cxx
-          key: cxx-moonlight-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/build.gradle', 'android/moonlight/build.gradle', 'android/moonlight/src/main/jni/**') }}
-
-      # 릴리스 키 (ADR-0022): 시크릿이 있을 때만 runner 임시 폴더에 풀고, 끝나면 지운다 (아래 "릴리스 키 지우기").
-      # 없으면 build.gradle 이 안드로이드 기본 debug 키로 서명한다.
-      # PR 에서는 풀지 않는다: 키는 push·workflow_dispatch 에서만. PR 의 APK 는 아티팩트로 올라가고 공개 저장소의 아티팩트는 누구나 받는다
-      # (리뷰 전 코드에 정식 서명을 주지 않는다). 시험·검사는 debug 키로 지은 APK 로 그대로 돈다 (tools/ci/workflow-check.py 가 지킨다)
-      - name: 릴리스 키 (push·수동 실행에서 시크릿이 있을 때만)
-        id: key
-        if: github.event_name != 'pull_request'
-        env:
-          KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
-          # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
-          # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201)
-          MUST_SIGN: ${{ github.event_name == 'push' && !github.event.repository.fork }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ] && [ "$MUST_SIGN" = true ]; then
-            echo "::error::릴리스 키(시크릿 POCKETOP_RELEASE_KEYSTORE_B64)가 없다: 저장소 설정에 만든다"
-            exit 1
-          fi
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "릴리스 키 없음 → debug 키로 서명"
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          f="$RUNNER_TEMP/pocketop-release.jks"
-          (umask 077; base64 -d > "$f" <<< "$KEYSTORE_B64")
-          echo "POCKETOP_RELEASE_KEYSTORE=$f" >> "$GITHUB_ENV"
-          echo "release=true" >> "$GITHUB_OUTPUT"
-          echo "릴리스 키로 서명 ($(wc -c < "$f") 바이트)"
-
-      # 밖에 내는 것은 지금 판(hook)의 release 다. debug 는 폰에서 시험할 때 쓴다 (run-as, 자체 시험 화면). 시험을 건너뛰는 태그는 release 만.
-      # avf 판은 apk-avf job 이 짓는다
-      - name: assemble (debug · release)
-        working-directory: android
-        env:
-          # PR 에서는 비운다 (위 키 단계와 같은 까닭)
-          POCKETOP_RELEASE_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_STORE_PASSWORD || '' }}
-          POCKETOP_RELEASE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_ALIAS || '' }}
-          POCKETOP_RELEASE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_PASSWORD || '' }}
-          # 저장소가 비공개인 동안만 debug 도 릴리스 키로 서명한다 (시험 폰에 덮어 깔게). 공개 저장소의 아티팩트는 누구나 받는다:
-          # 릴리스 키로 서명한 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 run-as 로 데이터를 꺼낼 수 있다 (ADR-0039).
-          # PR 에서는 키를 풀지 않으므로 이 값과 상관없이 debug 키다
-          POCKETOP_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private && github.event_name != 'pull_request' }}
-          TESTS: ${{ needs.preflight.outputs.tests }}
-        run: |
-          # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
-          if [ "$TESTS" = false ]; then ../tools/ci/gradle-retry.sh :app:assembleHookRelease --no-daemon
-          else ../tools/ci/gradle-retry.sh :app:assembleHookDebug :app:assembleHookRelease --no-daemon; fi
-
-      - name: 릴리스 키 지우기
-        if: always()
-        run: rm -f "$RUNNER_TEMP/pocketop-release.jks"
-
-      # 앱 안의 '라이선스와 고지' 에 빠진 것이 없는지 (#15)
-      - name: 라이선스 검사
-        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py android/app/build/outputs/apk/hook/release/app-hook-release.apk
-
-      # release 에서만 빠지거나 열리는 것 (#28): debuggable·시험 화면이 없는지, 클래스·네이티브 함수·assets 가 debug 와 같은지
-      - name: release APK 검사
-        if: needs.preflight.outputs.tests != 'false'
-        run: python3 tools/ci/release-apk-check.py android/app/build/outputs/apk/hook/debug/app-hook-debug.apk android/app/build/outputs/apk/hook/release/app-hook-release.apk
-
-      # 단위 테스트 (ADR-0012 관문 3, #25). 실패하면 보고서를 아티팩트로 남긴다
-      - name: 단위 시험 (debug · release)
-        id: unit-test
-        if: needs.preflight.outputs.tests != 'false'
-        working-directory: android
-        # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
-        run: ../tools/ci/gradle-retry.sh :moonlight:testDebugUnitTest :app:testHookDebugUnitTest :app:testHookReleaseUnitTest --continue --no-daemon
-
-      - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
-        if: failure() && steps.unit-test.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-report
-          path: android/app/build/reports/tests
-          retention-days: 7
-
-      # Android Lint (ADR-0012 관문 2, #24): lint-baseline.xml 밖의 새 경고·에러면 실패
-      - name: lint
-        id: lint
-        # 단위 테스트가 실패해도 돌려, 한 번의 CI 로 두 관문의 실패를 함께 본다
-        if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests != 'false'
-        working-directory: android
-        run: ../tools/ci/gradle-retry.sh :moonlight:lint :app:lintHookDebug --continue --no-daemon
-
-      - name: lint 보고서 (lint 단계가 실패할 때만)
-        if: failure() && steps.lint.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: lint-report
-          path: android/app/build/reports/lint-results-*
-          retention-days: 7
-
-      - name: 서명 인증서 (폰에 깔린 Pocketop 과 SHA-256 비교용)
-        run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs android/app/build/outputs/apk/hook/release/app-hook-release.apk'
-
-      # 16KB 쪽 기기 (#9): OpenSSL 처럼 우리가 짓는 정적 라이브러리를 바꿔도 .so 의 정렬이 그대로인지
-      - name: .so 의 16KB 정렬 검사
-        run: python3 tools/ci/apk-align-check.py --selftest && python3 tools/ci/apk-align-check.py android/app/build/outputs/apk/hook/release/app-hook-release.apk
-
-      # publish 잡에 APK 를 넘긴다: 아티팩트가 아니라 actions/cache 로 (#261). 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면
-      # 올리기가 실패하는데 아래 단계는 그래도 초록이라, publish 가 'Artifact not found' 로 깨졌다 (11-30 main 3번 연달아, build-559 뒤 Release 없음).
-      # 캐시는 저장소마다 따로 세고(10GB) 7일 안 쓰이면 저절로 지워진다. 키에 run·versionCode 를 넣어 다른 빌드의 APK 를 받지 않는다.
-      # 압축 방식(zstd·gzip)이 캐시 판에 들어가 같은 종류 runner 끼리만 주고받는다: apk·publish 둘 다 x64
-      #   (self-hosted 는 둘 다 gzip, 공개 저장소면 둘 다 ubuntu-latest). 조건은 publish 잡의 if 와 같다
-      - name: publish 잡에 APK 넘기기 (actions/cache)
-        if: (github.event_name == 'push' && steps.key.outputs.release == 'true') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
-        uses: actions/cache/save@v4
-        with:
-          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
-          key: apk-${{ github.run_id }}-${{ steps.version.outputs.code }}
-
-      # 폰에 깔아 볼 아티팩트 (tools/dev/deploy.sh 가 app-debug 를 받는다). 계정 전체 아티팩트 저장 한도(무료 500MB, 다른 저장소 포함)가 차도 빌드·시험·lint 결과는 살린다 (11-30).
-      # 그때는 이 실행의 아티팩트가 없다 (#261)
-      - uses: actions/upload-artifact@v4
-        if: needs.preflight.outputs.tests != 'false'
-        continue-on-error: true
-        with:
-          name: app-debug
-          path: android/app/build/outputs/apk/hook/debug/app-hook-debug.apk
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: app-release
-          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
-          if-no-files-found: error
-          retention-days: 3
-
-  # avf 판의 가상 머신에 드는 커널과 렌더러. arm64 러너에서 짓는다. vm/ 이 그대로면 캐시에서 꺼내 1분, QEMU 시험은 vm-kit.yml 이 따로 돈다
+  # 가상 머신에 드는 커널과 렌더러. arm64 러너에서 짓는다. vm/ 이 그대로면 캐시에서 꺼내 1분, QEMU 시험은 vm-kit.yml 이 따로 돈다
   vm-kit:
     needs: preflight
-    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
+    if: needs.preflight.outputs.full != 'false'
     uses: ./.github/workflows/vm-kit.yml
     with:
       build_only: true
 
-  # avf 판의 debug APK. 밖에 내는 것은 avf-release.yml 이 짓는다. 지금 판의 apk job 과 갈라 둔다: 여기서 늦거나 깨져도 지금 판의 APK 와 릴리스를 막지 않는다.
-  # 느린 층(손 실행)·main 에서. main 에서 이미 초록인 태그는 건너뛴다
+  # debug APK. 밖에 내는 것은 avf-release.yml 이 짓는다. 느린 층(손 실행과 main)에서
   apk-avf:
     needs: [preflight, vm-kit]
-    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
+    if: needs.preflight.outputs.full != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 60   # adb 를 새로 지으면 10분 남짓이 더 든다
     env:
@@ -819,15 +368,15 @@ jobs:
       - name: assemble · 단위 시험 · lint
         id: check
         working-directory: android
-        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:lintAvfDebug --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:lintAvfDebug :moonlight:testDebugUnitTest :moonlight:lint --continue --no-daemon
 
       - name: APK 검사 (담긴 adb·커널·렌더러, 라이선스, .so 의 16KB 정렬)
         run: |
           apk=android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
           python3 tools/ci/avf-adb-check.py "$apk" build/adb
           python3 tools/ci/avf-vm-check.py "$apk" build/vm-kit
-          python3 tools/ci/legal-check.py "$apk"
-          python3 tools/ci/apk-align-check.py "$apk"
+          python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py "$apk"
+          python3 tools/ci/apk-align-check.py --selftest && python3 tools/ci/apk-align-check.py "$apk"
 
       - name: 단위 시험·lint 보고서 (실패할 때만)
         if: failure() && steps.check.outcome == 'failure'
@@ -847,62 +396,3 @@ jobs:
           path: android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
           if-no-files-found: error
           retention-days: 3
-
-  # main push(개발판), 태그 vX.Y.Z(안정판), release_tag 를 준 수동 실행(시험)에서 release APK 를 GitHub Release 로 올린다 (#5, #28).
-  # 실제 일은 tools/ci/release.sh, 앱이 고르는 법은 update/Release.
-  publish:
-    needs: [preflight, apk, shellcheck, kwin-death] # 릴리스 스크립트(tools/ci/release.sh)도 shellcheck 를 통과해야 올린다
-    # 릴리스 키가 없으면 개발판을 올리지 않는다: debug 키로 서명한 판 위에는 다음 판이 덮어 깔리지 않는다.
-    # shellcheck·kwin-death 를 건너뛰어도 되는 것은 main 에서 같은 커밋이 이미 초록인 태그뿐이다 (preflight 의 tests=false). 건너뛴 job 을 기다리면
-    # 이 job 도 저절로 건너뛰므로 !cancelled() 로 결과를 직접 본다. KWin 시험이 실패하면 개발판·안정판을 내지 않는다
-    if: >-
-      !cancelled() && needs.apk.result == 'success'
-      && (needs.shellcheck.result == 'success' || (needs.shellcheck.result == 'skipped' && needs.preflight.outputs.tests == 'false'))
-      && (needs.kwin-death.result == 'success' || (needs.kwin-death.result == 'skipped' && needs.preflight.outputs.tests == 'false'))
-      && ((github.event_name == 'push' && needs.apk.outputs.release_key == 'true') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))
-    # 비공개: self-hosted x64 (#204), 공개: GitHub-hosted. 받는 APK 는 위 apk job 이 x64 에서 만든 것 (#206), 캐시로 받는다 (#261)
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 20 # 소스 묶음(#9)이 남의 소스를 받는 데 몇 분 걸린다
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # 이전 릴리스 이후 커밋 목록용
-
-      # apk 잡이 캐시에 넣은 APK (아티팩트 아님, #261). path·key 는 apk 잡의 저장 단계와 글자까지 같아야 찾는다
-      - name: apk 잡의 APK 받기 (actions/cache)
-        uses: actions/cache/restore@v4
-        with:
-          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
-          key: apk-${{ github.run_id }}-${{ needs.apk.outputs.version_code }}
-          fail-on-cache-miss: true
-
-      # 안정판은 main 이나 release/X.Y 에 있는 커밋에만 (결정 54)
-      - name: 안정판 태그의 자리
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        run: |
-          for b in $(git branch -r --format='%(refname:short)' --list origin/main 'origin/release/*'); do
-            if git merge-base --is-ancestor HEAD "$b"; then echo "$b 에 있음"; exit 0; fi
-          done
-          echo "::error::이 태그의 커밋이 main 이나 release/X.Y 에 없다"; exit 1
-
-      # GPL 대응 소스 (#9): checkout 한 커밋이 곧 APK 를 만든 커밋이다 (같은 실행의 GITHUB_SHA)
-      - name: 소스 묶음 만들기
-        run: tools/ci/source-bundle.sh "$GITHUB_SHA" "$RUNNER_TEMP/source.tar.gz"
-
-      - name: Release 만들기
-        env:
-          # test-* 는 시험 (스크립트가 모양을 확인, 다른 태그는 거부)
-          TEST_TAG: ${{ inputs.release_tag }}
-          CODE: ${{ needs.apk.outputs.version_code }}
-          NAME: ${{ needs.apk.outputs.version_name }}
-          STABLE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
-        run: tools/ci/release.sh publish android/app/build/outputs/apk/hook/release/app-hook-release.apk "$RUNNER_TEMP/source.tar.gz"
-
-      - name: 오래된 build-* 릴리스 정리
-        if: inputs.release_tag == '' && github.ref_type != 'tag'
-        run: tools/ci/release.sh prune
