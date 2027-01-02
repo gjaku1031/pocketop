@@ -77,7 +77,7 @@ def main():
             return {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", f.read().decode(errors="replace").split("STATS", 1)[1].splitlines()[0])}
 
     def paths(act=lambda: None):
-        """4초 동안 커서를 움직이는 사이 {바로 낸 장, 복사한 장}"""
+        """4초 동안 커서를 움직이는 사이 (바로 낸 장, 복사한 장). 길만 본다: 장의 수는 이 기계가 얼마나 바쁜지에 달렸다"""
         a = host()
         for i in range(200):
             point(100 + i % 40 * 20, 200 + i % 7 * 30)
@@ -118,11 +118,11 @@ def main():
     kwin, pids = vm.sh("pgrep -x kwin_wayland")[1], vm.sh("pgrep -x konsole; pgrep -x plasmashell")[1]
     check("처음에는 배율을 바꾸지 않는다", (got := scale(1280, 800, 96)) == "1 -> 1", got)
     got = paths()
-    check("60Hz 에서는 바로 그린다", got[0] > 20 and got[1] <= 2, got)
+    check("60Hz 에서는 바로 그린다", got[0] >= 5 and got[1] <= 2, got)
 
     went("큰 모니터", "direct:1920x1200@60:6", 1920, 1200, [1920, 1200])
     got = paths()
-    check("바꾼 모니터에도 바로 그린다", got[0] > 20 and got[1] <= 2, got)
+    check("바꾼 모니터에도 바로 그린다", got[0] >= 5 and got[1] <= 2, got)
     vm.shoot("monitor-large")
     check("글자가 작은 모니터면 배율을 올린다", (got := scale(1920, 1200, 168)) == "1 -> 1.5" and until(lambda: size() == [1280, 800], 30), (got, size()))
     vm.sh(DOCTOR + "output.Virtual-1.scale.1.25", user="ubuntu")
@@ -139,12 +139,12 @@ def main():
     main_screen("1920x1200@120:4")
     check("크기가 같고 75Hz 를 넘는 모니터: 120Hz 가 된다", until(lambda: "1920x1200@120" in vm.sh(DOCTOR + "-o", user="ubuntu")[1], 60), vm.sh(DOCTOR + "-o", user="ubuntu")[1])
     got = paths()
-    check("그때는 복사한다", got[1] > 20 and got[0] == 0, got)
+    check("그때는 복사한다", got[1] >= 5 and got[0] == 0, got)
     main_screen("direct:1920x1200@60:6")
     until(lambda: "1920x1200@60" in vm.sh(DOCTOR + "-o", user="ubuntu")[1], 60)
     got = paths()
     print(f"     크기가 같은 60Hz 로 돌아온 뒤: 바로 {got[0]}, 복사 {got[1]}", flush=True)
-    check("돌아와도 그림이 나온다", sum(got) > 20, got)
+    check("돌아와도 그림이 나온다", sum(got) >= 5, got)
 
     for shape in ("direct:1280x800@60:6", "1600x900@90:4", "direct:2560x1440@60:6", "direct:1680x1050@60:6"):
         main_screen(shape)
@@ -179,17 +179,23 @@ def main():
     second("off")
     until(lambda: screens.now() == ["0 0 1280 800 0 0 1 1 0"], 60)
 
+    # 렌더러의 메모리는 게스트의 공유 창에서 건드린 쪽(shmem)과 나머지(anon)를 가른다: 창은 크기가 정해져 있고 한 번 건드린 쪽은 남는다
+    def resident():
+        with open(f"/proc/{vm.host.pid}/status") as f:
+            return [int(v) // 1024 for v in re.findall(r"^Rss(?:Anon|Shmem):\s+(\d+)", f.read(), re.M)]
+
     seen = []
-    for i in range(24):
+    for i in range(48):
         main_screen(("direct:1920x1200@60:6", "1600x900@90:4", "direct:1280x800@60:6")[i % 3])
         time.sleep(3 * SLOW)
         if i % 6 == 5:
             time.sleep(5 * SLOW)
             h = host()
-            seen.append((h["rss_kb"] // 1024, h["fds"], h["threads"], h["resources"], memory("kwin_wayland") // 1024))
-    print(f"     여섯 번 바꿀 때마다: 렌더러 메모리 MB, 파일, 스레드, 자원, KWin 메모리 MB: {seen}", flush=True)
-    a, b = seen[1], seen[-1]
-    check("되풀이해 바꿔도 쌓이는 것이 없다", b[0] <= a[0] + 30 and b[1] <= a[1] + 8 and b[2] <= a[2] + 1 and b[3] <= a[3] + 6 and b[4] <= a[4] + 20, seen)
+            seen.append((*resident(), h["fds"], h["threads"], h["resources"], memory("kwin_wayland") // 1024))
+            print(f"     {i + 1}번 바꾼 뒤: 렌더러 anon·shmem MB, 파일, 스레드, 자원, KWin MB: {seen[-1]}", flush=True)
+    # 잴 때마다 수십 MB 씩 오르내린다. 쌓이면 나중의 가장 작은 것도 처음의 가장 큰 것을 넘는다: 화면 한 벌은 50MB 다
+    early, late = [max(v) for v in zip(*seen[1:4])], [min(v) for v in zip(*seen[-3:])]
+    check("되풀이해 바꿔도 쌓이는 것이 없다", all(b <= a + most for a, b, most in zip(early, late, (10, 10, 4, 1, 4, 10))), (early, late))
 
     check("KWin 과 프로그램이 죽지 않았다", (vm.sh("pgrep -x kwin_wayland")[1], vm.sh("pgrep -x konsole; pgrep -x plasmashell")[1]) == (kwin, pids))
     got = vm.sh("dmesg | grep -i -e WARNING -e BUG: -e Oops; true")[1]
