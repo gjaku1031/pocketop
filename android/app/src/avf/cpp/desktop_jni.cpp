@@ -4,6 +4,7 @@
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -15,16 +16,24 @@
 #include <set>
 #include <string>
 
+#include "hint.h"
 #include "pocketop_jni.h"
 #include "screen.h"
 #include "venus.h"
 
+using pocketop::Hint;
 using pocketop::Screen;
 using pocketop::Venus;
 
 namespace {
 
 void log(const char* line) { __android_log_write(ANDROID_LOG_INFO, "PocketopVenus", line); }
+
+std::string chosen(const char* name) {
+    char value[PROP_VALUE_MAX] = "";
+    __system_property_get(name, value);
+    return value;
+}
 
 struct ToVenus : Screen::Sink {
     Venus* venus = nullptr;
@@ -39,6 +48,7 @@ struct Link {
     std::unique_ptr<Screen> screen;
     ToVenus sink;
     std::unique_ptr<Venus> venus;
+    std::unique_ptr<Hint> hint;  // 개발판에만 있다
     void* window = nullptr;
     size_t size = 0;
 
@@ -57,6 +67,7 @@ struct Link {
     // 거짓이면 렌더러가 멈추지 않는다: 이 객체를 없애지 않는다
     bool stop() {
         if (!venus) return true;
+        if (hint) hint->close();
         {
             std::unique_lock lock(mutex);
             lent = true;
@@ -75,6 +86,7 @@ struct Link {
         Venus::Display d{width, height, refreshMhz, screen->buffers(), nullptr, nullptr};
         d.present = [this](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             screen->present(buffer, fd, frame, flip);
+            if (hint) hint->frame();
             if (frame == 1) set([this] { painted = true; });
         };
         d.stopped = [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); };
@@ -83,7 +95,13 @@ struct Link {
         if (!venus) return why;
         sink.venus = venus.get();
         screen->attach(&sink);
+        if (hint) hint->open([this] { return venus->threads(); });
         return "";
+    }
+
+    // 시험용 고르기를 읽는다 (docs/DEBUGGING.md)
+    void choose() {
+        if (hint) hint->choose(chosen("debug.pocketop.hint"), chosen("debug.pocketop.hint.vcpus"));
     }
 
     // 영상 해독 프로세스가 번호로 묻는 자원의 메모리를 빌려준다. 상대가 끊거나 렌더러가 멈출 때까지 돌아오지 않는다.
@@ -146,11 +164,16 @@ jbyteArray bytes(JNIEnv* env, const std::string& s) {
 
 #define JNI(ret, name) extern "C" JNIEXPORT ret JNICALL POCKETOP_JNI(gui_RendererLink_##name)
 
-JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, jobjectArray outWhy) {
+JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, jboolean trial, jobjectArray outWhy) {
     auto l = std::make_unique<Link>();
     l->width = static_cast<uint32_t>(width);
     l->height = static_cast<uint32_t>(height);
     l->refreshMhz = static_cast<uint32_t>(hz * 1000);
+    if (trial) {
+        l->hint = std::make_unique<Hint>();
+        l->hint->period(static_cast<int64_t>(1e9f / hz));
+        l->choose();
+    }
     std::string why = Venus::problem();
     if (why.empty()) l->screen = Screen::open(l->width, l->height, why);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
@@ -178,13 +201,20 @@ JNI(void, nativeSpare)(JNIEnv*, jclass, jlong handle, jlong bytes) { link(handle
 // 상대가 끊거나 렌더러가 멈출 때까지 돌아오지 않는다
 JNI(void, nativeLend)(JNIEnv*, jclass, jlong handle, jint socket) { link(handle)->lend(socket); }
 
-JNI(void, nativeRefresh)(JNIEnv*, jclass, jlong handle, jfloat hz) { link(handle)->screen->refresh(hz); }
+JNI(void, nativeRefresh)(JNIEnv*, jclass, jlong handle, jfloat hz) {
+    link(handle)->screen->refresh(hz);
+    if (link(handle)->hint && hz > 0) link(handle)->hint->period(static_cast<int64_t>(1e9f / hz));
+}
 
 // 다음 일을 기다린다: 1 첫 장이 나왔다, 2 렌더러가 스스로 멈췄다, 3 1초 동안 아무 일도 없었다, 0 nativeLeave 가 불렸다
 JNI(jint, nativeNext)(JNIEnv*, jclass, jlong handle) {
     Link* l = link(handle);
     std::unique_lock lock(l->mutex);
-    if (!l->changed.wait_for(lock, std::chrono::seconds(1), [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); })) return 3;
+    if (!l->changed.wait_for(lock, std::chrono::seconds(1), [l] { return l->leaving || !l->stopped.empty() || (l->painted && !l->told); })) {
+        lock.unlock();
+        l->choose();
+        return 3;
+    }
     if (l->leaving) return 0;
     if (!l->stopped.empty()) return 2;
     l->told = true;
@@ -206,7 +236,7 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     if (l->venus) {
         const auto v = l->venus->stats();
         s += ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
-             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
+             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + (l->hint ? "\n" + l->hint->describe() : "") + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
 }

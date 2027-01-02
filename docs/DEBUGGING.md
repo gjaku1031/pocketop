@@ -174,6 +174,18 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
 | `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
 
+#### 움직이는 동안 CPU 를 청하기 (시험용, 개발판만)
+
+화면이 움직이는 동안만 안드로이드의 힌트(ADPF)로 CPU 를 청해 본다. 기본은 끔이다. 1초 안에 듣고, 정식판은 이 속성을 읽지 않는다.
+
+| 속성 | 값 |
+|---|---|
+| `debug.pocketop.hint` | 비우면 끔, `renderer` 는 그리기 스레드만, `vcpu` 는 가상 머신의 코어까지 |
+| `debug.pocketop.hint.vcpus` | 쉼표로 나눈 `crosvm_vcpu…` 스레드의 번호. 앱은 crosvm 의 스레드를 읽을 수 없어(SELinux) 재는 사람이 `adb shell ps -AT` 로 읽어 넣는다. 가상 머신을 다시 켜거나 화면을 다시 이으면 비웠다가 다시 넣는다 |
+
+새 장 둘이 50ms 안에 나오면 세션을 만들고, 0.25초 동안 새 장이 없으면 닫는다. 영상이 도는 동안도 움직임이다. 장마다 잰 값이 아니라 한 박자 반 걸렸다고 알린다: 힌트로 얻을 수 있는 가장 큰 것을 보려는 것이라 이대로 제품에 쓰지 않는다.
+dumpsys 의 `힌트:` 줄에 건 세션, 스레드의 번호, 걸린 시간, 안 된 까닭이 있다.
+
 렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))

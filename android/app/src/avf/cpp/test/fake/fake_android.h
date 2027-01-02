@@ -1,5 +1,6 @@
-// screen.cpp 가 쓰는 안드로이드의 함수 가운데 쓰는 것만. 몸은 screen_test.cpp 의 가짜 SurfaceFlinger 다.
+// screen.cpp 와 hint.cpp 가 쓰는 안드로이드의 함수 가운데 쓰는 것만. 몸은 screen_test.cpp 의 가짜 SurfaceFlinger 와 가짜 힌트 서비스다.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 extern "C" {
@@ -48,4 +49,12 @@ struct AChoreographer;
 using AChoreographer_frameCallback64 = void (*)(int64_t ns, void*);
 AChoreographer* AChoreographer_getInstance();
 void AChoreographer_postFrameCallbackDelayed64(AChoreographer*, AChoreographer_frameCallback64, void*, uint32_t delayMs);
+
+struct APerformanceHintManager;
+struct APerformanceHintSession;
+APerformanceHintManager* APerformanceHint_getManager();
+APerformanceHintSession* APerformanceHint_createSession(APerformanceHintManager*, const int32_t* tids, size_t, int64_t targetNs);
+int APerformanceHint_setThreads(APerformanceHintSession*, const int32_t* tids, size_t);
+int APerformanceHint_reportActualWorkDuration(APerformanceHintSession*, int64_t ns);
+void APerformanceHint_closeSession(APerformanceHintSession*);
 }
