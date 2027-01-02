@@ -12,7 +12,7 @@ public final class Api {
     private Api() { }
 
     /**
-     * 판마다 규칙이 다른 순수 함수에 값으로 넘길 때 (예: {@code childlimit.ChildProcessLimit}). API 를 불러도 되는지는 아래로 묻는다.
+     * 판마다 규칙이 다른 순수 함수에 값으로 넘길 때. API 를 불러도 되는지는 아래로 묻는다.
      *
      * @return {@code Build.VERSION.SDK_INT} (예: 안드로이드 14 는 34)
      */

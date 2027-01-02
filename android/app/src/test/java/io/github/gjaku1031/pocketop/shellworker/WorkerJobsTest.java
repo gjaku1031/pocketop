@@ -24,8 +24,8 @@ class WorkerJobsTest {
             if (argv.contains("--gpuwork")) return new WorkerDoor.Done(0, "gpu header\n  0 10123 5 123 456\n  0 10999 5 1 1\n");
             if (argv.contains("thermalservice")) return new WorkerDoor.Done(0, "x\nCurrent temperatures from HAL:\n\tTemperature{mValue=41.0, mType=0, mName=AP, mStatus=0}\n");
             if (argv.get(0).equals(WorkerOutputs.SERVICE)) return new WorkerDoor.Done(0, serviceCheck + "\n");
-            if (!childOuts.isEmpty() && (argv.get(0).equals(WorkerOutputs.SETTINGS) || argv.get(0).equals(WorkerOutputs.DEVICE_CONFIG)))
-                return new WorkerDoor.Done(0, childOuts.remove(0));
+            if (!settingOuts.isEmpty() && argv.get(0).equals(WorkerOutputs.SETTINGS))
+                return new WorkerDoor.Done(0, settingOuts.remove(0));
             return new WorkerDoor.Done(0, "out of " + argv.get(0));
         }
         @Override public WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max) { throw new AssertionError(argv); }
@@ -40,9 +40,9 @@ class WorkerJobsTest {
     };
     private boolean sfdo = true;
     private String serviceCheck = "Service vendor.qti.hardware.display.config.IDisplayConfig/default: found";
-    private final List<String> childOuts = new ArrayList<>();
+    private final List<String> settingOuts = new ArrayList<>();
 
-    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, 34, () -> quit = true, null, null);
+    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, () -> quit = true, null, null);
 
     @Test void 기준_화면의_일은_정해_둔_인자로만() {
         jobs.run(WorkerRequest.of(WorkerVerb.DISPLAYS));
@@ -115,19 +115,6 @@ class WorkerJobsTest {
         assertEquals("pocketop-capability sfdo=no\n", jobs.run(WorkerRequest.of(WorkerVerb.CAPABILITY)).out(), "모르면 hal 줄을 내지 않는다: 앱은 다음에 다시 묻는다");
     }
 
-    @Test void 자식_프로세스_한도는_판에_따라_고정_명령을_차례로() {
-        childOuts.add("");
-        childOuts.add("false");
-        WorkerDoor.Done d = jobs.run(WorkerRequest.of(WorkerVerb.CHILD_LIMIT));
-        assertEquals(List.of(
-                List.of("/system/bin/settings", "put", "global", "settings_enable_monitor_phantom_procs", "false"),
-                List.of("/system/bin/settings", "get", "global", "settings_enable_monitor_phantom_procs")), ran);
-        assertTrue(d.out().endsWith("false\n"), d.out());
-        assertEquals(4, WorkerOutputs.childLimitOff(WorkerOutputs.ANDROID_12).size(), "12 는 device_config 로");
-        assertEquals(List.of("/system/bin/device_config", "get", "activity_manager", "max_phantom_processes"),
-                WorkerOutputs.childLimitOff(WorkerOutputs.ANDROID_12).get(3));
-    }
-
     @Test void DeX_는_설정_하나만_읽는다() {
         jobs.run(WorkerRequest.of(WorkerVerb.DEX));
         assertEquals(List.of(List.of("/system/bin/settings", "get", "system", "dex_on_external_display")), ran);
@@ -141,17 +128,16 @@ class WorkerJobsTest {
 
     @Test void 새_일의_이름과_횟수() {
         assertEquals("grant-secure", WorkerVerb.GRANT_SECURE.wire());
-        assertEquals("child-limit", WorkerVerb.CHILD_LIMIT.wire());
         assertEquals(WorkerVerb.GRANT_SECURE, WorkerRequest.parse("grant-secure").verb());
         assertEquals(null, WorkerRequest.parse("grant-secure io.other.app"), "패키지 이름은 문으로 받지 않는다");
         assertEquals(null, WorkerRequest.parse("grant_secure"));
         WorkerLimits l = new WorkerLimits();
-        for (int i = 0; i < 5; i++) assertTrue(l.allow(WorkerVerb.CHILD_LIMIT, 0));
-        assertTrue(!l.allow(WorkerVerb.CHILD_LIMIT, 1));
+        for (int i = 0; i < 5; i++) assertTrue(l.allow(WorkerVerb.GRANT_SECURE, 0));
+        assertTrue(!l.allow(WorkerVerb.GRANT_SECURE, 1));
     }
 
     @Test void 디버깅_설정은_셋을_읽기만_한다() {
-        childOuts.addAll(List.of("0\n", "1\n", "null\n"));
+        settingOuts.addAll(List.of("0\n", "1\n", "null\n"));
         WorkerDoor.Done d = jobs.run(WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
         assertEquals(List.of(List.of("/system/bin/settings", "get", "global", "adb_enabled"), List.of("/system/bin/settings", "get", "global", "adb_wifi_enabled"),
                 List.of("/system/bin/settings", "get", "global", "development_settings_enabled")), ran);

@@ -56,7 +56,7 @@
 5. **명령 소켓을 거친 대리 부탁.** 게스트가 앱의 명령(`pocketop` 명령줄)으로 앱에게 기능을 부탁하면, 앱이 제 서명으로 상주에게 맡긴다. 그 명령의 등급(ADR-0070)이 지킨다.
 6. **앱 uid 의 `WRITE_SECURE_SETTINGS` 로 게스트가 무선 디버깅을 스스로 켜는 것.**
    - 이 권한은 Secure 와 Global 둘 다의 쓰기 열쇠다 (SettingsProvider 가 Global 쓰기에도 같은 권한을 본다). 이름이 숨은 키(`adb_wifi_enabled`)도 쓸 수 있다. 권한은 uid 에 붙어 앱 프로세스냐 게스트냐를 가리지 않는다.
-   - 앱이 지금 이 권한으로 쓰는 열쇠: `adb_wifi_enabled` (`WirelessDebugging.set`: 종료 타일·부팅 뒤 다시 켜기·스스로 끄기), `adb_allowed_connection_time` (`AndroidKeyExpiry`), 자식 프로세스 한도 (`ChildProcessLimitKeeper`). `development_settings_enabled` 는 읽기만 한다.
+   - 앱이 지금 이 권한으로 쓰는 열쇠: `adb_wifi_enabled` (`WirelessDebugging.set`: 종료 타일·부팅 뒤 다시 켜기·스스로 끄기), `adb_allowed_connection_time` (`AndroidKeyExpiry`). `development_settings_enabled` 는 읽기만 한다.
    - 그러니 게스트 프로그램이 binder 로 SettingsProvider 에 직접 말하면 `adb_wifi_enabled=1` 을 쓸 수 있다고 봐야 한다. 게스트의 adb 키는 이미 짝지어 있어(앱이 만든 것), 켜고 나면 셸을 얻는다 (남는 것 2). 안드로이드는 믿지 않는 Wi-Fi 에서는 확인 창을 띄우지만, 쓰는 곳은 이미 "이 네트워크에서 늘 허용" 을 누른 곳이다.
    - 쉬운 길이 있는지 (게스트 터미널의 `/system/bin/cmd settings`, binder 라이브러리 없이) 는 코드로 정해지지 않는다. S24U 에서 재 본다 (door-narrow 보고의 확인 명령).
    - **무선 디버깅 스스로 끄기 (`WirelessAutoOff`, 12-20 부터 늘 하는 동작, PRD 결정 131)의 보안 값이 이것에 달렸다.** 게스트가 쉽게 다시 켤 수 있으면, 끄는 것은 폰의 다른 기기·다른 앱에게서 adb 를 닫을 뿐 게스트에게서는 닫지 못한다. 쉽지 않으면(binder 를 손으로 짜야 하면) 남는 것 1 과 같은 높이로 게스트에게서도 닫힌다.

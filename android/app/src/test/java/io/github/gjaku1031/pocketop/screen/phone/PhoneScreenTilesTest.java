@@ -130,20 +130,6 @@ class PhoneScreenTilesTest {
         assertFalse(tile(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home(), "pocketopquit").dim);
     }
 
-    private static final PhoneScreenGather.DesktopLimit LIMIT_UNKNOWN = new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.UNCONFIRMED, false);
-
-    @Test void 한도가_풀리지_않았으면_데스크탑_타일이_알리고_그대로_열린다() {
-        TileGrid.Tile t = tiles(new PhoneScreenState.Builder().desktopLimit(LIMIT_UNKNOWN)).home().get(1);
-        assertEquals("프로그램 수 한도 확인 안 됨 — 무선 디버깅 필요", t.sub);
-        assertFalse(t.dim);
-        assertEquals("프로그램 수 한도 켜짐 — 개발자 옵션 또는 무선 디버깅 필요", tiles(new PhoneScreenState.Builder().desktopLimit(new PhoneScreenGather.DesktopLimit(
-                io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.LIMITED, true))).home().get(1).sub, "14 이상은 개발자 옵션 길도");
-        assertEquals("KDE Plasma", tiles(new PhoneScreenState.Builder()).home().get(1).sub);
-        // 더 급한 까닭이 먼저
-        PhoneHeadline.State missing = new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
-        assertEquals("우분투 없음 — 누르면 설치로", tiles(new PhoneScreenState.Builder().headline(missing).desktopLimit(LIMIT_UNKNOWN)).home().get(1).sub);
-    }
-
     // ================= 우분투 없음 (#303) =================
     /** 머리줄의 우분투 값이 g 이고 데스크탑이 안 깔린 묶음 */
     private static PhoneScreenState.Builder noGuest(PhoneHeadline.Guest g) {
@@ -405,7 +391,7 @@ class PhoneScreenTilesTest {
 
     @Test void 우분투가_없어_흐린_데스크탑_타일은_설치하는_곳으로() {
         List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
-                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).desktopLimit(LIMIT_UNKNOWN)).home();
+                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false))).home();
         assertEquals(PhoneScreenTiles.Action.of(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS), press(home, "ubuntu"));
     }
 

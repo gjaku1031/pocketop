@@ -13,12 +13,10 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
-import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestState;
@@ -403,10 +401,9 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
      * @param detail  페어링 일꾼의 마지막 설명 (실패한 까닭)
      * @param on      폰의 무선 디버깅을 아는 만큼
      * @param developer 폰의 개발자 옵션을 아는 만큼
-     * @param limited 자식 프로세스 한도가 아직 있다
      * @param granted 재부팅 뒤 무선 디버깅을 다시 켤 권한을 받았다
      */
-    private record Wireless(WirelessStep step, PacesetterStatus pacer, String detail, Known on, Known developer, boolean limited, boolean granted) { }
+    private record Wireless(WirelessStep step, PacesetterStatus pacer, String detail, Known on, Known developer, boolean granted) { }
 
     private Wireless wirelessLook() {
         MonitorPacesetter p = MonitorPacesetter.of(this);
@@ -414,7 +411,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), PocketopSettings.wirelessUse(this),
                 p.pairing() == MonitorPacesetter.Pairing.PAIRED, PermissionRows.notificationsOn(this),
                 developer, p.status()));
-        return new Wireless(step, p.status(), p.detail(), WirelessDebugging.known(this), developer, ChildProcessLimitKeeper.of(this).status().limited(),
+        return new Wireless(step, p.status(), p.detail(), WirelessDebugging.known(this), developer,
                 checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED);
     }
 
@@ -427,9 +424,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         Wireless look = wirelessLook();
         wirelessDrawn = look;
         watchWireless();
-        // 안드로이드 14 이상은 개발자 옵션의 스위치가 첫째 길, 페어링은 둘째 (사용자 12-20). 13 이하에는 스위치가 없다
-        boolean developerWay = Api.android14();
-        para(Texts.get(developerWay ? R.string.guide_wireless_intro_developer : R.string.guide_wireless_intro));
+        para(Texts.get(R.string.guide_wireless_intro));
         switch (look.step) {
             case IMPOSSIBLE: warn(Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).why()); break;
             case NOT_USED:
@@ -452,16 +447,13 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
                 pill(R.string.settings_pair, true, this::pair);
                 break;
         }
-        para(Texts.get(developerWay ? R.string.guide_wireless_skip_text_developer : R.string.guide_wireless_skip_text));
+        para(Texts.get(R.string.guide_wireless_skip_text));
         button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
     }
 
     private void wirelessDone(Wireless look) {
         body(views.heading(Texts.get(R.string.settings_pair_done)));
-        if (look.limited) {
-            if (look.on == Known.ON) para(Texts.get(R.string.guide_wireless_limit_wait));
-            else warn((look.on == Known.OFF ? PacesetterStatus.WIRELESS_OFF : PacesetterStatus.WIRELESS_UNKNOWN).message());
-        } else para(Texts.get(R.string.guide_wireless_limit_ok));
+        if (!look.granted && look.on != Known.ON) warn((look.on == Known.OFF ? PacesetterStatus.WIRELESS_OFF : PacesetterStatus.WIRELESS_UNKNOWN).message());
         para(Texts.get(look.granted ? R.string.guide_wireless_return_ok : R.string.guide_wireless_return_wait));
         if (look.on != Known.ON) pill(R.string.guide_open_developer, false, () -> MonitorPacesetter.of(this).openWirelessDebugging());
         nextButton(R.string.guide_next);

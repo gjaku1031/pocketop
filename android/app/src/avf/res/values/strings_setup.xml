@@ -50,9 +50,7 @@
     <string name="guide_ubuntu_ready">Ubuntu is ready. Connect a monitor and tap the Ubuntu desktop tile on the home screen</string>
     <string name="guide_ubuntu_cut">The install was interrupted. Only the rest will run</string>
     <string name="guide_wireless_intro">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too. Pairing also keeps your keyboard and mouse on the monitor while another phone app is open. Pocketop reads that input, and text you copy in the other app goes to Ubuntu. Ctrl+Alt+Shift+K sends the keyboard to the phone.</string>
-    <string name="guide_wireless_intro_developer">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too. Pairing also keeps your keyboard and mouse on the monitor while another phone app is open. Pocketop reads that input, and text you copy in the other app goes to Ubuntu. Ctrl+Alt+Shift+K sends the keyboard to the phone.</string>
     <string name="guide_wireless_skip_text">Without this you can’t install Ubuntu. Game streaming still works.</string>
-    <string name="guide_wireless_skip_text_developer">Without this you can’t install Ubuntu. Game streaming still works.</string>
     <string name="ubuntu_status_desc">Whether Ubuntu is installed in the virtual machine, and any install running now with its progress.</string>
     <string name="ubuntu_desktop_desc">Install what is missing from Ubuntu and its desktop (KDE Plasma): continues an interrupted install. Installs from the start if there is no Ubuntu (downloads about 700 MB).</string>
     <string name="ubuntu_desktop_old">The desktop is part of Ubuntu here and can’t be removed on its own</string>

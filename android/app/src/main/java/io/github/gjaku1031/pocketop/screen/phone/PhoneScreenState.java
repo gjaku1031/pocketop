@@ -11,7 +11,6 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * 폰 화면 상태 묶음 (용어집): 폰 화면을 한 번 그리는 데 쓰는 값 전부. 모든 페이지(홈·데스크탑·마이크·카메라·오디오 출력·문라이트 잡기 띠)와
@@ -83,7 +82,6 @@ public final class PhoneScreenState {
     /** 모니터 요약 */
     final MonitorSummary monitor;
     /** 자식 프로세스 한도 (홈의 데스크탑 타일 부제) */
-    final PhoneScreenGather.DesktopLimit desktopLimit;
     /** 오른쪽 칸을 보인다. 아래 두 자리는 이에 맞는 것이다 ({@code HomeSlots.Area.when}) */
     final boolean side;
     /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}). 비었으면 처음 배치 */
@@ -116,7 +114,6 @@ public final class PhoneScreenState {
         mics = b.mics;
         cams = b.cams;
         monitor = b.monitor;
-        desktopLimit = b.desktopLimit;
         side = b.side;
         homeTiles = b.homeTiles;
         desktopTiles = b.desktopTiles;
@@ -137,7 +134,6 @@ public final class PhoneScreenState {
     /** 데스크탑 타일로 띄울 수 있는가 */
     boolean desktopUsable() { return !headline.guest.unusable() && desktopInstalled; }
 
-
     /**
      * 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐
      *
@@ -155,7 +151,6 @@ public final class PhoneScreenState {
         b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
         b.desktopInstalled = desktopInstalled; b.desktopTrouble = desktopTrouble; b.walk = walk; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
-        b.desktopLimit = desktopLimit;
         b.side = side;
         b.homeTiles = homeTiles;
         b.desktopTiles = desktopTiles;
@@ -182,7 +177,6 @@ public final class PhoneScreenState {
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean side = true;
-        PhoneScreenGather.DesktopLimit desktopLimit = PhoneScreenGather.DesktopLimit.OPEN;
         String homeTiles = "", desktopTiles = "";
         PhoneScreenGather.Mine mine = PhoneScreenGather.Mine.NONE;
         NoticeBoard notices = NoticeBoard.NONE;
@@ -219,13 +213,6 @@ public final class PhoneScreenState {
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
-        /**
-         * 데스크탑을 막는 자식 프로세스 제한의 상태를 넣는다.
-         *
-         * @param l 제한의 상태
-         * @return 이 빌더
-         */
-        public Builder desktopLimit(PhoneScreenGather.DesktopLimit l) { desktopLimit = l; return this; }
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }

@@ -201,8 +201,8 @@ fresh; printf 'Display 11 (HWC display 0): port=0 displayName=""\nDisplay 22 (HW
 run "$dbg/shot.sh" monitor "$T/m.png"; is "모니터 화면을 뜬다" 0 "$T/m.png"; yes_ "모니터의 번호로 떴다" grep -q 모니터 "$T/m.png"
 sed -i 2d "$F/displays"; run "$dbg/shot.sh" monitor "$T/none.png"; is "모니터가 없으면 1" 1 "monitor 화면이 없음"; yes_ "빈 파일을 남기지 않는다" [ ! -e "$T/none.png" ]
 fresh; mkdir -p "$F/app/files/gui"; echo w > "$F/app/files/gui/wayland.log"; echo g > "$F/app/files/guest-install.log"
-echo "12-01 I ActivityManager: Killing PhantomProcessRecord {1}" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop.avf, PID: 1" > "$F/crash"
-run "$dbg/logs.sh" "$T/logs"; is "로그를 받아 센다" 0 "자바로 죽음: 1 · 네이티브로 죽음: 0" "자식 프로세스: 1"
+echo "12-01 I x" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop.avf, PID: 1" > "$F/crash"
+run "$dbg/logs.sh" "$T/logs"; is "로그를 받아 센다" 0 "자바로 죽음: 1 · 네이티브로 죽음: 0"
 yes_ "앱의 파일도 받는다" [ "$(cat "$T/logs/gui/wayland.log" "$T/logs/guest-install.log")" = $'w\ng' ]
 touch "$F/release"; run "$dbg/logs.sh" "$T/logs2"; is "release 종류에서 개발자 옵션이 꺼졌으면 3 으로 끝나되 나머지는 받는다" 3 "개발자 옵션" "앱의 파일은 못 받음" "자바로 죽음: 1" "앱의 파일이 빠진 채 받음"
 yes_ "나머지는 받아 두었다" [ -s "$T/logs2/crash.txt" ]

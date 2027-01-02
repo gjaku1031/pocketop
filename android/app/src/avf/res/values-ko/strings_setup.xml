@@ -50,9 +50,7 @@
     <string name="guide_ubuntu_ready">우분투 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
     <string name="guide_ubuntu_cut">설치가 끊김. 남은 것만 이어서 진행</string>
     <string name="guide_wireless_intro">가상 머신을 켤 권한은 안드로이드 설정에서 줄 수 없습니다. 무선 디버깅에 페어링하면 Pocketop이 스스로 받습니다. 모니터 고주사율에도 페어링이 필요합니다. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스가 모니터에서 계속 듣습니다. 그동안 Pocketop이 그 입력을 읽고, 그 앱에서 복사한 글도 우분투로 갑니다. 키보드를 폰으로 보내는 키: Ctrl+Alt+Shift+K.</string>
-    <string name="guide_wireless_intro_developer">가상 머신을 켤 권한은 안드로이드 설정에서 줄 수 없습니다. 무선 디버깅에 페어링하면 Pocketop이 스스로 받습니다. 모니터 고주사율에도 페어링이 필요합니다. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스가 모니터에서 계속 듣습니다. 그동안 Pocketop이 그 입력을 읽고, 그 앱에서 복사한 글도 우분투로 갑니다. 키보드를 폰으로 보내는 키: Ctrl+Alt+Shift+K.</string>
     <string name="guide_wireless_skip_text">지금 하지 않으면 우분투를 설치할 수 없습니다. 게임 스트리밍은 그대로 사용 가능.</string>
-    <string name="guide_wireless_skip_text_developer">지금 하지 않으면 우분투를 설치할 수 없습니다. 게임 스트리밍은 그대로 사용 가능.</string>
     <string name="ubuntu_status_desc">가상 머신에 우분투가 설치됐는지, 지금 도는 설치와 진행.</string>
     <string name="ubuntu_desktop_desc">우분투와 데스크톱(KDE Plasma)의 덜 설치된 것을 마저 설치한다: 끊긴 설치를 잇는다. 우분투가 없으면 처음부터 설치한다(약 700 MB 받음).</string>
     <string name="ubuntu_desktop_old">이 버전의 데스크톱은 우분투의 일부라 따로 지울 수 없습니다</string>

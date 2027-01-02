@@ -71,15 +71,6 @@ public final class PhoneScreenGather {
     record Settings(String mic, String camera, String orientation, int monitorHz, String homeTiles, String desktopTiles, boolean side) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */
     record Audio(String target, String now, List<PhoneScreenState.Output> outputs) { }
-    /**
-     * 데스크탑 타일이 알릴 자식 프로세스 한도.
-     *
-     * @param gate      문턱 ({@code ChildProcessLimit.gate}: 셸 길은 '무선 디버깅이 켜져 있음')
-     * @param developer 개발자 옵션에 "자식 프로세스 제한 사용 중지" 가 있는 안드로이드 (14 이상)
-     */
-    public record DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate gate, boolean developer) {
-        static final DesktopLimit OPEN = new DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.OPEN, false);
-    }
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
@@ -96,10 +87,10 @@ public final class PhoneScreenGather {
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않으면 타일에 적을 글 */ Source<String> desktopTrouble, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 */ Source<Boolean> cable, /* 물러난 목표 주사율, 없으면 0 */ Source<Integer> heldHz, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 */ Source<NoticeBoard> notices, Source<Mine> mine,
+                   Source<Display> display, /* 도는 주사율 */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 */ Source<Boolean> cable, /* 물러난 목표 주사율, 없으면 0 */ Source<Integer> heldHz, /* Pocketop 알림 */ Source<NoticeBoard> notices, Source<Mine> mine,
                    /* 설정 페이지가 보일 때만 읽는다 */ Source<SettingsPage.Values> settingsPage) {
         List<Source<?>> all() {
-            return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopTrouble, settings, audio, mics, cams, display, refreshHz, cable, heldHz, desktopLimit, notices, mine, settingsPage);
+            return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopTrouble, settings, audio, mics, cams, display, refreshHz, cable, heldHz, notices, mine, settingsPage);
         }
     }
 
@@ -211,7 +202,6 @@ public final class PhoneScreenGather {
                 .mic(settings.mic(), p == PhoneScreenTiles.Page.MIC ? src.mics.read() : null)
                 .camera(settings.camera(), settings.orientation(), p == PhoneScreenTiles.Page.CAMERA ? src.cams.read() : null)
                 .monitor(monitor)
-                .desktopLimit(src.desktopLimit.read())
                 .side(settings.side())
                 .homeTiles(settings.homeTiles())
                 .desktopTiles(settings.desktopTiles())

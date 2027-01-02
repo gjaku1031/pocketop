@@ -5,7 +5,7 @@ import java.util.Locale;
 /**
  * 일꾼 상주가 받는 일의 목록 (ADR-0073). 이 밖의 일은 받지 않는다: 상주는 셸 명령을 받지 않고, 인자는 {@link #FORCE} 의 화면 id(수)와
  * 다른 앱 끄기({@link #named})의 패키지 이름들뿐이다.
- * {@link #GRANT_SECURE}·{@link #CAPABILITY}·{@link #CHILD_LIMIT}·{@link #DEX} 는 꽂는 순간의 셸 일이다: 무선 디버깅 없이 하려고 옮겼다.
+ * {@link #GRANT_SECURE}·{@link #CAPABILITY}·{@link #DEX} 는 꽂는 순간의 셸 일이다: 무선 디버깅 없이 하려고 옮겼다.
  * 일마다 시간 창 안에 받을 수 있는 횟수가 있다 ({@link WorkerLimits}). 앱이 여는 문이라도 같은 uid 의 게스트가 토큰을 읽을 수 있어
  * (ADR-0025 결과), 잇달아 부르지 못하게 막는 것은 상주 쪽에 둔다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
@@ -34,8 +34,6 @@ public enum WorkerVerb {
     MEMORY_LIMITER(5),
     /** 능력표의 셸 칸: {@code sfdo} 가 있나, QTI 디스플레이 HAL 이 있나 */
     CAPABILITY(10),
-    /** 자식 프로세스 한도를 푼다 (안드로이드 판에 따른 고정 명령, 풀었는지 읽어 낸다) */
-    CHILD_LIMIT(5),
     /** 새 DeX 가 모니터에서 도는지 읽는다 ({@code settings get system dex_on_external_display}) */
     DEX(30),
     /** 디버깅 설정 셋(USB·무선·개발자 옵션)의 진짜 값을 읽는다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다 (ADR-0076). 읽기만 한다 */

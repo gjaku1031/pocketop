@@ -22,7 +22,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,7 +101,7 @@ public final class ShellWorkerMain {
         DoorAuth.Door verifier = new DoorAuth.Door(appKey, DoorKeys.selfKey(WorkerDoor.PORT_FILE));
         DoorAuth.writePort(WorkerDoor.PORT_FILE, door.getLocalPort());
         boolean[] quit = {false};
-        WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true,
+        WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, () -> quit[0] = true,
                 io.github.gjaku1031.pocketop.panel.ResidentPanel.open(apk, args[2], appUid),
                 io.github.gjaku1031.pocketop.appstop.StopParts.open(args[2], appUid));
         WorkerLimits limits = new WorkerLimits();

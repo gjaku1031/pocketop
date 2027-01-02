@@ -118,9 +118,6 @@ public class PocketopService extends Service {
         io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
         // 일꾼 상주 (ADR-0073): 살아 있는지 지금과 모니터를 꽂을 때 묻는다. 띄우기는 아래 경주의 셸 길이 열릴 때 같이 한다
         io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
-        // 자식 프로세스 한도 풀기: 모니터가 꽂힐 때와 셸 길이 막 됐을 때. 안 풀면 안드로이드가 데스크탑의 프로그램을 죽인다
-        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(app).follow(
-                io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
         // 연결 순간 경주 (설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
         io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
         // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): 켜 두었으면 입력 상주가 떠 있게 하고, 키보드·마우스가 가는 곳을 알림 글에 둔다
