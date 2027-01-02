@@ -12,7 +12,7 @@
 
 아무것도 고치지 않고 상류에 글을 남기지 않는다. 받기만 하고, OSV 에는 상류의 이름과 판(커밋)만 묻는다. CI 는 돌리지 않는다: 밖으로 나가기 때문이다.
 
-usage: tools/upstream/watch.py                     모두 본다 (받은 것은 ~/.cache/pocketop/upstream/watch 에 둔다. 처음에는 1GB 쯤, 몇 분)
+usage: tools/upstream/watch.py                     모두 본다 (받은 것은 ~/.cache/pocketop/upstream/watch 에 둔다. 모두 200MB 남짓, 처음에는 몇 분)
        tools/upstream/watch.py --only <이름>       상류 하나(upstreams.py 의 key)나 우리 고침 하나(U-번호)만. 여러 번 줄 수 있다
        tools/upstream/watch.py --from <key>=<판>   고정한 판 대신 이 판에서부터 본다 (도구가 보는지 옛 판으로 확인할 때)
        tools/upstream/watch.py --no-fetch          git 이력은 이미 받아 둔 것으로 본다
