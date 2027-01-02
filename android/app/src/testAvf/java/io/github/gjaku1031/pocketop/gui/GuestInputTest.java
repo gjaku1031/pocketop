@@ -4,11 +4,15 @@ import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_AXIS;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_BUTTON;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_KEY;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_MOVE;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_DOWN;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_MOVE;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_UP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.relay.InputRecord;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
 import io.github.gjaku1031.pocketop.relay.TcpLink;
@@ -239,5 +243,27 @@ class GuestInputTest {
         }
         input.machine(true);
         linked().close();
+    }
+
+    @Test void 둘째_화면의_마우스와_손가락은_놓인_자리로_가고_배치가_바뀌면_다시_알린다() throws IOException {
+        input().machine(true);
+        input.fit(new ScreenFit(100, 100, 100, 100));
+        try (Socket s = linked()) {
+            input.input(T_PHONE_DOWN, 1, 1);   // 어디에 놓였는지 모른다
+            input.input(T_MOVE, 50, 50);
+            assertEquals("2 0 33095 33095", batch(s));
+            input.screens(PhoneOutputLayout.parse("0 0 100 100 0 100 100 100 1"), 100, 100);
+            assertEquals("2 0 33095 16547", batch(s));   // 데스크탑이 아래로 두 배가 됐다
+            input.input(T_PHONE_DOWN, 50, 0);
+            input.input(T_PHONE_MOVE, 50, 50);
+            input.input(T_PHONE_UP, 50, 50);
+            assertEquals("2 0 33095 32931", batch(s));
+            assertEquals("3 272 1 0", batch(s));
+            assertEquals("2 0 33095 49315", batch(s));
+            assertEquals("3 272 0 0", batch(s));
+            input.screens(null, 0, 0);   // 폰 위에 있던 마우스는 어디인지 모른다
+            input.input(T_KEY, 30, 1);
+            assertEquals("1 30 1 0", batch(s));
+        }
     }
 }

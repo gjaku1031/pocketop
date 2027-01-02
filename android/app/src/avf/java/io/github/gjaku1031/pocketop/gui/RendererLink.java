@@ -17,13 +17,14 @@ import java.nio.charset.StandardCharsets;
  * 렌더러(libpocketop_venus.so) 하나와 그것이 그리는 화면. 네이티브는 {@code src/avf/cpp/desktop_jni.cpp} 다.
  * 게스트의 KWin 이 낸 장을 렌더러가 {@code AHardwareBuffer} 에 옮기고, 네이티브가 그 버퍼를 모니터 창에 올린다. 장마다 자바를 거치지 않는다
  */
-final class RendererLink implements ScreenOwner.Link<Surface> {
+final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link<Surface> {
     /** {@link #nativeNext} 의 답 */
-    private static final int LEFT = 0, PAINTED = 1, IDLE = 3;
+    private static final int LEFT = 0, PAINTED = 1, IDLE = 3, SECOND_PAINTED = 4;
 
     private final ActivityManager phone;
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
+    private final SecondScreen<Surface> second;
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
@@ -41,16 +42,18 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param phone   폰에 남은 메모리를 물을 곳
      * @param machine 게스트에 거는 길
      * @param owner   첫 장과 멈춤을 알릴 곳
+     * @param second  둘째 화면의 첫 장을 알릴 곳
      * @param w       게스트 화면의 너비 (px)
      * @param h       높이
      * @param hz      게스트에 알릴 주사율
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(Context c, ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+    RendererLink(Context c, ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, SecondScreen<Surface> second, int w, int h, float hz) throws IOException {
         video = new VideoUse(codecs -> new VideoLink(c, this, codecs));
         this.phone = phone;
         this.machine = machine;
         this.owner = owner;
+        this.second = second;
         byte[][] why = new byte[1][];
         try {
             System.loadLibrary("pocketopscreen");
@@ -91,6 +94,10 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
                 owner.painted(this);
                 continue;
             }
+            if (what == SECOND_PAINTED) {
+                second.painted(this);
+                continue;
+            }
             Log.w(DesktopCodes.TAG, "렌더러가 멈춤: " + text(nativeStopped(handle)));
             owner.stopped(this);
             return;
@@ -107,6 +114,16 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
 
     @Override public synchronized void refresh(float hz) {
         if (handle != 0) nativeRefresh(handle, hz);
+    }
+
+    @Override public synchronized void second(int w, int h) throws IOException {
+        if (!running || handle == 0) return;
+        byte[] why = nativeSecond(handle, w, h);
+        if (why != null) throw new IOException(text(why));
+    }
+
+    @Override public synchronized void showSecond(Surface surface, int w, int h) {
+        if (running && handle != 0) nativeShowSecond(handle, surface, w, h);
     }
 
     /**
@@ -141,7 +158,11 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     }
 
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
-    synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
+    synchronized String stats() {
+        if (!running || handle == 0) return "";
+        byte[] more = nativeSecondStats(handle);
+        return text(nativeStats(handle)) + (more == null ? "" : "\n둘째 화면: " + text(more));
+    }
 
     @Override public boolean close() {
         video.close();
@@ -184,6 +205,9 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
     private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, int socket, boolean[] outLate);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
+    private static native byte[] nativeSecond(long handle, int w, int h);
+    private static native void nativeShowSecond(long handle, Surface surface, int w, int h);
+    private static native byte[] nativeSecondStats(long handle);
     private static native void nativeRefresh(long handle, float hz);
     private static native void nativeLend(long handle, int socket);
     private static native void nativeSpare(long handle, long bytes);

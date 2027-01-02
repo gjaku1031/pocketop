@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.DesktopCodes;
+import io.github.gjaku1031.pocketop.gui.GuestCursor;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
@@ -24,7 +25,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 폰 출력을 켜고 끈다 (타일, Ctrl+Alt+Shift+D, 명령 {@code second-screen}). 우분투 데스크탑에서만 켜진다: 게임 스트리밍에서는 쓰지 않는다.
  * <ol>
  * <li>언제 켜지고 꺼지는지, 데스크탑을 언제 다시 띄우는지는 {@link PhoneOutputLife} 가 정한다.</li>
- * <li>켜면 폰 화면에 {@link PhoneOutputView} 를 덮고, 게스트에 {@code pocketop-phone-output on} 을 시킨다.</li>
+ * <li>켜면 폰 화면에 {@link PhoneOutputView} 를 덮고, 게스트의 폰 출력을 켠다.</li>
  * <li>게스트가 적는 배치({@code phone-output.layout})를 읽어 마우스가 넘어갈 자리를 맞춘다 ({@link PhoneOutputPointer}).
  *     배치는 쓰는 사람이 KDE 의 디스플레이 설정에서 정한다.</li>
  * </ol>
@@ -32,7 +33,6 @@ import io.github.gjaku1031.pocketop.text.Texts;
  */
 public final class PhoneOutput {
     private static final String TAG = "PocketopPhoneOutput";
-    private static final String GUEST = "/usr/local/bin/pocketop-phone-output ";
     /** 배치 파일을 다시 읽는 간격. 게스트는 바뀔 때만 고쳐 쓴다 */
     private static final long POLL_MS = 500;
 
@@ -78,7 +78,7 @@ public final class PhoneOutput {
         @Override public boolean secondOutput() { return host().gui().phoneState() >= DesktopCodes.PHONE_WAITING; }
         @Override public void open() { cover(); }
         @Override public void close() { uncover(); }
-        @Override public void guest(boolean on) { host().gui().cmd(GUEST + (on ? "on" : "off")); }
+        @Override public void guest(boolean on) { host().gui().phoneOn(on); }
         @Override public void restart() {
             Log.i(TAG, "데스크탑을 출력 둘로 다시 띄운다");
             host().gui().restartDesktop();
@@ -168,9 +168,10 @@ public final class PhoneOutput {
         host.gui().phoneOutput = null;
     }
 
-    /** 마우스가 움직였다: 폰 화면의 커서를 맞춘다 */
+    /** 마우스가 움직였다: 폰 화면의 커서를 맞춘다. 게스트가 숨겼거나 제 그림 안에 그리는 판이면 겹쳐 그리지 않는다 */
     public void cursorMoved() {
-        if (view != null) view.cursor(pointer.onPhone(), pointer.phoneX(), pointer.phoneY());
+        GuestCursor guest = host.gui().cursor();
+        if (view != null) view.cursor(pointer.onPhone() && (guest == null || !guest.hidden), pointer.phoneX(), pointer.phoneY());
     }
 
     // ================= 폰 화면 덮기 =================
@@ -180,7 +181,7 @@ public final class PhoneOutput {
             @Override public void surface(Surface s, int w, int h) {
                 visible = s != null;
                 if (visible) sendSize();   // 크기가 먼저: 새 Surface 에 옛 비율로 올리지 않게
-                host.gui().phoneSurface(s);
+                host.gui().phoneSurface(s, w, h);
                 applyLayout();
             }
 
@@ -205,7 +206,7 @@ public final class PhoneOutput {
 
     private void uncover() {
         main.removeCallbacks(poll);
-        host.gui().phoneSurface(null);
+        host.gui().phoneSurface(null, 0, 0);
         Activity act = host.activity();
         if (view != null) {
             ViewGroup parent = (ViewGroup) view.getParent();

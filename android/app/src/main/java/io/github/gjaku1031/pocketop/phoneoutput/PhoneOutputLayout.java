@@ -53,6 +53,11 @@ public final class PhoneOutputLayout {
         return new PhoneOutputLayout(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0);
     }
 
+    /** @return {@link #parse} 가 읽는 한 줄 */
+    public String line() {
+        return monitorX + " " + monitorY + " " + monitorW + " " + monitorH + " " + phoneX + " " + phoneY + " " + phoneW + " " + phoneH + " " + (enabled ? 1 : 0);
+    }
+
     /**
      * @param x 전체 좌표의 가로 자리
      * @param y 세로 자리

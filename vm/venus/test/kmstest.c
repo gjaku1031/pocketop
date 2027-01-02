@@ -555,7 +555,7 @@ static void second(void)
 	static const struct {
 		const char *ask;
 		uint32_t w, h;
-	} sizes[] = { { "check:320x240@60:4:10", 320, 240 }, { "check:240x320@30:4", 240, 320 }, { "check:200x120@120:4", 200, 120 } };
+	} sizes[] = { { "check:320x240@60:4:10", 320, 240 }, { "check:240x320@30:4", 240, 320 }, { "check:200x120@45:4", 200, 120 } };
 	double alone, slowest = 0;
 	bool ok = true;
 

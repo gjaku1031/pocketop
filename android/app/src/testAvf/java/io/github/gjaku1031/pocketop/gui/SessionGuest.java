@@ -117,6 +117,16 @@ final class SessionGuest implements AutoCloseable {
     /** 다음 키 하나: "번호 눌림". 이 동안 없으면 null */
     String key(int ms) throws InterruptedException { return keys.poll(ms, TimeUnit.MILLISECONDS); }
 
+    /** 띄운 프로그램이 표준 출력에 쓴다. 앱이 이미 끊었으면 사라진다 */
+    static void out(Socket s, String text) {
+        byte[] b = text.getBytes(StandardCharsets.UTF_8);
+        try {
+            s.getOutputStream().write(ByteBuffer.allocate(5 + b.length).order(ByteOrder.LITTLE_ENDIAN).put((byte) 1).putInt(b.length).put(b).array());
+        } catch (IOException e) {
+            // 끊겼다
+        }
+    }
+
     /** 띄운 프로그램이 끝났다 */
     static void exit(Socket s, int code) throws IOException {
         s.getOutputStream().write(ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN).put((byte) 5).putInt(5).putInt(code).put((byte) 0).array());

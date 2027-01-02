@@ -223,8 +223,8 @@ JNI(jbyteArray, nativeSecond)(JNIEnv* env, jclass, jlong handle, jint width, jin
     return why.empty() ? nullptr : bytes(env, why);
 }
 
-// 둘째 화면을 이 창에 가득 편다. null 이면 손을 뗀다
-JNI(void, nativeShowSecond)(JNIEnv* env, jclass, jlong handle, jobject surface) {
+// 둘째 화면을 크기가 이만한 창에 가득 편다. null 이면 손을 뗀다
+JNI(void, nativeShowSecond)(JNIEnv* env, jclass, jlong handle, jobject surface, jint width, jint height) {
     Link* l = link(handle);
     if (!l->second) return;
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
@@ -232,8 +232,8 @@ JNI(void, nativeShowSecond)(JNIEnv* env, jclass, jlong handle, jobject surface) 
     AHardwareBuffer_describe(l->second->buffers()[0], &d);
     Screen::Place place{0, 0, 1, 0};
     if (w) {
-        place.scale = static_cast<float>(ANativeWindow_getWidth(w)) / static_cast<float>(d.width);
-        place.scaleY = static_cast<float>(ANativeWindow_getHeight(w)) / static_cast<float>(d.height);
+        place.scale = static_cast<float>(width) / static_cast<float>(d.width);
+        place.scaleY = static_cast<float>(height) / static_cast<float>(d.height);
     }
     l->second->window(w, place);
     if (w) ANativeWindow_release(w);

@@ -95,7 +95,7 @@ public class GuiClient implements GuiCommands {
             w.watchCursor(cursorWatcher);
             if (phoneSpec != null) w.phoneSize(phoneSpec);   // Surface 보다 먼저: 컴포지터가 뜰 때 둘째 출력을 안다
             link.connected(w);
-            if (phoneSurface != null) w.phoneSurface(phoneSurface);
+            if (phoneSurface != null) w.phoneSurface(phoneSurface, phoneSurfaceW, phoneSurfaceH);
             // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지, 데스크탑 음량이 바뀌는지 지켜본다
             GuestPulse.of(ctx).start(link::guestVolume);
         }
@@ -189,6 +189,7 @@ public class GuiClient implements GuiCommands {
     /** 폰 출력의 크기 "너비 높이". 이 프로세스에서 켠 적 없으면 null: 아무것도 보내지 않는다 */
     private String phoneSpec;
     private Surface phoneSurface;
+    private int phoneSurfaceW, phoneSurfaceH;
     private int phoneState = DesktopCodes.PHONE_ABSENT;
 
     /** @return 폰 출력의 상태 ({@code DesktopCodes.PHONE_*}) */
@@ -217,11 +218,22 @@ public class GuiClient implements GuiCommands {
      * 폰 출력을 그릴 Surface 를 넘긴다.
      *
      * @param s 폰 화면의 Surface. null 이면 거둔다
+     * @param w 너비 (기기 픽셀)
+     * @param h 높이
      */
-    public void phoneSurface(Surface s) {
+    public void phoneSurface(Surface s, int w, int h) {
         phoneSurface = s;
-        if (wire != null) wire.phoneSurface(s);
+        phoneSurfaceW = w;
+        phoneSurfaceH = h;
+        if (wire != null) wire.phoneSurface(s, w, h);
     }
+
+    /**
+     * 게스트의 폰 출력을 켜거나 끈다. 데스크탑이 떠 있을 때만 뜻이 있다: 다시 뜨면 부르는 쪽이 다시 정한다.
+     *
+     * @param on 켜려면 true
+     */
+    public void phoneOn(boolean on) { if (wire != null) wire.ints(DesktopCodes.T_PHONE_ON, on ? 1 : 0, 0, true); }
 
     /**
      * 폰 화면의 터치와 폰 출력 위의 마우스 이동.
@@ -513,12 +525,13 @@ public class GuiClient implements GuiCommands {
             } finally { d.recycle(); }
         }
 
-        /** 폰 출력의 Surface (없으면 null). 동기: 뒤따르는 말이 앞지르지 않게 */
-        void phoneSurface(Surface s) {
+        /** 폰 출력의 Surface (없으면 null) 와 그 크기. 동기: 뒤따르는 말이 앞지르지 않게 */
+        void phoneSurface(Surface s, int w, int h) {
             Parcel d = Parcel.obtain();
             try {
                 d.writeInt(s != null ? 1 : 0);
                 if (s != null) s.writeToParcel(d, 0);
+                d.writeInt(w); d.writeInt(h);
                 b.transact(DesktopCodes.T_PHONE_SURFACE, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "phoneSurface", e);
