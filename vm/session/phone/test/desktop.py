@@ -135,7 +135,7 @@ def main():
     second("810x374@60")
     check("다시 꽂으면 그 자리에 놓이고 창도 돌아간다", until(lambda: screens.now() == [WIDE], 60) and "konsole@Virtual-2" in look(), (screens.said, look()))
 
-    vm.host.kill()   # 렌더러가 죽었다. 앱은 다시 잇고 둘째도 다시 꽂는다 (gui/SecondScreen)
+    vm.host.kill()   # 렌더러가 죽었다. 앱은 다시 잇고, 사람이 둘째를 다시 켠다
     time.sleep(3)
     vm.start_screen()
     check("렌더러를 다시 이으면 둘째는 빠져 있다", until(lambda: vm.sh("cat /sys/class/drm/card*-Virtual-2/status")[1] == "disconnected", 60))
