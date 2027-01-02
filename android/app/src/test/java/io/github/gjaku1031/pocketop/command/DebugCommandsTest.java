@@ -372,21 +372,6 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 옛_키는_돌리지_않고_옮긴_곳을_답한다() {
-        // 결정 110: adb 입구는 pocketop 하나. 옛 키 일곱은 명령 코어 밖에서 개발자 옵션만 보고 돌았다 (등급·관문 없음)
-        Map<String, String> m = new HashMap<>(Map.of("gui", "app ubuntu", "guicmd", "rm -rf ~", "moon", "pair", "web", "open https://example.com",
-                "font", "thicken 1", "mouse", "move 1 2", "race", "on"));
-        assertTrue(debug.take(extras(m)));
-        runLater();
-        assertTrue(m.isEmpty(), "extra 는 지운다");
-        assertTrue(did.isEmpty(), "아무것도 돌지 않는다: " + did);
-        assertEquals(7, replies.size());
-        for (String r : replies) assertTrue(r.contains("→ 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \""), r);
-        assertTrue(replies.contains("web open → 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \"open <주소>\""), replies.toString());
-        assertTrue(replies.contains("mouse move → 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \"input move <x> <y>\""), replies.toString());
-    }
-
-    @Test
     void 명령_debug_의_낱말은_메인_스레드에서_돌고_답을_돌려준다() {
         List<String> got = new ArrayList<>();
         debug.ask("guest", "free 100", got::add);
@@ -405,7 +390,6 @@ class DebugCommandsTest {
     @Test
     void 등급_없이_도는_길이_없다() throws Exception {
         // 결정 110·ADR-0070: 진단 낱말은 명령 debug(개발자 옵션, adb 에서만)로만 닿는다. 인텐트가 직접 낱말을 돌리는 길이 다시 생기지 않게
-        assertEquals(java.util.Set.of("gui", "guicmd", "moon", "web", "font", "mouse", "race"), DebugCommands.RETIRED.keySet());
         Command c = new TestCatalog().commands.find("debug");
         assertTrue(c != null && c.grade() == Grade.DEVELOPER && c.isAdbOnly() && !c.isFromServer());
         // 등록표에서 낱말을 돌리는 길은 ask(명령 debug 의 몸통)와 answer(그 안)뿐이다: 운영 코드에서 answer·ask 를 부르는 곳을 센다

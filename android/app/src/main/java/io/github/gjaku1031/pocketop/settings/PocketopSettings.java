@@ -140,9 +140,9 @@ public final class PocketopSettings {
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
      * 폰 터미널의 글자 크기 {@code phoneTextSize}·색 테마 {@code termTheme}·글꼴 {@code termFont} (늘 기본값, 결정 142),
      * 마우스 커서 크기 {@code cursorScale} (데스크탑의 커서에는 듣지 않았다: 그 크기는 KDE 의 설정이다),
-     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
-     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
-     * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
+     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20),
+     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다).
+     * 옛 백업에만 있다: 가져올 때 버린다 ({@link #portable})
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
             "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont",
@@ -363,14 +363,13 @@ public final class PocketopSettings {
     private final SharedPreferences p;
 
     /**
-     * 앱 설정 저장소("pocketop")를 연다. 처음이면 사람마다 다른 처음 값을 적고, 없앤 기능의 값을 지운다 (디스크를 읽는다).
+     * 앱 설정 저장소("pocketop")를 연다. 처음이면 사람마다 다른 처음 값을 적는다 (디스크를 읽는다).
      *
      * @param c 아무 Context
      */
     public PocketopSettings(Context c) {
         p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
-        dropRetired(p);
         carryPhoneColor(p);
     }
 
@@ -411,17 +410,6 @@ public final class PocketopSettings {
         String old = BackgroundColor.CARRIED.get(v);
         String hex = BackgroundColor.pick(old != null ? old : v);
         return hex != null ? hex : v;
-    }
-
-    /** 없앤 기능의 열쇠({@link #RETIRED})를 지운다. 없으면 아무것도 적지 않는다 */
-    static void dropRetired(SharedPreferences p) {
-        SharedPreferences.Editor e = null;
-        for (String key : new java.util.HashSet<>(p.getAll().keySet())) {
-            if (!RETIRED.contains(key)) continue;
-            if (e == null) e = p.edit();
-            e.remove(key);
-        }
-        if (e != null) e.apply();
     }
 
     /**

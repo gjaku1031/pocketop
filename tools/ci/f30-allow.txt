@@ -4,7 +4,7 @@
 
 # 앱의 shared_prefs: 이름은 SharedPreferences 가 지은 .xml 뿐
 android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] xml = new File(c.getApplicationInfo().dataDir, "shared_prefs").list();
-# 백업 내보내기의 앱 파일 칸: BackupEntries.appFile 로 거른 files/ 의 APP_KEEP(moonlight·font.ttf) 아래만 돈다 (우분투는 GuestTar)
+# 백업 내보내기의 앱 파일 칸: BackupEntries.appFile 로 거른 files/ 의 APP_KEEP(moonlight·타일 아이콘) 아래만 돈다 (우분투는 GuestTar)
 android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] kids = f.list();
 # 가져오기의 앱 파일 칸(stage/files/): Java 가 백업에서 읽은 이름(String)으로 만든 파일만 있다. 우분투 칸은 시스템 tar 가 stage/linuxfs 에 따로 푼다
 android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] kids = from.list();

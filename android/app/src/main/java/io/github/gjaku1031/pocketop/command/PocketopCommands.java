@@ -193,8 +193,6 @@ public final class PocketopCommands {
         }));
     }
 
-    /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
-    private static final String[] OLD_MCP_FILES = {".wayland-rt/mcp.sock", ".wayland-rt/mcp.token"};
     private boolean remoteWatch;
     /** 원격 통로 (앱에 하나) */
     final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote;
@@ -202,10 +200,6 @@ public final class PocketopCommands {
     /** 소켓을 연다. 여러 번 불러도 된다 */
     public void start() {
         main.post(this::offerUpdates);
-        for (String old : OLD_MCP_FILES) {
-            File f = new File(app.getFilesDir(), old);
-            if (f.exists() && !f.delete()) Log.w(TAG, old + " 을 지우지 못함");
-        }
         if (!remoteWatch) {
             remoteWatch = true;
             // 시간 한도·끊긴 통로를 몇 초마다 본다 (열린 통로가 없으면 하는 일이 없다)

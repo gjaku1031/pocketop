@@ -18,17 +18,17 @@ public final class DeviceValues {
     /**
      * 통째로 이 폰의 것인 저장소.
      * <ul>
-     * <li>{@code pocketop-update}: 앞 판(0.5.x)의 업데이트 토큰 자리. 0.6.0 은 쓰지 않고 앱이 뜰 때 지운다 ({@code update.RetiredUpdateToken}, 결정 132). 옛 백업에 들어 있어도 넣지 않게 남긴다</li>
+     * <li>{@code pocketop-update}: 앞 판(0.5.x)의 업데이트 토큰 자리 (결정 132 로 없앰). 옛 백업에 들어 있어도 넣지 않게 남긴다</li>
      * <li>{@code pocketop-backup}: 마지막 백업 (guest.LastBackup)</li>
      * <li>{@code pocketop-later}: 종료 때 하기로 한 일</li>
      * <li>{@code pocketop-guide}: 설치 가이드를 어디까지 했는지</li>
      * <li>{@code pocketop-pacesetter}: 무선 디버깅 페어링({@code paired}·{@code pairedOnce}), 이번 부팅에 무선 디버깅을 다시 켰는지({@code wirelessReturnBoot}), adb 포트</li>
      * <li>{@code setup}: 이 폰에서 물어본 권한</li>
      * <li>{@code pocketop-off}: 종료 타일로 꺼 두었는지</li>
-     * <li>{@code pocketop-connect-race}: 모니터 연결 경주의 시험 값 (앞 판의 클립보드 토큰은 ADR-0074 로 지운다)</li>
+     * <li>{@code pocketop-connect-race}: 모니터 연결 경주의 시험 값</li>
      * <li>{@code pocketop-capability}: 이 폰의 기기 능력 검사 결과</li>
-     * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시 (앞 판의 토큰은 앞 판 상주를 끝낼 때까지만)</li>
-     * <li>{@code pocketop-shell-worker}: 앞 판 일꾼 상주의 토큰 (앞 판 상주를 끝낼 때까지만, ADR-0074)</li>
+     * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시</li>
+     * <li>{@code pocketop-shell-worker}: 0.7.x 의 일꾼 상주 토큰 자리. 이 앱은 쓰지 않지만 옛 백업에 들어 있어도 넣지 않게 남긴다</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
      * <li>{@code pocketop-ports}: 사람이 이 폰에서 바깥에 열도록 허용한 우분투의 포트 (avf 판)</li>
      * <li>{@code pocketop-only}: 데스크탑 전용 모드. 이 폰의 앱 이름과, 막아 두어 풀어야 할 앱</li>

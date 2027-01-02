@@ -45,7 +45,6 @@ class FirstValuesTest {
             default -> throw new UnsupportedOperationException(m.getName());
         });
         PocketopSettings.firstValues(p, files);
-        PocketopSettings.dropRetired(p);
         PocketopSettings.carryPhoneColor(p);
         return (String) stored.get(PocketopSettings.HOME_TILES);
     }
@@ -99,11 +98,10 @@ class FirstValuesTest {
         assertEquals("ubuntu,phoneterm,monitor", decide(true), "옮긴 사람의 것은 건드리지 않는다");
     }
 
-    @Test void 업데이트는_있던_설정을_건드리지_않고_없앤_열쇠만_지운다() {
+    @Test void 업데이트는_있던_설정을_건드리지_않는다() {
         stored.put(PocketopSettings.LANGUAGE, "ko");
         stored.put(PocketopSettings.CAMERA_ORIENTATION, "landscape");
         Map<String, Object> before = new HashMap<>(stored);
-        for (String key : PocketopSettings.RETIRED) stored.put(key, "x");
         decide(true);
         java.util.Map<String, Object> expected = new HashMap<>(before);
         expected.put(PocketopSettings.HOME_TILES, HomeSlots.HOME_WITH_MONITOR);

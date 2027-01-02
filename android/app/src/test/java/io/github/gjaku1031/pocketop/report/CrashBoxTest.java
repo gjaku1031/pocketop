@@ -1,8 +1,6 @@
 package io.github.gjaku1031.pocketop.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,26 +31,5 @@ class CrashBoxTest {
         Files.write(new File(dir, "raw/2000-2").toPath(), "{\"kind\":".getBytes(StandardCharsets.UTF_8));
         Files.write(new File(dir, "raw/3000-3.tmp").toPath(), "x".getBytes(StandardCharsets.UTF_8));
         assertEquals(List.of(1000L), box.read().stream().map(Crash::at).toList());
-    }
-
-    @Test void 옛_판이_이름_끝에_붙인_횟수가_있어도_읽는다() throws Exception {
-        CrashBox box = new CrashBox(dir);
-        Files.createDirectories(new File(dir, "raw").toPath());
-        Files.write(new File(dir, "raw/1000-7.2").toPath(), crash(1000).save().getBytes(StandardCharsets.UTF_8));
-        assertEquals(List.of(1000L), box.read().stream().map(Crash::at).toList());
-    }
-
-    @Test void 옛_크래시_자동_보고의_파일은_지우고_남은_기록은_둔다() throws Exception {
-        CrashBox box = new CrashBox(dir);
-        box.keep(crash(1000), 1);
-        Files.createDirectories(new File(dir, "out").toPath());
-        Files.write(new File(dir, "out/1000-abcd").toPath(), "{}".getBytes(StandardCharsets.UTF_8));
-        Files.write(new File(dir, "out/2000-ef.tmp").toPath(), "{}".getBytes(StandardCharsets.UTF_8));
-        for (String f : new String[]{"state.json", "asked", "server"}) Files.write(new File(dir, f).toPath(), "x".getBytes(StandardCharsets.UTF_8));
-
-        assertTrue(box.sweepRetired());
-        for (String f : new String[]{"out", "state.json", "asked", "server"}) assertFalse(new File(dir, f).exists(), f);
-        assertEquals(1, box.read().size());
-        assertFalse(box.sweepRetired(), "다시 부르면 지울 것이 없다");
     }
 }

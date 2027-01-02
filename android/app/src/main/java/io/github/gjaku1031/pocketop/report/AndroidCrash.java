@@ -51,15 +51,6 @@ public final class AndroidCrash {
 
     // ================= 메인 프로세스 =================
     /**
-     * 옛 판의 크래시 자동 보고가 남긴 파일(보낼 보고·장부·묻기 표시)을 지운다. {@code PocketopApp} 이 메인 프로세스의 뒷 스레드에서 부른다.
-     *
-     * @param c 아무 Context
-     */
-    public static void sweep(Context c) {
-        if (new CrashBox(dir(c.getApplicationContext())).sweepRetired()) Log.i(AndroidReport.TAG, "옛 크래시 자동 보고의 파일을 지움");
-    }
-
-    /**
      * 문제 보고에 담을 남은 기록. 크래시마다 머리 한 줄(때·종류·프로세스·스레드·앱의 판)과 스택의 줄들. 가리기는 보고가 한다.
      *
      * @param c 아무 Context

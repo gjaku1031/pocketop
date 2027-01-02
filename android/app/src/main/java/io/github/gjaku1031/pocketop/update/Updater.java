@@ -79,7 +79,6 @@ public final class Updater {
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
-     * 앞 판의 업데이트 토큰은 여기서 다루지 않는다: 앱이 뜰 때 {@link RetiredUpdateToken} 이 지운다.
      *
      * @param c 아무 Context (쥐지 않는다)
      * @return 늘 같은 것
