@@ -1,0 +1,62 @@
+# 우리가 까는 꾸러미의 권장(Recommends) 가운데 일부러 깔지 않는 것과 까닭.
+# 권장 꾸러미는 따라오지 않으므로(--no-install-recommends) 여기에도 *.list 에도 없는 이름이 생기면 tools/ci/recommends-check.py 가 알린다.
+# 그때 그 꾸러미가 하는 일을 보고, 없으면 사람이 아쉬울 것은 desktop.list 에, 아니면 여기에 까닭과 함께 적는다.
+# 꼴: 까닭 한 줄(#) 아래에 이름들, 묶음 사이는 빈 줄. 여럿 가운데 하나면 되는 권장은 하나만 적는다. 필요 없어진 이름은 검사가 말해 준다 (실패는 아니다)
+
+# 가상 머신에 없는 장치이거나 폰이 맡는다: 블루투스, 네트워크, 모뎀, 전원과 배터리, 센서, 소리 카드, 디스크의 상태, 색 보정
+bluedevil plasma-nm modemmanager wpasupplicant powerdevil upower iio-sensor-proxy lm-sensors dmidecode pciutils
+alsa-ucm-conf alsa-topology-conf plasma-disks plasma-thunderbolt kgamma systemd-hwe-hwdb edid-decode libdisplay-info-bin ibverbs-providers libhwloc-plugins
+
+# USB 로 꽂는 것과 외장 디스크. 가상 머신으로 넘기는 길이 아직 없고 커널에도 그 파일 시스템이 꺼져 있다. 넘기게 되면 함께 다시 본다
+usbmuxd libmtp-runtime media-player-info kamera dosfstools exfatprogs ntfs-3g eject dmsetup systemd-cryptsetup
+
+# 우리 것이 대신한다: 그래픽 드라이버와 시각은 앱이 주고, 실시간 권한은 units/user@.service.d 가, 로그인과 지갑은 pocketop-desktop.service 가 한다
+mesa-vulkan-drivers systemd-timesyncd rtkit plasma-session-wayland kde-config-sddm libpam-kwallet5
+
+# 한글은 앱의 입력기가 넣는다
+ibus-data ibus-gtk3
+
+# 메모리를 늘 쓴다. 화면 낭독기와 KDE 의 접근성도 꺼 두었다
+at-spi2-core
+
+# X11 로 도는 GTK 프로그램에만 테마와 글꼴을 알린다. 늘 떠 있는 것이 하나 는다. 상주가 없는 것만 넣기로 했다
+xsettingsd
+
+# 특정한 프로그램이나 큰 기능이라 쓰는 사람이 깐다 (ADR-0069)
+plasma-discover plasma-browser-integration plasma-vault plasma-firewall khelpcenter kdenetwork-filesharing avahi-daemon kaccounts-providers
+dolphin-plugins keditbookmarks tesseract-ocr cups-bsd libaacs0 libvlc-bin libproxy-tools
+
+# 맞춤법 검사. 사전까지 있어야 하고 한국어 사전은 27MB 다
+sonnet6-plugins hunspell-en-us
+
+# RAR 은 unrar-free 가 푼다. 이것은 GNUstep 까지 24MB 다
+unar
+
+# 정보 센터의 몇 쪽이 부르는 명령. 그 쪽만 빈다
+aha clinfo mesa-utils mesa-utils-extra vulkan-tools wayland-utils
+
+# 다른 모양과 창틀, Qt5 프로그램의 모양, GTK 프로그램의 메뉴를 패널로 옮기는 것
+kde-style-breeze-qt5 kde-style-oxygen-qt6 kwin-style-aurorae appmenu-gtk3-module qt6-gtk-platformtheme default-libdecor-0-plugin-1
+
+# 글꼴은 desktop.list 에 적은 것으로 모든 글자가 나온다
+fonts-noto-hinted fonts-noto-unhinted fonts-noto-ui-core fonts-droid-fallback xfonts-base
+
+# 화면을 잠그지 않는다. 잠금의 설정 화면과, 다른 사용자의 터미널이 보낸 글을 띄우는 것
+kde-config-screenlocker kwrited
+
+# 설명서와 다른 언어의 글
+dolphin-doc gwenview-doc okular-doc libkf6userfeedback-doc e2fsprogs-l10n gnupg-l10n libgpg-error-l10n debconf-i18n krb5-locales
+
+# 라이브러리에 딸린 명령과 개발 도구. 우리 화면과 명령은 부르지 않는다
+libc-dbg libgtk-3-bin libkf6dbusaddons-bin libkf6guiaddons-bin libkf6iconthemes-bin libbaloowidgets-bin plasma-activities-bin kpackagetool6
+libpaper-utils libpam-cap bsdextrautils util-linux-extra luit xauth javascript-common gnupg-utils gpg-wks-client
+libfile-mimeinfo-perl libnet-dbus-perl libx11-protocol-perl
+
+# 드문 파일 형식: 옛 Word 파일의 색인(색인을 꺼 두었다), HEIF 로 저장하기, PostScript 의 미리 보기
+catdoc libheif-plugin-aomenc ghostscript
+
+# 없어도 도는 것을 확인했다: GTK 의 SVG 아이콘은 glycin-loaders 가 그리고, ping 은 파일에 붙은 권한으로 된다. sudo 는 sudo-rs 없이 그대로다
+librsvg2-common linux-sysctl-defaults sudo-rs
+
+# 쓰는 곳이 없다: 다른 화면 방식의 Qt, 메일 서버 로그인, 도메인 목록, 소리 서버의 번역, 확인 창 하나를 빼면 부르지 않는 QML 부품
+qt6-qpa-plugins gstreamer1.0-x libsasl2-modules publicsuffix libpipewire-0.3-common qml6-module-org-kde-kirigamiaddons-formcard
