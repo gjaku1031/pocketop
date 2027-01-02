@@ -230,7 +230,7 @@ public final class AvfSetup extends NoSetup {
     }
 
     /** 바로 시작한다. 지워지는 것과 모바일 데이터는 부르는 쪽이 이미 물었다 */
-    @Override public GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
+    GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
 
     @Override public Plan plan(Job j, boolean keepHome) {
         Fresh f = wanted(j, keepHome);

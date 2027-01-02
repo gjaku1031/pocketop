@@ -97,19 +97,17 @@ final class EngineParts {
     }
 
     /**
-     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽에 전한다. 메인 스레드.
+     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽(가상 머신을 쥔 프로세스)에 전한다. 메인 스레드.
      *
      * @param app     앱
      * @param setting 설정이 켜져 있는지
-     * @return 앱의 서비스가 깨워 둘지. 이 판에서는 우분투가 도는 동안 가상 머신을 쥔 프로세스가 깨워 두므로 늘 false
      */
-    static boolean keepAwake(Context app, boolean setting) {
+    static void keepAwake(Context app, boolean setting) {
         if (hints == null) hints = new VmHints(app, () -> {
             PhoneCommand.Result r = ShellWorker.of(app).orShell(WorkerVerb.MEMORY_LIMITER, String.join(" ", WorkerOutputs.memoryLimiter()), LIMITER_MS);
             return r.ran() ? r.out() : null;
         });
         hints.keepAwake(setting);
-        return false;
     }
 
     /**

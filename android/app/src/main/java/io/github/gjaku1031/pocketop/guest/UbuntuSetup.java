@@ -83,7 +83,7 @@ public interface UbuntuSetup {
     boolean running();
 
     /**
-     * 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있는지.
+     * 우분투를 (다시) 까는 중이고 아직 멈추라고 하지 않았는지. 까는 동안은 언제든 멈추고 나중에 이어서 할 수 있다.
      *
      * @return 멈출 수 있으면 true
      */
@@ -331,23 +331,14 @@ public interface UbuntuSetup {
     boolean start(Job j, boolean keepHome);
 
     /**
-     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 준다.
-     *
-     * @param j        할 일
-     * @param keepHome {@link #start(Job, boolean)} 의 것
-     * @return 시작한 일. 이미 다른 일이 돌고 있으면 null
-     */
-    GuestRun begin(Job j, boolean keepHome);
-
-    /**
-     * {@link #begin(Job, boolean)} 과 같되, 사람이 허락한 것과 지금 일어날 일이 다르면 시작하지 않는다. 허락을 기다리는 동안 바뀔 수 있다.
+     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 주고, 사람이 허락한 것과 지금 일어날 일이 다르면 시작하지 않는다. 허락을 기다리는 동안 바뀔 수 있다.
      *
      * @param j        할 일
      * @param keepHome {@link #start(Job, boolean)} 의 것
      * @param agreed   사람에게 보이고 허락받은 {@link #plan}
      * @return 시작한 일이나 시작하지 못한 까닭이 든 것. 이미 다른 일이 돌고 있으면 null
      */
-    default GuestRun begin(Job j, boolean keepHome, Plan agreed) { return begin(j, keepHome); }
+    GuestRun begin(Job j, boolean keepHome, Plan agreed);
 
     /**
      * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
@@ -358,16 +349,15 @@ public interface UbuntuSetup {
     GuestRun lastRun(Job j);
 
     /**
-     * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
+     * 까는 일을 멈춘다. 까다 만 것은 남아 나중에 이어서 한다 ({@link Job#CONTINUE}).
      *
-     * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
+     * @return 멈추라고 했으면 true. 까는 중이 아니거나 이미 멈추는 중이면 false
      */
     boolean cancelReplace();
 
     /**
-     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번.
-     * 쓰던 우분투가 있는 다시 설치는 바꿔 넣기가 시작된 뒤에만 이어서 한다 (남은 것은 옛것 치우기와 패키지뿐이다). 그 전이면 쓰던 우분투가
-     * 그대로이니, 다시 하려면 사람이 다시 골라야 한다
+     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번. 사람이 멈춘 것은 잇지 않는다.
+     *
      * @return 이어서 하지 않은 까닭 (사람에게 알릴 글). 이어서 하거나 남은 일이 없으면 null
      */
     String resume();

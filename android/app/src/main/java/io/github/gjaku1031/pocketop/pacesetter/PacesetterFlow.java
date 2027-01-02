@@ -264,12 +264,11 @@ final class PacesetterFlow {
      * '무선 디버깅 쓰기' 를 끈 동안 뺄 때·시작할 때 상주로 다시 풀고 내릴지 (리뷰 셋째 확인 2). 쓰기를 끄면 상주를 찾지 않으므로(맡기지 않음)
      * 다시 시작한 뒤에는 "살아 있다" 가 오르지 않는다: 남겨 둔 표시를 본다.
      *
-     * @param use   설정 '무선 디버깅 쓰기'
      * @param left  앞서 풀렸는지 몰라 상주를 남겼다는 표시 ({@link Retire#left}, 저장해 둔 것)
      * @param alive 상주가 살아 있다고 본다
      * @return 상주를 찾아 풀고 내린다
      */
-    static boolean retireLeftover(boolean use, boolean left, boolean alive) { return !use && (left || alive); }
+    static boolean retireLeftover(boolean left, boolean alive) { return left || alive; }
 
     /**
      * 풀기의 결과가 "SF 에 강제 지정이 없다" 를 확인한 것인가: 없었거나(OFF) 풀었다(OFF). 읽지 못했거나 붙지 못한 것은 확인이 아니다.

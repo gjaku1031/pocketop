@@ -251,7 +251,7 @@ public final class CameraFeed {
                 throw e;
             }
             int number = fd.getFd();
-            pipe = new FramePipe((b, from, len) -> FrameSender.sendRaw(b, from, len, number), SystemClock::elapsedRealtime, FramePipe.STALL_MS);
+            pipe = new FramePipe((b, from, len) -> FrameSender.sendRaw(b, from, len, number), SystemClock::elapsedRealtime);
             // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (마이크와 같은 길)
             io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
             Log.i(TAG, "켬: " + prog + " 가 " + w + "x" + h + " 를 엶 (" + c.key + ")");

@@ -361,7 +361,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         monitor = io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(this);
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).listen(refreshObserver);
         immersive();
-        PocketopService.opened(this);
+        PocketopService.start(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
         keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout,

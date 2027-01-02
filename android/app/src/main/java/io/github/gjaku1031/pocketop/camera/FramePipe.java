@@ -33,7 +33,6 @@ final class FramePipe {
 
     private final End end;
     private final LongSupplier clock;
-    private final long stallMs;
     private ByteBuffer rest;
     private int from;
     /** 하나도 받지 않기 시작한 때. 받고 있으면 -1 */
@@ -43,12 +42,10 @@ final class FramePipe {
     /**
      * @param end     보내는 쪽
      * @param clock   지금 (ms)
-     * @param stallMs 하나도 받지 않는 것을 봐주는 시간 (ms)
      */
-    FramePipe(End end, LongSupplier clock, long stallMs) {
+    FramePipe(End end, LongSupplier clock) {
         this.end = end;
         this.clock = clock;
-        this.stallMs = stallMs;
     }
 
     /**
@@ -90,7 +87,7 @@ final class FramePipe {
         }
         long now = clock.getAsLong();
         if (n > 0 || refusing < 0) refusing = now;
-        if (now - refusing < stallMs) return State.BLOCKED;
+        if (now - refusing < STALL_MS) return State.BLOCKED;
         error = STALLED;
         return State.GONE;
     }

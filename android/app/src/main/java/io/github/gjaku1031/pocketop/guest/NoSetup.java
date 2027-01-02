@@ -32,7 +32,7 @@ public class NoSetup implements UbuntuSetup {
     @Override public GuestSize size() { return new GuestSize(0, 0, freeBytes()); }
 
     @Override public boolean start(Job j, boolean keepHome) { return false; }
-    @Override public GuestRun begin(Job j, boolean keepHome) { return null; }
+    @Override public GuestRun begin(Job j, boolean keepHome, Plan agreed) { return null; }
     @Override public GuestRun lastRun(Job j) { return null; }
     @Override public boolean cancelReplace() { return false; }
     @Override public String resume() { return null; }

@@ -4,7 +4,6 @@
  * 영상은 게스트 프레임 안 상자(box)에 그린다: 쓰는 중에 가로·세로를 바꾸면 장치 크기는 그대로 두고 가운데에 넣고 남는 곳은 검정 (#420).
  * 점마다의 원본 위치는 "줄에 따른 값 + 칸에 따른 값" 으로 나뉜다: 칸 쪽은 한 번 표로 만들고 점마다 더하기 하나로 읽는다. */
 #include <errno.h>
-#include <fcntl.h>
 #include <jni.h>
 #include <stdint.h>
 #include <string.h>
@@ -63,13 +62,6 @@ static int plane(const uint8_t *src, size_t cap, int stride, int pix, int cx, in
     return 1;
 }
 
-/* 소켓이 막히지 않는 꼴이면 자리가 나기를 여기서 기다린다 (camera_send.h) */
-static jint send_frame(int fd, const uint8_t *p, size_t len) {
-    int flags = fcntl(fd, F_GETFL);
-    if (flags < 0) return -errno;
-    return (jint)pocketopcam_send(fd, p, len, flags & O_NONBLOCK);
-}
-
 JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_send)(JNIEnv *env, jclass cls, jobject y, jobject u, jobject v,
                                                                  jint y_stride, jint uv_stride, jint uv_pix, jint crop_x,
                                                                  jint crop_y, jint crop_w, jint crop_h, jint rot, jobject out,
@@ -104,12 +96,12 @@ JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_send)(JNIEnv *env, jclass
                dv + (size_t)(box_y / 2) * ow + box_x / 2, ow, box_w / 2, box_h / 2))
         return -EINVAL;
     pocketopcam_limit(dy, ys, du, 2 * cs);
-    return send_frame(fd, po, 16 + size);
+    return (jint)pocketopcam_send(fd, po, 16 + size);
 }
 
 JNIEXPORT jint JNICALL POCKETOP_JNI(camera_FrameSender_sendRaw)(JNIEnv *env, jclass cls, jobject buf, jint from, jint len, jint fd) {
     (void)cls;
     const uint8_t *p = (*env)->GetDirectBufferAddress(env, buf);
     if (!p || from < 0 || len < 0 || (*env)->GetDirectBufferCapacity(env, buf) < (jlong)from + len) return -EINVAL;
-    return send_frame(fd, p + from, (size_t)len);
+    return (jint)pocketopcam_send(fd, p + from, (size_t)len);
 }

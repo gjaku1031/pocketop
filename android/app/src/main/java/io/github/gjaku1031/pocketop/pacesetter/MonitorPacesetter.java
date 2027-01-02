@@ -448,7 +448,7 @@ public final class MonitorPacesetter {
         if (!use()) {
             // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
             unseen("무선 디버깅 쓰지 않음");
-            if (PacesetterFlow.retireLeftover(false, prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
+            if (PacesetterFlow.retireLeftover(prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
                 worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
             return;
         }

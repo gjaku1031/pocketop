@@ -813,9 +813,8 @@ class PacesetterFlowTest {
         // 리뷰 셋째 확인 2: 쓰기가 꺼져 있으면 다시 시작한 뒤 상주가 "살아 있다" 가 오르지 않는다. 남겨 둔 표시로 찾는다
         assertTrue(flowWith(busyFirst(Integer.MAX_VALUE)).releaseThenQuit(false, false, () -> "끝냄").left());
         assertFalse(flowWith(new FakeResident()).releaseThenQuit(false, false, () -> "끝냄").left());
-        assertTrue(PacesetterFlow.retireLeftover(false, true, false), "다시 시작한 뒤: 살아 있다고 몰라도 표시가 있으면");
-        assertTrue(PacesetterFlow.retireLeftover(false, false, true));
-        assertFalse(PacesetterFlow.retireLeftover(false, false, false));
-        assertFalse(PacesetterFlow.retireLeftover(true, true, true), "쓰기가 켜져 있으면 보통 길(release)이 상주로 푼다");
+        assertTrue(PacesetterFlow.retireLeftover(true, false), "다시 시작한 뒤: 살아 있다고 몰라도 표시가 있으면");
+        assertTrue(PacesetterFlow.retireLeftover(false, true));
+        assertFalse(PacesetterFlow.retireLeftover(false, false));
     }
 }
