@@ -55,9 +55,9 @@ pocketop remote close
 | `settings export`·`settings import`, `tile icon`, `appimage open` | 폰 우분투의 아무 파일을 쓰거나 읽거나 돌린다 |
 | `appimage list`·`appimage remove`, `phone-files status`·`phone-files off` | 폰에 있는 프로그램과 파일의 일이다: 목록은 사람이 연 프로그램을 드러내고, 제거와 끄기는 쓰던 것을 멈춘다 |
 | `log read`·`log export`, `notices list`·`notices clear`, `backup check`, `backup result`, `debug` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
-| `vm status`·`vm start`·`vm stop`·`vm swap`·`vm log` (avf 판만) | 통로가 지나는 우분투를 켜고 끄고 그 메모리를 바꾸고, 그 콘솔을 내보낸다 |
-| `port status`·`port open`·`port close` (avf 판만) | 폰에 다른 문을 열고 닫고, 폰의 주소를 내보낸다 |
-| `only status`·`only list`·`only on`·`only off`·`only keep`·`only unkeep` (avf 판만) | 폰에 깔린 앱의 이름을 내보내고, 폰의 다른 앱을 끈다 |
+| `vm status`·`vm start`·`vm stop`·`vm swap`·`vm log` | 통로가 지나는 우분투를 켜고 끄고 그 메모리를 바꾸고, 그 콘솔을 내보낸다 |
+| `port status`·`port open`·`port close` | 폰에 다른 문을 열고 닫고, 폰의 주소를 내보낸다 |
+| `only status`·`only list`·`only on`·`only off`·`only keep`·`only unkeep` | 폰에 깔린 앱의 이름을 내보내고, 폰의 다른 앱을 끈다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
 | `ubuntu refresh`·`ubuntu desktop install`·`wine finish`·`wine later` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
@@ -76,7 +76,7 @@ pocketop remote close
 
 - 명령으로 안 바뀌는 열쇠(`developer`, `wirelessDebugging`): 어디서나처럼 끝 6.
 - 켜려면 폰 허용이 필요한 열쇠(`shellInput`, `cameraFacing`, `micDevice`, `phoneFiles`): 서버에서는 허용 창을 띄우지 않으므로 끄는 값도 받지 않는다. 끄는 것은 `camera off`·`mic off`.
-- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다), `wirelessAutoOff`(폰의 무선 디버깅을 끄고 켠다), `phoneScreenOff`(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다), `videoDecode`(켜면 폰이 부품을 받아 깔고 끄면 지운다).
+- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다), `wirelessAutoOff`(폰의 무선 디버깅을 끄고 켠다), `phoneScreenOff`(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다), `videoDecode`(데스크톱의 프로그램이 영상을 푸는 길이 바뀐다: 폰 앞의 사람이 본다).
 
 판단이 서지 않는 열쇠는 거절 쪽에 둔다. 글자 크기·커서·글꼴·색 같은 모양 열쇠는 된다.
 
@@ -94,7 +94,7 @@ pocketop remote close
 
 | 파일 | 언제 | 무엇 |
 |---|---|---|
-| `pocketop` | 열 때마다 덮어씀, 닫아도 남음 | 폰 우분투의 `/usr/local/bin/pocketop` 과 같은 파일에서 원격 모드만 켠 클라이언트 (0700) |
+| `pocketop` | 열 때마다 덮어씀, 닫아도 남음 | 폰 우분투의 `pocketop`(`/run/pocketop/bin/pocketop`)과 같은 파일에서 원격 모드만 켠 클라이언트 (0700) |
 | `remote` | 열려 있는 동안만 | 통로 소켓 이름과 통로 토큰 (0600) |
 | `r-<무작위>.sock` | 열려 있는 동안만 | ssh 가 연 소켓. 폰의 앱 소켓으로 넘어간다 |
 
@@ -107,7 +107,7 @@ pocketop remote close
 - **셸과 파일은 주지 않는다**: 통로 끝은 앱의 명령 소켓 하나다. 첫 줄이 통로 토큰이 아니면 앱이 거절하고 닫는다. 폰의 우분투 셸은 열지 않고, 폰의 파일·기록을 다루는 명령은 위의 표대로 거절한다.
 - **토큰**: 통로 토큰은 열 때마다 새로 짓고, 우분투에서 서버로 ssh 의 표준 입력으로만 건넨다(프로세스 목록에 보이지 않게). 앱은 닫히면 그 토큰을 버린다. 폰 우분투의 명령 토큰(`/run/pocketop/pocketop.token`)은 서버에 가지 않는다.
 - **ssh 쪽**: 서버 이름은 `~/.ssh/config` 의 Host 하나로 좁히고(영문·숫자·`._-`, `-` 로 시작하지 않음) ssh 에 `--` 뒤로 준다. `ProxyCommand` 같은 옵션을 인자로 넣을 수 없다. 키·비밀번호는 인자로 받지 않고 묻지 않는다(BatchMode). 명령줄에서 에이전트·X11 넘기기, `PermitLocalCommand`, `Tunnel`, `RemoteCommand`, 연결 나눠 쓰기(`ControlMaster=no`·`ControlPath=none`·`ControlPersist=no`)를 끈다: 마스터가 배경에 남아 닫은 뒤에도 연결이 살아 있지 않게. config 의 포워딩은 명령줄로 지울 수 없어(`ClearAllForwardings` 는 통로의 `-R` 까지 지운다) `ssh -G` 로 보고 그런 Host 는 열지 않는다. 서버·ssh 가 준 오류 글은 제어 글자를 걷고 줄여서 보인다.
-- **남는 한계**: 같은 서버 계정의 프로그램끼리는 가르지 못한다. 폰 우분투의 프로그램은 앱과 같은 uid 라 원래 같은 명령을 부를 수 있다(ADR-0070 의 한계).
+- **남는 한계**: 같은 서버 계정의 프로그램끼리는 가르지 못한다. 폰 우분투에서는 사용자의 프로그램이면 모두 명령 토큰을 읽으므로 원래 같은 명령을 부를 수 있다(ADR-0070 의 한계).
 
 ## 시험
 
