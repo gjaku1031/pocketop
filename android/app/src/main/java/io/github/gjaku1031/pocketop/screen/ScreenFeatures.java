@@ -268,8 +268,14 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         return onMainText(() -> {
             PocketopActivity a = activity;
             if (a == null) return Texts.get(R.string.cmd_no_screen);
-            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard())) + "\n" + clipState(a);
+            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard())) + "\n" + clipState(a) + inputState();
         });
+    }
+
+    /** 다른 앱을 연 동안 키보드와 마우스를 모니터로 보내지 못하는 까닭 한 줄, 되거나 꺼 두었으면 빈 글 */
+    private String inputState() {
+        String why = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).failure();
+        return why == null ? "" : "\n" + Texts.get(R.string.cmd_capture_input_unable, why);
     }
 
     /** 폰의 다른 앱에서 복사한 글이 언제 우분투로 가나 한 줄 */

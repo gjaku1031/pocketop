@@ -35,6 +35,14 @@ class HoldRuleTest {
         assertEquals(WATCH | MICE, rule.kinds());
     }
 
+    @Test void 허락하지_않은_폰에서는_켜져_있어도_쓰지_않는다() {
+        assertTrue(HoldRule.ready(true, true, true, false));
+        assertTrue(HoldRule.ready(true, true, false, true), "페어링이 풀려도 띄워 둔 상주에는 붙는다");
+        assertFalse(HoldRule.ready(true, true, false, false), "페어링한 적이 없다");
+        assertFalse(HoldRule.ready(true, false, true, true), "무선 디버깅을 쓰지 않는다");
+        assertFalse(HoldRule.ready(false, true, true, true), "꺼 두었다");
+    }
+
     @Test void 어디로_가는지() {
         assertEquals(Where.NONE, rule.where(true, true), "모니터 화면이 없으면 말할 것이 없다");
         rule.wanted(KEYS | MICE);

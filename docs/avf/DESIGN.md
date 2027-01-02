@@ -76,7 +76,9 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 
 ### 옛 판과 한 폰에 깔렸을 때
 
-앱의 ID 가 달라 함께 깔 수는 있어도 같이 켜지는 않는다: 셸 쪽 폴더와 소켓 이름이 폰 전체에 하나다. 그래서 이름을 `pocketop-avf-…` 로 하고, 상주도 제 앱의 것만 찾아 서로 내리지 않는다(`door/Residents`). 옛 판의 세션이 켜져 있으면 가상 머신을 켜지 않고 모니터와 명령의 답에서 그렇게 말한다(`vm/OtherPocketop`). 안드로이드는 다른 앱이 켜져 있는지 알려 주지 않아, 옛 판이 세션 동안 폰 전체에 하나뿐인 이름 `@pocketop-open` 으로 듣는 것을 본다. 이미 켜진 우분투는 나중에 옛 판을 열어도 끄지 않고, 가상 머신과 상관없는 상주는 막지 않는다.
+앱의 ID 가 달라 함께 깔 수는 있어도 같이 켜지는 않는다: 셸 쪽 폴더와 소켓 이름이 폰 전체에 하나다. 그래서 그 이름을 `pocketop-avf-…` 로 하고, 상주도 제 앱의 것만 찾아 서로 내리지 않는다(`door/Residents`). 옛 판의 세션이 켜져 있으면 가상 머신을 켜지 않고 모니터와 명령의 답에서 그렇게 말한다(`vm/OtherPocketop`). 안드로이드는 다른 앱이 켜져 있는지 알려 주지 않아, 옛 판이 세션 동안 폰 전체에 하나뿐인 이름 `@pocketop-open` 으로 듣는 것을 본다. 이미 켜진 우분투는 나중에 옛 판을 열어도 끄지 않고, 가상 머신과 상관없는 상주는 막지 않는다.
+
+보이는 이름은 둘 다 `Pocketop` 이다. 앱 ID 의 `.avf` 는 바꾸지 않는다: 바꾸면 다른 앱이 되어 우분투와 설정이 따라오지 않는다. 사람은 앱 정보의 버전으로 가린다.
 
 ## 게스트의 데몬 하나: `pocketop-relay`
 
@@ -426,7 +428,7 @@ VM 의 네트워크는 안드로이드의 테더링이다(`TETHERING_VIRTUAL`). 
 
 `.github/workflows/avf-release.yml` 이 한다. 아직 정식으로 낸 판은 없다.
 
-- **내는 법**: `avf` 에 있는 커밋에 태그 `avf-N` 을 올린다. 다음 번호는 `tools/ci/release.sh avf-next` 가 말한다. 버전 이름은 `X.Y.Z-avf.N`(저장소의 `VERSION`), versionCode 는 커밋의 시각이다. 앞 판보다 번호나 versionCode 가 크지 않거나, 서명한 열쇠가 앞 판과 다르면 내지 않는다.
+- **내는 법**: `avf` 에 있는 커밋에 태그 `avf-N` 을 올린다. 다음 번호는 `tools/ci/release.sh avf-next` 가 말한다. 버전 이름은 `X.Y.Z-avf.N`(저장소의 `VERSION`), versionCode 는 커밋의 시각이다. Release 의 제목은 `Pocketop X.Y.Z (N)`. 앞 판보다 번호나 versionCode 가 크지 않거나, 서명한 열쇠가 앞 판과 다르면 내지 않는다.
 - **예행**: `tools/gh workflow run avf-release.yml --ref <브랜치>`. 다 짓고 다 보되 올리지 않는다. 정식 열쇠를 쓰지 않고 그 자리에서 만든 열쇠로 서명한다.
 - **나오는 것**: 늘 prerelease 이고 latest 가 아니다. `pocketop-avf-N.apk` 와 소스 묶음 `pocketop-avf-N-source.tar.gz` ([third-party.md](../third-party.md) 의 "대응 소스"). 본문의 첫 세 줄(`versionCode`, `versionName`, `oldestDisk`)은 앱이 읽는다.
 - **갱신**: 앱은 `avf-N` 만 보고, 옛 판의 앱은 `vX.Y.Z` 와 `build-N` 만 본다. 채널이 하나라 고르는 줄이 없다. 앱의 ID 가 달라 서로 덮어 깔리지도 않는다. 깔기 전에 우분투를 먼저 끈다(`Updater.Hold`).

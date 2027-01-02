@@ -10,6 +10,8 @@
   겹친 낱말                "pocketop pocketop", "폰 화면 화면", "pocketop 대신 pocketop" 처럼 두 낱말이 한 이름으로 바뀐 것
   이름 길이                pthread_setname_np·PR_SET_NAME 의 글자 상수가 15바이트를 넘음 (리눅스는 그 이름을 붙이지 않는다)
 
+앱 이름 뒤에 붙인 AVF("Pocketop AVF")도 막는다: 사람이 보는 이름은 Pocketop 하나다. 앱 ID 와 파일 이름의 pocketop-avf 는 지나간다.
+
 어디서나 지나가는 것 (남의 이름):
   droiddeck·Droid-Deck  상류 DroidDeck 의 이름 (com.droiddeck, libdroiddeckwayland, 그 저장소)
   Steam Deck·steamdeck  Valve 의 제품·패키지 이름
@@ -45,8 +47,9 @@ OLD_ISSUE = re.compile(r"pocketop ?#\d+", re.I)
 DOUBLED = re.compile(r"(?<![\w/.$-])(?P<a>pocketop|화면)\s+(?P=a)(?![\w/.-])|(?<![\w/.-])(?P<b>pocketop[\w-]*) 대신 (?P=b)(?![\w/.-])", re.I)
 # 리눅스 스레드 이름: NUL 을 빼고 15바이트까지 (넘으면 pthread_setname_np 가 ERANGE 로 이름을 붙이지 않는다)
 LONG_NAME = re.compile(r"(?:pthread_setname_np\s*\([^,;]*,|prctl\s*\(\s*PR_SET_NAME\s*,)\s*\"([^\"]{16,})\"")
+AVF_NAME = re.compile(r"pocketop[ _]avf\b", re.I)
 BINARY_WORD = re.compile(rb"deck", re.I)
-FINDS = (WORD, KOREAN, OLD_ISSUE, DOUBLED, LONG_NAME)
+FINDS = (WORD, KOREAN, OLD_ISSUE, DOUBLED, AVF_NAME, LONG_NAME)
 
 
 def long_name(m):
@@ -83,7 +86,7 @@ def bad(path, text, rules):
                 r["used"] = True
             return "_" * len(m.group(0))
         hidden = r["rx"].sub(hide, hidden)
-    return sum(sum(1 for _ in rx.finditer(hidden)) for rx in (WORD, KOREAN, OLD_ISSUE, DOUBLED)) + sum(1 for m in LONG_NAME.finditer(hidden) if long_name(m))
+    return sum(sum(1 for _ in rx.finditer(hidden)) for rx in (WORD, KOREAN, OLD_ISSUE, DOUBLED, AVF_NAME)) + sum(1 for m in LONG_NAME.finditer(hidden) if long_name(m))
 
 
 def check(root, paths, rules):
@@ -125,6 +128,7 @@ def selftest():
         ("a/Backup.java", "\"DECKBK01\"", False), ("b/Other.java", "\"DECKBK01\"", True), ("x/deck-open", "", True),
         ("x.md", "덱의 화면", True), ("x.md", "스트림덱 타일", False), ("x.md", "스팀 덱", False), ("x.md", "코덱을 만든다", False),
         ("tools/hook-build/patches/deck-59-pidfd.patch", "", True), ("x/덱.txt", "", True),
+        ("m.xml", "android:label=\"Pocketop AVF\"", True), ("x.sh", "pocketop-avf-1.apk", False), ("x.md", "Pocketop 은 AVF 로 돈다", False),
         ("x.c", "// 고침 (pocketop#150)", True), ("x.java", "(Pocketop #99, F-80)", True), ("x.java", "(pocketop #162)", True),
         ("x.md", "옛 저장소의 #150, F-155", False), ("x.md", "pocketop/#150", False),
         ("x.md", "the control pocketop pocketop", True), ("x.java", "폰 화면 화면(#88)", True), ("x.sh", "pocketop 대신 pocketop 을 쓴다", True),
@@ -167,7 +171,7 @@ def main():
         print(f"{ALLOW_FILE}: 쓰이지 않는 줄 {unused}. 지운다")
     if found:
         print(f"\n옛 이름·치환 흉터 {len(found)}곳. 새 이름(pocketop, 폰 화면)을 쓰고, pocketop#N 은 번호를 지우고(이전 저장소의 것이면 #N),"
-              f" 겹친 낱말은 문장을 고치고, 스레드 이름은 15바이트 안으로. 남겨야 하면 {ALLOW_FILE} 에 까닭과 함께 적는다.")
+              f" 겹친 낱말은 문장을 고치고, 앱은 Pocketop 이라고만 부르고, 스레드 이름은 15바이트 안으로. 남겨야 하면 {ALLOW_FILE} 에 까닭과 함께 적는다.")
     if found or unused:
         sys.exit(1)
     print("deck-check: 옛 이름 없음")

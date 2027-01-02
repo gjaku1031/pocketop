@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.CursorBlur;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
@@ -81,20 +80,18 @@ public final class SettingsPage {
     /**
      * 연결과 권한 묶음이 읽는 것.
      * @param wireless  폰의 무선 디버깅을 아는 만큼 (Pocketop 이 쓰기로 했는지와 따로)
-     * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
-     * @param clipFailure 그 스위치를 켜 둔 동안 다른 앱에서 복사한 글을 바로 받지 못하는 까닭 ({@code clip.ClipAway}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
      * @param usb       스스로 끄기를 쉬게 하는 USB 디버깅: 꺼짐이나 모름, 그 때문이 아니면 켜짐 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
      * @param usbNow    USB 디버깅을 아는 만큼 (위 {@code usb} 와 달리 스스로 끄기와 상관없이): 확실히 켜져 있지 않으면 폰 화면을 끄지 않고 어둡게만 한다
      * @param phoneFiles 우분투에서 폰 파일 쓰기의 지금 상태
      */
-    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb,
+    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, boolean keptOff, Known usb,
                              Known usbNow, PhoneFilesSwitch.State phoneFiles) {
-        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb, Known usbNow) {
-            this(wireless, pairing, pacesetter, inputFailure, clipFailure, keptOff, usb, usbNow, PhoneFilesSwitch.State.OFF);
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, boolean keptOff, Known usb, Known usbNow) {
+            this(wireless, pairing, pacesetter, keptOff, usb, usbNow, PhoneFilesSwitch.State.OFF);
         }
 
-        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON, Known.ON); }
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, false, Known.ON, Known.ON); }
 
         public static final Connection NONE = new Connection(Known.OFF, Pairing.NONE, PacesetterStatus.OFF);
     }
@@ -145,7 +142,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", VIDEO_UNABLE = "video_decode_unable", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
+            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -171,12 +168,10 @@ public final class SettingsPage {
             case INPUT:
                 out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
                 out.add(steps(PocketopSettings.MOUSE_SPEED, slider(PocketopSettings.MOUSE_SPEED).label(), v));
-                if (v.ubuntu.inVm() && v.ubuntu.desktopDone()) out.add(cursorBlur(v));
-                out.add(shellInput(v));
+                // 커서 모션 블러와 다른 앱을 열어도 모니터로는 늘 하는 동작이라 줄이 없다: 끄는 것은 명령뿐 (결정 143)
                 break;
             case UBUNTU:
-                out.addAll(SettingsUbuntu.rows(v.ubuntu));
-                if (v.ubuntu.desktopDone()) out.add(videoDecode(v));
+                out.addAll(SettingsUbuntu.rows(v.ubuntu));   // 영상 하드웨어 해독도 줄이 없다 (결정 143)
                 break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
@@ -231,43 +226,6 @@ public final class SettingsPage {
             out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
         else if (!use || pacer.on)
             out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
-    }
-
-    /** 쓸 수 없어도 켜고 끌 수 있다: 까닭이 풀리면 저절로 된다 */
-    private static Row shellInput(Values v) {
-        Row r = toggle(PocketopSettings.SHELL_INPUT, v);
-        String why = shellInputUnable(v, r.on);
-        String clip = why == null && r.on ? v.connection.clipFailure : null;   // 입력부터 안 되면 그 까닭이 먼저다
-        String sub = why != null ? Texts.get(R.string.settings_shell_input_unable, why) : clip != null ? Texts.get(R.string.settings_clip_away_unable, clip) : null;
-        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(Texts.get(R.string.settings_shell_input_sub));
-    }
-
-    /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */
-    private static String shellInputUnable(Values v, boolean on) {
-        Connection c = v.connection;
-        if (!toggle(PocketopSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
-        if (!v.ubuntu.installed() && !v.ubuntu.inVm()) return Texts.get(R.string.pacer_todo_guest);
-        if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
-        if (c.wireless == Known.OFF && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
-        return on ? c.inputFailure : null;
-    }
-
-    /** 커서 모션 블러: 쉬는 중이어도 켜고 끌 수 있다. 앱을 갱신하면 저절로 돌아온다 */
-    private static Row cursorBlur(Values v) {
-        Row r = toggle(PocketopSettings.CURSOR_BLUR, v);
-        String resting = v.ubuntu.blur() == CursorBlur.State.OUTDATED ? Texts.get(R.string.cursor_blur_outdated)
-                : v.ubuntu.blur() == CursorBlur.State.STOPPED ? Texts.get(R.string.cursor_blur_stopped) : null;
-        return new Row(r.id, r.kind, r.label, null, r.on ? resting : null, r.on)
-                .explain(Texts.get(R.string.settings_cursor_blur_sub));
-    }
-
-    /** 영상 하드웨어 해독: 되는 폰에서만 스위치다 (ADR-0085, 0087). 데스크톱을 다시 열어야 바뀌는 것과 브라우저의 옵션은 ⓘ 에 */
-    private static Row videoDecode(Values v) {
-        Row r = toggle(PocketopSettings.VIDEO_DECODE, v);
-        String info = Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_sub_vm : R.string.settings_video_decode_sub);
-        if (!v.ubuntu.videoDecode())
-            return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_no_chip : R.string.settings_video_decode_unable), null, false).explain(info);
-        return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -417,7 +375,7 @@ public final class SettingsPage {
             case SKIP: return Press.of(Press.What.SKIP);
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case RATE_RETRY: return Press.command(RETRY_COMMAND, Map.of());
-            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: case PocketopSettings.VIDEO_DECODE: case PocketopSettings.CURSOR_BLUR:
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PocketopSettings.PHONE_FILES: return Press.command(r.on ? "phone_files_off" : "phone_files_on", Map.of());   // 켜기는 안드로이드의 권한도 묻는다
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());

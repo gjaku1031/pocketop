@@ -1,4 +1,4 @@
-The initrd of the avf edition (vm/system) contains unmodified programs and libraries of Ubuntu 26.04: busybox, e2fsprogs, gpgv, ubuntu-keyring, glibc, libgcrypt, libgpg-error, zlib, bzip2 and util-linux (libblkid, libuuid). These are the copyright files of those packages. The texts they name are GPL-2.0.txt here, LICENSE (GPL-3.0) of the app, and LGPL-2.1.txt here (also for works under LGPL-2.0-or-later).
+The initrd of the virtual machine (vm/system) contains unmodified programs and libraries of Ubuntu 26.04: busybox, e2fsprogs, gpgv, ubuntu-keyring, glibc, libgcrypt, libgpg-error, zlib, bzip2 and util-linux (libblkid, libuuid). These are the copyright files of those packages. The texts they name are GPL-2.0.txt here, LICENSE (GPL-3.0) of the app, and LGPL-2.1.txt here (also for works under LGPL-2.0-or-later).
 
 ==== busybox-static ====
 
