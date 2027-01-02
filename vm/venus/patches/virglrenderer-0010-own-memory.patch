@@ -11,81 +11,157 @@
  #include "vkr_device_memory_gen.h"
  #include "vkr_physical_device.h"
  
-@@ -749,6 +750,16 @@
+@@ -749,6 +750,24 @@
     return VK_SUCCESS;
  }
  
-+bool (*vkr_own_memory)(void *data, const char *name, enum vkr_own_memory_event event, uint64_t bytes);
++bool (*vkr_own_memory)(void *data, const char *name, enum vkr_own_memory_event event, struct vkr_own_memory_info *own);
 +void *vkr_own_memory_data;
 +
 +static bool
-+vkr_tell_own_memory(const struct vkr_context *ctx, enum vkr_own_memory_event event, uint64_t bytes)
++vkr_tell_own_memory(const struct vkr_context *ctx, enum vkr_own_memory_event event, struct vkr_own_memory_info *own)
 +{
-+   return !bytes || !vkr_own_memory ||
-+          vkr_own_memory(vkr_own_memory_data, ctx ? ctx->debug_name : NULL, event, bytes);
++   return !own->bytes || !vkr_own_memory ||
++          vkr_own_memory(vkr_own_memory_data, ctx ? ctx->debug_name : NULL, event, own);
++}
++
++void
++vkr_own_memory_holds_image(struct vkr_device_memory *mem, uint64_t pixels)
++{
++   mem->own.new_pixels = pixels;
++   vkr_tell_own_memory(NULL, VKR_OWN_MEMORY_IMAGE, &mem->own);
++   mem->own.pixels += pixels;
 +}
 +
  static void
  vkr_dispatch_vkAllocateMemory(struct vn_dispatch_context *dispatch,
                                struct vn_command_vkAllocateMemory *args)
-@@ -815,7 +826,14 @@
+@@ -815,7 +834,17 @@
     if (physical_dev->mem_type_spoof && alloc_info->memoryTypeIndex > 0)
        alloc_info->memoryTypeIndex--;
  
 -   struct vkr_device_memory *mem = vkr_device_memory_create_and_add(ctx, args);
-+   const uint64_t own_bytes = is_import ? 0 : alloc_info->allocationSize;
-+   const bool allowed = vkr_tell_own_memory(ctx, VKR_OWN_MEMORY_ASK, own_bytes);
++   struct vkr_own_memory_info own = {
++      .bytes = is_import ? 0 : alloc_info->allocationSize,
++      .mappable = property_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
++   };
++   const bool allowed = vkr_tell_own_memory(ctx, VKR_OWN_MEMORY_ASK, &own);
 +   struct vkr_device_memory *mem =
 +      allowed ? vkr_device_memory_create_and_add(ctx, args) : NULL;
 +   if (allowed)
-+      vkr_tell_own_memory(ctx, mem ? VKR_OWN_MEMORY_MADE : VKR_OWN_MEMORY_FAILED, own_bytes);
++      vkr_tell_own_memory(ctx, mem ? VKR_OWN_MEMORY_MADE : VKR_OWN_MEMORY_FAILED, &own);
 +   else
 +      args->ret = VK_ERROR_OUT_OF_DEVICE_MEMORY;
     if (!mem) {
        if (blob_info.fd.fd >= 0)
           close(blob_info.fd.fd);
-@@ -841,6 +859,7 @@
+@@ -841,6 +870,7 @@
     mem->range = blob_info.range;
     mem->ahb = blob_info.ahb.buffer;
     mem->allocation_size = alloc_info->allocationSize;
-+   mem->own_bytes = own_bytes;
++   mem->own = own;
     mem->memory_type_index = alloc_info->memoryTypeIndex;
  }
  
-@@ -1040,6 +1059,8 @@
+@@ -1040,6 +1070,8 @@
  void
  vkr_device_memory_release(struct vkr_device_memory *mem)
  {
-+   vkr_tell_own_memory(NULL, VKR_OWN_MEMORY_FREED, mem->own_bytes);
++   vkr_tell_own_memory(NULL, VKR_OWN_MEMORY_FREED, &mem->own);
 +
     if (mem->ahb)
        vkr_ahb_release(mem->ahb);
     vkr_shm_destroy(mem->shm);
 --- a/src/venus/vkr_device_memory.h
 +++ b/src/venus/vkr_device_memory.h
-@@ -39,10 +39,25 @@
-    struct AHardwareBuffer *ahb;
+@@ -13,6 +13,28 @@
+ struct gbm_bo;
+ struct vkr_shm;
  
-    uint64_t allocation_size;
-+   /* Pocketop: vkr_own_memory 에 말한 크기 */
-+   uint64_t own_bytes;
-    uint32_t memory_type_index;
- 
-    bool exported;
- };
 +/* Pocketop: 프로그램이 들여오지 않고 새로 잡는 메모리를 앱이 세고 거절한다.
 + * ASK 는 잡기 전이고 거짓이면 VK_ERROR_OUT_OF_DEVICE_MEMORY 로 답한다. 참이면 MADE 나 FAILED 가, MADE 뒤에는 언젠가 FREED 가 온다.
-+ * 프로그램의 링 스레드에서 부르므로 그 안에서 잠깐 기다릴 수 있다. name 은 프로그램의 이름이고 FREED 에는 없다. 렌더러를 켜기 전에 적는다.
++ * IMAGE 는 그 메모리에 그림을 묶을 때마다 온다. 프로그램의 링 스레드에서 부르므로 그 안에서 잠깐 기다릴 수 있다. name 은 프로그램의 이름이고
++ * ASK, MADE, FAILED 에만 있다. 렌더러를 켜기 전에 적는다.
 + */
 +enum vkr_own_memory_event {
 +   VKR_OWN_MEMORY_ASK,
 +   VKR_OWN_MEMORY_MADE,
 +   VKR_OWN_MEMORY_FAILED,
++   VKR_OWN_MEMORY_IMAGE,
 +   VKR_OWN_MEMORY_FREED,
 +};
-+extern bool (*vkr_own_memory)(void *data, const char *name, enum vkr_own_memory_event event, uint64_t bytes);
++struct vkr_own_memory_info {
++   uint64_t bytes;      /* 들여온 것이면 0 이고 아무것도 부르지 않는다 */
++   uint64_t pixels;     /* 묶은 그림들의 화소 수 */
++   uint64_t new_pixels; /* IMAGE: 이번에 묶는 그림의 것 */
++   bool mappable;       /* CPU 로 볼 수 있는 종류 */
++   uint8_t owner;       /* 앱이 MADE 때 적는다 */
++};
++extern bool (*vkr_own_memory)(void *data, const char *name, enum vkr_own_memory_event event, struct vkr_own_memory_info *own);
 +extern void *vkr_own_memory_data;
 +
+ struct vkr_device_memory {
+    struct vkr_object base;
+ 
+@@ -39,6 +61,7 @@
+    struct AHardwareBuffer *ahb;
+ 
+    uint64_t allocation_size;
++   struct vkr_own_memory_info own;
+    uint32_t memory_type_index;
+ 
+    bool exported;
+@@ -46,6 +69,9 @@
  VKR_DEFINE_OBJECT_CAST(device_memory, VK_OBJECT_TYPE_DEVICE_MEMORY, VkDeviceMemory)
  
  void
++vkr_own_memory_holds_image(struct vkr_device_memory *mem, uint64_t pixels);
++
++void
+ vkr_context_init_device_memory_dispatch(struct vkr_context *ctx);
+ 
+ void
+--- a/src/venus/vkr_image.c
++++ b/src/venus/vkr_image.c
+@@ -34,7 +34,15 @@
+     * situation because the app does not consider the memory external.
+     */
+ 
+-   vkr_image_create_and_add(dispatch->data, args);
++   const VkImageCreateInfo *info = args->pCreateInfo;
++   uint64_t pixels = (uint64_t)info->extent.width * info->extent.height * info->extent.depth *
++                     info->arrayLayers * info->samples;
++   if (info->mipLevels > 1)
++      pixels += pixels / 3;
++
++   struct vkr_image *image = vkr_image_create_and_add(dispatch->data, args);
++   if (image)
++      image->pixels = pixels;
+ }
+ 
+ static void
+@@ -104,10 +112,12 @@
+ static void
+ vkr_image_set_memory(VkImage image, VkDeviceMemory memory)
+ {
+-   const struct vkr_device_memory *mem = vkr_device_memory_from_handle(memory);
++   struct vkr_device_memory *mem = vkr_device_memory_from_handle(memory);
+ 
+    if (image && mem && mem->range)
+       vkr_image_from_handle(image)->scanout = mem->range->scanout;
++   if (image && mem)
++      vkr_own_memory_holds_image(mem, vkr_image_from_handle(image)->pixels);
+ }
+ 
+ static void
+--- a/src/venus/vkr_image.h
++++ b/src/venus/vkr_image.h
+@@ -15,6 +15,8 @@
+ 
+    /* 묶인 메모리의 vkr_host_range.scanout */
+    uint32_t scanout;
++   /* 밉까지 더한 화소 수 (vkr_own_memory) */
++   uint64_t pixels;
+ };
+ VKR_DEFINE_OBJECT_CAST(image, VK_OBJECT_TYPE_IMAGE, VkImage)
+ 

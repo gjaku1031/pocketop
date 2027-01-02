@@ -102,10 +102,18 @@ void *calloc(size_t count, size_t size)
 
 /* ---- 게스트의 커널 모듈 흉내 (vm/venus/PROTOCOL.md) ---- */
 
+/* 무엇이 GPU 메모리를 쓰는지 나눠 적은 번과, short_memory 가 바라는 줄이 나왔는지 */
+static atomic_uint bursts;
+static atomic_bool burst_told;
+
 static void on_log(void *user, const char *line)
 {
 	(void)user;
 	fprintf(stderr, "[venus] %s\n", line);
+	if (strstr(line, "GPU 메모리 (빨리 늚)"))
+		atomic_fetch_add(&bursts, 1);
+	if (strstr(line, "bad: 576MB (가장 많을 때 576MB), 잡음 4 놓음 1") && strstr(line, "그림 192MB (화소마다 4바이트면 4MB)"))
+		atomic_store(&burst_told, true);
 }
 
 static atomic_bool may_stop; /* 일부러 멈추는 시험 */
@@ -695,21 +703,39 @@ static void expect_own(const char *want)
 
 /*
  * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 잠깐 기다렸다 거절한다. 거절당한 프로그램도 다른 프로그램도 살아 있고, 이어지는
- * 것은 기다리지 않고 거절하며, 선 아래에서 모두 합쳐 주는 128MB 안의 것은 준다. 놓은 것은 셈에서 빠진다
+ * 것은 기다리지 않고 거절하며, 선 아래에서 모두 합쳐 주는 128MB 안의 것은 준다. 놓은 것은 셈에서 빠진다. 1초에 512MB 넘게 늘면 무엇이 느는지 한 번 적는다
  */
 static void short_memory(void)
 {
 	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 192 << 20 };
 	const VkMemoryAllocateInfo small = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 1 << 20 };
+	const VkImageCreateInfo picture = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM,
+		.extent = { 1024, 1024, 1 }, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT,
+		.usage = VK_IMAGE_USAGE_SAMPLED_BIT };
+	static uint64_t image_id = 5100;
+	VkImage image = (VkImage)&image_id;
 	double took, again;
 	ENCODER(take);
 	ENCODER(take_small);
+	ENCODER(flood);
 	ENCODER(drop);
 
 	begin();
 	vn_encode_vkAllocateMemory(&take, 0, device, &big, NULL, &memory);
 	vn_encode_vkAllocateMemory(&take_small, 0, device, &small, NULL, &memory);
 	vn_encode_vkFreeMemory(&drop, 0, device, memory, NULL);
+	for (uint64_t i = 0; i < 4; i++) {
+		static uint64_t ids[4];
+		VkDeviceMemory more = (VkDeviceMemory)&ids[i];
+
+		ids[i] = 5000 + i;
+		vn_encode_vkAllocateMemory(&flood, 0, device, &big, NULL, &more);
+		if (!i) {
+			vn_encode_vkCreateImage(&flood, 0, device, &picture, NULL, &image);
+			vn_encode_vkBindImageMemory(&flood, 0, device, image, more, 0);
+		}
+	}
 	for (int round = 0; round < 2; round++) {
 		if (!open_device(1))
 			result(false, "장치를 열지 못함");
@@ -722,6 +748,11 @@ static void short_memory(void)
 		expect_own("바로 잡은 것 192.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
 		ring_drained(&drop);
 		expect_own("바로 잡은 것 0.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
+		if (atomic_load(&bursts))
+			result(false, "빨리 늘지 않았는데 나눠 적음");
+		ring_drained(&flood); /* 192MB 를 네 번. 합이 선을 처음 넘는 것만 적는다 */
+		if (atomic_load(&bursts) != 1 || !atomic_load(&burst_told))
+			result(false, "빨리 느는 것을 %u번 적음", atomic_load(&bursts));
 		if (!context_destroy(1, 10) || !stop(&took))
 			result(false, "멈추지 못함");
 		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */
