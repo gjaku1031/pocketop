@@ -229,7 +229,11 @@ user_session() {
     [ -S /run/user/1000/bus ] || return 0
     local u=(setpriv --reuid=1000 --regid=1000 --init-groups env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user)
     "${u[@]}" daemon-reload; "${u[@]}" reload dbus.service; "${u[@]}" reset-failed; "${u[@]}" start --no-block default.target
+    # 앱을 갱신한 뒤의 데스크탑은 이 깔기를 기다리지 않고 먼저 뜬다. 떠 있는 포털은 나중에 깔린 뒷단을 끝내 쓰지 않아 GTK4 의 한글이 그대로 안 된다 (F-212).
+    # 화면 공유도 이 포털이 쥐고 있으므로 뒷단이 정말 늘었을 때만 다시 띄운다. 떠 있지 않으면 아무 일도 없다
+    [ "$portals" = "$(portal_backends)" ] || { note "new portal backend"; "${u[@]}" try-restart xdg-desktop-portal.service; }
 }
+portal_backends() { find /usr/share/xdg-desktop-portal/portals -name '*.portal' 2> /dev/null | sort; }
 
 # 깔기가 실패했다. 세 번까지 처음부터 다시 한다
 setup_failed() {
@@ -314,6 +318,7 @@ step "${at[@]}"
 wait_clock
 extra=()
 tries=0
+portals=$(portal_backends)
 # 끊긴 apt 목록은 비었거나 반쪽일 수 있다. 빈 것은 update 가 온전하다고 여겨 저장소에 아무것도 없는 것이 되므로 처음부터 다시 받는다
 [ -z "$cut" ] || { find /var/lib/apt/lists -type f ! -name lock -delete; rm -f /var/cache/apt/*.bin; }
 while :; do

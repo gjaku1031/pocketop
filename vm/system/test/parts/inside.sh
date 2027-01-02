@@ -10,6 +10,17 @@ as_ubuntu() { setpriv --reuid=1000 --regid=1000 --init-groups env -i HOME=/home/
     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 KDE_FULL_SESSION=true LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
 until [ -S /run/user/1000/bus ]; do sleep 0.2; done
 
+# 화면 없는 진짜 KWin. 포털의 뒷단과 클립보드가 쓴다
+kwin() {
+    pkill -x kwin_wayland && sleep 1
+    rm -f /run/user/1000/wayland-t*
+    as_ubuntu QT_QPA_PLATFORM=offscreen kwin_wayland --virtual --no-lockscreen --socket wayland-t > /tmp/kwin.log 2>&1 &
+    for _ in $(seq 100); do [ ! -S /run/user/1000/wayland-t ] || break; sleep 0.1; done
+}
+portal_pid() { as_ubuntu systemctl --user show -P MainPID xdg-desktop-portal.service; }
+# GTK4 가 입력기를 고르려고 묻는 값 (F-212)
+portal_answers() { as_ubuntu timeout 20 busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Settings ReadOne ss org.gnome.desktop.interface gtk-im-module; }
+
 # ---- 켤 때 initrd 가 하는 것 (init 의 place_files 와 payload, units) ----
 boot() {
     mkdir -p /run/pocketop/{packages,bin} /run/systemd/system
@@ -27,18 +38,31 @@ boot() {
 case $state in
     before) cp -R $vm/system/disk/usr/share/polkit-1/rules.d/. /usr/share/polkit-1/rules.d/ ;;   # 규칙은 전부터 있었다
     taken)
-        apt-get update -qq && apt-get install -y -qq --no-install-recommends wl-clipboard unzip unrar-free language-pack-gnome-ko qt6-image-formats-plugins > /dev/null 2>&1
+        apt-get update -qq && apt-get install -y -qq --no-install-recommends wl-clipboard unzip unrar-free language-pack-gnome-ko qt6-image-formats-plugins xdg-desktop-portal-gtk > /dev/null 2>&1
         mkdir -p /etc/xdg/plasma-workspace/env /etc/systemd/system/user@.service.d
         echo 'fs.inotify.max_user_watches = 1' > /usr/lib/sysctl.d/60-pocketop.conf
         echo '<fontconfig/>' > /etc/fonts/conf.d/59-pocketop.conf
         echo 'export SSH_ASKPASS=/usr/bin/ksshaskpass' > /etc/xdg/plasma-workspace/env/pocketop-askpass.sh
-        printf '[Service]\nLimitRTPRIO=95\nLimitNICE=-19\n' > /etc/systemd/system/user@.service.d/pocketop-rt.conf ;;
+        printf '[Service]\nLimitRTPRIO=95\nLimitNICE=-19\n' > /etc/systemd/system/user@.service.d/pocketop-rt.conf
+        # 그 뒤로 한 번 껐다 켰다
+        systemctl daemon-reload; systemctl restart user@1000.service; until [ -S /run/user/1000/bus ]; do sleep 0.2; done ;;
 esac
+# 갱신한 뒤의 데스크탑처럼, 깔기보다 먼저 떠 있는 포털
+# 환경이 먼저다: KWin 이 뜨자마자 포털을 부르고, 그때 화면을 모르는 뒷단은 죽는다
+as_ubuntu systemctl --user set-environment XDG_CURRENT_DESKTOP=KDE WAYLAND_DISPLAY=wayland-t QT_QPA_PLATFORM=wayland
+kwin
+as_ubuntu systemctl --user start xdg-desktop-portal.service
+portal=$(portal_pid)
+check portal-is-up [ "$portal" != 0 ]
+if [ "$state" = before ]; then check portal-answers-gtk portal_answers; fi
 if [ "$state" != before ]; then
     boot
     check installer bash /run/pocketop/bin/pocketop-install desktop
     check installer-says-done grep -q 'state=done' /root/told
     check second-time-does-nothing bash -c ': > /root/told; bash /run/pocketop/bin/pocketop-install desktop && [ "$(wc -l < /root/told)" = 1 ]'
+    # 뒷단이 새로 깔린 때만 다시 띄운다. 그대로면 도는 화면 공유가 끊기지 않게 둔다
+    if [ "$state" = update ]; then check portal-restarted [ "$(portal_pid)" != "$portal" ]; else check portal-left-alone [ "$(portal_pid)" = "$portal" ]; fi
+    check portal-answers-gtk portal_answers
     for f in usr/lib/sysctl.d/60-pocketop.conf etc/fonts/conf.d/59-pocketop.conf; do check "placed-${f##*/}" cmp /$f $vm/system/disk/$f; done
     # 사용자의 systemd 는 다음에 켤 때 새 한도를 얻는다
     systemctl daemon-reload; systemctl restart user@1000.service; until [ -S /run/user/1000/bus ]; do sleep 0.2; done
@@ -79,13 +103,11 @@ session() { systemd-run -q --wait --pipe -p User=ubuntu -p PAMName=login -E XDG_
 check pkexec bash -c "$(declare -f session); [ \"\$(session sh -c 'sleep 1; pkexec id -u')\" = 0 ]"
 
 # ---- 클립보드: 진짜 KWin 에서 nvim 이 넣고 꺼낸다 ----
-as_ubuntu QT_QPA_PLATFORM=offscreen kwin_wayland --virtual --no-lockscreen --socket wayland-t > /tmp/kwin.log 2>&1 &
-for _ in $(seq 100); do [ ! -S /run/user/1000/wayland-t ] || break; sleep 0.1; done
+kwin
 # nvim 이 넣은 것을 쥔 wl-copy 는 nvim 과 함께 끝나므로 nvim 안에서 wl-paste 로 본다. 1초는 KWin 이 주인을 바꾸는 사이다
 check nvim-clipboard as_ubuntu WAYLAND_DISPLAY=wayland-t timeout 20 nvim --headless -u NONE \
     "+call setline(1, '한글 hello')" '+normal! "+yy' '+sleep 1' "+if trim(system('wl-paste -n')) !=# '한글 hello' | cquit | endif" \
     "+call system('wl-copy', 'from outside')" '+sleep 1' "+if getreg('+') !~# 'from outside' | cquit | endif" '+qa!'
-pkill kwin_wayland
 
 # ---- ssh 가 창으로 묻는 것 ----
 # shellcheck source=/dev/null
