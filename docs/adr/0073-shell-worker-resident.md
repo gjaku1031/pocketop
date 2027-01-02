@@ -11,8 +11,8 @@
 2. **정해 둔 일만 받는다** (`WorkerVerb`): `who`, `trim`, `displays`, `scheduler`, `force <화면 id>`, `reset`, `usage`, `quit`. 셸 명령을 받지 않는다.
    - 인자는 `force` 의 화면 id(수 19자리까지) 하나뿐이고, 꼴이 하나라도 틀리면 거절한다 (`WorkerRequest.parse`). 프로그램은 절대 경로와 정해 둔 인자 배열로 띄우고 셸을 거치지 않는다 (`WorkerJobs`). 출력의 꼴은 셸 길과 같아 앱은 같은 코드로 읽는다.
    - 꽂는 순간의 일 넷 (12-20): `grant-secure`(앱에게 `WRITE_SECURE_SETTINGS`), `capability`(능력표의 셸 칸), `child-limit`(자식 프로세스 한도 풀기), `dex`(DeX 설정 읽기). 패키지 이름은 띄워질 때 받아 꼴을 본 것이고, 명령은 안드로이드 판에 따라 상주가 고른다 (`WorkerOutputs`). 닿지 않으면 셸 길이다 (`ShellWorker.orShell`).
-   - `grant-vm` (12-31): 앱에게 가상 머신을 켤 권한 둘을 준다. avf 판만 쓴다: 짝짓기 뒤에는 앱이 무선 디버깅을 스스로 끄므로 설치할 때 셸 길이 없다.
-   - `memory-limiter` (12-31): 안드로이드 17 이 앱의 메모리에 한도를 거는지 읽기만 한다. avf 판만 쓴다: 폰의 램을 우분투의 스왑으로 얼마까지 담을지 정한다.
+   - `grant-vm` (12-31): 앱에게 가상 머신을 켤 권한 둘을 준다. 짝짓기 뒤에는 앱이 무선 디버깅을 스스로 끄므로 설치할 때 셸 길이 없다.
+   - `memory-limiter` (12-31): 안드로이드 17 이 앱의 메모리에 한도를 거는지 읽기만 한다. 폰의 램을 우분투의 스왑으로 얼마까지 담을지 정한다.
    - `debug-flags` (12-22, [ADR-0076](0076-debug-settings-may-be-hidden.md)): 디버깅 설정의 진짜 값을 읽기만 한다. 셸 길은 없다.
    - `display-log` (0.7.0, `DisplayLog`): 문제 보고나 `log read display` 때만. 시스템 로그의 고른 줄, 상주의 기록 파일(`ResidentLog`, 이번과 지난 실행), 화면 타이밍의 수. 셸 길은 없다.
 3. **문은 다른 상주의 문과 같은 방식이다** (`door.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 앱의 Keystore 서명과 상주의 제 키([ADR-0074](0074-resident-doors-keystore-signature.md)), 시한. 서명하는 글에 문의 이름(`worker`)을 섞어 다른 문에서 엿본 것을 쓰지 못한다.

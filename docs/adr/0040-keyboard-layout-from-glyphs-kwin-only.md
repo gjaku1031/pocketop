@@ -6,7 +6,7 @@
 - 앱은 데스크탑에 키의 자리(스캔코드)만 보내고 글자는 게스트가 푼다. 지금까지 게스트는 늘 미국 배열로 풀었다. 독일어 키보드를 쓰면 Z 와 Y 가 바뀌고 ö·ä·ü 가 나오지 않는다.
 - 안드로이드는 사용자가 고른 물리 키보드 배열의 이름을 앱에 알려 주지 않는다. 안드로이드 14 에 생긴 `InputDevice.getKeyboardLayoutType`·`getKeyboardLanguageTag` 는 공개 API 가 아니다 (SDK 37 의 `android.jar` 에 없다). 결정 91 의 "14+" 는 이것을 쓸 수 있다고 보고 적은 값이었다.
 - 공개된 것은 둘이다: 그 키보드에서 어느 자리가 어느 키인지 (`InputDevice.getKeyCodeForKeyLocation`, 안드로이드 13 부터)와 그 키가 찍는 글자 (`KeyCharacterMap.get`).
-- 데스크탑의 창은 컴포지터(`:wayland` 프로세스)에 바로 붙지 않고 그 안의 중첩 KWin 에 붙는다. 중첩 KWin 은 컴포지터가 주는 키맵을 쓰지 않는다. KWin 6.6.0 의 `src/backends/wayland/wayland_backend.cpp` 는 컴포지터에서 키 사건만 받아 잇고, 키맵은 `src/xkb.cpp` 의 `loadKeymapFromConfig` 가 `kxkbrc` 의 `LayoutList`·`VariantList` 로 만든다.
+- 데스크탑에 가는 것은 키의 자리뿐이고 글자는 KWin 이 푼다. 키맵은 KWin 6.6.0 의 `src/xkb.cpp` 의 `loadKeymapFromConfig` 가 `kxkbrc` 의 `LayoutList`·`VariantList` 로 만든다.
 
 ## 결정
 1. **배열의 이름 대신 글자를 읽어 견준다.** 바깥 키보드의 자리 46개(숫자 줄과 글자 세 줄)에서 기본·Shift·AltGr 로 찍히는 글자를 읽는다 (`input.KeyLocations.glyphs`). 그것을 배열마다의 글자 표(`input.KeyboardGlyphs`)와 견줘 가장 가까운 XKB 배열을 고른다 (`input.KeyboardLayoutMatch`).
@@ -15,7 +15,7 @@
    - 맞는 것이 없거나 읽을 수 없으면 미국 배열이다.
 2. **안드로이드 13 부터 자동이고, 그 아래는 미국 배열이다. 앱에서 따로 고르는 설정은 없다** (0.5.5 에서 뺐다). 읽은 배열을 쓰고, 읽지 못했으면 미국 배열이다 (`KeyboardLayout.effective`). 읽을 수 있는 폰인지는 능력표의 `KEYBOARD_LAYOUT` 이 말한다.
 3. **라틴 글자 배열 34개만 둔다** (`input.KeyboardLayout`). 키릴·그리스 같은 다른 글자의 배열은 영문 배열과 바꿔 가며 써야 한다. 배열 하나만 넘겨서는 영문을 칠 수 없고, 바꾸는 키까지 맡는 일은 결정 73 의 범위(영어·한국어) 밖이다. 그런 키보드는 견주기에서 맞는 것이 없어 미국 배열이 된다.
-4. **게스트에서는 KWin 의 설정에만 넣는다. 컴포지터의 키맵은 미국 배열 그대로 둔다.** 게스트 도우미 `pocketop-keyboard-layout` 이 `kxkbrc` 에 쓰고, 데스크탑이 떠 있으면 KWin 에 다시 읽으라고 알린다 (`kwriteconfig6 --notify`). 컴포지터의 키맵을 바꿔도 KWin 은 따르지 않으니 데스크탑에서 달라지는 것이 없다. 컴포지터에 바로 붙는 창은 디버그 명령(`guicmd`)으로 띄운 것뿐이다.
+4. **게스트에서는 KWin 의 설정에만 넣는다.** 게스트 도우미 `pocketop-keyboard-layout` 이 `kxkbrc` 에 쓰고, 데스크탑이 떠 있으면 KWin 에 다시 읽으라고 알린다 (`kwriteconfig6 --notify`).
 5. **Pocketop 은 제가 고른 값이 바뀔 때만 KWin 의 설정을 고친다.** 마지막에 넣은 값을 `~/.config/pocketop/keyboard-layout` 에 적어 두고, 같으면 건드리지 않는다. 사용자가 KDE 설정에서 바꾼 배열을 데스크탑을 켤 때마다 덮지 않으려는 것이다. 넣은 적이 없고 미국 배열이면 아무것도 쓰지 않는다 (이 기능 전과 같다).
 6. **다른 곳에는 넣지 않는다.**
    - 게임 스트리밍: 스트림 PC 가 제 배열로 푼다. 상류의 `KeyboardTranslator` 가 안드로이드 13 부터 장치의 키를 자리의 키로 되돌려 보낸다.
@@ -24,7 +24,6 @@
 
 ## 버린 것
 - 숨은 API 를 리플렉션으로 부르기: 이름을 바로 얻지만 공개 API 가 아니어서 안드로이드가 오르면 바뀌거나 막힐 수 있다.
-- 컴포지터의 키맵을 바꾸기: 결정 4 의 까닭으로 데스크탑에 듣지 않는다.
 - 다른 글자의 배열을 영문 배열과 묶어 넘기기: 결정 3.
 
 ## 결과
