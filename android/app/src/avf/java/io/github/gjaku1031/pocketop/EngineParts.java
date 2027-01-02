@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.gui.GpuDriver;
 import io.github.gjaku1031.pocketop.gui.VideoNow;
 import io.github.gjaku1031.pocketop.memory.MemoryHost;
 import io.github.gjaku1031.pocketop.memory.MemoryKeeper;
@@ -67,7 +68,7 @@ final class EngineParts {
         AppAdb.plugIn();
         Capabilities.use(VmFacts.ability(app));
         PhoneSide.lead();
-        VmCommands.use(vm);
+        VmCommands.use(vm, new GpuDriver(app.getFilesDir()));
         only = OnlyPort.of(app);
         OnlyCommands.use(only);
         DesktopOnly.use(only);

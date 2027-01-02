@@ -332,12 +332,12 @@ static void 렌더러() {
     const auto log = [](const char* line) { logged += std::string(line) + "|"; };
     same(Venus::problem(), "", "라이브러리를 연다");
     window[0] = 1;
-    expect(!Venus::start(window, sizeof window, 0, 5, display(), log, why, late) && !late, "거절하면 null");
+    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && !late, "거절하면 null");
     same(why, "드라이버 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
     window[0] = 2;
-    expect(!Venus::start(window, sizeof window, 0, 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
+    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
-    auto v = Venus::start(window, sizeof window, 0, 5, display(), log, why, late);
+    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, display(), log, why, late);
     expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);
@@ -351,7 +351,7 @@ static void 렌더러() {
     window[0] = 0;
     expect(v->stop(), "멈춘다");
     v.reset();
-    same(window + 1, "start 5 4|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿는다");
+    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿는다");
     same(logged, "드라이버|들이지 못함|드라이버|답하지 않음|드라이버|멈춤|", "글은 줄마다 바로 나간다");
 }
 

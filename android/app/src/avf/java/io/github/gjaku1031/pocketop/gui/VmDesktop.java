@@ -53,6 +53,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopLayout layout;
     private final InputOrder order;
     private final DesktopBrowser browser = new DesktopBrowser(Guest.get(), reports::browserShown, DesktopBrowser.WAIT_MS);
+    private final GpuDriver driver;
     /** 지금 이음. dump 만 본다 */
     private volatile RendererLink link;
 
@@ -60,6 +61,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         phone = c.getSystemService(ActivityManager.class);
         app = c.getApplicationContext();
         machine = new VmClient(c);
+        driver = new GpuDriver(c.getFilesDir());
+        GpuDriver.keepShaders(c.getCacheDir());
         video = new GuestVideo(machine, () -> GuestVideo.wanted(app));
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
@@ -69,7 +72,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
         layout = new DesktopLayout(machine);
         order = new InputOrder(input::input, () -> new ImeLine(machine, input));
-        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()), ScreenOwner.AGAIN_MS);
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now(), driver::failed), ScreenOwner.AGAIN_MS);
         screenThread = new Thread(screen, "pocketop-screen");
         speaker = new PhoneSpeaker(c);
         sound = new DesktopSound(machine, speaker);
@@ -152,7 +155,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void startMachine() { machine.start(); }
     @Override public void die() { Process.killProcess(Process.myPid()); }
 
-    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(app, phone, machine, screen, w, h, hz); }
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(app, phone, machine, screen, w, h, hz, driver); }
 
     @Override public void session(boolean on) throws IOException {
         if (on) link.decode(video.settle());   // 세션보다 먼저: 프로그램은 뜰 때의 환경만 안다
