@@ -8,6 +8,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.VmService;
@@ -21,8 +22,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * avf 판의 {@link GuestBackup}: 가상 머신의 우분투. 디스크를 통째로 담거나 바꾸지 않고 홈과 목록만 옮긴다 ({@link HomeExport}, {@link HomeImport}).
- * 지금 판의 백업도 같은 길로 가져온다.
+ * {@link GuestBackup}: 가상 머신의 우분투. 디스크를 통째로 담거나 바꾸지 않고 홈과 목록만 옮긴다 ({@link HomeExport}, {@link HomeImport}).
+ * 우분투를 통째로 담던 옛 백업도 같은 길로 가져온다.
  */
 public final class AvfGuestBackup implements GuestBackup {
     private final Context c;
@@ -43,10 +44,8 @@ public final class AvfGuestBackup implements GuestBackup {
         return new HomeTool(guest::startAsRoot, guest.script("pocketop-home"));
     }
 
-    @Override public int format() { return Backup.VM_FORMAT; }
-
     @Override public void write(Backup.Writer w, long now, Backup.Progress p) throws IOException {
-        if (!Guest.get().state().installed) {
+        if (Guest.get().state() == GuestState.NONE) {
             // 홈의 디스크만 남아 있으면 담을 홈이 있는데 켤 우분투가 없다: 홈 없는 백업을 됐다고 하지 않는다
             if (VmService.disks(c).home().exists()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
             return;
@@ -56,12 +55,7 @@ public final class AvfGuestBackup implements GuestBackup {
         new HomeExport(ubuntu).write(w, now);
     }
 
-    @Override public long freeBytes() { return UbuntuSetup.get(c).freeBytes(); }
-    @Override public boolean leftovers() { return false; }
-
-    @Override public Importer importer() { return this::bringIn; }
-
-    private Supplier<String> bringIn(Backup.Archive from, Backup.Progress p, boolean swap, boolean keepLocked) throws IOException {
+    @Override public Supplier<String> bringIn(Backup.Archive from, Backup.Progress p, boolean swap, boolean keepLocked) throws IOException {
         File files = c.getFilesDir(), stage = new File(files, Backup.STAGE);
         if (!stage.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_stage));
         ImportPlan plan = HomeImport.look(from, stage, SystemClock::elapsedRealtime, p);
@@ -96,7 +90,7 @@ public final class AvfGuestBackup implements GuestBackup {
     }
 
     private void withHome(Backup.Archive from, ImportPlan plan, Backup.Progress p, ImportResults results, Work app) throws IOException {
-        HomeImport home = new HomeImport(ubuntu(p::on), this::freeBytes, SystemClock::elapsedRealtime, p);
+        HomeImport home = new HomeImport(ubuntu(p::on), UbuntuSetup.get(c)::freeBytes, SystemClock::elapsedRealtime, p);
         String kept = home.run(from, plan);
         ImportReport report = HomeImport.after(kept, () -> {
             results.save(ImportReport.of(plan, kept, List.of(), false), true);
@@ -106,14 +100,4 @@ public final class AvfGuestBackup implements GuestBackup {
         home.basics(plan.basics);
         ImportResults.writeNote(report);
     }
-
-    // 통째로 바꾸는 판의 차례. importer 가 있어 불리지 않는다
-    @Override public Backup.GuestSink sink(File stage) { throw new IllegalStateException(); }
-    @Override public void check(File stage) { throw new IllegalStateException(); }
-    @Override public String adopt(File stage, Relocation move, List<String> left) { throw new IllegalStateException(); }
-    @Override public void swap(File stage) { throw new IllegalStateException(); }
-    @Override public void commit() { throw new IllegalStateException(); }
-    @Override public void back() { throw new IllegalStateException(); }
-    @Override public void clear() { throw new IllegalStateException(); }
-    @Override public List<File> trash() { return List.of(); }
 }

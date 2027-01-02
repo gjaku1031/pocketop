@@ -221,7 +221,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     }
 
     /**
-     * 앱 프로세스(메인·:wayland)는 안드로이드에도 묻는다: release 종류에서는 앱 프로세스가 dumpable 이 아니라,
+     * 앱 프로세스(메인·:gpu)는 안드로이드에도 묻는다: release 종류에서는 앱 프로세스가 dumpable 이 아니라,
      * 남의 프로세스를 감추는 /proc(hidepid)에서 같은 uid 끼리도 보이지 않을 수 있다. 게스트 프로그램은 exec 를 거쳐 보인다
      */
     private List<PocketopQuit.Proc> procs() {

@@ -40,25 +40,47 @@ commands() {
     printf '#!/bin/sh\necho 4:6.6.8-0ubuntu0.1\n' > /tmp/newer/dpkg-query; chmod +x /tmp/newer/dpkg-query
     PATH=/tmp/newer:$PATH blur newer $cmd status
     PATH=/tmp/newer:$PATH blur newer-on $cmd on
-    # KWin 만 다시 뜨면 켜 둔 것을 다시 싣는다. 여기에는 systemd 가 없어 지키는 것을 손으로 띄운다
+    # KWin 만 새로 뜬 뒤. 부르는 것은 KWin 의 생애를 맡은 감시(vm/system 의 pocketop-desktop watch)라 여기서는 손으로 부른다
     $cmd on > /dev/null
-    $cmd keep > /dev/null & local keeper=$!
-    sleep 1; kill $kwin; wait $kwin || true
+    kill $kwin; wait $kwin || true
     blur closed $cmd status
-    # 뜬 뒤로 한참 답하지 않아도
-    (kwin) & kwin=$!
-    sleep 0.3; kill -STOP $kwin; sleep 14; kill -CONT $kwin
-    logged ready; sleep 3
+    ! $cmd again crashed && echo "SAID unanswered later"
+    anew; blur crashed $cmd again crashed
     blur again $cmd status
-    kill $keeper
+    # 감시가 죽인 것은 2분 안에 몇 번이든 세지 않는다
+    anew; blur restarted $cmd again restarted
+    anew; blur restarted-twice $cmd again restarted
+    # 그사이 스스로 또 죽었다
+    anew; $cmd again crashed
+    blur stopped $cmd status
+    anew; $cmd again restarted
+    blur still-stopped $cmd status
+    blur stopped-off $cmd off
+    # 끈 것은 다시 싣지 않는다
+    anew; $cmd again crashed
+    blur left-off $cmd status
+}
+# KWin 을 새로 띄운다
+anew() {
+    kill $kwin 2> /dev/null; wait $kwin || true
+    : > /tmp/log; (kwin) & kwin=$!
+    logged ready; sleep 1
 }
 
 # 효과가 KWin 을 죽인다. KDE 의 래퍼처럼 다시 띄운다
 crashes() {
-    local cmd=/run/pocketop/bin/pocketop-cursor-blur mark=$XDG_RUNTIME_DIR/pocketop-cursor-blur.stopped
-    given_up() { for _ in $(seq 120); do [ -e "$mark" ] && break; sleep 0.5; done; sleep 4; echo "DIED $1 $(wc -l < /tmp/died)"; }
+    local cmd=/run/pocketop/bin/pocketop-cursor-blur
+    given_up() { for _ in $(seq 120); do [ "$($cmd status)" = stopped ] && break; sleep 0.5; done; sleep 4; echo "DIED $1 $(wc -l < /tmp/died)"; }
+    # 감시 대신. 죽인 것은 모두 효과다
+    watch() {
+        local known=$1 pid
+        while sleep 0.5; do
+            pid=$(pgrep -x kwin_wayland | head -1)
+            [ -z "$pid" ] || [ "$pid" = "$known" ] || ! $cmd again crashed > /dev/null || known=$pid
+        done
+    }
+    watch "$(pgrep -x kwin_wayland | head -1)" & local watch=$!
     blur on $cmd on
-    timeout 90 $cmd keep &
     given_up later
     blur stopped $cmd status
     blur stopped-on $cmd on
@@ -69,9 +91,9 @@ crashes() {
     # 싣는 자리에서 죽는 것
     touch /tmp/crash-now
     blur now $cmd on
-    timeout 90 $cmd keep &
     given_up now
     blur now-stopped $cmd status
+    kill $watch
 }
 
 play() {
@@ -95,5 +117,5 @@ play() {
     kill $kwin; wait $kwin || true
     cat /tmp/log
 }
-export -f kwin ask logged blur commands crashes play
+export -f kwin ask logged blur commands anew crashes play
 exec dbus-run-session -- bash -c play

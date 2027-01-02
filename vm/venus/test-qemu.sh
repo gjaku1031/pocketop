@@ -95,7 +95,7 @@ host_result() {
     fi
 }
 
-# 게스트가 부탁하는 일: PT|<이름>|ASK|restart-host, PT|<이름>|ASK|mark <표시>, PT|<이름>|ASK|dump (멈춘 자리 보기)
+# 게스트가 부탁하는 일: PT|<이름>|ASK|restart-host [초], PT|<이름>|ASK|mark <표시>, PT|<이름>|ASK|dump (멈춘 자리 보기)
 asked=0
 answer() {
     local n ask; n=$(grep -ac '|ASK|' "$work/$log"console.log 2>/dev/null || true)
@@ -105,7 +105,8 @@ answer() {
         case $ask in
             dump) gdb -q -batch -p $host_pid -x "$here/test/rings.py" 2>/dev/null | grep -E '^(THREAD|RING)' | tee -a "$work/$log"host.log ;;
             # 표시 뒤의 첫 STATS 가 그때의 값이다
-            restart-host) kill -KILL $host_pid; wait $host_pid 2>/dev/null || true; start_host ;;
+            # 뒤의 수: 끊긴 채로 두는 초
+            restart-host*) kill -KILL $host_pid; wait $host_pid 2>/dev/null || true; ask=${ask#restart-host}; sleep "${ask:-0}"; start_host ;;
             second\ *) echo "${ask#second }" > "$work/second"; kill -HUP $host_pid ;;
             main\ *) echo "${ask#main }" > "$work/main"; kill -QUIT $host_pid; sleep 0.1 ;;
             shoot) kill -USR2 $host_pid ;;

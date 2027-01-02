@@ -5,7 +5,6 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.relay.RelayException;
-import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 import io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu;
 
@@ -14,6 +13,8 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +57,7 @@ final class VmEngine {
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것", {@code ports} 는 docs/avf/PROTOCOL.md */
-    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap");
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap", "oom");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
     /** 붙잡힌 메모리가 이만큼 더 늘 때마다 기록에 적는다 (MB) */
@@ -65,6 +66,9 @@ final class VmEngine {
     private static final int OUT_SAY_MB = 512;
     /** 폰에 남은 메모리가 {@link SwapPlan#HURRY_MB} 아래에서 이만큼 (MB) 줄 때마다, 드라이버가 쥔 것이 {@link #POOL_SAY_MB} 만큼 늘 때마다 몫들을 적는다 */
     private static final int LOW_SAY_MB = 256, POOL_SAY_MB = 512;
+
+    /** {@link #watched} 의 일 가운데 남은 메모리를 읽는 것 */
+    private static final String AVAILABLE = "free memory";
 
     /** 켜진 우분투에 무엇을 붙이는 쪽 */
     interface Linked {
@@ -114,6 +118,8 @@ final class VmEngine {
         long killed = 5000;
         /** 폰이 꺼질 때 우분투의 서비스가 끝나기를 기다리는 동안. 안드로이드는 폰을 끄기 전에 앱을 10초까지만 기다린다 */
         long phoneOff = 5000;
+        /** 폰의 메모리를 이만큼 잇달아 보지 못하면 끈다. 그동안에는 스왑을 더 담지 않는다. 잠깐 못 본 것으로는 끄지 않는다 */
+        long blind = 30_000;
     }
 
     private final VmFiles files;
@@ -200,13 +206,24 @@ final class VmEngine {
         };
     }
 
+    /**
+     * 한때의 상태와 그때까지 우분투가 알린 것.
+     *
+     * @param status 상태
+     * @param events {@link #events}
+     */
+    record Seen(VmStatus status, Map<String, String> events) { }
+
+    /** @return 지금. 둘을 따로 읽으면 그 사이 다시 켜진 우분투의 사건이 앞 상태에 붙는다 */
+    synchronized Seen seen() { return new Seen(status(), events()); }
+
     /** 켜진 가상 머신 하나와 거기서 온 표시들. 칸은 모두 {@link VmEngine} 의 잠금으로 지킨다 */
     private final class Run implements Hypervisor.Events {
         final VmSpec spec;
         final long bootBy = now() + times.boot;
         Hypervisor.Machine machine;
         Control control;
-        boolean stopped, panic, late, powerOffSent, low, unpaid, kill, unusable;
+        boolean stopped, panic, late, powerOffSent, low, unpaid, kill, unusable, blind;
         int reason;
         long lowMb;
         /** 우분투에 마지막으로 보낸 때의 {@link VmPhone#clock} */
@@ -243,6 +260,13 @@ final class VmEngine {
         long lowSaid = Long.MAX_VALUE, poolSaid;
         /** 디스크의 우분투가 답한 적이 있다. 제어가 끊겨도 남는다: 우분투는 꺼지기 전에 initrd 로 돌아가지 않는다 */
         boolean ubuntu;
+        /** 마지막으로 본 폰에 남은 메모리 (MB) 와 늘어난 붙잡힌 메모리, 돈이 드는 네트워크로 받는 중인지. vm-guard 만 만진다 */
+        long available = Long.MAX_VALUE, pinnedNow;
+        boolean unpaidNow;
+        /** 메모리를 지키는 일 가운데 지금 안 되는 것과 안 되기 시작한 때. vm-guard 만 만진다 */
+        final Map<String, Long> blindSince = new HashMap<>();
+        /** 적어 둔 뜻밖의 예외 ({@link VmEngine#odd}) */
+        final Set<String> odd = new HashSet<>();
 
         /** 폰이 위험해 우분투의 서비스를 기다리지 않고 끈다 */
         boolean urgent() { return low || pinnedMb != 0; }
@@ -278,11 +302,16 @@ final class VmEngine {
         // 읽는 스레드다. 여기서 RelayControl.ask 를 부르면 그 답을 읽을 스레드가 없어 한도까지 멎는다
         @Override public void event(String name, JSONObject event) {
             if (!SHOWN.contains(name)) return;
-            synchronized (VmEngine.this) {
-                if (event.toString().equals(run.events.put(name, event.toString()))) return;
-                if (name.equals("boot")) sayDisk(event);
-                if (name.equals("swap")) log.say("swap on the phone's memory: " + event);
-                changed.run();
+            try {
+                synchronized (VmEngine.this) {
+                    if (event.toString().equals(run.events.put(name, event.toString()))) return;
+                    if (name.equals("boot")) sayDisk(event);
+                    if (name.equals("oom")) log.say("Ubuntu ran out of memory and ended a program: " + event.optString("last") + " (" + event.optInt("killed") + " since it started)");
+                    if (name.equals("swap")) log.say("swap on the phone's memory: " + event);
+                    changed.run();
+                }
+            } catch (RuntimeException e) {
+                odd(run, "event " + name, e);
             }
         }
 
@@ -303,7 +332,7 @@ final class VmEngine {
     synchronized VmStatus status() {
         VmSpec s = run == null ? null : run.spec;
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
-                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk(), swap());
+                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk(), swap(), ended());
     }
 
     private VmStatus.Swap swap() {
@@ -360,6 +389,17 @@ final class VmEngine {
             };
         } catch (JSONException e) {
             return VmStatus.Disk.FINE;
+        }
+    }
+
+    private VmStatus.Ended ended() {
+        String oom = run == null ? null : run.events.get("oom");
+        if (oom == null) return VmStatus.Ended.NONE;
+        try {
+            JSONObject o = new JSONObject(oom);
+            return new VmStatus.Ended(o.optInt("killed"), o.optString("last"));
+        } catch (JSONException e) {
+            return VmStatus.Ended.NONE;
         }
     }
 
@@ -559,7 +599,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, phone.lang(), TimeZone.getDefault().getID());
     }
 
     /**
@@ -750,7 +790,7 @@ final class VmEngine {
             boolean powerOff;
             synchronized (this) {
                 if (r.stopped) break;
-                powerOff = (stopAsked || r.urgent() || r.unpaid) && r.control != null && !r.powerOffSent;
+                powerOff = (stopAsked || r.urgent() || r.unpaid || r.blind) && r.control != null && !r.powerOffSent;
                 // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
                 if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
@@ -762,12 +802,11 @@ final class VmEngine {
                 if (powerOff) powerOff(r);
                 else dial(r);
             } catch (RuntimeException e) {
-                // 뜻밖의 것이라 까닭을 모른다. 도는 것을 두고 이 스레드가 끝나면 아무도 끄지 못한다
-                Log.e(TAG, "뜻밖의 예외: 끊음", e);
-                log.say("internal error, cutting the power: " + e);
+                // 끊긴 것과 같이 다시 해 본다. 끝내 안 되면 부팅과 끄기의 한도가 끊는다 (guard)
+                odd(r, "control", e);
                 synchronized (this) {
-                    r.kill = true;
-                    notifyAll();
+                    r.powerOffSent = false;
+                    if (!r.stopped) pause(state == State.UP ? times.relink : times.dial);
                 }
             }
         }
@@ -817,7 +856,7 @@ final class VmEngine {
             try {
                 log.say("asking Ubuntu to power off without waiting for services");
                 wire.powerOff(true, times.low);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "서둘러 끄라는 말에 답이 없음", e);
             }
         }, "vm-hurry").start();
@@ -931,6 +970,10 @@ final class VmEngine {
             h = r.swap;
         }
         if (h != null) {
+            if (r.blindSince.containsKey(AVAILABLE)) {   // 얼마나 남았는지 모르는 동안에는 담은 것에서 멈춘다
+                h.limit(h.look().mb());
+                return;
+            }
             long available = allow(r, h);
             SwapHost.Look l = h.look();
             send(r, h, l, available);
@@ -980,14 +1023,21 @@ final class VmEngine {
         synchronized (this) {
             h = r.swap;
         }
-        SwapHost.Look l = h == null ? null : h.look();
-        return phone.memory().english() + (l == null ? "" : ", held for Ubuntu " + l.mb() + " MB, " + l.outMb() + " MB of it compressed");
+        try {
+            SwapHost.Look l = h == null ? null : h.look();
+            return phone.memory().english() + (l == null ? "" : ", held for Ubuntu " + l.mb() + " MB, " + l.outMb() + " MB of it compressed");
+        } catch (RuntimeException e) {
+            odd(r, "memory shares", e);
+            return "unknown";
+        }
     }
 
     /** @return 켠 뒤로 폰이 붙잡은 메모리가 늘어난 양 (MB). 다른 앱이 붙잡은 것도 든다. 보지 않으면 0 */
     private long pinned(Run r) {
-        long now = r.spec.swapMb() == 0 || r.pinnedBefore < 0 ? -1 : phone.pinnedMb();
-        long grown = now < 0 ? 0 : now - r.pinnedBefore;
+        if (r.spec.swapMb() == 0 || r.pinnedBefore < 0) return 0;
+        long now = phone.pinnedMb();
+        if (now < 0) throw new IllegalStateException("the phone no longer tells");   // 켤 때는 읽었다: 0 으로 치면 지키던 것이 말없이 멈춘다
+        long grown = now - r.pinnedBefore;
         if (grown >= r.pinnedPeak + PINNED_SAY_MB) {
             r.pinnedPeak = grown;
             log.say("pinned memory: " + grown + " MB more than before the start");
@@ -1019,6 +1069,9 @@ final class VmEngine {
         } catch (IOException e) {
             Log.w(TAG, "시계를 맞추지 못함", e);
             due = !(e instanceof RelayException);
+        } catch (RuntimeException e) {
+            odd(r, "clock", e);
+            due = true;
         }
         synchronized (this) {
             r.clock = clock;
@@ -1035,6 +1088,7 @@ final class VmEngine {
             if (r.swapLost) return VmWhy.of(VmWhy.Kind.SWAP_LOST);
             if (r.pinnedMb != 0) return VmWhy.of(VmWhy.Kind.PINNED, r.pinnedMb);
             if (r.low) return VmWhy.of(VmWhy.Kind.LOW_MEMORY, r.lowMb);
+            if (r.blind) return VmWhy.of(VmWhy.Kind.BLIND);
             if (r.unpaid) return VmWhy.of(VmWhy.Kind.METERED);
             if (stopAsked) return r.kill && !forceAsked ? VmWhy.of(VmWhy.Kind.FORCED, times.powerOff / 1000) : null;
             if (r.late) return VmWhy.of(VmWhy.Kind.NO_ANSWER, times.boot / 60_000);
@@ -1049,70 +1103,163 @@ final class VmEngine {
      * <p>
      * 메모리가 선 아래로 가도 곧바로 끊지는 않고 {@link Times#low} 동안 우분투가 디스크를 맞추고 꺼지게 둔다. 1536MB 가 남은 때는 안드로이드가 아직 뒤의
      * 앱을 죽여 버티는 때라 3초는 있고, 그 동안에도 {@link #WORST_MB} 아래로 가면 바로 끊는다. 폰이 죽는 것이 디스크가 상하는 것보다 나쁘다.
+     * <p>
+     * 이 스레드에서 예외가 새면 프로세스가 죽고 우분투는 전원을 잃는다. 그래서 일마다 잡는다 ({@link #tried}). 메모리를 지키는 일이 {@link Times#blind} 넘게
+     * 안 되면 까닭을 남기고 정상으로 끈다: 눈을 감은 채 돌면 폰이 멎을 수 있다.
      */
     private void guard(Run r) {
-        while (true) {
-            long available = phone.availableMb();
-            boolean unpaid = unpaid(r), second = now() - r.lookedAt >= times.guard;
-            watchSwap(r);
-            watchRoom(r, available, second);
-            long pinned = second ? pinned(r) : 0;
-            if (second) r.lookedAt = now();
-            synchronized (this) {
-                if (r.stopped) return;
-                if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
-                if (!r.low && available < LOW_MB) {
-                    r.low = true;
-                    r.lowMb = available;
-                    r.offBy = now() + times.low;
-                    Log.w(TAG, "폰의 메모리가 " + available + "MB 라 끔");
-                    log.say("the phone has only " + available + " MB of memory left, powering off");
-                    log.say("memory at that moment: " + shares(r));
-                    if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
-                    if (r.powerOffSent && r.control != null) hurry(r.control.wire);
-                    notifyAll();
-                }
-                if (second) r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
-                if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
-                    r.pinnedMb = pinned;
-                    r.offBy = now() + times.low;
-                    Log.e(TAG, "폰이 붙잡은 메모리가 " + pinned + "MB 늘어 끔");
-                    log.say("the phone has pinned " + pinned + " MB more, close to where phones freeze, powering off");
-                    if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.PINNED, pinned));
-                    if (r.powerOffSent && r.control != null) hurry(r.control.wire);
-                    notifyAll();
-                }
-                if (unpaid && !r.unpaid && !r.urgent() && !stopAsked) {
-                    r.unpaid = true;
-                    r.offBy = now() + times.powerOff;
-                    Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
-                    log.say("the phone switched to a metered network while installing, powering off");
-                    set(State.STOPPING, VmWhy.of(VmWhy.Kind.METERED));
-                    notifyAll();
-                }
-                if (hurryAt != 0 && now() > hurryAt && r.powerOffSent && r.control != null) {
-                    hurryAt = 0;
-                    hurry(r.control.wire);
-                }
-                // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
-                if (r.control != null && !r.clocking && (r.clockDue || Math.abs(phone.clock() - r.clock) > CLOCK_MS)) {
-                    r.clocking = true;
-                    RelayControl wire = r.control.wire;
-                    new Thread(() -> setClock(r, wire), "vm-clock").start();
-                }
-                r.late = state == State.STARTING && now() > r.bootBy;
-                // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다
-                boolean hopeless = r.low && available < WORST_MB || r.urgent() && r.control == null && !r.powerOffSent;
-                r.kill |= forceAsked || r.late || hopeless || r.offBy != 0 && now() > r.offBy;
-                if (!r.kill) {
-                    pause(r.urgent() ? times.guardLow : available < SwapPlan.HURRY_MB ? Math.min(times.guard, times.guardNear) : times.guard);
-                    continue;
+        for (boolean on = true; on; ) {
+            try {
+                on = look(r);
+                r.blindSince.remove("guard");
+            } catch (RuntimeException e) {
+                odd(r, "guard", e);
+                synchronized (this) {
+                    r.blindSince.putIfAbsent("guard", now());
+                    blind(r);
+                    on = !r.stopped && !overdue(r);
+                    if (on) pause(times.guardNear);
                 }
             }
-            break;
+        }
+        synchronized (this) {
+            if (r.stopped) return;
         }
         log.say("cutting the power");
         cut(r);
+    }
+
+    /** 지킴이의 일 하나를 한다. 뜻밖의 예외가 나도 나머지 일은 한다 */
+    private boolean tried(Run r, String what, Runnable job) {
+        try {
+            job.run();
+            return true;
+        } catch (RuntimeException e) {
+            odd(r, what, e);
+            return false;
+        }
+    }
+
+    /** 메모리를 지키는 일 하나. {@link #tried} 와 같고, 언제부터 안 되는지 센다 */
+    private boolean watched(Run r, String what, Runnable job) {
+        boolean ok = tried(r, what, job);
+        if (ok && r.blindSince.remove(what) != null) log.say("watching again: " + what);
+        else if (!ok) r.blindSince.putIfAbsent(what, now());
+        return ok;
+    }
+
+    /** 뜻밖의 예외를 기록과 문제 보고에 남긴다. 일마다 켜진 동안 한 번만: 1초마다 되풀이된다 */
+    private void odd(Run r, String what, RuntimeException e) {
+        synchronized (this) {
+            if (!r.odd.add(what)) return;
+        }
+        Log.e(TAG, "뜻밖의 예외 (" + what + "): 잡고 계속함", e);
+        StackTraceElement[] at = e.getStackTrace();
+        log.say("internal error, carrying on (" + what + "): " + e + (at.length == 0 ? "" : " at " + at[0]));
+        try {
+            phone.caught(e);
+        } catch (RuntimeException failed) {
+            Log.w(TAG, "뜻밖의 예외를 적어 두지 못함", failed);
+        }
+    }
+
+    /** 메모리를 너무 오래 지키지 못했으면 정상으로 끈다. 잠금을 쥔 채 부른다 */
+    private void blind(Run r) {
+        if (r.blind || r.urgent() || r.unpaid || stopAsked) return;
+        for (Map.Entry<String, Long> e : r.blindSince.entrySet()) {
+            if (now() - e.getValue() < times.blind) continue;
+            r.blind = true;
+            r.offBy = now() + times.powerOff;
+            Log.e(TAG, "폰의 메모리를 지키지 못해 끔: " + e.getKey());
+            log.say("could not watch the phone's memory for " + times.blind / 1000 + " s (" + e.getKey() + "), powering off");
+            if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.BLIND));
+            notifyAll();
+            return;
+        }
+    }
+
+    /** 더 기다리지 않고 끊을 때가 됐는지. 잠금을 쥔 채 부른다 */
+    private boolean overdue(Run r) {
+        r.late = state == State.STARTING && now() > r.bootBy;
+        return r.kill |= forceAsked || r.late || r.offBy != 0 && now() > r.offBy;
+    }
+
+    /** 폰이 자거나 시각이 바뀌어 우분투의 시계가 어긋났는지 */
+    private boolean clockOff(Run r) {
+        try {
+            return Math.abs(phone.clock() - r.clock) > CLOCK_MS;
+        } catch (RuntimeException e) {
+            odd(r, "phone clock", e);
+            return false;
+        }
+    }
+
+    /**
+     * 한 번 보고 다음까지 쉰다.
+     *
+     * @return 더 볼지. 멈췄거나 끊어야 하면 false
+     */
+    private boolean look(Run r) {
+        boolean second = now() - r.lookedAt >= times.guard;
+        watched(r, AVAILABLE, () -> r.available = phone.availableMb());
+        long available = r.available;
+        tried(r, "network", () -> r.unpaidNow = unpaid(r));
+        watched(r, "swap limit", () -> watchSwap(r));
+        tried(r, "room", () -> watchRoom(r, available, second));
+        boolean looked = second && watched(r, "pinned memory", () -> r.pinnedNow = pinned(r));
+        long pinned = r.pinnedNow;
+        boolean unpaid = r.unpaidNow;
+        if (second) r.lookedAt = now();
+        synchronized (this) {
+            if (r.stopped) return false;
+            if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
+            if (!r.low && available < LOW_MB) {
+                r.low = true;
+                r.lowMb = available;
+                r.offBy = now() + times.low;
+                Log.w(TAG, "폰의 메모리가 " + available + "MB 라 끔");
+                log.say("the phone has only " + available + " MB of memory left, powering off");
+                log.say("memory at that moment: " + shares(r));
+                if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
+                if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                notifyAll();
+            }
+            if (looked) r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
+            if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
+                r.pinnedMb = pinned;
+                r.offBy = now() + times.low;
+                Log.e(TAG, "폰이 붙잡은 메모리가 " + pinned + "MB 늘어 끔");
+                log.say("the phone has pinned " + pinned + " MB more, close to where phones freeze, powering off");
+                if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.PINNED, pinned));
+                if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                notifyAll();
+            }
+            if (unpaid && !r.unpaid && !r.urgent() && !stopAsked) {
+                r.unpaid = true;
+                r.offBy = now() + times.powerOff;
+                Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
+                log.say("the phone switched to a metered network while installing, powering off");
+                set(State.STOPPING, VmWhy.of(VmWhy.Kind.METERED));
+                notifyAll();
+            }
+            blind(r);
+            if (hurryAt != 0 && now() > hurryAt && r.powerOffSent && r.control != null) {
+                hurryAt = 0;
+                hurry(r.control.wire);
+            }
+            // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
+            if (r.control != null && !r.clocking && (r.clockDue || clockOff(r))) {
+                r.clocking = true;
+                RelayControl wire = r.control.wire;
+                new Thread(() -> setClock(r, wire), "vm-clock").start();
+            }
+            // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다
+            boolean hopeless = r.low && available < WORST_MB || r.urgent() && r.control == null && !r.powerOffSent;
+            r.kill |= hopeless;
+            if (overdue(r)) return false;
+            pause(r.urgent() ? times.guardLow : available < SwapPlan.HURRY_MB || !r.blindSince.isEmpty() ? Math.min(times.guard, times.guardNear) : times.guard);
+            return true;
+        }
     }
 
     /**
@@ -1138,7 +1285,7 @@ final class VmEngine {
         Thread kill = null;
         while (true) {
             if (kill == null || !kill.isAlive()) {
-                kill = new Thread(r.machine::kill, "vm-kill");
+                kill = new Thread(() -> tried(r, "kill", r.machine::kill), "vm-kill");
                 kill.start();
             }
             synchronized (this) {

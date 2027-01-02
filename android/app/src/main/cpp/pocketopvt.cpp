@@ -26,7 +26,7 @@ constexpr size_t ROW_HEADER_INTS = 4;
 constexpr size_t CELL_BYTES = 16;
 constexpr uint32_t MAX_CELL_UNITS = 32;
 
-constexpr jint EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
+constexpr jint EV_BELL = 1, EV_CLIPBOARD = 4;
 
 struct Session {
   GhosttyTerminal term = nullptr;
@@ -53,7 +53,6 @@ void onWritePty(GhosttyTerminal, void* ud, const uint8_t* d, size_t n) {
 /** 크기 물음(CSI 14·16·18 t)과 모드 2048 을 켤 때의 첫 알림 */
 bool onSize(GhosttyTerminal t, void* ud, GhosttySizeReportSize* out) { return pocketop::reportSize(t, static_cast<Session*>(ud)->cell, out); }
 void onBell(GhosttyTerminal, void* ud) { static_cast<Session*>(ud)->events |= EV_BELL; }
-void onTitle(GhosttyTerminal, void* ud) { static_cast<Session*>(ud)->events |= EV_TITLE; }
 
 /** OSC 52 등 프로그램의 클립보드 쓰기 → text/plain 을 보관하고 Java 가 가져감 */
 void onClipboardWrite(GhosttyTerminal, void* ud, const GhosttyClipboardWrite* w) {
@@ -209,7 +208,6 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_WRITE_PTY, reinterpret_cast<const void*>(&onWritePty));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_SIZE, reinterpret_cast<const void*>(&onSize));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_BELL, reinterpret_cast<const void*>(&onBell));
-  ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, reinterpret_cast<const void*>(&onTitle));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, reinterpret_cast<const void*>(&onClipboardWrite));
   size_t sb = size_t(scrollback);
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &sb);
@@ -294,13 +292,6 @@ JNIEXPORT jbyteArray JNICALL FN(nTakeClipboard)(JNIEnv* env, jclass, jlong h) {
   jbyteArray a = toJava(env, s->clip.data(), s->clip.size());
   s->clip.clear();
   return a;
-}
-
-JNIEXPORT jbyteArray JNICALL FN(nTitle)(JNIEnv* env, jclass, jlong h) {
-  Session* s = S(h);
-  GhosttyString str{};
-  if (!s || ghostty_terminal_get(s->term, GHOSTTY_TERMINAL_DATA_TITLE, &str) != GHOSTTY_SUCCESS) return nullptr;
-  return toJava(env, str.ptr, str.len);
 }
 
 /** 크기를 바꾸고, 프로그램에 돌려보낼 크기 알림(모드 2048)을 반환 */

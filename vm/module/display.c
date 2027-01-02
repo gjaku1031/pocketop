@@ -555,7 +555,10 @@ static enum drm_connector_status pv_conn_detect(struct drm_connector *conn, bool
 /* DRM 의 주인만 여기까지 온다 */
 static int pv_conn_fill_modes(struct drm_connector *conn, u32 max_width, u32 max_height)
 {
-	WRITE_ONCE(to_pv(conn->dev)->painter, current->tgid);
+	struct pv_dev *pv = to_pv(conn->dev);
+
+	WRITE_ONCE(pv->painter, current->tgid);
+	WRITE_ONCE(pv->painter_born, current->group_leader->start_boottime);
 	return drm_helper_probe_single_connector_modes(conn, max_width, max_height);
 }
 

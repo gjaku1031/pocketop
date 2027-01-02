@@ -4,7 +4,7 @@
 usage: pocketop-end-marked <환경 변수> <값>
 
 부모를 끝내도 자식은 남으므로 가족 관계가 아니라 환경에 남은 표시로 찾는다. TERM 을 보내고 3초 뒤에도 남은 것은 KILL.
-지금 판의 guest/MarkedProcesses 와 같다. 스스로 환경을 비우고 띄운 것은 찾지 못한다.
+스스로 환경을 비우고 띄운 것은 찾지 못한다.
 """
 import glob
 import os

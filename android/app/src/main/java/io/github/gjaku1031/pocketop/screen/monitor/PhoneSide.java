@@ -23,19 +23,6 @@ public final class PhoneSide {
     /** 되찾자마자 잃기를 되풀이할 때 그 사이가 늘어나는 끝 (ms) */
     public static final long BRING_MAX_MS = 60_000;
 
-    private static volatile boolean leads;
-
-    /** 이 판은 모니터 화면을 띄우려고 폰의 앞자리를 챙긴다. 부르지 않은 판(매일 쓰는 지금 판)은 하던 대로다. 앱이 뜰 때 한 번 */
-    public static void lead() { leads = true; }
-
-    /**
-     * 이 판이 폰의 앞자리를 챙기는가: 모니터 쪽에서 열리면 폰에서 새로 열고, 안드로이드 17 에서 DeX 가 가져간 포커스를 되찾고 작업 표시줄을 숨기고,
-     * 모니터 화면이 뜨지 않으면 명령이 실패로 답한다 (F-200, F-201).
-     *
-     * @return {@link #lead} 를 부른 판이면 true
-     */
-    public static boolean leads() { return leads; }
-
     /** 할 일 */
     public enum Do {
         /** 폰에 있거나, 이미 옮겨 달라고 했거나 알렸다 */

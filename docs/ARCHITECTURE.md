@@ -21,7 +21,7 @@
 
 - `PocketopService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`PocketopActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
 - 메인과 `:gpu` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `DesktopCodes` 의 `T_*`).
-- **메인이 아닌 프로세스에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
+- **메인이 아닌 프로세스에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다: 다른 프로세스의 일이 든 패키지(`vm`, `gui`, `phonefiles`, `ninep`, `relay`)를 통째로 보고, 메인에서만 도는 파일은 그 검사의 표에 적는다. 메인의 상태는 Binder 로 넘긴다.
 
 ## 패키지
 
@@ -62,7 +62,6 @@ DisplayManager ─┐
 - **무선 디버깅 연결** (`pacesetter/PhoneLink`): 셸을 쓰는 일은 모두 연결 하나를 나눠 쓴다. 모니터가 꽂힌 동안은 끊지 않고, 그 밖에는 쓰고 나서 30초 뒤에 닫는다. 일마다 따로 붙으면 안드로이드가 그때마다 알림을 띄운다 ([F-153](FINDINGS.md#f-153)). 메인 프로세스에서만 쓴다.
 - **무선 디버깅 쓰기** (설정 `wirelessDebugging`): 끄면 위의 일이 모두 붙지 않는다. 막는 자리는 `PhoneShell.blocked` 와 `PacesetterFlow.turnedOff` 둘이다. 새로 셸을 쓰는 일은 `PhoneCommand` 나 `PhoneShell` 로 붙어야 이 스위치를 따른다. 폰을 켠 뒤 다시 켜는 규칙은 `WirelessReturn`, Wi-Fi 가 붙을 때 없는 상주를 띄우는 규칙은 `WifiArrival`.
 - **디버깅 설정 읽기** (`pacesetter/DebugFlags`): 무선·USB 디버깅과 개발자 옵션이 켜졌는지는 여기에만 묻는다. 답은 켜짐·꺼짐·모름 셋이다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다. `Settings.Global` 을 따로 읽지 않는다 ([ADR-0076](adr/0076-debug-settings-may-be-hidden.md)).
-- **자식 프로세스 한도** (`childlimit/ChildProcessLimitKeeper`): 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 32개까지만 두고 넘으면 오래된 것부터 죽인다. 우분투는 가상 머신 안에서 돌아 여기에 들지 않는다. 모니터가 꽂힐 때와 페어링 직후에 이 감시를 끄는 코드는 남아 있다.
 
 ## 입력
 
@@ -246,7 +245,9 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 - 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 화면을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
 - 백업에는 그림 폴더(`BackupEntries.APP_KEEP`)와 짝(설정)이 같이 든다. 설정 파일로는 옮기지 않는다 (`SettingsFile.DEVICE_ONLY`).
 
-**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
+**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111). 보낸 쪽이 준 그림(`--icon`)은 줄에 그릴 크기로 줄여 쥔다.
+- 누르면 돌 명령(`--tap`)은 즐겨찾기의 명령 타일과 같은 길(`AndroidFavouritePort.command`)로 우분투의 사용자가 돌린다. 줄과 폰 알림은 알림 번호로 이어져 한쪽을 누르면 함께 없어진다.
+- 줄의 명령은 메모리의 목록에, 폰 알림의 명령은 그 알림의 PendingIntent 에 있다. 앱이 다시 뜨면 줄은 사라지고, 남은 폰 알림은 그대로 듣는다. 종료 타일로 꺼 두었으면 돌리지 않고 그렇게 말한다.
 
 **폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 배경 사진과 테마는 없다 (결정 130).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.

@@ -7,7 +7,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
  * <p>
  * 프로세스마다 기준 화면 일꾼({@link MonitorPacesetter})이 하나 쥐고 사건을 메인 스레드에서 준다. 값 읽기는 저장소를 그때그때 읽어
  * 같은 프로세스의 어느 스레드에서도 된다: 폰 셸 {@link PhoneShell}·한 번 셸 {@link PhoneCommand} 는 제 것을 만들어 읽기만 한다.
- * MODE_PRIVATE 저장소는 다른 프로세스(예: {@code :wayland})와 같아지지 않는다.
+ * MODE_PRIVATE 저장소는 다른 프로세스(예: {@code :gpu})와 같아지지 않는다.
  */
 final class PairingRecord {
     /** 이 기기의 것이라 설정 내보내기에 들지 않는 저장소 ({@code pocketop-pacesetter}) */

@@ -10,9 +10,7 @@ public enum PacesetterStatus {
     OFF(R.string.pacer_off, R.string.pacer_off_text),
     /** 설정에서 무선 디버깅 쓰기를 껐다 */
     NOT_USED(R.string.pacer_not_used, R.string.pacer_not_used_text),
-    NO_GUEST(R.string.pacer_no_guest, R.string.pacer_no_guest_text),
     NOT_PAIRED(R.string.pacer_not_paired, R.string.pacer_not_paired_text),
-    INSTALLING(R.string.pacer_installing, R.string.pacer_installing_text),
     PAIRING(R.string.pacer_pairing, R.string.pacer_pairing_text),
     PAIRED(R.string.pacer_paired, R.string.pacer_paired_text),
     WIRELESS_OFF(R.string.pacer_wireless_off, R.string.pacer_wireless_off_text),
@@ -54,11 +52,11 @@ public enum PacesetterStatus {
     public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED && this != UNSUPPORTED; }
 
     /**
-     * 셸 길이 없어(우분투·페어링·무선 디버깅·포트) 걸지 못했다: 일꾼 상주가 닿으면 다시 건다 (ADR-0073).
+     * 셸 길이 없어(페어링·무선 디버깅·포트) 걸지 못했다: 일꾼 상주가 닿으면 다시 건다 (ADR-0073).
      *
      * @return 셸 길을 기다리는 상태다
      */
-    public boolean waitsForShell() { return this == NO_GUEST || this == NOT_PAIRED || this == WIRELESS_OFF || this == WIRELESS_UNKNOWN || this == NO_PORT; }
+    public boolean waitsForShell() { return this == NOT_PAIRED || this == WIRELESS_OFF || this == WIRELESS_UNKNOWN || this == NO_PORT; }
 
     /**
      * 위와 같되 이 폰에서 안 되는 일은 알리지 않는다. 무선 디버깅이 꺼진 것은 꽂는 순간 고주사율에도 걸리므로 둘 다 안 될 때만 조용하다

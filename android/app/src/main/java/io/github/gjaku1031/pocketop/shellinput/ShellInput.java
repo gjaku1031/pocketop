@@ -62,9 +62,9 @@ import java.util.concurrent.Executors;
 public final class ShellInput {
     /** 상주의 태그와 같다: 앱 쪽과 셸 쪽의 줄을 한 번에 본다 */
     public static final String TAG = InputRelay.TAG;
-    /** 이 기기의 것: 상주를 띄운 적이 있는가 (내린 것을 확인하면 지운다), 앞 판의 입력 문 토큰 (앞 판 상주를 끝낼 때만, ADR-0074) */
+    /** 이 기기의 것: 상주를 띄운 적이 있는가 (내린 것을 확인하면 지운다) */
     static final String PREFS = "pocketop-shell-input";
-    private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것 (상주의 제 키로 바뀜): 지운다
+    private static final String LAUNCHED = "launched";
     /** 앱의 문 서명 키 (ADR-0074) */
     private final io.github.gjaku1031.pocketop.door.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.door.DoorKey.signer();
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
@@ -205,28 +205,14 @@ public final class ShellInput {
     /** 켜 두었고 상주를 띄울 길도 있다 ({@link HoldRule#ready}). 아무 스레드에서 */
     private boolean ready() { return HoldRule.ready(on(), PocketopSettings.wirelessUse(app), AndroidWirelessReturn.paired(app), launched()); }
 
-    /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
-    private boolean launched() { return prefs.contains(LAUNCHED) || prefs.contains(LEGACY_TOKEN); }
+    /** 상주를 띄운 적이 있다. 아무 스레드에서 */
+    private boolean launched() { return prefs.contains(LAUNCHED); }
 
     /** 상주를 띄우려 한다: 내린 것을 확인할 때까지 남긴다 */
     private void markLaunched() { prefs.edit().putBoolean(LAUNCHED, true).apply(); }
 
-    /** 내렸다: 다음 시작 때 또 내리지 않는다. 앞 판 토큰도 쓸 일이 없다 */
-    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).remove(LEGACY_TOKEN).remove(DOOR_TOKEN).apply(); }
-
-    /**
-     * 앞 판(HMAC 토큰)의 입력 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다.
-     * 옛 상주가 없다고 알면 옛 토큰을 지운다
-     */
-    private void retireLegacy() {
-        if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
-        String old = prefs.getString(LEGACY_TOKEN, null);
-        if (old == null) return;
-        io.github.gjaku1031.pocketop.door.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.door.LegacyResident.retire(
-                DoorAuth.readPort(InputDoor.PORT_FILE), old, InputDoor.LEGACY_HELLO, InputDoor.BIND, out -> out.write(InputWire.QUIT));
-        Log.i(TAG, "앞 판 입력 상주 끝내기 → " + o);
-        if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).apply();
-    }
+    /** 내렸다: 다음 시작 때 또 내리지 않는다 */
+    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).apply(); }
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
@@ -263,8 +249,6 @@ public final class ShellInput {
         phone.addAction(Intent.ACTION_USER_PRESENT);
         app.registerReceiver(phoneScreen, phone);
         checkPhone();
-        // 앞 판의 상주가 남았으면 먼저 끝낸다 (띄우기는 START_MS 뒤라 그 앞이다): 새 앱은 옛 문과 말하지 못한다
-        worker.execute(this::retireLegacy);
         if (on()) main.postDelayed(() -> launch("Pocketop 시작", false), START_MS);
         // 표시는 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
         else if (launched() && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
@@ -482,10 +466,8 @@ public final class ShellInput {
             if (!on() || quitting) return;   // 줄 서 있는 사이 껐다
             markLaunched();
             PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), uid), SHELL_MS);
-            // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
-            if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
-            else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
+            if (!done.ran()) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
             String died = done.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(done.out()) : null;
             if (died != null) Log.w(TAG, why + ": 입력 상주를 " + died);
             String line = why + " → " + statusLine(done);

@@ -180,13 +180,11 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private static String blocked(boolean desktop) {
         String busy = GuestWork.PROCESS.now();
         if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
-        GuestState g = GuestState.read();
-        if (!g.stage1Done()) return Texts.get(R.string.favourite_no_ubuntu);
+        if (!GuestState.read().ready()) return Texts.get(R.string.favourite_no_ubuntu);
         if (!desktop) {
             ubuntu().ready();   // 꺼져 있으면 켠다. 켜지 못한 까닭은 띄울 때 난다
             return null;
         }
-        if (!g.desktopUsable()) return Texts.get(R.string.favourite_desktop_missing);
         return ubuntu().desktopUp() ? null : Texts.get(R.string.favourite_no_desktop);
     }
 
@@ -197,8 +195,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         List<String> all = new ArrayList<>(args);
         all.add(0, ubuntu().script(SCRIPT));
         GuestCommand c = new GuestCommand("/usr/bin/python3", all.toArray(new String[0])).noInput()
-                .showPhoneFiles()   // 사용자가 정한 앱·명령이다: 터미널에서 돌린 것과 같게
-                .session().env("LANG", GuestLanguage.lang())
+                .env("LANG", GuestLanguage.lang())
                 .env("POCKETOP_DESKTOP_UP", ubuntu().desktopUp() ? "1" : "0");
         return mark.isEmpty() ? c : c.env(MARK, mark);
     }

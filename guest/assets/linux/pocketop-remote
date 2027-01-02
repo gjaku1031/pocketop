@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""원격 통로 (pocketop remote open, docs/REMOTE.md). 원본: 저장소 guest/assets/linux/pocketop-remote — 앱이 켤 때마다 덮어쓰니 여기서 고치지 않는다.
+"""원격 통로 (pocketop remote open, docs/REMOTE.md). 원본: 저장소 guest/assets/linux/pocketop-remote — 가상 머신을 켤 때마다 새로 놓으니 여기서 고치지 않는다.
 
 앱이 사람의 `pocketop remote open <Host>` 를 받아 띄운다. 직접 부르지 않는다.
 usage: pocketop-remote --resolve <Host>          닿을 곳 한 줄 (@dest user@hostname:port [via …]) 또는 @fail
@@ -32,7 +32,7 @@ HOME = os.path.expanduser("~")
 # 시험만 바꾼다 (ssh 는 $HOME 이 아니라 계정의 홈에서 ~/.ssh/config 를 읽으므로 -F 로 준다). 운영은 -F 를 주지 않는다: /etc/ssh/ssh_config 도 읽게
 SSH_CONFIG = os.environ.get("POCKETOP_SSH_CONFIG") or os.path.join(HOME, ".ssh/config")
 APP_SOCKET = os.environ.get("POCKETOP_SOCKET", "/run/pocketop/pocketop.sock")
-# 가상 머신 판에서는 옆에 있고, /usr/local/bin 의 것은 그것을 부르는 한 줄이라 서버에 놓을 수 없다
+# 옆에 있고, /usr/local/bin 의 것은 그것을 부르는 한 줄이라 서버에 놓을 수 없다
 BESIDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pocketop")
 CLIENT = os.environ.get("POCKETOP_CLIENT") or (BESIDE if os.path.exists(BESIDE) else "/usr/local/bin/pocketop")
 SSH = os.environ.get("POCKETOP_SSH", "ssh")

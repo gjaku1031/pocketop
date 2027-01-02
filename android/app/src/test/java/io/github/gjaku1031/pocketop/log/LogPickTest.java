@@ -10,12 +10,6 @@ import io.github.gjaku1031.pocketop.report.Redactor;
 
 /** 보고에 어느 줄이 들어가는지 (#29): 적힌 것만 */
 class LogPickTest {
-    @Test void 십초마다_적는_줄을_안다() {
-        assertTrue(LogPick.periodic("12-13 08:40:37.775 26501 26565 I DroidDeckWayland: [pace] 최근 10초: 폰 박자 8.3212 ms"));
-        assertTrue(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [stats] last 10 s: 37 frames on screen"));
-        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I DroidDeckWayland: [layer] display buffers: pid 7 renders"));
-        assertFalse(LogPick.periodic("12-13 08:40:59.204 32064 32119 I PocketopGui : 최근 10초: 다른 태그"));
-    }
 
     private static String line(String tag, String text) { return "12-13 10:20:30.123  1234  1250 I " + tag + ": " + text; }
 
@@ -47,22 +41,17 @@ class LogPickTest {
         assertFalse(LogPick.stream("나빠짐: 시각 없는 줄"));
     }
 
+    /** 줄은 VmLog 와 게스트의 init 이 쓰는 꼴이다. 가려도 읽을 수 있어야 한다 */
     @Test
-    void 데스크탑_로그는_데스크탑을_이루는_프로그램만() {
-        assertTrue(LogPick.desktop("kwin_core: Failed to initialize compositing"));
-        assertTrue(LogPick.desktop("pocketop-kwin: KWin 이 죽음"));
-        assertFalse(LogPick.desktop("지어낸 채팅 글"));
-        assertFalse(LogPick.desktop("kwin_core: window caption 지어낸 문서"));
-    }
-
-    /** 기존 방식의 훅이 남기던 줄의 꼴 (#150) */
-    @Test
-    void 터미널이_죽은_자리는_데스크탑의_로그에서_그대로_담는다() {
-        String[] lines = {"pocketop-crash: ghostty 신호 11 (코드 1) 주소 0x7ba8443980, 스레드 renderer, 뜬 지 122초, UTC 09:07:52",
-                "pocketop-crash: #0 libgallium-26.2.4-1ubuntu1~26.04.1.so+0x12ab34", "pocketop-crash: #1 libstdc++.so.6+0x10", "pocketop-crash: #2 ?+0x7ba8443980", "pocketop-crash: 되짚은 스택"};
-        for (String l : lines) {
-            assertTrue(LogPick.desktop(l), l);
+    void 가상_머신의_기록은_앱과_설치의_줄과_디스크의_줄만() {
+        for (String l : new String[]{"[pocketop 04:16:23] started: 2048 MB, 6 cores, network on", "pocketop: install state=running step=3 of=7 what=desktop",
+                "[    1.204311] EXT4-fs (vda): Remounting filesystem read-only", "[   12.000001] pocketop_gpu: 앱의 렌더러가 끊김", "[  300.123456] Kernel panic - not syncing: Attempted to kill init!"}) {
+            assertTrue(LogPick.ubuntu(l), l);
             assertEquals(l, new Redactor(java.util.List.of()).clean(l));
         }
+        for (String l : new String[]{"[    5.100000] systemd[1]: Started invented.service - 지어낸 서비스.", "[  OK  ] Started invented.service - 지어낸 서비스.", "pocketop: install running desktop percent=3",
+                "pocketop: e2fsck -p /dev/vdb = 4: Entry '지어낸 글.txt' in /home/ubuntu", "[  301.000000] EXT4-fs error (device vdb): inode #2: comm invented: reading directory",
+                "[  302.000000] pocketop_gpu: invented(321) 에게 줄 GPU 메모리가 없음: 4096 바이트", "[  303.000000] Out of memory: Killed process 321 (invented)", "ubuntu login: 지어낸이"})
+            assertFalse(LogPick.ubuntu(l), l);
     }
 }

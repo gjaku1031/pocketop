@@ -14,6 +14,9 @@ import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -107,6 +110,12 @@ final class AndroidVmPhone implements VmPhone {
         return false;
     }
 
+    /** 언어는 메인 프로세스가 바꾸고 이 프로세스는 그 전부터 떠 있다: 글의 언어부터 다시 맞춘다 */
+    @Override public String lang() {
+        Texts.init(app, PocketopSettings.languageNow(app));
+        return GuestLanguage.lang();
+    }
+
     @Override public int pageBytes() { return (int) Os.sysconf(OsConstants._SC_PAGESIZE); }
 
     /** Halla 의 것만 본다: 하이퍼바이저의 자리가 넘쳐 폰이 멎는 칩이다. 안드로이드가 앱에게 이 파일을 가려 두었으면 -1 */
@@ -126,6 +135,8 @@ final class AndroidVmPhone implements VmPhone {
         }
         return found == 2 ? pages * Os.sysconf(OsConstants._SC_PAGESIZE) >> 20 : -1;
     }
+
+    @Override public void caught(Throwable e) { VmService.caught(e); }
 
     @Override public Net net() { return Net.now(app); }
 

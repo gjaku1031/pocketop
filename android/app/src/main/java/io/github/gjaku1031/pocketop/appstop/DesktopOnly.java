@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.appstop;
 import java.io.IOException;
 import java.util.List;
 
-/** 데스크탑 전용 모드의 화면 쪽: 설정의 줄과 켜기 전에 보이는 창이 읽는 것. avf 판만 꽂는다. 바꾸는 것은 명령 {@code pocketop only …} 이 한다 */
+/** 데스크탑 전용 모드의 화면 쪽: 설정의 줄과 켜기 전에 보이는 창이 읽는 것. 바꾸는 것은 명령 {@code pocketop only …} 이 한다 */
 public interface DesktopOnly {
     /**
      * 설정의 줄.

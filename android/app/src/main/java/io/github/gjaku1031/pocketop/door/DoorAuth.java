@@ -9,12 +9,8 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0037). 클립보드 문({@code connectrace.ClipDoor})과 입력 문
@@ -39,7 +35,6 @@ import javax.crypto.spec.SecretKeySpec;
  * <li>연결마다 전체 시한이 있다 ({@link Deadline}): 느리게 한 바이트씩 보내는 쪽이 문을 붙잡지 못한다.</li>
  * </ol>
  * 앱과 uid 가 같은 게스트는 1 을 지난다. 2 는 게스트가 keystore2 에 binder 로 직접 말하지 않는 한 지나지 못한다 (ADR-0074 의 남는 것).
- * 앞 판의 HMAC 토큰 확인은 앞 판 상주를 끝낼 때만 쓴다 ({@link #joinLegacy}).
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 public final class DoorAuth {
@@ -176,25 +171,6 @@ public final class DoorAuth {
         }
         writeLine(out, mine + " " + sig);
         return app.resident().verify(doorText(bind, mine, port), readLine(in)) ? null : Refusal.IMPOSTOR;
-    }
-
-    /**
-     * 앞 판(HMAC 토큰)의 문에 붙는다: 앱을 올린 뒤 무선 디버깅이 꺼져 있어 셸로 갈아 끼울 수 없을 때, 앞 판 상주에게 끝내라고만 한다.
-     *
-     * @param in    문에 붙은 소켓에서 읽는 쪽
-     * @param out   문에 붙은 소켓에 쓰는 쪽
-     * @param token 앞 판이 쓰던 토큰 (prefs 에 남은 것)
-     * @param hello 앞 판 문의 첫 줄 머리
-     * @param bind  문의 이름
-     * @return 거절의 까닭, 됐으면 null
-     * @throws IOException 줄을 읽거나 쓰지 못했다
-     */
-    public static Refusal joinLegacy(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
-        String[] h = readLine(in).split(" ");
-        if (h.length != 2 || !h[0].equals(hello)) return Refusal.NOT_DOOR;
-        String mine = hex(random(NONCE_BYTES));
-        writeLine(out, mine + " " + mac(token, bind + "c" + h[1]));
-        return equal(readLine(in), mac(token, bind + "s" + mine)) ? null : Refusal.IMPOSTOR;
     }
 
     // ================= 상대의 uid =================
@@ -339,22 +315,6 @@ public final class DoorAuth {
     }
 
     // ================= 바탕 =================
-    /** 앞 판의 HMAC ({@link #joinLegacy}, 시험이 앞 판 문을 흉내 낼 때도) */
-    static String mac(String token, String message) {
-        try {
-            Mac m = Mac.getInstance("HmacSHA256");
-            m.init(new SecretKeySpec(token.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return hex(m.doFinal(message.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("no HmacSHA256", e);
-        }
-    }
-
-    /** 걸린 시간으로 맞는 글자 수가 드러나지 않게 */
-    private static boolean equal(String a, String b) {
-        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
-    }
-
     static byte[] random(int n) {
         byte[] b = new byte[n];
         new SecureRandom().nextBytes(b);

@@ -24,16 +24,13 @@ public final class Capabilities {
     private static volatile VmAbility vm;
 
     /**
-     * 우분투가 가상 머신에서 도는 판이라고 알린다. {@link #of} 를 처음 부르기 전에 한 번.
+     * 이 폰의 가상 머신을 아는 것을 꽂는다. {@link #of} 를 처음 부르기 전에 한 번.
      *
      * @param v 이 폰의 가상 머신을 아는 것
      */
     public static void use(VmAbility v) { vm = v; }
 
-    /** @return 우분투가 가상 머신에서 도는 판이면 true */
-    static boolean inVm() { return vm != null; }
-
-    /** @return 가상 머신에 줄 수 있는 메모리 한 줄. 가상 머신을 켤 수 없거나 가상 머신에서 돌지 않는 판이면 null */
+    /** @return 가상 머신에 줄 수 있는 메모리 한 줄. 가상 머신을 켤 수 없으면 null */
     public static String vmMemory() {
         VmAbility v = vm;
         return v == null || v.verdict().no() ? null : v.memory();
@@ -93,7 +90,6 @@ public final class Capabilities {
      */
     public String unsupported(Capability c) {
         Verdict v = c == null ? null : table().get(c);
-        if (c != null && v == null) return Texts.get(R.string.capability_why_in_vm);
         return v != null && v.no() ? v.why() : null;
     }
 
@@ -139,7 +135,7 @@ public final class Capabilities {
     /**
      * 기기와 능력표를 글로. 보고 로그 맨 위에 그대로 넣는다.
      *
-     * @return 첫 줄은 제조사·모델·안드로이드 판·One UI·SoC·확인 여부, 그 뒤 능력마다 한 줄 (앱의 언어)
+     * @return 첫 줄은 제조사·모델·안드로이드 판·One UI·SoC, 그 뒤 능력마다 한 줄 (앱의 언어)
      */
     public String report() {
         StringBuilder sb = new StringBuilder();
@@ -148,7 +144,7 @@ public final class Capabilities {
         String ui = oneUi();
         if (ui != null) sb.append(" · One UI ").append(ui);
         if (Api.android12()) sb.append(" · SoC ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
-        sb.append(" · ").append(Texts.get(confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed));
+        sb.append(" · ").append(Texts.get(R.string.capability_unconfirmed));
         sb.append('\n').append(table().text());
         String memory = vmMemory();
         return memory == null ? sb.toString() : sb.append(memory).append('\n').toString();
@@ -165,19 +161,12 @@ public final class Capabilities {
     }
 
     /**
-     * 실기로 확인한 기기인지 (PRD 13장의 지원 표 '확인됨'). 가상 머신 판으로 확인한 기기는 아직 없다.
-     *
-     * @return 모델 번호가 확인한 목록에 있으면 true
-     */
-    public static boolean confirmed() { return vm == null && CapabilityTable.confirmed(Build.MODEL); }
-
-    /**
-     * 확인 안 된 기기라고 알릴 차례인지. 한 번만 그렇다 (결정 6): true 를 돌려주며 이 모델을 알렸다고 적는다.
+     * 처음 쓰는 기기라고 알릴 차례인지. 한 번만 그렇다 (결정 6): true 를 돌려주며 이 모델을 알렸다고 적는다.
      *
      * @return 확인 안 된 기기이고 이 모델로 아직 알리지 않았으면 true
      */
     public boolean tellUnconfirmed() {
-        if (confirmed() || Build.MODEL.equals(prefs.getString(TOLD, null))) return false;
+        if (Build.MODEL.equals(prefs.getString(TOLD, null))) return false;
         prefs.edit().putString(TOLD, Build.MODEL).apply();
         return true;
     }

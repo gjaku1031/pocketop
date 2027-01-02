@@ -16,7 +16,6 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
-import io.github.gjaku1031.pocketop.session.KeepAwake;
 import io.github.gjaku1031.pocketop.session.SessionNotice;
 import io.github.gjaku1031.pocketop.session.TimeZoneWatch;
 import io.github.gjaku1031.pocketop.setup.Guide;
@@ -40,14 +39,8 @@ public class PocketopService extends Service {
     /** 서비스가 이 프로세스에 떠 있는지. 감시 작업({@link WatchdogJob})이 띄울지 판단할 때 본다 */
     static boolean isRunning() { return running; }
 
-    /** 띄운다. 떠 있으면 wake lock 을 지금 상태에 맞춘다: 부르는 쪽은 정하지 않는다 ({@link KeepAwake}) */
+    /** 띄운다. 떠 있으면 wake lock 을 지금 상태에 맞춘다: 부르는 쪽은 정하지 않는다 ({@link #applyAwake}) */
     static void start(Context c) { launch(c, new Intent(c, PocketopService.class)); }
-
-    /** 사용자가 앱의 화면을 열었다 */
-    static void opened(Context c) {
-        keepAwake(c, false).opened();
-        start(c);
-    }
 
     /** 이 서비스는 뜨면서 첫 알림 채널을 만든다: 설치 가이드가 알림의 까닭을 보일 때까지 띄우지 않는다 ({@link Guide#holdsNotices}) */
     private static void launch(Context c, Intent i) {
@@ -84,12 +77,11 @@ public class PocketopService extends Service {
      * @param c 아무 Context
      */
     public static void refreshForeground(Context c) {
-        keepAwake(c, false).opened();
         mediaOpening(c);
     }
 
     /**
-     * 긴 일(우분투 설치)을 하는 동안 프로세스가 죽지 않게 포그라운드 서비스를 띄운다. wake lock 은 일이 도는 동안 쥔다 ({@link KeepAwake}).
+     * 긴 일(우분투 설치)을 하는 동안 프로세스가 죽지 않게 포그라운드 서비스를 띄운다. wake lock 은 일이 도는 동안 쥔다 ({@link #applyAwake}).
      *
      * @param c 아무 Context
      */
@@ -118,9 +110,6 @@ public class PocketopService extends Service {
         io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
         // 일꾼 상주 (ADR-0073): 살아 있는지 지금과 모니터를 꽂을 때 묻는다. 띄우기는 아래 경주의 셸 길이 열릴 때 같이 한다
         io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
-        // 자식 프로세스 한도 풀기: 모니터가 꽂힐 때와 셸 길이 막 됐을 때. 안 풀면 안드로이드가 데스크탑의 프로그램을 죽인다
-        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(app).follow(
-                io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));
         // 연결 순간 경주 (설정 monitorHz 기본 120): 켜 두었으면 셸 uid 의 상주가 모니터를 꽂기 전부터 떠 있게 한다 (release 빌드도)
         io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).start();
         // 입력을 셸에서 읽는 길 (ADR-0037, 기본 끔): 켜 두었으면 입력 상주가 떠 있게 하고, 키보드·마우스가 가는 곳을 알림 글에 둔다
@@ -186,8 +175,7 @@ public class PocketopService extends Service {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
-        UbuntuSetup g = UbuntuSetup.get(this);
-        if (g.inVm()) b.setStyle(new Notification.BigTextStyle().bigText(s.text()));   // 까는 것이 안 된 까닭과 할 일은 두 줄을 넘는다
+        b.setStyle(new Notification.BigTextStyle().bigText(s.text()));   // 까는 것이 안 된 까닭과 할 일은 두 줄을 넘는다
         return b.build();
     }
 
@@ -215,28 +203,15 @@ public class PocketopService extends Service {
         return t;
     }
 
-    /** @param setting 앱이 지킬 설정 ({@link KeepAwake.Port#setting}) */
-    private static KeepAwake keepAwake(Context c, boolean setting) {
-        android.content.SharedPreferences opened = c.getSharedPreferences("pocketop-opened", Context.MODE_PRIVATE);
-        return new KeepAwake(new KeepAwake.Port() {
-            @Override public boolean setting() { return setting; }
-            @Override public boolean busy() { return GuestWork.PROCESS.now() != null; }
-            @Override public String life() {
-                try {
-                    return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0)
-                            + ":" + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
-                } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }   // 저 자신이다
-            }
-            @Override public String openedLife() { return opened.getString("life", null); }
-            @Override public void openedLife(String life) { opened.edit().putString("life", life).apply(); }
-        });
-    }
-
-    /** wake lock 을 지금 상태에 맞춘다. 메인 스레드 */
+    /**
+     * wake lock 을 지금 상태에 맞춘다: 긴 일(우분투 설치, 백업)이 도는 동안만 쥔다. 우분투가 도는 동안은 가상 머신을 쥔 프로세스가 깨워 두므로
+     * 설정 '화면 꺼져도 세션 유지' 는 그쪽에 전하기만 한다. 메인 스레드
+     */
     private void applyAwake() {
         if (!running) return;
-        boolean setting = "on".equals(new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.KEEP_AWAKE));
-        boolean on = keepAwake(this, EngineParts.keepAwake(getApplicationContext(), setting)).wanted();
+        var settings = new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);
+        EngineParts.keepAwake(getApplicationContext(), "on".equals(settings.getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.KEEP_AWAKE)));
+        boolean on = GuestWork.PROCESS.now() != null;
         if (on && wake == null) {
             wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:session");
             wake.acquire();

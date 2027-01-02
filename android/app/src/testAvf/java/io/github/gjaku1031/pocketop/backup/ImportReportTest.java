@@ -85,7 +85,7 @@ class ImportReportTest {
 
     @Test void 까는_쪽이_만든_그대로인_파일을_내용으로_안다() {
         assertTrue(OldUbuntu.asMade("/etc/hosts", "127.0.0.1 localhost pocketop\n::1 localhost ip6-localhost ip6-loopback\n"));
-        assertTrue(OldUbuntu.asMade("/etc/hosts", "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n" + "192.0.2.1\tpocketop\n"), "지금 판의 guest/GuestHosts 가 채운 꼴. 주소는 보지 않는다");
+        assertTrue(OldUbuntu.asMade("/etc/hosts", "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n" + "192.0.2.1\tpocketop\n"), "옛 판의 guest/GuestHosts 가 채운 꼴. 주소는 보지 않는다");
         assertTrue(OldUbuntu.asMade("/etc/hosts", "127.0.0.1\tlocalhost\nff02::1\tip6-allnodes # 모두\n\n"));
         assertFalse(OldUbuntu.asMade("/etc/hosts", "127.0.0.1 localhost\n" + "192.0.2.7 nas\n"));
         assertFalse(OldUbuntu.asMade("/etc/hosts", "127.0.0.1 localhost ads.example.com\n"));

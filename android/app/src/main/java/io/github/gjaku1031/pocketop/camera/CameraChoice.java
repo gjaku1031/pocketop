@@ -40,9 +40,6 @@ public final class CameraChoice {
         return of(s.camera(), s.getString(PocketopSettings.CAMERA_ORIENTATION));
     }
 
-    /** '끄기' 를 골랐다: 카메라를 열지 않고 검은 프레임 */
-    boolean off() { return CameraList.OFF.equals(key); }
-
     /** 게스트에 보일 가로 */
     int width() { return portrait ? 720 : 1280; }
     /** 게스트에 보일 세로 */

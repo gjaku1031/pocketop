@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.function.Function;
 
 /**
- * 우분투를 깔고 고치고 맞추는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 까는 법은 판마다 다르고, 설정·설치 가이드·머리줄·명령은 이것만 안다.
+ * 우분투를 깔고 고치고 맞추는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 까는 법은 {@code AvfSetup} 에 있고, 설정·설치 가이드·머리줄·명령은 이것만 안다.
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}).
  * 부르는 쪽은 붙었다 떨어질 수 있어 상태는 여기에 두고 그쪽은 읽기만 한다. 우분투의 프로그램을 돌리는 것은 {@link Guest} 다.
  */
@@ -28,10 +28,12 @@ public interface UbuntuSetup {
      */
     static void use(Function<Context, UbuntuSetup> f) { GuestParts.setup = f; }
 
-    /** 설치 일의 종류 (위 목록). 이름은 머리줄·알림에 보인다 */
+    /** 설치 일의 종류. 이름은 머리줄·알림에 보인다 */
     enum Job {
-        BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title);
+        /** 처음부터 (다시) 깐다 */
+        BASE(R.string.job_name_base),
+        /** 덜 깔린 것을 마저 깐다 */
+        CONTINUE(R.string.ubuntu_desktop_title);
 
         /** 이름의 리소스 번호 */
         final int title;
@@ -52,15 +54,15 @@ public interface UbuntuSetup {
     }
 
     /**
-     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
+     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑). 설치가 쓰던 우분투를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
      * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
      */
     interface GuestUsers {
-        /** 게스트 프로그램(데스크탑·로컬 셸)을 멈춘다: rootfs 를 갈아 끼우기 직전 */
+        /** 게스트 프로그램(데스크탑)을 멈춘다: 우분투를 갈아 끼우기 직전 */
         void stop();
         /** 멈춘 것을 다시 띄운다: 갈아 끼우기가 끝났거나 실패한 뒤 */
         void resume();
-        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 */
+        /** 설치 일 하나가 끝까지 됐다 (우분투 설치): 깔리기를 기다리던 것을 띄운다 */
         void installed();
     }
 
@@ -81,9 +83,9 @@ public interface UbuntuSetup {
     boolean running();
 
     /**
-     * 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있는지.
+     * 우분투를 (다시) 까는 중이고 아직 멈추라고 하지 않았는지. 까는 동안은 언제든 멈추고 나중에 이어서 할 수 있다.
      *
-     * @return 1단계가 멈출 수 있는 곳에 있으면 true
+     * @return 멈출 수 있으면 true
      */
     boolean replaceStoppable();
 
@@ -139,17 +141,9 @@ public interface UbuntuSetup {
     /**
      * 다시 설치하면 지워지는 우분투가 있는지 (허용 모달의 글). 지우는 쪽과 같은 기준이다.
      *
-     * @return files/linuxfs 가 있으면 true (망가져 띄울 수 없는 것도)
+     * @return 우분투의 디스크가 있으면 true
      */
     boolean replaces();
-
-    /**
-     * 우분투가 가상 머신에서 도는 판인지. 그 판은 데스크탑까지 한 번에 깔고, 가상 머신을 켤 권한을 adb 로 받아야 해서 무선 디버깅 짝짓기가
-     * 우분투보다 먼저다 (adb 는 앱의 것이라 우분투가 없어도 된다).
-     *
-     * @return 그런 판이면 true
-     */
-    default boolean inVm() { return false; }
 
     /**
      * 우분투를 깔거나 켜기 전에 풀어야 할 것.
@@ -213,9 +207,9 @@ public interface UbuntuSetup {
     }
 
     /**
-     * 끝나지 못하고 멈춰 있는 설치. {@link Job#DESKTOP} 으로 이어서 한다. 디스크를 읽는다.
+     * 끝나지 못하고 멈춰 있는 설치. {@link Job#CONTINUE} 으로 이어서 한다. 디스크를 읽는다.
      *
-     * @return 멈춘 설치. 없거나 지금 돌고 있거나 이 판이 가리지 못하면 null
+     * @return 멈춘 설치. 없거나 지금 돌고 있으면 null
      */
     default InstallCut cut() { return null; }
 
@@ -275,7 +269,7 @@ public interface UbuntuSetup {
     void removeListener(Listener l);
 
     /**
-     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener: rootfs 가 새로 들어갔을 때와 일이 시작되고 끝날 때.
+     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener: 일이 시작되고 끝날 때.
      * {@link Listener#onChanged} 는 받는 바이트와 로그 줄마다 오므로, 파일로 상태를 읽는 쪽은 이것으로 거른다
      *
      * @param r 바뀌었을 수 있을 때 부를 일 (부른 스레드에서)
@@ -306,13 +300,6 @@ public interface UbuntuSetup {
     long freeBytes();
 
     /**
-     * 데스크탑 설치를 시작하는 데 필요한 빈자리. 이미 받아 둔 만큼은 뺀다 (끊겼다 다시 할 때).
-     *
-     * @return 바이트 (적어도 1 GiB)
-     */
-    long desktopFree();
-
-    /**
      * 우분투 설치를 시작하는 데 필요한 빈자리.
      *
      * @return 바이트
@@ -327,14 +314,6 @@ public interface UbuntuSetup {
     long baseDownload();
 
     /**
-     * 데스크탑 설치가 받는 양.
-     *
-     * @param language 앱의 언어 ({@code GuestLanguage.code()}): 언어마다 받는 것이 다르다
-     * @return 바이트 (어림)
-     */
-    long desktopDownload(String language);
-
-    /**
      * 우분투가 쓰는 용량을 잰다. 몇 초 걸린다: 뒷 스레드에서.
      *
      * @return 잰 값
@@ -346,29 +325,20 @@ public interface UbuntuSetup {
      * 설치 일을 뒷 스레드에서 시작한다. 시작하면 포그라운드 서비스를 띄워 프로세스를 붙잡는다.
      *
      * @param j        할 일
-     * @param keepHome BASE 에서만: 이미 있는 rootfs 를 갈아 끼울 때 /home/ubuntu 를 새 rootfs 로 옮긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
+     * @param keepHome BASE 에서만: 이미 있는 우분투를 갈아 끼울 때 홈의 디스크를 남긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
      * @return 시작했으면 true. 이미 다른 일(백업 포함, {@link GuestWork})이 돌고 있으면 false
      */
     boolean start(Job j, boolean keepHome);
 
     /**
-     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 준다.
-     *
-     * @param j        할 일
-     * @param keepHome {@link #start(Job, boolean)} 의 것
-     * @return 시작한 일. 이미 다른 일이 돌고 있으면 null
-     */
-    GuestRun begin(Job j, boolean keepHome);
-
-    /**
-     * {@link #begin(Job, boolean)} 과 같되, 사람이 허락한 것과 지금 일어날 일이 다르면 시작하지 않는다. 허락을 기다리는 동안 바뀔 수 있다.
+     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 주고, 사람이 허락한 것과 지금 일어날 일이 다르면 시작하지 않는다. 허락을 기다리는 동안 바뀔 수 있다.
      *
      * @param j        할 일
      * @param keepHome {@link #start(Job, boolean)} 의 것
      * @param agreed   사람에게 보이고 허락받은 {@link #plan}
      * @return 시작한 일이나 시작하지 못한 까닭이 든 것. 이미 다른 일이 돌고 있으면 null
      */
-    default GuestRun begin(Job j, boolean keepHome, Plan agreed) { return begin(j, keepHome); }
+    GuestRun begin(Job j, boolean keepHome, Plan agreed);
 
     /**
      * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
@@ -379,22 +349,21 @@ public interface UbuntuSetup {
     GuestRun lastRun(Job j);
 
     /**
-     * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
+     * 까는 일을 멈춘다. 까다 만 것은 남아 나중에 이어서 한다 ({@link Job#CONTINUE}).
      *
-     * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
+     * @return 멈추라고 했으면 true. 까는 중이 아니거나 이미 멈추는 중이면 false
      */
     boolean cancelReplace();
 
     /**
-     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번.
-     * 쓰던 우분투가 있는 다시 설치는 바꿔 넣기가 시작된 뒤에만 이어서 한다 (남은 것은 옛것 치우기와 패키지뿐이다). 그 전이면 쓰던 우분투가
-     * 그대로이니, 다시 하려면 사람이 다시 골라야 한다
+     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번. 사람이 멈춘 것은 잇지 않는다.
+     *
      * @return 이어서 하지 않은 까닭 (사람에게 알릴 글). 이어서 하거나 남은 일이 없으면 null
      */
     String resume();
 
     /**
-     * 앱을 올린 뒤 깔린 우분투를 이 판에 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
+     * 앱을 올린 뒤 깔린 우분투를 쓸 수 있게 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
      */
     void checksAfterStart();
 

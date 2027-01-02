@@ -92,7 +92,8 @@ final class TestCatalog {
         };
         Notifier.Phone notifyPhone = new Notifier.Phone() {
             @Override public boolean enabled() { return notifyOn; }
-            @Override public void show(String title, String text, String group) { shown.add(title + "|" + text + "|" + group); }
+            @Override public io.github.gjaku1031.pocketop.notify.Picture decode(byte[] png) { return new io.github.gjaku1031.pocketop.notify.Picture(1, 1, new int[1]); }
+            @Override public int show(String title, String text, String group, io.github.gjaku1031.pocketop.notify.Picture icon, String tap) { shown.add(title + "|" + text + "|" + group + (icon == null ? "" : "|그림") + (tap == null ? "" : "|" + tap)); return shown.size(); }
             @Override public void fold(int count, String title) { shown.add("묶음 " + count + "|" + title); }
         };
         return new CommandCatalog.Ports(() -> "status line", settings, empty(LogCommands.Port.class), empty(FileCommands.Port.class),
@@ -102,7 +103,7 @@ final class TestCatalog {
                     @Override public void set(boolean on) { devSwitch.add(on ? "켬" : "끔"); }
                 },
                 new Notifier(notifyPhone, flood), remote, phoneFiles,
-                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)), empty(AppImageCommands.Port.class));
+                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)));
     }
 
     /** 그 입구의 주고받기 */

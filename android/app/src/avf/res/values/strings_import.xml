@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- 백업에서 옮겨 오기와 이 판의 백업. 앞의 일곱은 src/main 의 글을 이 판에 맞게 덮는다: 우분투를 통째로 담거나 바꾸지 않는다 -->
-    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on), the Ubuntu home, the list of packages you installed and your apt repositories as one password-encrypted file in Download/Pocketop on the phone. The rest of Ubuntu isn’t included: a new install has it. Closes every program running in Ubuntu, this terminal too. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
-    <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too.\n\nUnsaved work is lost. The Ubuntu home is read-only during the backup.</string>
-    <string name="backup_import_desc">Import settings, app files and the Ubuntu home from a Pocketop backup file (.pocketopbak). The current home stays in the recovered-home folder of the new one, and pocketop backup packages installs your packages afterwards. Closes every program running in Ubuntu and restarts Pocketop. Nothing is replaced until everything has been copied, so a failure before that leaves everything as it was, and running it again with the same file continues. If it fails later, the message says that the home was replaced and where the previous one is. The backup file isn’t deleted. The user enters the password in a window in Pocketop on the phone.</string>
-    <string name="backup_import_warn">Importing from: %1$s\n\nReplaced: the Ubuntu home and app settings. The current home stays in the recovered-home folder of the new one.\nCloses: every program running in Ubuntu\nLast backup: %2$s\n\nNothing is replaced until everything is copied. The backup file isn’t deleted.</string>
-    <string name="settings_ubuntu_backup_sub">The Ubuntu home, app settings and the list of installed packages in one encrypted file. Every Ubuntu program closes meanwhile</string>
-    <string name="settings_ubuntu_restore_sub">Replaces the home and settings with a backup</string>
-    <string name="guide_restore_text">Have a Pocketop backup? Import its home, settings and packages into this Ubuntu</string>
+    <!-- 백업에서 옮겨 오기와 이 판의 백업. -->
     <string name="import_looking">Checking the backup: %1$,d items · %2$s</string>
     <string name="import_moving">Copying: %1$d%% · %2$,d items</string>
     <string name="import_swapping">Replacing the home…</string>
@@ -59,7 +52,7 @@
     <string name="import_r_install">Install %1$d packages (pocketop backup packages): %2$s</string>
     <string name="import_r_no_list">This backup has no list of installed packages (Pocketop 0.7.1 or earlier), so programs aren’t installed automatically. Install the ones you need in the new Ubuntu</string>
     <string name="import_r_bundled">For the programs that came with the previous desktop: %1$s</string>
-    <string name="import_r_wine">Windows programs and AppImages: only the files were imported. They don’t open in this Ubuntu yet</string>
+    <string name="import_r_wine">Windows programs and AppImages: only the files were imported. They don’t open in this Ubuntu</string>
     <string name="import_r_no_sandbox" tools:ignore="TypographyDashes">Launchers that run with --no-sandbox. This Ubuntu doesn’t need it, and it’s safer without: %1$s</string>
     <string name="import_r_old_paths">%1$d files mention the previous app’s folder. Edit them if a program can’t find its folder: %2$s</string>
     <string name="import_r_phone">Set up wireless debugging pairing and Android permissions again in this app</string>

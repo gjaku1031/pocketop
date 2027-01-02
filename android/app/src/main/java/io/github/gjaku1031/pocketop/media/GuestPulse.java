@@ -10,7 +10,7 @@ import java.util.function.IntConsumer;
 
 /**
  * 게스트 pulseaudio 에 붙어 있는 동안의 일을 여는 곳: {@link PulseWatch} 하나를 띄워 마이크({@link Mic})와 음량 맞춤({@link GuestVolume})에 나눈다.
- * 메인 프로세스에 하나. 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙으면 {@link #start}, 내려가면 {@link #stop}
+ * 메인 프로세스에 하나. 데스크탑 컴포지터(:gpu, 게스트 pulseaudio 를 띄운다)가 붙으면 {@link #start}, 내려가면 {@link #stop}
  * ({@code gui.GuiClient} 가 부른다).
  */
 public final class GuestPulse {
@@ -38,7 +38,7 @@ public final class GuestPulse {
     /**
      * 데스크탑 컴포지터가 붙었다: 게스트 pactl 을 지켜보기 시작한다 (이미 보고 있으면 알리는 길만 바꾼다). 메인 스레드.
      *
-     * @param gain 데스크탑 음량을 소리를 내는 쪽(:wayland 의 AudioOut)에 알리는 길 (pulseaudio 날값, 메인 스레드에서 부른다)
+     * @param gain 데스크탑 음량을 소리를 내는 쪽(:gpu 의 AudioOut)에 알리는 길 (pulseaudio 날값, 메인 스레드에서 부른다)
      */
     public void start(IntConsumer gain) {
         Mic mic = Mic.of(app);

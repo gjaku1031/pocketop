@@ -330,7 +330,11 @@ public final class SettingsView {
             put(label, r.label());
             put(value, r.value());
             put(sub, r.sub());
-            if (extra != null && r.button() != null) put(extra, r.button().label());
+            if (extra != null && r.button() != null) {
+                put(extra, r.button().label());
+                // 읽기용 이름에는 어느 줄의 단추인지도 (ⓘ 와 같은 꼴): '다시 걸기' 만으로는 무엇인지 모른다
+                extra.setContentDescription(r.button().label() + ": " + r.label());
+            }
             showInfo();
             if (icon != null) {
                 icon.setText(r.on() ? PhoneScreenTiles.I_WIRELESS : PhoneScreenTiles.I_WIRELESS_OFF);   // 타일은 아직 무선 디버깅 하나다

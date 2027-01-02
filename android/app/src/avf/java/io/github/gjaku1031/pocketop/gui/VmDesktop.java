@@ -219,14 +219,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             oneScreen();
         }
         second.desktop(up ? link : null);
-        reports.desktop(up || state == DesktopCodes.DESKTOP_STARTING ? state : why(state));
-    }
-
-    /** 우분투가 왜 없는지 가상 머신이 더 잘 알면 그것으로 */
-    private int why(int state) {
-        if (machine.blockedByOther()) return DesktopCodes.DESKTOP_OTHER_APP;
-        int shortMb = machine.shortMb();
-        return shortMb < 0 ? state : shortMb == 0 ? DesktopCodes.DESKTOP_RAN_OUT : DesktopCodes.DESKTOP_NO_ROOM | shortMb << DesktopCodes.DESKTOP_MB_SHIFT;
+        reports.desktop(state);
     }
 
     @Override public void fit(ScreenFit fit) {

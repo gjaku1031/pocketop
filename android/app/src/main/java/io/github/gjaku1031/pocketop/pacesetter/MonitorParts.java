@@ -5,7 +5,7 @@ import android.content.Context;
 
 /**
  * 프로세스에 하나인 모니터 module·기준 화면 일꾼·도는 주사율을 쥔다 ({@link MonitorFeed#of}·{@link MonitorPacesetter#of}·{@link ActualRefreshFeed#of}).
- * 처음 부를 때 만든다: {@code :wayland} 프로세스는 부르지 않아 만들지 않는다. 메인 스레드에서만.
+ * 처음 부를 때 만든다: {@code :gpu} 프로세스는 부르지 않아 만들지 않는다. 메인 스레드에서만.
  * <p>
  * 앱(조립)이 쥐지 않고 이 패키지가 쥐는 까닭: 셋을 만드는 데 이 패키지의 것만 든다. 기능이 위의 {@code PocketopApp} 을 몰라도 된다 (docs/layers.md 꼴 2).
  */

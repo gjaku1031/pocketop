@@ -359,8 +359,8 @@ final class MicIn {
     }
 
     /**
-     * 통로의 이쪽 끝. avf 판에서는 게스트의 데몬이 죽어도 relay 가 앱이 보내는 것을 받아 버려 쓰기가 실패하지 않는다. 통로로 오는 것은 없으므로
-     * 읽을 것이 있으면 끝난 것이다. 지금 판의 파이프는 읽는 쪽이 없어지면 여기서도 알려진다 (POLLERR)
+     * 통로의 이쪽 끝. 게스트의 데몬이 죽어도 relay 가 앱이 보내는 것을 받아 버려 쓰기가 실패하지 않는다. 통로로 오는 것은 없으므로
+     * 읽을 것이 있으면 끝난 것이다
      */
     private static MicPipe.End end(FileDescriptor fd) {
         StructPollfd p = new StructPollfd();

@@ -85,6 +85,8 @@ struct pv_dev {
 	struct drm_device drm;
 	struct pv_pipe pipes[PV_SCREENS];
 	pid_t painter; /* 마지막으로 모니터를 물은 프로그램 = 컴포지터 */
+	u64 painter_born; /* 그것이 뜬 때 (boottime) */
+	u64 down_at; /* 마지막으로 앱과 끊긴 때 (boottime). 0 이면 끊긴 적이 없다 */
 
 	void *win;
 	phys_addr_t win_phys;

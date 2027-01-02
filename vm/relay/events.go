@@ -18,7 +18,7 @@ const (
 )
 
 // relayEvents 는 relay 스스로 내는 이름이다. 스크립트가 덮어쓰면 앱이 틀린 것을 믿는다.
-var relayEvents = []string{"ports"}
+var relayEvents = []string{"ports", "oom"}
 
 // rootUID 는 relay 스스로 낸 것과 부팅, 설치, 데스크탑의 유닛이 낸 것의 임자다.
 const rootUID = 0

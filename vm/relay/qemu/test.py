@@ -321,6 +321,12 @@ def test():
     check("keys reach the kernel and are let go", events == [(1, 30, 1), (0, 0, 0), (1, 30, 0), (0, 0, 0)], events)
     reader.close()
 
+    # 메모리가 모자라 커널이 프로그램을 끝내면 앱이 안다
+    sh("echo 1000 > /proc/self/oom_score_adj; exec tail /dev/zero")
+    while (told := c.line()).get("event") != "oom":
+        pass
+    check("an out-of-memory kill is told", told == {"event": "oom", "killed": 1, "last": "tail"}, told)
+
     # 여기는 initrd 라 폰의 파일을 받지 않는다. 우분투에 붙는 것은 vm/phonefiles/test.sh 가 본다
     check("this is not Ubuntu yet", hello["ubuntu"] is False)
     l = Link(PHONE)

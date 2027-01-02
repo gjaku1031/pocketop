@@ -432,6 +432,7 @@ static void 렌더러() {
     expect(!v->display(next), "못 만들면 거짓");
     same(shown, "1 1|0 2|", "그러면 앞의 모니터 그대로다");
     v->refresh(75000);
+    v->lead(3000);
     shown.clear();
     Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr};
     second.present = [&](uint32_t buffer, int, uint64_t frame, uint64_t) { shown += std::to_string(buffer) + " " + std::to_string(frame) + "|"; };
@@ -448,7 +449,7 @@ static void 렌더러() {
     window[0] = 0;
     expect(v->stop(), "멈춘다");
     v.reset();
-    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|display 300 2000|display 13 2000|refresh 75000 0|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
+    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|display 300 2000|display 13 2000|refresh 75000 0|lead 3000 0|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
     same(logged, "VK|장치 지어낸 것|들이지 못함|VK|장치 지어낸 것|답하지 않음|VK|장치 지어낸 것|화면: 바로 그리는 길 끔: 지어낸 까닭|멈춤|", "글은 줄마다 바로 나간다");
 }
 

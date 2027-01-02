@@ -10,14 +10,14 @@
 1. **셋째 상주(일꾼 상주, `shellworker.ShellWorkerMain`)를 따로 둔다.** 경주 상주는 60Hz 설정이면 없고 몇 ms 를 다툰다. 입력 상주는 기본이 끔이고 키가 지나는 길이다. 한 프로세스에 두면 한쪽의 예외가 다른 쪽을 같이 내린다. 상주는 부탁이 없으면 문 앞에서 잔다. 스스로 재거나 돌지 않는다.
 2. **정해 둔 일만 받는다** (`WorkerVerb`): `who`, `trim`, `displays`, `scheduler`, `force <화면 id>`, `reset`, `usage`, `quit`. 셸 명령을 받지 않는다.
    - 인자는 `force` 의 화면 id(수 19자리까지) 하나뿐이고, 꼴이 하나라도 틀리면 거절한다 (`WorkerRequest.parse`). 프로그램은 절대 경로와 정해 둔 인자 배열로 띄우고 셸을 거치지 않는다 (`WorkerJobs`). 출력의 꼴은 셸 길과 같아 앱은 같은 코드로 읽는다.
-   - 꽂는 순간의 일 넷 (12-20): `grant-secure`(앱에게 `WRITE_SECURE_SETTINGS`), `capability`(능력표의 셸 칸), `child-limit`(자식 프로세스 한도 풀기), `dex`(DeX 설정 읽기). 패키지 이름은 띄워질 때 받아 꼴을 본 것이고, 명령은 안드로이드 판에 따라 상주가 고른다 (`WorkerOutputs`). 닿지 않으면 셸 길이다 (`ShellWorker.orShell`).
+   - 꽂는 순간의 일 셋 (12-20): `grant-secure`(앱에게 `WRITE_SECURE_SETTINGS`), `capability`(능력표의 셸 칸), `dex`(DeX 설정 읽기). 패키지 이름은 띄워질 때 받아 꼴을 본 것이고, 명령은 안드로이드 판에 따라 상주가 고른다 (`WorkerOutputs`). 닿지 않으면 셸 길이다 (`ShellWorker.orShell`).
    - `grant-vm` (12-31): 앱에게 가상 머신을 켤 권한 둘을 준다. 짝짓기 뒤에는 앱이 무선 디버깅을 스스로 끄므로 설치할 때 셸 길이 없다.
    - `memory-limiter` (12-31): 안드로이드 17 이 앱의 메모리에 한도를 거는지 읽기만 한다. 폰의 램을 우분투의 스왑으로 얼마까지 담을지 정한다.
    - `debug-flags` (12-22, [ADR-0076](0076-debug-settings-may-be-hidden.md)): 디버깅 설정의 진짜 값을 읽기만 한다. 셸 길은 없다.
    - `display-log` (0.7.0, `DisplayLog`): 문제 보고나 `log read display` 때만. 시스템 로그의 고른 줄, 상주의 기록 파일(`ResidentLog`, 이번과 지난 실행), 화면 타이밍의 수. 셸 길은 없다.
 3. **문은 다른 상주의 문과 같은 방식이다** (`door.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 앱의 Keystore 서명과 상주의 제 키([ADR-0074](0074-resident-doors-keystore-signature.md)), 시한. 서명하는 글에 문의 이름(`worker`)을 섞어 다른 문에서 엿본 것을 쓰지 못한다.
    - 연결 하나에 부탁 하나다. 상주는 연결을 하나씩 받는다: 메모리 정리와 SF 덤프가 겹치지 않는다. `display-log` 와 `panel-off`·`panel-on`([ADR-0080](0080-phone-screen-off.md))만 부탁을 받은 뒤 차례를 넘기고 한다 (`DoorTurns`): 길면 6초와 11초라 그 사이의 화면 풀기를 막지 않게. 앱 쪽의 줄(`WorkerLine`)도 이 일들은 줄 밖에서 부탁한다.
-4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`grant-vm`·`memory-limiter`·`child-limit` 5번, `capability` 10번, `dex` 30번, `debug-flags` 20번, `display-log` 6번, `apps-list`·`apps-stop` 30번, `apps-state` 60번, `apps-restore` 20번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.
+4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`grant-vm`·`memory-limiter` 5번, `capability` 10번, `dex` 30번, `debug-flags` 20번, `display-log` 6번, `apps-list`·`apps-stop` 30번, `apps-state` 60번, `apps-restore` 20번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.
 5. **물러서기: 상주에 닿지 못하면 예전의 셸 길 그대로다** (`MemoryKeeper`, `PacesetterFlow`, `UsageSampler`).
    - 닿지 못한 것: 포트 파일 없음, 아무도 듣지 않음, 서명이 맞지 않음, 다른 것이 답함. 기준 화면은 셸 길로 처음부터 다시 한다.
    - 앞 일을 하느라 시한을 넘기면 "바쁨" 이고 닿은 것으로 본다: 셸로 다시 하지 않는다. 바쁨이 세 번 잇달면 닿지 않은 것으로 본다.

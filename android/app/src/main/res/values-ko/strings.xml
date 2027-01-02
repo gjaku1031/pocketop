@@ -11,13 +11,12 @@
     <string name="home_desktop_no_guest">우분투 없음 — 누르면 설치로</string>
     <string name="home_desktop_installing">설치 중 — 누르면 진행</string>
     <string name="home_desktop_installing_step">설치 중 %1$d/%2$d — 누르면 진행</string>
-    <string name="home_desktop_not_installed">데스크톱 없음 — 눌러서 설치</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
     <string name="home_desktop_no_room">폰 메모리 부족 — 눌러서 다시 시작</string>
-    <string name="home_desktop_limit_on">프로그램 수 한도 켜짐 — %1$s 필요</string>
-    <string name="home_desktop_limit_unknown">프로그램 수 한도 확인 안 됨 — %1$s 필요</string>
-    <string name="home_desktop_way_wireless">무선 디버깅</string>
-    <string name="home_desktop_way_both">개발자 옵션 또는 무선 디버깅</string>
+    <string name="home_desktop_no_storage">폰 저장 공간 부족 — 눌러서 다시 시작</string>
+    <string name="home_desktop_slow">시작이 오래 걸림 — 눌러서 다시 띄우기</string>
+    <string name="home_desktop_stuck">우분투가 켜지지 않음 — Pocketop 종료 후 다시 열기</string>
+    <string name="home_desktop_disk">디스크 오류 — Pocketop 종료 후 다시 열기</string>
     <string name="home_moonlight">게임 스트리밍</string>
     <string name="home_wireless">무선 디버깅</string>
     <string name="home_wireless_on">켜짐</string>
@@ -42,7 +41,6 @@
     <string name="headline_wireless_off">무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz</string>
     <string name="headline_guest_missing">우분투 없음 — 설정 > 우분투에서 설치</string>
     <string name="headline_guest_interrupted">우분투 설치 중단됨 — 설정 &gt; 우분투에서 이어서</string>
-    <string name="headline_guest_refresh">우분투 갱신 필요 — 설정 > 우분투에서 갱신</string>
     <string name="headline_pairing_lost">기준 화면 페어링 해제됨 — 설정 &gt; 연결과 권한에서 다시 페어링</string>
     <string name="headline_pacer">기준 화면이 모니터가 아님 — %1$s</string>
     <string name="pacer_todo_wireless">무선 디버깅 켜기 필요</string>
@@ -51,8 +49,6 @@
     <string name="pacer_todo_code">알림에 페어링 코드 입력</string>
     <string name="pacer_todo_pair">설정 > 연결과 권한에서 페어링</string>
     <string name="pacer_todo_on">설정 &gt; 모니터에서 켜기</string>
-    <string name="pacer_todo_guest">우분투 필요</string>
-    <string name="pacer_why_guest">우분투 설치됨</string>
     <string name="pacer_todo_working">바꾸는 중</string>
     <string name="pacer_todo_retry">설정 &gt; 모니터에서 다시 걸기</string>
 
@@ -82,7 +78,6 @@
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">연결 중</string>
-    <string name="shell_no_guest">우분투 없음</string>
     <string name="shell_not_used">설정에서 ‘무선 디버깅’ 꺼짐</string>
     <string name="shell_not_paired">셸 권한 없음 — 설정 &gt; 연결과 권한에서 ‘무선 디버깅’</string>
     <string name="shell_wireless_off">무선 디버깅 꺼짐</string>
@@ -220,8 +215,8 @@
     <string name="ask_wait_allow">%1$s (폰에서 허용)</string>
     <string name="ask_wait_secret">%1$s (폰에서 입력)</string>
     <string name="backup_waiting">폰에서 백업 비밀번호 대기 중</string>
-    <string name="backup_export_desc">설정·앱 파일(게임 스트리밍 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (폰 파일 쓰기를 켰으면 게스트에서는 /sdcard/Download/Pocketop/). 몇 분 걸리고 우분투 데스크톱은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
-    <string name="backup_import_desc">Pocketop 백업 파일(.pocketopbak)에서 설정·앱 파일·우분투를 가져온다: 지금 우분투와 설정이 백업의 것으로 바뀌고 Pocketop이 다시 뜬다. 끝까지 풀어 확인한 뒤에야 바꾸므로 실패하면 지금 것이 그대로 남는다. 비밀번호는 폰의 Pocketop에 뜬 입력 창으로 받는다.</string>
+    <string name="backup_export_desc">설정·앱 파일(게임 스트리밍 페어링 키 등)과 우분투의 홈, 직접 설치한 패키지의 목록, apt 저장소를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다. 우분투의 나머지는 담지 않는다: 새로 설치하면 같다. 우분투에서 실행 중인 프로그램이 이 터미널까지 모두 닫힌다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
+    <string name="backup_import_desc">Pocketop 백업 파일(.pocketopbak)에서 설정·앱 파일·우분투의 홈을 가져온다. 쓰던 홈은 새 홈의 recovered-home 폴더에 남고, 직접 설치한 패키지는 뒤에 pocketop backup packages로 설치한다. 우분투에서 실행 중인 프로그램이 모두 닫히고 Pocketop이 다시 뜬다. 다 옮긴 뒤에야 바꾸므로 그 전에 실패하면 지금 것이 그대로 남고, 같은 파일로 다시 부르면 이어서 한다. 그 뒤에 실패하면 홈이 바뀐 것과 쓰던 홈의 자리를 말한다. 백업 파일은 지우지 않는다. 비밀번호는 폰의 Pocketop에 뜬 입력 창으로 받는다.</string>
     <string name="update_install_desc">받아 둔 새 Pocketop 버전을 설치한다. 폰에 시스템 설치 확인 창이 뜨고(안 뜨면 폰의 Pocketop을 열어 ‘설치’를 누른다) 사용자가 ‘업데이트’를 눌러야 한다. 설치되면 Pocketop이 다시 떠 터미널·데스크톱 세션이 끊긴다. 먼저 사용자에게 그 사실을 알린다. 우분투 설치나 백업 중에는 되지 않는다.</string>
 
     <!-- 예외 종류로 고른 실패의 까닭 (failure/FailureText). "무엇이 안 됐는지: " 뒤에 붙는다 -->
@@ -265,13 +260,11 @@
 
     <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">우분투 상태</string>
-    <string name="ubuntu_status_desc">게스트 우분투의 설치 상태: 우분투 base 버전, 게스트 판(적용된 것/Pocketop이 바라는 것 — 다르면 갱신이 필요하다), 데스크톱, 지금 도는 설치 일.</string>
-    <string name="ubuntu_refresh_title">우분투 갱신</string>
-    <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop이 바라는 판으로 맞춘다 (pocketop-guest-setup을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop이 바라는 판보다 낮을 때(pocketop ubuntu status) 쓴다.</string>
+    <string name="ubuntu_status_desc">가상 머신에 우분투가 설치됐는지, 지금 도는 설치와 진행.</string>
     <string name="ubuntu_desktop_title">우분투 데스크톱 설치</string>
-    <string name="ubuntu_desktop_desc">우분투 데스크톱(KDE Plasma, 2단계)과 Windows 프로그램을 돌리는 Wine을 받아 설치한다. 약 1.5 GB를 받고(한국어 번역 포함, 설치하면 약 4.4 GB 더 쓴다) 빠른 망에서 4분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
+    <string name="ubuntu_desktop_desc">우분투와 데스크톱(KDE Plasma)의 덜 설치된 것을 마저 설치한다: 끊긴 설치를 잇는다. 우분투가 없으면 처음부터 설치한다(약 700 MB 받음).</string>
     <string name="ubuntu_replace_title">우분투 다시 설치</string>
-    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·프로그램 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 pocketop ubuntu desktop install로 다시 설치한다.</string>
+    <string name="ubuntu_replace_desc">새 시스템 디스크에 우분투를 다시 설치한다 (약 700 MB 받음, 데스크톱 포함). keep_home=true면 홈 디스크(파일·ssh 키·프로그램 설정)는 그대로 두고 설치해 둔 패키지와 시스템 설정은 사라진다. keep_home=false는 홈 디스크도 새로 만든다: 전부 지운다. 먼저 가상 머신을 끄므로 이 세션도 끝난다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
     <string name="ubuntu_reinstall">우분투 다시 설치 (홈 유지)</string>
     <string name="ubuntu_reset">우분투 초기화 (홈까지 지움)</string>
@@ -389,9 +382,6 @@
     <string name="log_update">Pocketop 업데이트</string>
     <string name="log_pacesetter">기준 화면</string>
     <string name="log_command">명령</string>
-    <string name="log_ubuntu_install">우분투 설치·갱신 로그 파일</string>
-    <string name="log_desktop_apps">데스크톱 앱 출력 파일 (KWin·plasmashell·브라우저)</string>
-    <string name="log_compositor">컴포지터 통계 파일 (10초마다 stats·pace)</string>
     <string name="log_display">모니터 연결 기록. 문제 보고에 담는 것과 같다 (시스템의 화면 로그·모드 표·연결 시도, 무선 디버깅 준비 필요)</string>
     <string name="log_read_title">로그 읽기</string>
     <string name="log_read_desc">Pocketop의 로그 끝부분을 읽는다. source: %1$s. 비밀 값은 가려져 나온다.</string>
@@ -482,12 +472,8 @@
     <string name="pacer_off_text">꺼져 있으면 모니터를 연결해도 기준 화면을 바꾸지 않음. 켜면 기준 화면을 모니터로 바꿔 모니터의 지연·끊김을 줄임</string>
     <string name="pacer_not_used">무선 디버깅 쓰지 않음</string>
     <string name="pacer_not_used_text">설정 &gt; 연결과 권한의 ‘무선 디버깅’이 꺼져 있음. 모니터를 기준 화면으로 쓰려면 켜기</string>
-    <string name="pacer_no_guest">우분투 없음</string>
-    <string name="pacer_no_guest_text">우분투 설치 후 사용 가능 (우분투의 adb가 무선 디버깅에 연결)</string>
     <string name="pacer_not_paired">페어링 필요</string>
     <string name="pacer_not_paired_text">무선 디버깅에 한 번 페어링 필요. 그 뒤로는 모니터를 연결할 때마다 자동</string>
-    <string name="pacer_installing">adb 설치 중</string>
-    <string name="pacer_installing_text">우분투에 adb 설치 중 (한 번만)</string>
     <string name="pacer_pairing">코드 기다림</string>
     <string name="pacer_pairing_text">개발자 옵션 &gt; 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’을 연 채로, Pocketop 알림의 ‘코드 입력’에 6자리 코드 입력. 보이지 않으면 알림 펼치기</string>
     <string name="pacer_paired">페어링됨</string>
@@ -645,10 +631,17 @@
     <string name="notice_interrupted">우분투 설치 중단됨</string>
     <string name="notice_installing">우분투 설치 중</string>
     <string name="notice_installing_hint">진행 상황은 폰의 Pocketop &gt; 설정 &gt; 우분투</string>
-    <string name="notice_no_desktop">데스크톱 미설치</string>
     <string name="notice_failed">데스크톱이 시작되지 않음</string>
     <string name="notice_stopped">데스크톱이 반복 종료되어 중지됨</string>
     <string name="notice_starting">데스크톱 시작 중</string>
+    <string name="notice_step_ubuntu">우분투 켜는 중</string>
+    <string name="notice_step_disk">우분투 디스크 확인 중. 도중에 끄면 파일이 손상될 수 있음</string>
+    <string name="notice_step_desktop">데스크톱 여는 중</string>
+    <string name="notice_slow">데스크톱 시작이 오래 걸리는 중</string>
+    <string name="notice_slow_phone">데스크톱 시작이 오래 걸리는 중. 우분투 데스크톱 타일로 다시 시작</string>
+    <string name="notice_ubuntu_stuck">우분투가 켜지지 않음</string>
+    <string name="notice_disk_broken">우분투 디스크를 읽거나 고칠 수 없음</string>
+    <string name="notice_reopen_hint">폰에서 Pocketop 종료 후 다시 열기\n반복되면 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_restarting">데스크톱이 종료되어 다시 시작 중</string>
     <string name="notice_lost_hint">열려 있던 프로그램은 닫힘. 저장한 파일은 그대로</string>
     <string name="notice_restarting_phone">데스크톱이 종료되어 다시 시작 중. 열려 있던 프로그램은 닫힘</string>
@@ -665,9 +658,8 @@
     <string name="notice_quit">데스크톱 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>
-    <string name="notice_desktop_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 데스크톱 설치</string>
-    <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
-    <string name="notice_slow_hint">90초 지남. 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
+    <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 이유 확인: 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
+    <string name="notice_slow_hint">90초 넘게 걸림. 기다리거나 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 이유 확인: 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
     <string name="notice_exporting">백업 내보내는 중</string>
     <string name="notice_importing">백업 가져오는 중</string>
@@ -861,7 +853,6 @@
     <string name="settings_update">업데이트 확인</string>
     <string name="settings_update_sub">한 시간마다 자동 확인. 새 버전이 있으면 알림</string>
     <string name="settings_channel">업데이트 채널</string>
-    <string name="settings_channel_sub">개발판에서 안정판으로 바꾸면 다음 안정판부터 받음</string>
     <string name="settings_channel_stable">안정판</string>
     <string name="settings_channel_dev">개발판</string>
     <string name="settings_licenses">라이선스와 고지</string>
@@ -869,13 +860,13 @@
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스 입력을 Pocketop이 읽어 모니터로 보내고, 그 앱에서 복사한 글도 우분투로 감. 끄기: pocketop settings set shellInput off</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 우분투를 켤 권한, 고주사율·기준 화면에 필요. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스 입력을 Pocketop이 읽어 모니터로 보내고, 그 앱에서 복사한 글도 우분투로 감. 끄기: pocketop settings set shellInput off</string>
     <string name="settings_wireless_use_on_auto_off">셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
-    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율</string>
+    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 모니터는 기본 주사율</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
     <string name="settings_wireless_off_ask">무선 디버깅을 끄시겠습니까?</string>
-    <string name="settings_wireless_off_warn">프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 닫힐 수 있습니다.</string>
+    <string name="settings_wireless_off_warn">모니터가 기본 주사율로 표시됩니다.</string>
     <string name="settings_wireless_off_yes">끄기</string>
     <string name="settings_wireless_not_used">쓰지 않음</string>
     <string name="settings_wireless_enter_code">알림에 6자리 코드 입력</string>
@@ -887,7 +878,7 @@
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
     <string name="settings_pacesetter_sub">모니터의 끊김·지연 감소. 모니터 연결 시 전환, 뽑으면 폰으로. 무선 디버깅 필요</string>
-    <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
+    <string name="settings_pacesetter_again">다시 걸기</string>
     <string name="settings_auto_start_sub">폰을 다시 시작하거나 업데이트하면 자동 실행. 끄면 앱을 열 때만</string>
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
     <string name="settings_change">변경 ▾</string>
@@ -924,7 +915,7 @@
     <string name="cut_todo_blocked">VPN·데이터 절약 먼저 확인</string>
     <string name="cut_todo_monitor">폰 홈의 ‘우분투 데스크톱’ 타일을 누르면 이어서 설치</string>
     <string name="install_stopped">멈춤</string>
-    <string name="install_need_ubuntu">우분투 미설치. 1단계 설치 필요</string>
+    <string name="install_need_ubuntu">우분투 미설치. 먼저 설치 필요</string>
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
     <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>
@@ -966,15 +957,7 @@
     <string name="backup_before_rename">Pocketop 0.5.3 이하에서 만든 백업이라 읽을 수 없습니다</string>
     <string name="backup_not_backup">Pocketop 백업 파일이 아닙니다</string>
     <string name="backup_not_ours">Pocketop 백업 파일이 아니거나 손상되었습니다</string>
-    <string name="backup_links">하드 링크 %1$,d개를 복사로 채움%2$s</string>
-    <string name="backup_links_left">" · 못 채움 %1$,d개 (로그 PocketopBackup)"</string>
-    <string name="backup_part_ubuntu">"우분투 "</string>
-    <string name="backup_part_prefs">"설정 %1$d개 "</string>
-    <string name="backup_part_files">"앱 파일 "</string>
-    <string name="backup_imported_line">가져오기 끝: %1$s· 파일 %2$,d개 · %3$s — 예전 것 정리 중</string>
-    <string name="import_left">옮기지 못한 설정 %1$d개, 이전 앱의 경로가 적힌 파일 %2$d개. 목록은 우분투의 %3$s</string>
     <string name="import_left_settings">옮기지 못한 설정: %1$s</string>
-    <string name="backup_importing">가져오는 중: 항목 %1$,d개 · %2$s</string>
     <string name="backup_unknown_entry">백업 파일에 알 수 없는 항목 종류 (‘%1$s’, %2$s)</string>
     <string name="backup_damaged_name">백업 파일 손상 (긴 이름)</string>
     <string name="backup_damaged_size">백업 파일 손상 (크기)</string>
@@ -1004,7 +987,6 @@
     <string name="pacer_releasing">푸는 중</string>
     <string name="pacer_unplugged">모니터 연결 해제됨 (기준 화면: 폰)</string>
     <string name="pacer_wait_other">진행 중인 작업이 끝난 뒤 다시 시도</string>
-    <string name="pacer_no_adb">우분투에 adb를 설치할 수 없습니다 (%1$s). 연결을 확인하고 설정 &gt; 연결과 권한에서 다시 페어링하십시오</string>
     <string name="pacer_note_ask">무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’을 연 채로 6자리 코드 입력</string>
     <string name="pacer_note_six">6자리 코드 입력 (페어링 창의 ‘Wi-Fi 페어링 코드’)</string>
     <string name="pacer_note_busy">앞의 작업이 끝나지 않음. 잠시 뒤 다시 입력</string>
@@ -1052,7 +1034,6 @@
     <string name="shell_timeout">셸이 %1$d초 안에 끝나지 않음</string>
     <!-- 기기 능력표 (capability/) -->
     <string name="capability_device">기기</string>
-    <string name="capability_confirmed">확인된 기기</string>
     <string name="capability_unconfirmed">확인 안 된 기기</string>
     <string name="capability_unconfirmed_line">확인 안 된 기기 — 일부 기능이 안 될 수 있음</string>
     <string name="capability_setting_unsupported">이 폰에서 지원 안 함: %1$s</string>
@@ -1060,12 +1041,10 @@
     <string name="capability_no">안 됨</string>
     <string name="capability_maybe">모름</string>
     <string name="capability_vm">우분투용 가상 머신</string>
-    <string name="capability_why_in_vm">우분투가 가상 머신에서 실행됨</string>
     <string name="capability_monitor_pacing">기준 화면을 모니터로</string>
     <string name="capability_plug_hz">꽂는 순간 고주사율</string>
     <string name="capability_key_grab">키 잡기 (⌘·Alt+Tab)</string>
     <string name="capability_no_dex">DeX 간섭 없음</string>
-    <string name="capability_gpu">GPU 가속 (Turnip)</string>
     <string name="capability_video_decode">우분투 영상 하드웨어 해독</string>
     <string name="capability_wireless">무선 디버깅</string>
     <string name="capability_local_network">로컬 네트워크</string>
@@ -1080,14 +1059,10 @@
     <string name="capability_why_no_meta_key">삼성 키 잡기 API가 없어 안드로이드가 그 키를 가져감</string>
     <string name="capability_why_dex">DeX가 있는 폰. 모니터 연결 시 DeX가 시작되면 모니터를 가져감</string>
     <string name="capability_why_no_dex">DeX 없음</string>
-    <string name="capability_why_adreno">Adreno GPU</string>
-    <string name="capability_why_no_adreno">Adreno GPU가 아니라 폰의 드라이버 사용</string>
     <string name="capability_why_wireless">Android 11 이상, Wi-Fi 있음</string>
     <string name="capability_why_local_network">같은 네트워크의 기기를 찾고 연결 가능</string>
     <string name="capability_why_no_local_network">앱 권한에서 ‘근처 기기’ 허용 필요</string>
     <string name="capability_why_no_wifi">Wi-Fi 없음</string>
-    <string name="capability_why_video_decode">이 모델에서 확인함</string>
-    <string name="capability_why_no_video_decode">이 모델에서 확인하지 않음</string>
     <string name="capability_why_video_chip">하드웨어 영상 해독기 있음</string>
     <string name="capability_why_no_video_chip">이 폰에 하드웨어 영상 해독기 없음</string>
     <string name="capability_why_layouts">Android 13 이상</string>
@@ -1105,31 +1080,25 @@
     <string name="backup_interrupted">지난 백업·복원 중 Pocketop이 종료되어 끝나지 않았습니다. 다시 시도하십시오</string>
     <string name="backup_no_picker">이 폰에 파일 선택 화면 없음</string>
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
-    <string name="backup_export_warn" />
-    <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
+    <string name="backup_export_warn">닫힘: 우분투 데스크톱과 우분투에서 실행 중인 모든 프로그램. 터미널에서 실행 중인 작업도 중단됨.\n\n저장하지 않은 내용은 사라짐. 백업하는 동안 우분투의 홈에 쓸 수 없음.</string>
+    <string name="backup_import_warn">가져올 백업: %1$s\n\n교체: 우분투의 홈과 앱 설정. 쓰던 홈은 새 홈의 recovered-home 폴더에 남음.\n닫힘: 우분투에서 실행 중인 모든 프로그램\n마지막 백업: %2$s\n\n다 옮긴 뒤에 바꿈. 백업 파일은 지우지 않음.</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
     <string name="install_cut_before_swap">우분투를 바꾸기 전에 끊김. 삭제된 것 없음. 다시 시작하십시오</string>
     <string name="job_name_base">우분투 설치</string>
-    <string name="notice_changing_ubuntu">우분투 변경 중</string>
     <string name="ubuntu_work_busy">다른 작업이 실행 중: %1$s</string>
     <string name="ubuntu_closes">모니터에서 연 프로그램이 닫힙니다.</string>
     <string name="ubuntu_size">우분투 %1$s (홈 %2$s) · 폰에 남은 공간 %3$s</string>
     <string name="ubuntu_last_backup">마지막 백업: %1$s</string>
-    <string name="ubuntu_refresh_arg">true = 데스크톱을 내리고 한 뒤 다시 띄운다</string>
     <string name="ubuntu_no_desktop">데스크톱 미설치</string>
-    <string name="ubuntu_desktop_old">패키지 목록을 기록하지 않던 이전 버전이 설치한 데스크톱이라 따로 지울 수 없습니다. 홈을 유지하고 우분투를 다시 설치하면 없어집니다</string>
-    <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
-    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Wine\n유지: 홈(파일, 프로그램 설정)과 직접 설치한 패키지</string>
-    <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
+    <string name="ubuntu_replace_warn_none">약 700MB를 받아 우분투와 데스크톱 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·프로그램 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
     <string name="ubuntu_warn_metered">모바일 데이터 또는 데이터 제한 Wi-Fi로 최대 약 %1$dMB 받음</string>
     <string name="ubuntu_plan_changed">시작하지 않음. 확인하는 동안 삭제할 것이나 네트워크가 바뀌었습니다. 다시 선택하십시오</string>
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
-    <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(pocketop ubuntu replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
-    <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>
-    <string name="ubuntu_replace_no_stop">지금은 멈출 수 없습니다. 다시 설치 중이 아니거나 이미 바꿔 넣기를 시작했습니다</string>
+    <string name="ubuntu_replace_stop_desc">도는 우분투 설치를 멈추고 가상 머신을 끈다. 나중에 pocketop ubuntu desktop install로 잇는다.</string>
+    <string name="ubuntu_replace_stopping">멈추는 중. 나중에 이어서 설치 가능</string>
+    <string name="ubuntu_replace_no_stop">멈출 설치가 없습니다. 설치 중이 아니거나 이미 멈추는 중입니다</string>
     <string name="later_now">지금 하기</string>
     <string name="later_quit">나중에 (종료 때)</string>
     <string name="later_cancel">종료 때 할 작업 취소</string>
@@ -1137,24 +1106,18 @@
     <string name="settings_ubuntu_doing">하는 중</string>
     <string name="settings_ubuntu_doing_sub">이 화면을 떠나도 계속 진행</string>
     <string name="settings_ubuntu_stop">멈추기</string>
-    <string name="settings_ubuntu_stop_sub">아직 바꾸기 전</string>
+    <string name="settings_ubuntu_stop_sub">나중에 이어서 설치 가능</string>
     <string name="settings_ubuntu_failed">마지막 작업 실패</string>
-    <string name="settings_ubuntu_rev">게스트 버전 %1$d</string>
-    <string name="settings_ubuntu_old">갱신 필요</string>
-    <string name="settings_ubuntu_fresh">최신</string>
-    <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로</string>
-    <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
-    <string name="settings_ubuntu_desktop_sub">약 1.5GB, 빠른 네트워크에서 4분쯤</string>
-    <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
+    <string name="settings_ubuntu_desktop_sub">전체 약 700MB</string>
     <string name="settings_ubuntu_backup">백업</string>
-    <string name="settings_ubuntu_backup_sub">우분투와 앱 설정을 암호화한 파일 하나. 그동안 데스크톱이 닫힘</string>
+    <string name="settings_ubuntu_backup_sub">우분투의 홈과 앱 설정, 설치한 패키지 목록을 암호화한 파일 하나. 그동안 우분투의 프로그램이 모두 닫힘</string>
     <string name="settings_ubuntu_restore">복원</string>
-    <string name="settings_ubuntu_restore_sub">지금 우분투와 설정을 백업의 것으로 교체</string>
+    <string name="settings_ubuntu_restore_sub">홈과 설정을 백업의 것으로 교체</string>
     <string name="settings_ubuntu_replace">우분투 다시 설치</string>
     <string name="settings_ubuntu_replace_sub">홈만 남기거나 전부 삭제</string>
     <string name="settings_ubuntu_keep_home">홈만 남기기</string>
     <string name="settings_ubuntu_wipe">전부 지우기</string>
-    <string name="settings_ubuntu_install_sub">약 100MB</string>
+    <string name="settings_ubuntu_install_sub">약 700MB, 데스크톱 포함</string>
     <string name="settings_ubuntu_size">용량</string>
     <string name="settings_ubuntu_measuring">재는 중…</string>
     <string name="settings_ubuntu_later">종료할 때</string>
@@ -1171,7 +1134,7 @@
     <string name="shell_input_not_started">입력을 읽는 프로그램이 시작되지 않음 — 무선 디버깅을 껐다 켜기</string>
     <string name="guide_title">설치 가이드 %1$d/%2$d · %3$s</string>
     <string name="guide_device">이 폰</string>
-    <string name="guide_intro">Pocketop은 폰 안에 우분투를 설치해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 우분투, 데스크톱 순서로 진행합니다.</string>
+    <string name="guide_intro">Pocketop은 폰 안의 가상 머신에서 우분투를 실행해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 무선 디버깅, 우분투 순서로 진행합니다.</string>
     <string name="guide_unsupported">이 폰에서 안 되는 것: %1$s (%2$s)</string>
     <string name="guide_vm_impossible">이 폰에서는 우분투를 실행할 수 없습니다. %1$s. 게임 스트리밍은 사용 가능.</string>
     <string name="guide_start">시작</string>
@@ -1180,12 +1143,12 @@
     <string name="guide_home">홈으로</string>
     <string name="guide_finish">시작하기</string>
     <string name="guide_permissions_intro">설정 › 연결과 권한에서 나중에 변경 가능</string>
-    <string name="guide_ubuntu_intro">Canonical의 공식 우분투를 받아 이 폰에 맞게 고칩니다. 터미널과 데스크톱이 이 안에서 실행됩니다.</string>
+    <string name="guide_ubuntu_intro">Canonical의 공식 우분투를 받아 데스크톱(KDE Plasma)과 함께 가상 머신에 설치합니다.</string>
     <string name="guide_ubuntu_space">필요한 자리 %1$s · 남은 자리 %2$s · 받는 양 약 %3$s</string>
     <string name="guide_ubuntu_short">공간 부족. %1$s 더 비운 뒤 다시 시도하십시오.</string>
-    <string name="guide_ubuntu_ready">우분투 준비됨. 홈의 ‘폰 터미널’ 타일로 사용. 데스크톱은 다음 단계에서 설치</string>
+    <string name="guide_ubuntu_ready">우분투 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
     <string name="guide_ubuntu_failed">완료할 수 없습니다: %1$s</string>
-    <string name="guide_ubuntu_cut">우분투는 받았지만 마무리가 끊김. 남은 것만 이어서 진행</string>
+    <string name="guide_ubuntu_cut">설치가 끊김. 남은 것만 이어서 진행</string>
     <string name="guide_ubuntu_continue">이어서 설치</string>
     <string name="guide_ubuntu_broken">우분투가 있지만 열리지 않습니다. 설정 › 우분투에서 다시 설치하십시오 (홈의 파일은 유지).</string>
     <string name="guide_ubuntu_leave">앱을 나가도 설치는 계속되고 진행은 알림에 표시. 끊기면 다음에 이어서 진행</string>
@@ -1193,7 +1156,7 @@
     <string name="guide_metered">모바일 데이터 또는 데이터 제한 Wi-Fi입니다. 약 %1$s를 받으시겠습니까?</string>
     <string name="guide_metered_yes">받기</string>
     <string name="guide_metered_no">나중에</string>
-    <string name="guide_restore_text">Pocketop 백업이 있으면 새로 설치하지 않고 가져오기 가능</string>
+    <string name="guide_restore_text">Pocketop 백업의 홈과 설정, 설치한 패키지를 이 우분투로 가져오기 가능</string>
     <string name="guide_restore">백업에서 가져오기</string>
     <string name="guide_tap">누르기</string>
     <string name="guide_tap_off">끄기</string>
@@ -1209,14 +1172,10 @@
     <string name="guide_dex_display">연결된 디스플레이</string>
     <string name="guide_dex_mirror">미러링으로</string>
     <string name="guide_dex_done">이 설정은 Pocketop이 확인할 수 없음. 이미 껐으면 다음으로. DeX가 모니터를 가져가면 알림</string>
-    <string name="guide_wireless_intro">안드로이드는 앱이 프로그램을 많이 띄우면 일부를 종료합니다. 무선 디버깅으로 이 한도를 풀면 데스크톱이 종료되지 않습니다. 모니터 고주사율에는 무선 디버깅이 필요합니다.</string>
-    <string name="guide_wireless_intro_developer">안드로이드는 앱이 프로그램을 많이 띄우면 일부를 종료합니다. 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜면 이 한도가 풀려 데스크톱이 종료되지 않습니다(권장). 무선 디버깅 페어링으로도 풀 수 있고, 모니터 고주사율 등 더 좋게 쓰려면 페어링이 필요합니다.</string>
+    <string name="guide_wireless_intro">가상 머신을 켤 권한은 안드로이드 설정에서 줄 수 없습니다. 무선 디버깅에 페어링하면 Pocketop이 스스로 받습니다. 모니터 고주사율에도 페어링이 필요합니다. 페어링하면 폰에서 다른 앱을 열어도 키보드·마우스가 모니터에서 계속 듣습니다. 그동안 Pocketop이 그 입력을 읽고, 그 앱에서 복사한 글도 우분투로 갑니다. 키보드를 폰으로 보내는 키: Ctrl+Alt+Shift+K.</string>
     <string name="guide_wireless_notices">페어링 코드는 Pocketop 알림에 입력. 알림이 꺼져 있으니 먼저 켜기</string>
     <string name="guide_wireless_notices_open">알림 설정 열기</string>
-    <string name="guide_wireless_skip_text">지금 하지 않으면 데스크톱을 설치할 수 없습니다. 폰 터미널과 게임 스트리밍은 그대로 사용 가능.</string>
-    <string name="guide_wireless_skip_text_developer">개발자 옵션의 스위치로 한도를 풀었으면 페어링 없이 데스크톱 설치 가능. 폰 터미널과 게임 스트리밍은 그대로 사용 가능.</string>
-    <string name="guide_wireless_limit_ok">프로그램 수 한도 없음. 데스크톱이 종료되지 않음</string>
-    <string name="guide_wireless_limit_wait">프로그램 수 한도 해제 중. 안 되면 모니터 연결 시 다시 시도</string>
+    <string name="guide_wireless_skip_text">지금 하지 않으면 우분투를 설치할 수 없습니다. 게임 스트리밍은 그대로 사용 가능.</string>
     <string name="guide_wireless_return_ok">폰을 다시 시작하면 무선 디버깅이 꺼짐. Wi-Fi에 연결되면 자동으로 다시 켜고, 셸 상주를 띄운 뒤에는 보안을 위해 다시 끔</string>
     <string name="guide_wireless_return_wait">다시 시작 후 무선 디버깅을 켤 권한을 아직 받지 못함. 무선 디버깅이 켜져 있으면 곧 받음</string>
     <string name="guide_open_developer">개발자 옵션 열기</string>
@@ -1233,16 +1192,8 @@
     <string name="guide_pair_notice">알림 › Pocketop 무선 디버깅 페어링</string>
     <string name="guide_pair_tap_code">6자리 코드 넣기</string>
     <string name="guide_pair_again">알림 다시 띄우기</string>
-    <string name="guide_desktop_intro">모니터에서 컴퓨터처럼 쓰는 화면(KDE Plasma)</string>
     <string name="guide_cable">모니터에는 영상 지원 USB-C 케이블 필요. 제품 설명의 ‘영상 출력’ 또는 ‘DP Alt Mode’ 확인 (충전용 케이블은 안 됨)</string>
-    <string name="guide_desktop_ready">데스크톱 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
-    <string name="guide_desktop_blocked">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 무선 디버깅으로 풀 수 있습니다.</string>
-    <string name="guide_desktop_blocked_developer">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜거나, 무선 디버깅으로 풀면 됩니다.</string>
-    <string name="guide_desktop_limit_on">프로그램 수 한도 켜짐</string>
-    <string name="guide_desktop_limit_unknown">프로그램 수 한도 해제를 확인하지 못함. 개발자 옵션의 스위치를 켰어도 Pocketop이 읽지 못하는 폰이 있음</string>
-    <string name="guide_desktop_open_developer">개발자 옵션 열기</string>
-    <string name="guide_desktop_to_wireless">무선 디버깅 단계로</string>
-    <string name="guide_desktop_later">설정 › 우분투에서도 설치 가능</string>
+    <string name="guide_to_wireless">무선 디버깅 단계로</string>
     <string name="guide_extras">해 두면 좋은 것</string>
     <string name="guide_extras_intro">선택 사항. 설정 › 연결과 권한에서 변경 가능</string>
     <string name="settings_guide">설치 가이드 다시 보기</string>
@@ -1260,7 +1211,6 @@
     <string name="report_not_saved">보고를 저장할 수 없습니다</string>
     <string name="report_not_shared">보고를 공유할 앱 없음</string>
     <string name="report_cut">(앞의 %1$d줄은 길어서 뺌)</string>
-    <string name="report_thinned">(10초마다 적는 줄 %1$d개는 길어서 뺌)</string>
     <string name="report_no_names">(이 폰에 연결된 기기 이름을 모두 확인하지 못해 이 로그를 뺌. 잠시 뒤 다시 열기)</string>
     <string name="report_nothing">(없음)</string>
     <string name="report_other_value">(다른 값)</string>
@@ -1288,9 +1238,7 @@
     <string name="report_display_unplugged">(연결된 모니터 없음)</string>
     <string name="report_display_unread">(읽지 못함)</string>
     <string name="report_stream_log">게임 스트리밍이 나빠진 때 (최근 이틀)</string>
-    <string name="report_install_log">우분투 설치 로그</string>
-    <string name="report_desktop_log">데스크톱 로그</string>
-    <string name="report_compositor_log">모니터 화면 로그</string>
+    <string name="report_ubuntu_log">가상 머신 기록 (이번과 바로 앞에 켠 것)</string>
 
 
     <!-- 요청의 결과 (notice/Outcome) -->
@@ -1388,8 +1336,15 @@
     <string name="notify_arg_title">제목</string>
     <string name="notify_arg_text">글</string>
     <string name="notify_arg_group">묶음 이름 (%1$d자까지, 같은 이름의 알림을 폰이 한데 묶음)</string>
+    <string name="notify_arg_icon">알림에 붙일 그림 (PNG, %1$dKB·%2$dx%2$d 점까지). pocketop 명령이 읽어 그 내용을 보낸다</string>
+    <string name="notify_arg_tap">알림이나 폰 화면의 그 줄을 누르면 Pocketop을 여는 대신 우분투에서 내 계정으로 돌릴 셸 명령 (%1$d자까지)</string>
     <string name="notify_title_empty">제목이 비어 있습니다</string>
     <string name="notify_bad_group">묶음 이름은 %1$d자까지입니다</string>
+    <string name="notify_bad_icon">그림은 깨지지 않은 PNG 여야 하고 %1$dKB, %2$dx%2$d 점까지입니다</string>
+    <string name="notify_bad_tap">누르면 돌릴 명령은 비울 수 없고 %1$d자까지입니다</string>
+    <string name="notify_tap_not_from_server">서버에서는 tap 인자를 쓸 수 없습니다. 서버는 폰의 우분투에서 명령을 돌릴 수 없습니다</string>
+    <string name="notify_tap_failed">알림의 명령: %1$s</string>
+    <string name="notify_tap_off">Pocketop이 꺼져 있음. 다시 연 뒤 누를 것</string>
     <string name="notify_channel">명령줄 알림</string>
     <string name="notify_from">명령줄 알림</string>
     <string name="notify_folded">명령줄 알림 %1$d개 더</string>
@@ -1578,12 +1533,9 @@
     <string name="cmd_job_stream_pairing">게임 스트리밍 페어링</string>
     <string name="cmd_job_pacesetter">기준 화면: %1$s</string>
     <string name="cmd_job_stop_title">진행 중인 작업 중지</string>
-    <string name="cmd_job_stop_desc">폰 화면에서 멈출 수 있는 작업을 멈춘다: 우분투 다시 설치(쓰던 우분투를 바꾸기 전), 게임 스트리밍 페어링. 우분투 갱신과 데스크톱 설치는 중간에 멈추지 않는다 (apt 잠금이 남는다).</string>
+    <string name="cmd_job_stop_desc">폰 화면에서 멈출 수 있는 작업을 멈춘다: 우분투 설치(나중에 pocketop ubuntu desktop install로 잇는다), 게임 스트리밍 페어링.</string>
     <string name="cmd_job_stopped">중지됨: %1$s</string>
-    <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다. 우분투 갱신과 데스크톱 설치는 끝까지 갑니다.</string>
-    <string name="cmd_wine_status_title">Wine 상태</string>
-    <string name="cmd_wine_status_desc">Windows 프로그램이 준비되어 있는지(Wine), 데스크톱이 설치되어 있는지, 지금 도는 우분투 작업.</string>
-    <string name="cmd_wine_off">Windows 프로그램 준비 안 됨</string>
+    <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다</string>
     <string name="cmd_shot_title">화면 찍기</string>
     <string name="cmd_shot_desc">모니터나 폰 화면을 폰 저장소에 PNG로 둔다. 셸 권한(무선 디버깅 페어링)이 있으면 화면 전체라 다른 앱이 담길 수 있고, 없으면 Pocketop 창만. 그때마다 폰에서 허용한다.</string>
     <string name="cmd_shot_screen">monitor, phone (기본 monitor)</string>
@@ -1634,37 +1586,28 @@
     <string name="cmd_debug_bad_area">모르는 진단 낱말: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">진짜 길에는 meta를 넣지 않음: 안드로이드의 시스템 단축키가 될 수 있다</string>
     <string name="cmd_input_real_waiting">폰 허용 요청이 기다리는 중이라 진짜 길로 넣지 않음: 답한 뒤 다시</string>
-    <string name="cmd_appimage_open_title">AppImage 열기</string>
-    <string name="cmd_appimage_open_desc">파일 관리자에서 연 것처럼 실행할지 데스크톱에서 묻는다. 처음 한 번 ~/.local/share/pocketop/appimages에 풀고, 메뉴에 넣을 수 있다. 데스크톱이 열려 있어야 하고 arm64(2형) AppImage만 된다.</string>
-    <string name="cmd_appimage_open_path">우분투 안의 AppImage 파일 (상대 경로는 홈 폴더에서)</string>
-    <string name="cmd_appimage_list_title">풀어 둔 AppImage</string>
-    <string name="cmd_appimage_list_desc">풀어 둔 AppImage를 한 줄씩: id, 이름, 메뉴에 있는지, 크기, 원래 파일.</string>
-    <string name="cmd_appimage_remove_title">풀어 둔 AppImage 제거</string>
-    <string name="cmd_appimage_remove_desc">메뉴 항목과 풀어 둔 파일을 지운다. AppImage 파일과 프로그램의 설정·자료는 남는다. AppImage 파일이 없거나 바뀌었으면 유일한 사본을 지우는 것이라 폰에서 허용을 받는다. 프로그램이 도는 동안에는 거절한다.</string>
-    <string name="cmd_appimage_remove_ask">AppImage id %1$s: 원래 파일이 없거나 바뀌어, 삭제하면 유일한 사본이 사라집니다. 되돌릴 수 없습니다. 프로그램의 설정과 자료는 남습니다.</string>
-    <string name="cmd_appimage_remove_id">`appimage list`가 보이는 id</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
     <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>
-    <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>
-    <string name="phone_files_is_ending">끄는 중: Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음</string>
-    <string name="phone_files_is_allowed">아직 꺼지지 않음: 안드로이드의 파일 권한이 남아 우분투의 프로그램이 폰 파일을 가리키는 링크로 읽고 지울 수 있음. 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>
+    <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 자리는 /mnt/phone. 켜고 끄는 것은 열려 있는 프로그램에도 바로 반영\n\n안드로이드 설정에서 파일 권한을 끄면 Pocketop이 닫히면서 우분투도 전원이 끊기듯 꺼짐: 여기서 끄기</string>
+    <string name="phone_files_is_ending">꺼짐: 우분투에서 폰 파일을 열 수 없음. 안드로이드의 파일 권한은 Pocketop을 종료하면 거둬짐</string>
+    <string name="phone_files_is_allowed">꺼짐: 우분투에서 폰 파일을 열 수 없음. 안드로이드의 파일 권한은 남아 있음</string>
     <string name="phone_files_still_ending">아직 끄는 중이라 켤 수 없습니다. Pocketop을 종료했다가 다시 연 뒤 켜십시오.</string>
-    <string name="settings_phone_files_ending">끄는 중 · Pocketop을 종료하면 끝남</string>
-    <string name="settings_phone_files_allowed">안드로이드 설정에서 권한 끄기 필요</string>
-    <string name="phone_files_is_on">켜짐: 우분투의 /sdcard에 폰 파일이 보임</string>
+    <string name="settings_phone_files_ending">권한은 Pocketop을 종료하면 거둬짐</string>
+    <string name="settings_phone_files_allowed">안드로이드의 파일 권한은 남아 있음</string>
+    <string name="phone_files_is_on">켜짐: 우분투의 /mnt/phone에 폰 파일이 보임</string>
     <string name="phone_files_is_off">꺼짐: 우분투에서 폰 파일을 열 수 없음</string>
-    <string name="phone_files_turned_on">폰 파일 켜짐. 데스크톱을 다시 열거나 터미널을 새로 열면 /sdcard에 보임</string>
+    <string name="phone_files_turned_on">폰 파일 켜짐. 우분투의 /mnt/phone에 보임</string>
     <string name="phone_files_denied">안드로이드의 파일 권한이 없어 켤 수 없습니다. 권한 창이 뜨지 않았으면 안드로이드 설정 › 앱 › Pocketop › 권한에서 허용한 뒤 다시 켜십시오.</string>
     <string name="phone_files_no_answer">안드로이드 권한 창의 답이 없어 켤 수 없습니다. 폰에서 Pocketop을 연 뒤 다시 켜십시오.</string>
     <string name="phone_files_needed">‘우분투에서 폰 파일 쓰기’가 꺼져 있어 폰 저장소를 쓸 수 없습니다. 설정에서 켜거나(pocketop phone-files on) 우분투 안의 경로를 쓰십시오.</string>
     <string name="cmd_phone_files_status_title">폰 파일 상태</string>
     <string name="cmd_phone_files_status_desc">우분투에서 폰의 파일을 쓸 수 있는지: 켜짐, 꺼짐, 끄는 중. 꺼짐은 안드로이드 권한도 없다는 뜻이다.</string>
     <string name="cmd_phone_files_on_title">우분투에서 폰 파일 쓰기</string>
-    <string name="cmd_phone_files_on_desc">설정의 스위치처럼 폰의 다운로드·사진·문서를 우분투의 /sdcard로 보인다. 그 뒤 우분투의 모든 프로그램이 읽고 바꾸고 지울 수 있다. 그때마다 폰에서 허용하고, 안드로이드도 파일 권한을 묻는다.</string>
+    <string name="cmd_phone_files_on_desc">설정의 스위치처럼 폰의 다운로드·사진·문서를 우분투의 /mnt/phone으로 보인다. 그 뒤 우분투의 모든 프로그램이 읽고 바꾸고 지울 수 있다. 그때마다 폰에서 허용하고, 안드로이드도 파일 권한을 묻는다.</string>
     <string name="cmd_phone_files_on_warn">끌 때까지 우분투의 모든 프로그램이 폰의 파일을 읽고 바꾸고 지울 수 있음 (끄기: pocketop phone-files off)</string>
     <string name="cmd_phone_files_off_title">우분투에서 폰 파일 쓰지 않기</string>
-    <string name="cmd_phone_files_off_desc">우분투에서 폰의 파일을 쓰지 않고 안드로이드의 파일 권한을 내려놓는다. Pocketop이 종료되면 끝난다: 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 닿을 수 있다.</string>
+    <string name="cmd_phone_files_off_desc">우분투에서 폰의 파일을 바로 막고 안드로이드의 파일 권한을 내려놓는다. 권한은 Pocketop이 종료되면 거둬진다.</string>
     <string name="setting_phone_screen_off">폰 화면 저절로 끄기</string>
     <string name="setting_minute_1">1분</string>
     <string name="setting_minute_5">5분</string>

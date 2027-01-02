@@ -31,7 +31,7 @@ final class ImportPlan {
 
     /** 직접 깐 꾸러미의 이름. 목록이 없는 백업(0.7.1 까지)이면 null */
     List<String> packages;
-    /** 지금 판의 데스크탑과 함께 깔려 있던 것 가운데 스스로 다시 까는 것, 이름만 알리는 것 */
+    /** 옛 판의 데스크탑과 함께 깔려 있던 것 가운데 스스로 다시 까는 것, 이름만 알리는 것 */
     final List<String> basics = new ArrayList<>(), bundled = new ArrayList<>();
     final List<AptSource> sources = new ArrayList<>();
     /** 키가 백업에 없어 옮길 수 없는 저장소의 주소 */

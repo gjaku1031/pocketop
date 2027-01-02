@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""게스트 파일(guest/)에 한국어로만 보이는 글이 남지 않았는지 본다 (#12). 앱의 Java 는 hangul-check.py 가 본다.
+"""우분투에 담기는 파일(guest/, vm/system, vm/session. 고르는 곳은 guest_source.py)에 한국어로만 보이는 글이 남지 않았는지 본다 (#12). 앱의 Java 는 hangul-check.py 가 본다.
 
 지나가는 것:
   - 주석, 파이썬 docstring
   - 두 언어를 같이 준 것: t "한국어" "English" · say "한국어" "English" · t("한국어", "English"[, 끼울 값]),
     데스크탑 항목·metadata.json 의 Name[ko]·Description[ko] (같은 파일에 [ko] 없는 것이 있을 때)
-  - tools/ci/guest-hangul-allow.txt 에 적은 것: 로그, 앱과 주고받는 표식, 확장으로 나갈 개인 손질의 글 (#25)
+  - tools/ci/guest-hangul-allow.txt 에 적은 것: 로그, 앱과 주고받는 표식
 허용 목록은 줄기만 한다: 목록에 있는데 파일에 없으면 실패다. 새 글은 t 로 두 언어를 준다.
 
 usage: tools/ci/guest-hangul-check.py             허용 목록에 없는 글이 있으면 목록을 찍고 1
@@ -16,8 +16,12 @@ import ast
 import collections
 import os
 import re
-import subprocess
 import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+from guest_source import PARTS, guest_files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ALLOW = "tools/ci/guest-hangul-allow.txt"
@@ -34,9 +38,9 @@ def kind(path, text):
     first = text.split("\n", 1)[0]
     if path.endswith(".py") or re.match(r"#!.*python", first):
         return "python"
-    if path.endswith((".js", ".qml", ".json")) or "/apt.conf.d/" in path:
+    if path.endswith((".js", ".qml", ".json")) or "/apt.conf.d/" in path or "/polkit-1/" in path:
         return SLASH
-    if path.endswith((".svg", ".xml")):
+    if path.endswith((".svg", ".xml")) or first.startswith("<?xml"):
         return MARKUP
     return HASH
 
@@ -100,8 +104,7 @@ def scan(path, text):
 
 
 def files():
-    names = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "guest"], check=True, capture_output=True, text=True).stdout
-    return [f for f in names.split("\n") if f and not f.endswith((".c", ".h")) and os.path.isfile(os.path.join(ROOT, f))]
+    return [f for f in guest_files(ROOT) if not f.endswith((".c", ".h"))]
 
 
 def flat(value):
@@ -114,7 +117,7 @@ def collect():
         with open(os.path.join(ROOT, f), "rb") as h:
             data = h.read()
         if b"\0" in data:
-            continue   # 미리 빌드한 프로그램 (예: Wine 의 tray.exe). 글은 그 소스에서 본다
+            continue   # 빌드한 프로그램. 글은 그 소스에서 본다
         for line, value in scan(f, data.decode("utf-8")):
             found[f, flat(value)].append(line)
     return found, len(names)
@@ -184,6 +187,8 @@ CASES = [
     ("파이썬 변수가 t 를 가림", "a.py", 'def f():\n    print(t("가", "a"))\n    for t, b in []:\n        pass\n', ["f: 변수 t 가 함수 t 를 가림"]),
     ("QML", "a.qml", '// 가\n/* 나 */\nText { text: "다" }\n', ["다"]),
     ("JSON", "a.json", '{"Name": "a", "Name[ko]": "가", "B[ko]": "나"}', ["나"]),
+    ("확장자가 다른 XML", "a.conf", '<?xml version="1.0"?>\n<!-- 가 "나"\n다 -->\n<t x="라"/>', ["라"]),
+    ("polkit 규칙", "usr/share/polkit-1/rules.d/a.rules", '// 가\nx("나");\n', ["나"]),
     ("SVG", "a.svg", '<!-- 가 --><t x="나"/>', ["나"]),
 ]
 
@@ -195,6 +200,20 @@ def selftest():
         if got != want:
             print("실패 %s: %r (바란 것 %r)" % (name, got, want))
             bad = 1
+    with tempfile.TemporaryDirectory() as d:
+        inside = ["guest/a", "vm/session/net/payload/bin/b", "vm/session/net/units/c.service", "vm/system/disk/etc/d", "vm/system/init"]
+        for f in inside + ["vm/session/net/test/e.py", "vm/session/net/README.md", "vm/system/build.sh", "vm/relay/f.sh"]:
+            os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+            open(os.path.join(d, f), "w").close()
+        os.symlink("../../../../../guest/a", os.path.join(d, "vm/session/net/payload/bin/link"))
+        if sorted(guest_files(d)) != inside:
+            print("실패 우분투에 담기는 파일 고르기: %r" % sorted(guest_files(d)))
+            bad = 1
+    with open(os.path.join(ROOT, "vm/system/build.sh"), encoding="utf-8") as h:
+        packed = re.search(r"for part in ([a-z -]+); do", h.read())
+    if not packed or not set(packed.group(1).split()) <= set(PARTS):
+        print("실패 vm/system/build.sh 가 담는 폴더가 guest_source.py 의 PARTS 에 없음: %s" % (packed and packed.group(1)))
+        bad = 1
     print("자체 시험 실패" if bad else "자체 시험 통과")
     return bad
 

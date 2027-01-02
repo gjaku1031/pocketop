@@ -16,7 +16,7 @@
 
 **보이는 글** (자세히: [CODING_STANDARDS.md](CODING_STANDARDS.md#사용자에게-보이는-글))
 - Java 에 박지 않는다. `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)`. 로그는 한국어 그대로.
-- 터미널에 찍히는 글은 언어 설정과 상관없이 영어만, 폰 화면의 글은 폰의 언어 (PRD 결정 128). 게스트 스크립트(`guest/`)는 `t "한국어" "English"` 로 둘 다 준다.
+- 터미널에 찍히는 글은 언어 설정과 상관없이 영어만, 폰 화면의 글은 폰의 언어 (PRD 결정 128). 우분투에 담기는 스크립트(`guest/`, `vm/system`, `vm/session`)는 `t "한국어" "English"` 로 둘 다 준다.
 - 말투와 용어는 [docs/WRITING.md](docs/WRITING.md). 검사: `tools/ci/` 의 `hangul-check.py`, `guest-hangul-check.py`, `writing-check.py`.
 
 **개인 정보와 커밋**

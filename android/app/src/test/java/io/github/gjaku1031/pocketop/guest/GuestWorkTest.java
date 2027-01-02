@@ -33,22 +33,22 @@ class GuestWorkTest {
 
     @Test void 백업하는_동안에는_깔지_않고_끝나면_깐다() throws Exception {
         BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.IMPORT);
-        assertFalse(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title));
+        assertFalse(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_desktop_title));
         run.close();
         run.close();
         assertNull(work.now());
-        assertTrue(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title));
+        assertTrue(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_desktop_title));
         run.close();   // 늦게 닫아도 남의 자리를 풀지 않는다
-        assertEquals("우분투 갱신", work.now());
+        assertEquals("우분투 데스크톱 설치", work.now());
     }
 
     @Test void 일이_시작되고_끝나면_알린다() {
         List<String> told = new ArrayList<>();
         work.addObserver(() -> told.add(String.valueOf(work.now())));
-        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title);
-        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title);
+        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_desktop_title);
+        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_desktop_title);
         work.free();
-        assertEquals(List.of("우분투 갱신", "null"), told);
+        assertEquals(List.of("우분투 데스크톱 설치", "null"), told);
     }
 
     @Test void 안_된_까닭은_끝을_알릴_때_읽히고_다음_일이_시작되면_없어진다() throws Exception {
@@ -63,7 +63,7 @@ class GuestWorkTest {
         assertEquals(2, told.size());
         assertEquals("-", told.get(0));
         assertTrue(told.get(1).startsWith("Pocketop 백업 내보내기: "), told.get(1));
-        assertTrue(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title));
+        assertTrue(work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_desktop_title));
         assertNull(work.failed());
     }
 

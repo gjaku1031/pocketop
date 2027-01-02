@@ -16,4 +16,6 @@ public final class Log {
     public static int w(String tag, String text, Throwable e) { return say("W", tag, text, e); }
     public static int e(String tag, String text) { return say("E", tag, text, null); }
     public static int e(String tag, String text, Throwable e) { return say("E", tag, text, e); }
+
+    public static String getStackTraceString(Throwable e) { return String.valueOf(e); }
 }

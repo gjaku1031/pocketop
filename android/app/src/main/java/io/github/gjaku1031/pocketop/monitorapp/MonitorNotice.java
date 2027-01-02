@@ -12,8 +12,10 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 백업·다시 설치처럼 Pocketop 이 일부러 내린 동안(hold)은 그 까닭이 먼저다.
  */
 public final class MonitorNotice {
-    /** '띄우는 중'이 이보다 길면 깨짐 (c) 으로 본다 (ms) */
+    /** '띄우는 중'이 이보다 길면 오래 걸린다고 하고 다시 띄우는 법을 말한다 (ms). 우분투가 켜지거나 디스크를 살피는 동안은 기다리라고만 한다 */
     public static final long STARTING_LIMIT_MS = 90_000;
+    /** 우분투가 켜지는 데 이보다 오래 걸리면 (ms) 멈춘 것으로 보고 껐다 켜라고 한다. 아무도 답하지 않는 가상 머신은 그 앞(5분)에 스스로 꺼진다 */
+    static final long UBUNTU_LIMIT_MS = 330_000;
 
     /** 안내의 종류. (a)·(b)·(c) 는 깨짐의 세 갈래 */
     public enum Kind {
@@ -25,13 +27,35 @@ public final class MonitorNotice {
         HELD,
         /** (a) 우분투가 없거나 1단계가 끊김: 설정 › 우분투로 */
         NO_UBUNTU,
-        /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
-        NO_DESKTOP,
-        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나, 잇달아 끝나거나, 우분투가 꺼짐. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
+        /** (b) 깔렸는데 뜨지 않음: 너무 오래 걸리거나, 잇달아 끝나거나, 켜지 못했거나, 우분투가 꺼짐. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
         FAILED,
         /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 */
         BROWSER
     }
+
+    /** 띄우는 중의 어디인지 */
+    public enum Step {
+        /** 우분투가 켜지고 있다 */
+        UBUNTU(R.string.notice_step_ubuntu),
+        /** 디스크를 살피거나 고친다: 오래 걸릴 수 있고, 도중에 끄면 상한다 */
+        DISK(R.string.notice_step_disk),
+        /** 우분투는 켜졌고 데스크탑을 띄운다 */
+        DESKTOP(R.string.notice_step_desktop);
+
+        final int text;
+
+        Step(int text) { this.text = text; }
+    }
+
+    /**
+     * 우분투가 없는 까닭으로 할 말.
+     *
+     * @param title   제목. 데스크탑이 없다는 여느 제목이면 null
+     * @param message 그 아래의 까닭과 할 일
+     * @param phone   폰에 잠깐 알릴 한 줄
+     * @param tile    폰의 타일에 적을 글 ({@code R.string})
+     */
+    public record Why(String title, String message, String phone, int tile) { }
 
     /** 안내 하나를 정할 때의 상태 */
     public static final class State {
@@ -39,27 +63,25 @@ public final class MonitorNotice {
         public boolean noUbuntu, ubuntuInterrupted, installing;
         /** 멈춰 있는 설치. 없거나 이 판이 가리지 못하면 null */
         public io.github.gjaku1031.pocketop.guest.InstallCut cut;
-        /** 데스크탑을 띄울 수 있게 깔렸다 ({@code GuestState.desktopUsable}) */
-        public boolean desktopInstalled;
         /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
         public boolean desktopUp;
-        /** 컴포지터가 띄우기를 그만뒀다. 아래의 셋이 아니면 잇달아 끝난 것이다 */
+        /** 컴포지터가 띄우기를 그만뒀다. 아래의 둘이 아니면 잇달아 끝난 것이다 */
         public boolean gaveUp;
-        /** 그만둔 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이다 */
-        public boolean otherApp;
         /** 그만둔 까닭이 누가 우분투를 끈 것이다 */
         public boolean ubuntuOff;
-        /** 그만둔 까닭이 켜기에 모자란 폰의 메모리면 모자란 양 (MB). 아니면 0 */
-        public int shortMb;
-        /** 그만둔 까닭이 돌다가 모자라진 폰의 메모리다 */
-        public boolean ranOut;
         /** 되풀이해 죽은 것이 아니라 띄우지 못했다 */
         public boolean failed;
         /** 떠 있던 데스크탑이 스스로 끝났다: 열려 있던 프로그램이 닫혔다 */
         public boolean lost;
-        /** 띄우기 시작한 뒤 흐른 시간 (ms) */
+        /** 띄우는 중의 어디인지. 모르면 null */
+        public Step step;
+        /** 우분투가 켜지지 못했거나 꺼진 까닭. 모르거나 우분투가 도는 중이면 null. {@link #gaveUp} 일 때만 본다: 다시 켜기 시작한 바로 뒤에는 앞의 까닭이 남아 있다 */
+        public Why why;
+        /** 디스크를 읽거나 고치지 못해 우분투가 켜지다 말았다 */
+        public boolean diskBroken;
+        /** 띄우기 시작한 뒤, {@link #step} 을 알면 그 단계가 된 뒤 흐른 시간 (ms) */
         public long startingMs;
         /** 게스트 브라우저를 앞으로 가져오는 중 */
         public boolean browserStarting;
@@ -72,12 +94,17 @@ public final class MonitorNotice {
     public final String phone;
     /** {@link Kind#FAILED} 일 때 폰의 우분투 데스크탑 타일에 적을 글 ({@code R.string}) */
     final int tile;
+    /** 상태가 그대로여도 이만큼 (ms) 뒤에 다시 정해야 한다. 아니면 0 */
+    public final long recheckMs;
 
     private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }
 
     private MonitorNotice(Kind kind, String title, String message, String phone) { this(kind, title, message, phone, R.string.home_desktop_failed); }
 
-    private MonitorNotice(Kind kind, String title, String message, String phone, int tile) {
+    private MonitorNotice(Kind kind, String title, String message, String phone, int tile) { this(kind, title, message, phone, tile, 0); }
+
+    private MonitorNotice(Kind kind, String title, String message, String phone, int tile, long recheckMs) {
+        this.recheckMs = recheckMs;
         this.tile = tile;
         this.kind = kind;
         this.title = title;
@@ -99,24 +126,43 @@ public final class MonitorNotice {
         if (s.installing && (s.noUbuntu || s.ubuntuInterrupted)) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_installing), Texts.get(R.string.notice_installing_hint));
         if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(UBUNTU_HINT));
         if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, s.cut == null ? Texts.get(R.string.notice_interrupted) : s.cut.title(), cutHint(s.cut));
-        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
-        if (!s.desktopUp && s.otherApp)
-            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_other_app), Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app));
-        if (!s.desktopUp && s.shortMb > 0)
-            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_no_room), Texts.get(R.string.notice_no_room_hint, s.shortMb), Texts.get(R.string.notice_no_room_phone, s.shortMb), R.string.home_desktop_no_room);
-        if (!s.desktopUp && s.ranOut)
-            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ran_out), Texts.get(LOST_HINT) + "\n" + Texts.get(QUIT_HINT), Texts.get(R.string.notice_ran_out), R.string.home_desktop_no_room);
-        if (!s.desktopUp && s.ubuntuOff) return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ubuntu_off), Texts.get(QUIT_HINT));
-        if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
-            return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp && !s.failed ? R.string.notice_stopped : R.string.notice_failed),
-                    (s.lost ? Texts.get(LOST_HINT) + "\n" : "") + Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT),
-                    Texts.get(R.string.notice_stopped_phone));
-        if (!s.desktopUp && s.lost)
-            return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_restarting), Texts.get(LOST_HINT), Texts.get(R.string.notice_restarting_phone));
-        if (!s.desktopUp) return new MonitorNotice(Kind.STARTING, Texts.get(R.string.notice_starting), "");
+        if (!s.desktopUp && s.diskBroken)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_disk_broken), Texts.get(R.string.notice_reopen_hint), Texts.get(R.string.notice_disk_broken), R.string.home_desktop_disk);
+        if (!s.desktopUp && s.gaveUp) return stopped(s);
+        if (!s.desktopUp) return starting(s);
         if (s.browserStarting) return new MonitorNotice(Kind.BROWSER, Texts.get(R.string.notice_browser), "");
         return NONE;
     }
+
+    private static MonitorNotice stopped(State s) {
+        if (s.why != null && s.why.title != null) return new MonitorNotice(Kind.FAILED, s.why.title, s.why.message, s.why.phone, s.why.tile);
+        String title = Texts.get(s.ubuntuOff ? R.string.notice_ubuntu_off : s.failed ? R.string.notice_failed : R.string.notice_stopped);
+        if (s.why != null) return new MonitorNotice(Kind.FAILED, title, lost(s) + s.why.message, s.why.phone, s.why.tile);
+        if (s.ubuntuOff) return new MonitorNotice(Kind.FAILED, title, Texts.get(QUIT_HINT));
+        return new MonitorNotice(Kind.FAILED, title, lost(s) + Texts.get(FAILED_CRASH_HINT), Texts.get(R.string.notice_stopped_phone));
+    }
+
+    private static MonitorNotice starting(State s) {
+        boolean slow = s.startingMs > STARTING_LIMIT_MS, booting = s.step == Step.UBUNTU || s.step == Step.DISK;
+        if (s.step == Step.UBUNTU && s.startingMs > UBUNTU_LIMIT_MS)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ubuntu_stuck), lost(s) + Texts.get(R.string.notice_reopen_hint), Texts.get(R.string.notice_ubuntu_stuck), R.string.home_desktop_stuck);
+        if (slow && !booting)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_slow), lost(s) + Texts.get(FAILED_SLOW_HINT), Texts.get(R.string.notice_slow_phone), R.string.home_desktop_slow);
+        int title = slow ? R.string.notice_slow : s.lost ? R.string.notice_restarting : R.string.notice_starting;
+        return new MonitorNotice(Kind.STARTING, Texts.get(title), (lost(s) + (s.step == null ? "" : Texts.get(s.step.text))).trim(),
+                s.lost ? Texts.get(R.string.notice_restarting_phone) : null, R.string.home_desktop_failed,
+                !slow ? Math.max(1000, STARTING_LIMIT_MS - s.startingMs + 500) : s.step == Step.UBUNTU ? Math.max(1000, UBUNTU_LIMIT_MS - s.startingMs + 500) : 0);
+    }
+
+    private static String lost(State s) { return s.lost ? Texts.get(LOST_HINT) + "\n" : ""; }
+
+    /**
+     * 폰에도 같은 것이 보이는지: 타일과, 잠깐 알리는 한 줄.
+     *
+     * @param o 앞의 안내. 없으면 null
+     * @return 종류나 그 글이 다르면 false
+     */
+    public boolean sameOnPhone(MonitorNotice o) { return o != null && kind == o.kind && tile == o.tile && java.util.Objects.equals(phone, o.phone); }
 
     private static String cutHint(io.github.gjaku1031.pocketop.guest.InstallCut c) {
         if (c == null) return Texts.get(UBUNTU_HINT);
@@ -129,7 +175,6 @@ public final class MonitorNotice {
     static final int QUIT = R.string.notice_quit;
     static final int QUIT_HINT = R.string.notice_quit_hint;
     static final int UBUNTU_HINT = R.string.notice_ubuntu_hint;
-    static final int DESKTOP_HINT = R.string.notice_desktop_hint;
     static final int LOST_HINT = R.string.notice_lost_hint;
     static final int FAILED_CRASH_HINT = R.string.notice_crash_hint;
     static final int FAILED_SLOW_HINT = R.string.notice_slow_hint;

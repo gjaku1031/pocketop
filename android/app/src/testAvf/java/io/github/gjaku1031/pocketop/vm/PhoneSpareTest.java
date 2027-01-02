@@ -25,7 +25,7 @@ class PhoneSpareTest {
     }, done -> done.accept(700));
 
     private void say(State s) {
-        to.status(new VmStatus(s, null, 2048, 4, true, true, 2048, 1, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE));
+        to.status(new VmStatus(s, null, 2048, 4, true, true, 2048, 1, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE, VmStatus.Ended.NONE));
     }
 
     @Test void 켜는_중부터_다_꺼질_때까지만_맡는다() {

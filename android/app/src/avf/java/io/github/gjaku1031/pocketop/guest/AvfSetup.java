@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * avf 판의 {@link UbuntuSetup}: 가상 머신 안에 우분투와 데스크탑을 한 번에 깐다. 받고 푸는 것은 가상 머신 안의 우분투가 스스로 하고
+ * 앱이 쓰는 {@link UbuntuSetup}: 가상 머신 안에 우분투와 데스크탑을 한 번에 깐다. 받고 푸는 것은 가상 머신 안의 우분투가 스스로 하고
  * (vm/system/README.md), 여기는 권한을 갖추고, 새 디스크를 바라고, 켜고, 진행을 보인다.
  * <p>
  * 어디까지 했는지는 디스크가 안다: 덜 끝났다는 표시({@link VmDisks#setup})가 있는 동안은 언제 다시 해도 남은 것부터 이어진다. 그래서 하는 일은
@@ -136,8 +136,6 @@ public final class AvfSetup extends NoSetup {
 
     // ================= 화면이 읽는 것 =================
 
-    @Override public boolean inVm() { return true; }
-
     @Override public Before before() {
         String no = phone.unable();
         if (no != null) return new Before(no, false);
@@ -217,11 +215,7 @@ public final class AvfSetup extends NoSetup {
     /** 우분투의 디스크가 이미 차지한 만큼은 뺀다: 이어서 하면 거기 있는 것이고, 다시 깔면 비워진다 */
     @Override public long baseFree() { return SPARE + Math.max(0, phone.size().disk() - phone.used(disks.system())); }
 
-    @Override public long desktopFree() { return baseFree(); }
-
     @Override public long baseDownload() { return phone.size().download(); }
-
-    @Override public long desktopDownload(String language) { return baseDownload(); }
 
     @Override public GuestSize size() {
         long home = phone.used(disks.home());
@@ -236,7 +230,7 @@ public final class AvfSetup extends NoSetup {
     }
 
     /** 바로 시작한다. 지워지는 것과 모바일 데이터는 부르는 쪽이 이미 물었다 */
-    @Override public GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
+    GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
 
     @Override public Plan plan(Job j, boolean keepHome) {
         Fresh f = wanted(j, keepHome);
@@ -248,7 +242,6 @@ public final class AvfSetup extends NoSetup {
     @Override public synchronized GuestRun begin(Job j, boolean keepHome, Plan agreed) {
         if (active) return null;
         if (phone.unable() != null) return GuestRun.refused(phone::unable);
-        if (j != Job.BASE && j != Job.REFRESH && j != Job.DESKTOP) return GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
         Setup cut = disks.setup();
         Fresh f = wanted(j, keepHome);
         if (f == null && cut == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
@@ -552,8 +545,8 @@ public final class AvfSetup extends NoSetup {
 
     @Override public String debug(String command) {
         GuestState g = AvfGuest.state(disks);
-        String state = Texts.get(active ? R.string.job_doing : g.stage1Interrupted() ? R.string.install_interrupted
-                : g.installed ? R.string.setup_installed : R.string.install_missing);
+        String state = Texts.get(active ? R.string.job_doing : g == GuestState.CUT ? R.string.install_interrupted
+                : g.ready() ? R.string.setup_installed : R.string.install_missing);
         InstallCut cut = cut();
         if (cut == null) return "Ubuntu: " + state + (active ? " · " + progress() : error == null ? "" : " · " + error());
         if (!cut.stopped()) return "Ubuntu: " + cut.title() + " · " + cut.note() + " · " + cut.todo();
@@ -567,7 +560,7 @@ public final class AvfSetup extends NoSetup {
         String no = phone.videoUnable();
         if (no != null) return Texts.get(R.string.capability_setting_unsupported, no);
         if (!phone.videoWanted()) return Texts.get(R.string.video_decode_off);
-        if (!AvfGuest.state(disks).desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
+        if (!AvfGuest.state(disks).ready()) return Texts.get(R.string.video_decode_no_desktop);
         String now = phone.video();
         return now == null ? Texts.get(R.string.video_decode_ready) : now;
     }

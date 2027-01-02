@@ -56,9 +56,6 @@ public final class PhoneOutputPointer {
         keepInside();
     }
 
-    /** @return 폰 출력이 켜져 있어 마우스가 넘어갈 수 있으면 true */
-    public boolean active() { return layout != null; }
-
     /** @return 마우스가 폰 출력 위에 있으면 true */
     public boolean onPhone() { return onPhone; }
 

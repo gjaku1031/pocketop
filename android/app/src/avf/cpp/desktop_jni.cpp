@@ -78,7 +78,7 @@ struct Monitor {
     std::atomic<uint32_t> refreshMhz;
     bool direct = false;
     std::string noBuffers;  // 바로 그릴 버퍼를 만들지 못해 복사로 돌아간 까닭
-    int32_t leadUs = 0;
+    std::atomic<int32_t> leadUs = 0;
     bool shown = false;  // 그림이 나온 적이 있다. Link 의 mutex 로 지킨다
     std::unique_ptr<Screen> screen;
 
@@ -93,15 +93,20 @@ struct Monitor {
     static std::shared_ptr<Monitor> open(uint32_t w, uint32_t h, uint32_t mhz, std::string& why) {
         auto m = std::make_shared<Monitor>(w, h, mhz);
         m->direct = directAt(mhz);
-        m->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
         m->screen = Screen::open(w, h, why, m->direct);
         if (!m->screen && m->direct) {
             m->noBuffers = why;
             m->direct = false;
             m->screen = Screen::open(w, h, why);
         }
-        if (m->direct && !m->leadUs && mhz <= kDirectMostMhz) m->leadUs = kDirectLeadUs;
+        m->leadUs = m->wantedLead();
         return m->screen ? m : nullptr;
+    }
+
+    // 지금 속성대로면 앞에 둘 만큼. 0 이면 렌더러의 기본
+    int32_t wantedLead() const {
+        const auto us = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
+        return !us && direct && refreshMhz <= kDirectMostMhz ? kDirectLeadUs : us;
     }
 };
 
@@ -305,8 +310,9 @@ struct Link {
     bool record(const std::string& folder) {
         const std::string want = property("debug.pocketop.frames");
         const auto m = monitor();
-        // 모니터가 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
-        drain(want != scene || m != recorded);
+        const bool moved = lead(*m);
+        // 모니터나 앞에 두는 만큼이 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
+        drain(want != scene || m != recorded || moved);
         if (want == scene) return csv;
         scene = want;
         if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
@@ -319,6 +325,15 @@ struct Link {
         venus->jobs();
         m->screen->startLog();
         recorded = m;
+        return true;
+    }
+
+    // 속성이 바뀌었으면 데스크탑을 켠 채로 듣게 한다. 바뀌었으면 참
+    bool lead(Monitor& m) {
+        const int32_t us = m.wantedLead();
+        if (us == m.leadUs) return false;
+        venus->lead(us);
+        m.leadUs = us;
         return true;
     }
 

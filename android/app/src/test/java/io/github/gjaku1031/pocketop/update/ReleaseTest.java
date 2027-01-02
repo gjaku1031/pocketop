@@ -165,7 +165,7 @@ class ReleaseTest {
         assertEquals(Channel.STABLE, Channel.of(null));
     }
 
-    // ---- avf 판 ----
+    // ---- avf-N ----
 
     /** tools/ci/release.sh 가 avf 의 태그에서 올리는 모양 */
     private static String avf(int n, int code, String body) {

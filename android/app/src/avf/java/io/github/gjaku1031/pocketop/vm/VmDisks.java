@@ -40,7 +40,7 @@ public final class VmDisks {
 
     /** 이 앱이 만드는 디스크의 꼴이고, 아는 가장 새 꼴 */
     static final int FORMAT = 1;
-    /** 이 앱이 이어 쓸 수 있는 가장 옛 꼴. avf 판의 매니페스트에도 같은 값이 있어 깔기 전에 견준다 (update/GitHubSource) */
+    /** 이 앱이 이어 쓸 수 있는 가장 옛 꼴. 매니페스트에도 같은 값이 있어 깔기 전에 견준다 (update/GitHubSource) */
     public static final int OLDEST = 1;
     /** 디스크의 이름마다 꼴의 번호. 없는 것은 1 이다 */
     private static final String FORMATS = "format.json";

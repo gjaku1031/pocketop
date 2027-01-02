@@ -31,7 +31,6 @@ import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
 
 import java.io.File;
@@ -182,7 +181,7 @@ public final class PocketopCommands {
                 new DeveloperCommands.Port() {
                     @Override public void set(boolean on) { developer(on); }
                 },
-                notifier, remote, phoneFiles(), phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
+                notifier, remote, phoneFiles(), phoneScreen.ports()));
     }
 
     /** 우분투에서 폰 파일 쓰기: 값은 설정 명령과 같은 길로 저장하고 알린다 (설정 화면이 다시 그린다) */
@@ -194,8 +193,6 @@ public final class PocketopCommands {
         }));
     }
 
-    /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
-    private static final String[] OLD_MCP_FILES = {".wayland-rt/mcp.sock", ".wayland-rt/mcp.token"};
     private boolean remoteWatch;
     /** 원격 통로 (앱에 하나) */
     final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote;
@@ -203,10 +200,6 @@ public final class PocketopCommands {
     /** 소켓을 연다. 여러 번 불러도 된다 */
     public void start() {
         main.post(this::offerUpdates);
-        for (String old : OLD_MCP_FILES) {
-            File f = new File(app.getFilesDir(), old);
-            if (f.exists() && !f.delete()) Log.w(TAG, old + " 을 지우지 못함");
-        }
         if (!remoteWatch) {
             remoteWatch = true;
             // 시간 한도·끊긴 통로를 몇 초마다 본다 (열린 통로가 없으면 하는 일이 없다)
@@ -348,7 +341,6 @@ public final class PocketopCommands {
         CommandScreen commandScreen();
     }
 
-
     private Session session() { return Session.get(app); }
 
     /** pocketop_status 의 글 */
@@ -457,7 +449,7 @@ public final class PocketopCommands {
         private static final int TAIL = 512 << 10;
 
         @Override public List<String> logcat(String tag) throws IOException {
-            // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:wayland 두 프로세스)
+            // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:gpu 두 프로세스)
             Pattern pat = tag == null ? null : Pattern.compile("[VDIWEF]/(" + tag + ")\\b");
             List<String> out = new ArrayList<>();
             for (String line : LogCommands.runLogcat(List.of("logcat", "-d", "-v", "time", "-t", "4000"),
@@ -577,52 +569,31 @@ public final class PocketopCommands {
 
         @Override public String status() { return gi().debug("status"); }
 
-        private GuestRun start(UbuntuSetup.Job j, boolean keepHome) {
-            return started(gi().begin(j, keepHome));
-        }
-
         private GuestRun started(GuestRun run) {
             return run != null ? run : GuestRun.refused(() -> Texts.get(R.string.ubuntu_busy, status()));
         }
 
-        private GuestRun start(UbuntuSetup.Job j) {
-            return installed() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
-        }
-
-        private GuestRun start(UbuntuSetup.Job j, UbuntuSetup.Plan agreed) {
-            return installed() ? started(gi().begin(j, false, agreed)) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
-        }
-
-        @Override public GuestRun startRefresh(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.REFRESH, agreed); }
-        @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.DESKTOP, agreed); }
-        @Override public GuestRun startDesktopRemove() { return start(UbuntuSetup.Job.DESKTOP_REMOVE); }
+        @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return started(gi().begin(UbuntuSetup.Job.CONTINUE, false, agreed)); }
         @Override public String videoDecode() { return gi().videoDecode(); }
-        @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
-        @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {
             return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
-        /** 가상 머신에서 도는 판의 설치는 하나뿐이다: 우분투와 데스크탑을 한 번에 깐다 */
+        /** 설치는 하나뿐이다: 우분투와 데스크탑을 한 번에 깐다 */
         @Override public GuestRun installing() {
-            GuestRun now = gi().inVm() && gi().running() ? gi().lastRun(UbuntuSetup.Job.BASE) : null;
+            GuestRun now = gi().running() ? gi().lastRun(UbuntuSetup.Job.BASE) : null;
             return now != null && now.running() ? now : null;
         }
-        /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
-        @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
         @Override public UbuntuSetup.Plan plan(UbuntuSetup.Job j, boolean keepHome) { return gi().plan(j, keepHome); }
         @Override public String before() {
             UbuntuSetup.Before b = gi().before();
             return b == null ? null : b.text();
         }
-        @Override public boolean inVm() { return gi().inVm(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
-        @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
-        @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return gi().size().text(); }
         @Override public String step() { return gi().progress(); }
 
         @Override public GuestRun startReplace(boolean keepHome, UbuntuSetup.Plan agreed) {
-            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
+            // 쓰던 우분투를 갈아 끼우기 전에 데스크탑을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> !phoneScreen.open())) return GuestRun.refused(() -> Texts.get(R.string.backup_needs_screen));   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return started(gi().begin(UbuntuSetup.Job.BASE, keepHome, agreed));
         }
@@ -647,7 +618,7 @@ public final class PocketopCommands {
         @Override public boolean busy() {
             return onMain(() -> {
                 PacesetterStatus s = pace().status();
-                return s == PacesetterStatus.WORKING || s == PacesetterStatus.INSTALLING || s == PacesetterStatus.PAIRING;
+                return s == PacesetterStatus.WORKING || s == PacesetterStatus.PAIRING;
             });
         }
 
@@ -660,8 +631,8 @@ public final class PocketopCommands {
             return onMainText(() -> {
                 MonitorPacesetter p = pace();
                 PacesetterStatus s = p.status();
-                // 시작됐으면 코드 기다림(또는 adb 설치 중)이다. 아니면 그 상태의 안내가 까닭이다 (우분투 없음, 앞의 일이 안 끝남)
-                return s == PacesetterStatus.PAIRING || s == PacesetterStatus.INSTALLING ? null
+                // 시작됐으면 코드 기다림이다. 아니면 그 상태의 안내가 까닭이다 (앞의 일이 안 끝남)
+                return s == PacesetterStatus.PAIRING ? null
                         : Texts.get(R.string.pace_pair_not_started, s.sub(), p.detail().isEmpty() ? s.message() : p.detail());
             });
         }

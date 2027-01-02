@@ -14,14 +14,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * adb 디버그 입구 (docs/DEBUGGING.md "앱 디버그 인텐트", PRD 결정 110): {@code am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"}.
+ * adb 디버그 입구 (docs/DEBUGGING.md "앱 디버그 인텐트", PRD 결정 110): {@code am start -n io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop "<명령>"}.
  * 인텐트에서 명령을 꺼내 지우고 명령 코어({@link PocketopCommands#debug}, 입구 {@link Entrance#ADB})로 넘기고, 답 한 줄을 남긴다
  * (logcat 태그 Pocketop, {@code pocketop <첫 낱말> → <답>}).
  * <p>
- * 0.6.0 전에는 키가 여덟(gui·guicmd·moon·web·font·mouse·pocketop·race)이고 pocketop 밖의 일곱은 명령 코어 밖에서 개발자 옵션만 보고 돌았다.
- * 이제 입구는 {@code pocketop} 하나다. 같은 명령이 있던 일은 그 명령으로 옮겼고({@code desktop open}·{@code capture}·{@code input}·{@code open}),
- * 나머지 진단은 이 등록표의 낱말로 남아 명령 {@code debug <낱말> [글]} 이 부른다 ({@link #add}: 등급 개발자 옵션, adb 입구만).
- * 옛 키로 보내면 돌리지 않고 옮긴 곳을 답한다.
+ * 입구는 {@code pocketop} 하나다. 명령이 없는 진단은 이 등록표의 낱말이고 명령 {@code debug <낱말> [글]} 이 부른다 ({@link #add}: 등급 개발자 옵션, adb 입구만).
  * <p>
  * PocketopActivity 의 두 진입점은 넘기기만 한다: Pocketop 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
  * 실행은 메인 스레드에 미룬다: onCreate 가 세션에 붙고 모니터 화면을 띄우고 Activity 가 앞에 나온 뒤에 돈다.
@@ -34,19 +31,8 @@ import java.util.function.Consumer;
 public final class DebugCommands {
     /** adb 디버그 인텐트의 하나뿐인 키: 명령 코어로 간다 */
     public static final String POCKETOP = "pocketop";
-    /** 0.6.0 에서 없앤 인텐트 키와 옮긴 곳 (보내면 돌리지 않고 이 글로 답한다) */
-    static final Map<String, String> RETIRED = new LinkedHashMap<>();
-    static {
-        RETIRED.put("gui", "pocketop \"debug <낱말> …\" (모니터 앱은 desktop open·stream open, 잡기는 capture, 누르기·키는 input)");
-        RETIRED.put("guicmd", "pocketop \"debug guicmd <셸 줄>\"");
-        RETIRED.put("moon", "pocketop \"debug moon <명령>\"");
-        RETIRED.put("web", "pocketop \"open <주소>\"");
-        RETIRED.put("font", "pocketop \"debug font <명령>\"");
-        RETIRED.put("mouse", "pocketop \"input move <x> <y>\"");
-        RETIRED.put("race", "pocketop \"debug race <명령>\"");
-    }
-    /** 이름 = 낱말: 명령 전체를 받는 옛 키 (게스트 명령·스트리밍·글꼴) */
-    public static final String GUICMD = "guicmd", MOON = "moon", FONT = "font";
+    /** 이름 = 낱말: 스트리밍과 글꼴 */
+    public static final String MOON = "moon", FONT = "font";
     /** 끝나야 답하는 낱말 (연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     public static final String RACE = "race";
     /** 닫혀 있을 때의 답 */
@@ -65,7 +51,7 @@ public final class DebugCommands {
      */
     static final Map<String, String> AREAS = new LinkedHashMap<>();
     static {
-        for (String w : new String[]{GUICMD, MOON, FONT, RACE, "pocketopquit", "wireless", "pace", "guest", "guide", "mouse"}) AREAS.put(w, NO_SCREEN);
+        for (String w : new String[]{MOON, FONT, RACE, "pocketopquit", "wireless", "guest", "guide", "mouse"}) AREAS.put(w, NO_SCREEN);
         for (String w : new String[]{"usage", "headline", "toast"}) AREAS.put(w, NO_POCKETOP);
         AREAS.put("mic", NO_SCREEN);
         AREAS.put("page", NO_POCKETOP);
@@ -298,22 +284,12 @@ public final class DebugCommands {
         };
     }
 
-    /** 명령을 꺼내 지우고 실행을 미룬다. 디버그 명령이 하나라도 있었으면 true (옛 키는 돌리지 않고 옮긴 곳을 답한다) */
+    /** 명령을 꺼내 지우고 실행을 미룬다. 디버그 명령이었으면 true */
     boolean take(Extras e) {
-        boolean any = false;
-        for (Map.Entry<String, String> old : RETIRED.entrySet()) {
-            String value = e.take(old.getKey());
-            if (value == null) continue;
-            any = true;
-            String c = value.trim();
-            reply.accept(line(old.getKey(), c.isEmpty() ? "" : c.split("\\s+")[0], "실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: " + old.getValue()));
-        }
         String value = e.take(POCKETOP);
-        if (value != null) {
-            any = true;
-            main.execute(() -> run(value));
-        }
-        return any;
+        if (value == null) return false;
+        main.execute(() -> run(value));
+        return true;
     }
 
     // ================= 실행·답 줄 =================

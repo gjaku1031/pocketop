@@ -52,7 +52,7 @@ public final class PhoneFiles implements PhoneFilesSwitch.Port {
     public static String[] permissions() { return new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}; }
 
     /**
-     * 켜져 있는가: 저장한 값이 켬이고 권한도 있다. 메인과 {@code :wayland} 두 프로세스에서 부른다.
+     * 켜져 있는가: 저장한 값이 켬이고 권한도 있다. 메인과 {@code :gpu} 두 프로세스에서 부른다.
      *
      * @param c 아무 Context
      * @return 켜져 있으면 참
@@ -91,7 +91,7 @@ public final class PhoneFiles implements PhoneFilesSwitch.Port {
     /** 권한 창의 답을 받았다 (PocketopActivity, 메인 스레드) */
     public static void answered() { for (CountDownLatch l : waiting) l.countDown(); }
 
-    /** 스위치는 메인 프로세스가 바꾸고 데스크탑은 {@code :wayland} 가 띄운다: 그 프로세스에 남은 옛 값을 읽지 않게 파일이 바뀌었으면 다시 읽는다 */
+    /** 스위치는 메인 프로세스가 바꾸고 데스크탑은 {@code :gpu} 가 띄운다: 그 프로세스에 남은 옛 값을 읽지 않게 파일이 바뀌었으면 다시 읽는다 */
     @SuppressWarnings("deprecation")
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_MULTI_PROCESS); }
 

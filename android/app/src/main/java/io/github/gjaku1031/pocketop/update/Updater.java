@@ -33,7 +33,7 @@ public final class Updater {
 
     private static Updater instance;
 
-    /** 설치하는 동안 우분투가 다시 켜지지 않게 붙잡는 쪽. 우분투가 앱의 프로세스와 함께 내려가는 가상 머신인 판만 단다 */
+    /** 설치하는 동안 우분투가 다시 켜지지 않게 붙잡는 쪽. 우분투는 앱의 프로세스와 함께 내려간다 */
     public interface Hold {
         /** 붙잡는다. 뒷 스레드에서 불리고 막혀도 된다. 안 되면 로그만 남긴다: 설치는 그대로 간다 */
         void on();
@@ -79,7 +79,6 @@ public final class Updater {
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
-     * 앞 판의 업데이트 토큰은 여기서 다루지 않는다: 앱이 뜰 때 {@link RetiredUpdateToken} 이 지운다.
      *
      * @param c 아무 Context (쥐지 않는다)
      * @return 늘 같은 것

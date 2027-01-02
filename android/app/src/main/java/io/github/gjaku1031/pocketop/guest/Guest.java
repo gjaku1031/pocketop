@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 우분투에 시키는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 우분투를 돌리는 방식은 판마다 다르고(지금 판은 앱의 프로세스, avf 판은 가상 머신),
+ * 우분투에 시키는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 우분투는 가상 머신에서 돌고,
  * 앱의 다른 곳은 이것만 안다. 구현은 앱이 뜰 때 조립({@code EngineParts})이 꽂는다 ({@link #use}).
  * 까는 일은 {@link UbuntuSetup} 이 맡는다.
  */

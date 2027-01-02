@@ -274,6 +274,10 @@ pocketop_venus_set_display(struct pocketop_venus *venus, const struct pocketop_v
 POCKETOP_VENUS_API void
 pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_mhz);
 
+/* 첫째 화면의 vblank_lead_us 를 도는 동안 바꾼다. 다음 박자부터 듣는다. 새 화면(set_display)은 제 것으로 다시 시작한다 */
+POCKETOP_VENUS_API void
+pocketop_venus_set_lead(struct pocketop_venus *venus, int32_t lead_us);
+
 /*
  * 둘째 화면: 도는 동안 모니터를 하나 더 꽂고 뺀다. 게스트에는 그대로 모니터 하나가 꽂히고 빠진 것으로 보인다. config 에 화면을
  * 준 때만 쓸 수 있다. 첫째와 서로 기다리지 않는다: 박자도 버퍼도 따로다. direct 는 보지 않고 늘 복사한다. 켜지 않은 동안 드는 것은 없다.

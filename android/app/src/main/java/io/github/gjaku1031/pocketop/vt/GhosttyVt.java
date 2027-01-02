@@ -11,7 +11,7 @@ public final class GhosttyVt implements AutoCloseable {
     public static final int F_BOLD = 1, F_ITALIC = 1 << 1, F_FAINT = 1 << 2, F_UNDERLINE = 1 << 3, F_STRIKE = 1 << 4,
             F_INVERSE = 1 << 5, F_INVISIBLE = 1 << 6, F_WIDE = 1 << 7, F_SPACER = 1 << 8, F_FG_DEFAULT = 1 << 9,
             F_BG_NONE = 1 << 10, F_SELECTED = 1 << 11;
-    public static final int EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
+    public static final int EV_BELL = 1, EV_CLIPBOARD = 4;
     public static final int MODE_MOUSE = 1, MODE_BRACKETED = 2, MODE_ALT_SCREEN = 4, MODE_CURSOR_KEYS = 8,
             MODE_FOCUS = 16, MODE_SYNC = 32, MODE_ALT_SCROLL = 64;
     public static final int HEADER_INTS = 12, ROW_HEADER_INTS = 4, CELL_BYTES = 16;
@@ -53,15 +53,9 @@ public final class GhosttyVt implements AutoCloseable {
     /**
      * 지난 부름 뒤로 쌓인 사건을 꺼내고 비운다.
      *
-     * @return {@link #EV_BELL}·{@link #EV_TITLE}·{@link #EV_CLIPBOARD} 비트, 없으면 0
+     * @return {@link #EV_BELL}·{@link #EV_CLIPBOARD} 비트, 없으면 0
      */
     public int takeEvents() { return nTakeEvents(h); }
-    /**
-     * 프로그램이 OSC 로 정한 창 제목.
-     *
-     * @return 제목, 없거나 읽지 못하면 null
-     */
-    public String title() { byte[] b = nTitle(h); return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8); }
     /**
      * 프로그램이 켠 터미널 모드.
      *
@@ -218,7 +212,6 @@ public final class GhosttyVt implements AutoCloseable {
     private static native void nFree(long h);
     private static native byte[] nWrite(long h, byte[] data, int off, int len);
     private static native int nTakeEvents(long h);
-    private static native byte[] nTitle(long h);
     private static native byte[] nResize(long h, int cols, int rows, int cw, int ch);
     private static native void nScroll(long h, int kind, int delta);
     private static native int nModes(long h);

@@ -3,7 +3,10 @@
 #   pocketop-cursor-blur on|off          켜거나 끈다. 데스크탑을 다시 켤 것은 없다
 #   pocketop-cursor-blur status          지금
 #   pocketop-cursor-blur measure [초]    초(기본 20) 동안 1초마다 번갈아 블러를 끄며 KWin 이 한 장에 쓰는 시간을 견준다. 그동안 마우스를 빠르게 움직여야 한다
-#   pocketop-cursor-blur keep            KWin 만 다시 뜨면 다시 싣고, 잇달아 죽으면 그만둔다. 켜 둔 동안만 돈다 (user-units/pocketop-cursor.service)
+#   pocketop-cursor-blur again crashed|restarted
+#                                        KWin 만 새로 떴다. 켜 둔 것이면 다시 싣고, 잇달아 죽었으면(crashed) 그만둔다. KWin 의 생애를 맡은 감시
+#                                        (vm/system 의 pocketop-desktop watch)가 KWin 마다 한 번 부른다. 감시가 죽인 것은 restarted 다.
+#                                        KWin 이 답하지 않아 아무것도 못 했으면 1 로 끝난다: 감시가 다시 부른다
 # 답 한 줄. 첫 낱말이 상태다:
 #   on        실려 있다
 #   off       실려 있지 않다
@@ -16,48 +19,37 @@ set -u
 dir=/run/pocketop/kwin/kwin/effects/plugins
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
-keeper=pocketop-cursor.service
-stopped=$XDG_RUNTIME_DIR/pocketop-cursor-blur.stopped
+# 켜 둔 동안만 있다. 비어 있거나, KWin 이 죽어 다시 실은 때(uptime 의 초), 또는 stopped. 데스크탑이 닫히면 폴더째 없어진다:
+# 껐다 켠 것은 죽은 것으로 세지 않는다
+mark=$XDG_RUNTIME_DIR/pocketop-cursor-blur
 
 ask() { timeout 10 busctl --user --json=short call org.kde.KWin /Effects org.kde.kwin.Effects "$@" 2> /dev/null; }
 kwin() { pgrep -u "$(id -u)" -x kwin_wayland | head -1; }
 say() { echo "$*"; exit 0; }
 
-# 데스크탑이 닫히면 systemd 가 멈춘다. 세는 것은 여기에만 있어, 데스크탑을 껐다 켠 것은 죽은 것으로 세지 않는다
-keep() {
-    local pid said began now again=""
-    while :; do
-        until pid=$(kwin) && [ -n "$pid" ]; do sleep 1; done
-        # 막 뜨는 KWin 은 한참 답하지 않기도 한다. 그사이 죽었으면 그것도 죽은 것으로 센다
-        while said=$("$0" on); [ "$said" = closed ] && kill -0 "$pid" 2> /dev/null; do sleep 1; done
-        read -r began _ < /proc/uptime
-        # 실리지 않은 채 사는 KWin 이 죽는 것은 효과의 탓이 아니다
-        [ "$said" = on ] || ! kill -0 "$pid" 2> /dev/null || began=-1000
-        while kill -0 "$pid" 2> /dev/null; do pidwait -u "$(id -u)" -x kwin_wayland > /dev/null; done
-        read -r now _ < /proc/uptime
-        if [ -n "$again" ] && [ $((${now%.*} - ${began%.*})) -lt 120 ]; then
-            : > "$stopped"
-            echo "KWin crashed again within 2 minutes of loading the cursor blur. Not loading it again" >&2
-            exit 0
-        fi
-        again=yes
-    done
-}
-
-what=${1:-status} seconds=${2:-20}
+what=${1:-status} seconds=${2:-20} reloaded=''
+read -r reloaded 2> /dev/null < "$mark"
 case $what in
     on | status) ;;
-    off) systemctl --user stop --quiet "$keeper" 2> /dev/null; rm -f "$stopped" ;;
+    off) rm -f "$mark" ;;
     measure) [[ $seconds =~ ^[1-9][0-9]{0,2}$ ]] && [ "$seconds" -ge 4 ] || { echo "seconds: 4 to 999" >&2; exit 2; } ;;
-    # 멎은 KWin 은 감시가 죽이고 KWin 의 래퍼가 다시 띄운다 (F-203). 데스크탑은 떠 있는 채라 앱은 모른다
-    keep) keep ;;
-    *) sed -n '3,6p' "$0" >&2; exit 2 ;;
+    again)
+        [[ ${2:-} = crashed || ${2:-} = restarted ]] || { echo "again: crashed or restarted" >&2; exit 2; }
+        [ -e "$mark" ] && [ "$reloaded" != stopped ] || exit 0
+        read -r up _ < /proc/uptime
+        if [ "$2" = crashed ] && [ -n "$reloaded" ] && [ $((${up%.*} - reloaded)) -lt 120 ]; then
+            echo stopped > "$mark"
+            echo "KWin crashed again within 2 minutes of loading the cursor blur. Not loading it again" >&2
+            exit 0
+        fi ;;
+    *) sed -n '3,5p' "$0" >&2; exit 2 ;;
 esac
 
 all=""
 effects() { all=$(timeout 10 busctl --user --json=short get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2> /dev/null); }
 # 막 뜨는 KWin 은 조금 뒤에 답한다. 켜기만 기다린다
 if [ "$what" = on ]; then for _ in 1 2 3 4 5 6 7 8 9 10; do effects && break; sleep 1; done; else effects; fi
+[ -n "$all" ] || [ "$what" != again ] || exit 1
 [ -n "$all" ] || say closed
 
 version=$(dpkg-query -W -f '${Version}' libkwin6 2> /dev/null)
@@ -68,27 +60,31 @@ now=off
 running=$(grep -o 'pocketop_cursor_blur_[a-z0-9_]*' <<< "$all" | head -1)
 [ -z "$running" ] || { now=on effect=$running; }
 
+# 싣는다. 못 실었으면 그 까닭을 no 에
 load() {
+    pid=$(kwin) no=''
     [ "$now" = off ] || return 0
-    [ ! -e "$stopped" ] || say stopped
-    [ -s "$dir/$effect.so" ] || say "outdated ${version:-none}"
-    local pid; pid=$(kwin)
-    [[ $(ask loadEffect s "$effect") == *true* ]] && return 0
-    # 싣다가 KWin 이 죽었으면 다시 해 보고 세는 것은 keep 이 한다
-    [ "$what" != on ] || [ "$(kwin)" = "$pid" ] || systemctl --user start --no-block "$keeper" 2> /dev/null
-    say refused
+    if [ "$reloaded" = stopped ]; then no=stopped
+    elif [ ! -s "$dir/$effect.so" ]; then no="outdated ${version:-none}"
+    elif [[ $(ask loadEffect s "$effect") != *true* ]]; then no=refused; fi
+    [ -z "$no" ]
 }
 
 case $what in
     status)
         [ "$now" = off ] || say on
-        [ ! -e "$stopped" ] || say stopped
+        [ "$reloaded" != stopped ] || say stopped
         [ -s "$dir/$effect.so" ] || say "outdated ${version:-none}"
         say off ;;
-    on) load; systemctl --user start --no-block "$keeper" 2> /dev/null; say on ;;
+    on) : >> "$mark"; load || say "$no"; say on ;;
+    again)
+        # 싣다가 KWin 이 죽은 것도 실은 것으로 친다. 실리지 않은 채 사는 KWin 이 죽는 것은 효과의 탓이 아니다
+        if ! load && [ "$(kwin)" = "$pid" ]; then : > "$mark"; say "$no"; fi
+        [ "$2" = restarted ] || echo "${up%.*}" > "$mark"
+        say on ;;
     off) [ "$now" = off ] || ask unloadEffect s "$effect" > /dev/null; say off ;;
     measure)
-        load
+        load || say "$no"
         # 끊겨도 쓰던 대로 돌려놓는다
         back() { if [ "$now" = on ]; then ask debug ss "$effect" result; else ask unloadEffect s "$effect"; fi > /dev/null; }
         trap back EXIT

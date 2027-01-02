@@ -14,7 +14,7 @@ tzdata
 # 안드로이드가 아직 쓰는 옛 이름(Asia/Calcutta 등)
 tzdata-legacy
 ca-certificates
-# 지금 판의 1단계(pocketop-guest-setup)가 까는 도구. adb 는 앱 안에 있어 뺐다
+# 늘 쓰는 도구. adb 는 앱 안에 있어 뺐다
 curl
 openssh-client
 less

@@ -16,7 +16,6 @@ import java.util.Map;
 /** 설치 가이드가 누구에게 뜨고 어디서 이어지는지 (#24) */
 class GuideTest {
     private final Map<String, String> saved = new HashMap<>();
-    private boolean inVm;
     private boolean ubuntu, dex = true;
 
     /** 앱이 다시 뜬 것처럼 적어 둔 것만으로 새로 만든다 */
@@ -24,7 +23,7 @@ class GuideTest {
         return new Guide(new Guide.Store() {
             @Override public String get(String key) { return saved.get(key); }
             @Override public void put(String key, String value) { if (value == null) saved.remove(key); else saved.put(key, value); }
-        }, () -> ubuntu, () -> dex, inVm);
+        }, () -> ubuntu, () -> dex);
     }
 
     @Test void 처음이면_첫_단계부터_뜬다() {
@@ -68,18 +67,12 @@ class GuideTest {
         assertTrue(guide().pending(), "가이드는 그대로 이어진다");
     }
 
-    @Test void 가상_머신에서_도는_판은_무선_디버깅이_먼저이고_데스크탑_단계가_없다() {
-        inVm = true;
+    @Test void 우분투는_무선_디버깅_다음이다() {
         assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.DEX, Step.WIRELESS, Step.UBUNTU, Step.EXTRAS), guide().steps());
         dex = false;
         assertEquals(Step.WIRELESS, guide().after(Step.PERMISSIONS));
         assertEquals(Step.EXTRAS, guide().after(Step.UBUNTU));
-    }
-
-    @Test void 우분투는_권한_다음이다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
-        assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
-        assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
+        assertEquals(Step.WIRELESS, guide().before(Step.UBUNTU));
         assertNull(guide().after(Step.EXTRAS));
         assertNull(guide().before(Step.DEVICE));
         saved.put("step", "없는 단계");
@@ -88,7 +81,7 @@ class GuideTest {
 
     /** 옛 판의 단계 이름을 잇지 않는다 (결정 120): 없앤 단계에서 멈춘 사람은 처음부터 다시 간다 */
     @Test void 없앤_단계가_적혀_있으면_처음부터() {
-        for (String old : new String[]{"EXTENSIONS", "CRASH_REPORT"}) {
+        for (String old : new String[]{"EXTENSIONS", "CRASH_REPORT", "DESKTOP"}) {
             saved.put("step", old);
             assertEquals(Step.DEVICE, guide().step(), old);
         }
@@ -96,19 +89,19 @@ class GuideTest {
 
     @Test void DeX_가_없는_폰에는_그_단계가_없다() {
         dex = false;
-        assertEquals(Step.WIRELESS, guide().after(Step.UBUNTU));
-        assertEquals(Step.UBUNTU, guide().before(Step.WIRELESS));
+        assertEquals(Step.WIRELESS, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.PERMISSIONS, guide().before(Step.WIRELESS));
     }
 
     @Test void 모바일_데이터는_단계마다_한_번_묻는다() {
         guide().agreeMetered(Step.UBUNTU);
         assertTrue(guide().meteredAgreed(Step.UBUNTU));
-        assertFalse(guide().meteredAgreed(Step.DESKTOP), "100 MB 를 허락한 것이 1 GB 를 허락한 것은 아니다");
+        assertFalse(guide().meteredAgreed(Step.WIRELESS));
     }
 
     @Test void 되돌리면_처음부터다() {
         Guide g = guide();
-        g.at(Step.UBUNTU); g.installing(); g.releaseNotices(); g.agreeMetered(Step.UBUNTU); g.agreeMetered(Step.DESKTOP); g.finish();
+        g.at(Step.UBUNTU); g.installing(); g.releaseNotices(); g.agreeMetered(Step.UBUNTU); g.finish();
         g.reset();
         assertEquals(Map.of(), saved);
     }

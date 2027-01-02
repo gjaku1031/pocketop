@@ -47,6 +47,33 @@ class ShellUsageTest {
     }
 
     @Test
+    void 드물게_오는_값은_그_사이에_그대로_두고_오래_끊기면_지운다() {
+        ShellUsage u = new ShellUsage(UID);
+        block(u, "1000.00", "cpu  100 0 100 800 0 0 0 0 0 0", 1_000_000_000L, "43.2", "38.6");
+        for (int t = 1002; t < 1010; t += 2) { u.line("@up " + t); u.line("@end"); }
+        block(u, "1010.00", "cpu  300 0 300 1800 200 0 0 0 0 0", 3_000_000_000L, "44.0", "38.7");
+        assertEquals(20f, u.pocketopGpu, 0.001, "GPU 시간은 그것이 온 사이로 나눈다: 10초에 2초");
+        u.line("@up 1012");
+        u.line("@end");
+        assertEquals(20f, u.pocketopGpu, 0.001);
+        assertEquals(44f, u.apC, 0.001);
+        u.line("@up 1041");
+        u.line("@end");
+        assertTrue(Float.isNaN(u.pocketopGpu) && Float.isNaN(u.apC) && Float.isNaN(u.skinC));
+    }
+
+    @Test
+    void 엑시노스의_폰_전체_GPU_는_묶음마다_온_값이다() {
+        ShellUsage u = new ShellUsage(UID);
+        u.line("@gpu 37%");
+        u.line("@end");
+        assertEquals(37f, u.phoneGpu, 0.001);
+        u.line("@gpu");
+        u.line("@end");
+        assertTrue(Float.isNaN(u.phoneGpu), "읽지 못했다");
+    }
+
+    @Test
     void 다시_붙으면_앞_묶음과_견주지_않는다() {
         ShellUsage u = new ShellUsage(UID);
         block(u, "1000.00", "cpu  100 0 100 800 0 0 0 0 0 0", 1_000_000_000L, "43", "38");
@@ -58,8 +85,9 @@ class ShellUsageTest {
     @Test
     void 셸_고리는_uid_와_주기를_넣는다() {
         String s = ShellUsage.script(UID, 2);
-        assertTrue(s.startsWith("u=10051; while :; do"));
+        assertTrue(s.startsWith("i=0; u=10051; while :; do"));
         assertTrue(s.contains("sleep 2; done"));
+        assertTrue(s.contains("if [ $((i % 5)) = 0 ]"), "dumpsys 는 10초에 한 번: " + s);
         assertTrue(s.contains("dumpsys gpu --gpuwork") && s.contains("dumpsys thermalservice"));
     }
 }

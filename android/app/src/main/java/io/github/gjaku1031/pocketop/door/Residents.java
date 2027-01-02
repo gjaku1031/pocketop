@@ -26,7 +26,7 @@ import java.util.List;
  * 상주는 셋이다: 연결 순간 경주({@code connectrace.ConnectRaceMain}), 입력({@code shellinput.ShellInputMain}, ADR-0037), 일꾼({@code shellworker.ShellWorkerMain}, ADR-0073).
  * 종류마다 따로 하나씩 돈다: 찾을 때 진입 클래스 이름을 준다.
  * <p>
- * 지금 판과 avf 판은 진입 클래스의 이름이 같다. 한 폰에 둘이 깔려 있으면 명령 줄에 적힌 앱 ID 로 제 앱의 상주만 센다 ({@link #ours}): 서로 내리지 않는다.
+ * 옛 판과 이 판은 진입 클래스의 이름이 같다. 한 폰에 둘이 깔려 있으면 명령 줄에 적힌 앱 ID 로 제 앱의 상주만 센다 ({@link #ours}): 서로 내리지 않는다.
  */
 public final class Residents {
     private Residents() { }
@@ -34,7 +34,7 @@ public final class Residents {
     /** 셸 uid (AID_SHELL): 상주는 Pocketop 의 셸 권한(adb)으로만 뜬다 */
     static final int SHELL_UID = 2000;
 
-    /** 지금 판의 앱 ID 이고 다른 판의 앱 ID 의 앞부분: 코드의 패키지와 같다 (build.gradle 의 namespace) */
+    /** 옛 판의 앱 ID 이고 이 앱의 앱 ID 의 앞부분: 코드의 패키지와 같다 (build.gradle 의 namespace) */
     private static final String FIRST_ID = BuildConfig.class.getPackage().getName();
 
     /** 상주 하나: args = 명령 줄에서 상주의 main 클래스 이름 뒤 ("run", 목표, 폴링, APK) */

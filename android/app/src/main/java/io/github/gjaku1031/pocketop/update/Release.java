@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 
 /**
  * GitHub Release 하나. tools/ci/release.sh 가 만드는 모양을 읽는다:
- * 개발판은 태그 build-N 과 자산 pocketop-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk, avf 판은 태그 avf-N 과 자산
- * pocketop-avf-N.apk ({@link Channel}). 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", avf 판은 그다음 줄 "oldestDisk: N",
+ * 개발판은 태그 build-N 과 자산 pocketop-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk, 이 앱은 태그 avf-N 과 자산
+ * pocketop-avf-N.apk ({@link Channel}). 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", 이 앱은 그다음 줄 "oldestDisk: N",
  * 이어서 "- 커밋 제목 (해시)" 목록.
  */
 public final class Release {
@@ -24,7 +24,7 @@ public final class Release {
     public final long apkSize;
     /** 이전 릴리스 이후 커밋 제목 (새 것이 앞) */
     public final List<String> commits;
-    /** 이 판이 이어 쓸 수 있는 가장 옛 디스크의 꼴 ({@link Updater#only}). 우분투의 디스크가 없는 지금 판은 0 */
+    /** 이 판이 이어 쓸 수 있는 가장 옛 디스크의 꼴 ({@link Updater#only}). 디스크가 없는 옛 판은 0 */
     public final int oldestDisk;
 
     private Release(int versionCode, String versionName, int oldestDisk, String apkUrl, long apkSize, List<String> commits) {
@@ -103,7 +103,7 @@ public final class Release {
             if (!channel.tag.matcher(tagName).matches()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, channel + " 의 태그가 아님: " + tagName);
             boolean stable = channel == Channel.STABLE;
             int code = channel == Channel.DEV ? Integer.parseInt(tagName.substring("build-".length())) : number(CODE_LINE, body, tagName);
-            // 적히지 않은 avf 판은 받지 않는다: 깔면 우분투를 잃는지 물을 수 없다
+            // 적히지 않은 avf-N 은 받지 않는다: 깔면 우분투를 잃는지 물을 수 없다
             int oldestDisk = channel == Channel.AVF ? number(DISK_LINE, body, tagName) : 0;
             Matcher name = NAME_LINE.matcher(body);
             String versionName = stable ? tagName.substring(1) : name.find() ? name.group(1) : "";

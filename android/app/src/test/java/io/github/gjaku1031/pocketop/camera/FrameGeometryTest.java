@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.camera;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,7 +93,7 @@ class FrameGeometryTest {
         CameraChoice d = CameraChoice.of(null, null);
         assertEquals("front", d.key);
         assertFalse(d.portrait);
-        assertFalse(d.off());
+        assertNotEquals(CameraList.OFF, d.key);
         assertEquals(1280, d.width());
         assertEquals(720, d.height());
         CameraChoice b = CameraChoice.of("back", "portrait");
@@ -101,6 +102,6 @@ class FrameGeometryTest {
         assertEquals(1280, b.height());
         assertEquals("front", CameraChoice.of("이상한 값", "x").key, "모르는 글은 기본값");
         assertEquals("usb:2", CameraChoice.of("usb:2", "landscape").key);
-        assertTrue(CameraChoice.of("off", "landscape").off());
+        assertEquals(CameraList.OFF, CameraChoice.of("off", "landscape").key);
     }
 }

@@ -11,11 +11,11 @@ import android.view.Surface;
 
 /**
  * 데스크탑 서비스가 메인 프로세스에서 받는 쪽: {@link GuiClient} 가 실은 값을 꺼내 아래 메서드로 부른다. 싣는 꼴은 여기와 {@link GuiClient}
- * 두 곳뿐이고, 받아서 무엇을 하는지는 판마다의 {@link GuiService} 에 있다.
+ * 두 곳뿐이고, 받아서 무엇을 하는지는 {@link GuiService} 에 있다.
  * <p>
  * 모두 Binder 스레드에서 불린다. 메인이 답을 기다리는 것(동기)은 {@link #surface}·{@link #refresh}·{@link #clear}·{@link #desktopWanted}·
  * {@link #phoneSize}·{@link #phoneSurface} 여섯이고 나머지는 순서만 지켜진다. Surface 를 거두는 둘({@link #clear}, null 을 받은 {@link #phoneSurface})은
- * 다른 스레드에 맡기고 먼저 돌아오면 안 된다: 메인은 답을 받자마자 그 Surface 를 없앤다. 몸이 빈 것은 그 일이 없는 판이 있어서다
+ * 다른 스레드에 맡기고 먼저 돌아오면 안 된다: 메인은 답을 받자마자 그 Surface 를 없앤다
  */
 abstract class DesktopStub extends Binder {
     /**
@@ -81,20 +81,11 @@ abstract class DesktopStub extends Binder {
     /** 데스크탑을 내리고 이 프로세스를 끝낸다 */
     abstract void quit();
 
-    /** 디버그: 게스트 명령 하나 */
-    void command(String cmd) { }
-
-    /** 디버그: 박자 설정 ({@link PaceSetting}) */
-    void pace(String setting) { }
-
-    /** 기준 화면이 모니터로 걸렸나 */
-    void pacesetter(boolean monitor) { }
-
     /** 커서의 모션 블러를 켜고 끈다 */
-    void cursorBlur(boolean on) { }
+    abstract void cursorBlur(boolean on);
 
     /** 폰 출력의 크기 "너비 높이" */
-    void phoneSize(String spec) { }
+    abstract void phoneSize(String spec);
 
     /**
      * 폰 출력을 그릴 Surface 와 그 크기
@@ -103,17 +94,17 @@ abstract class DesktopStub extends Binder {
      * @param w 너비 (px)
      * @param h 높이
      */
-    void phoneSurface(Surface s, int w, int h) { }
+    abstract void phoneSurface(Surface s, int w, int h);
 
     /**
      * 게스트의 폰 출력을 켜거나 끈다
      *
      * @param on 켜려면 true
      */
-    void phoneOn(boolean on) { }
+    abstract void phoneOn(boolean on);
 
     /** 폰 출력의 터치: 0 누름 · 1 뗌 · 2 움직임 */
-    void phoneTouch(int action, int x, int y) { }
+    abstract void phoneTouch(int action, int x, int y);
 
     @Override protected final boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
         try {
@@ -151,9 +142,6 @@ abstract class DesktopStub extends Binder {
             case T_DESKTOP: desktopWanted(data.readInt() != 0); return true;
             case T_INSTALLED: installed(); return true;
             case T_QUIT: quit(); return true;
-            case T_CMD: command(data.readString()); return true;
-            case T_PACE: pace(data.readString()); return true;
-            case T_PACESETTER: pacesetter(data.readInt() != 0); return true;
             case T_CURSOR_BLUR: cursorBlur(data.readInt() != 0); return true;
             case T_PHONE_OUTPUT: phoneSize(data.readString()); return true;
             case T_PHONE_SURFACE: phoneSurface(surfaceIn(data), data.readInt(), data.readInt()); return true;

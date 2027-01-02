@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2027-01). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2027-01). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md, 본가와 다르게 한 답 검사는 docs/UPSTREAM.md U-57
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.http;
 
@@ -9,9 +9,11 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.net.Inet4Address;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.Proxy;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -25,10 +27,10 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Stack;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
@@ -71,6 +73,8 @@ public class NvHTTP {
     public static final int SHORT_CONNECTION_TIMEOUT = 3000;
     public static final int LONG_CONNECTION_TIMEOUT = 5000;
     public static final int READ_TIMEOUT = 7000;
+    // Pocketop: 깨지거나 일부러 꼬아 놓은 답을 거절한다 (본가 6f5349ae, 4a0a76b0). 아래 XML 을 읽는 곳들
+    private static final int MAX_XML_DEPTH = 64;
     // Pocketop: PC 가 보낸 답을 끝없이 담지 않는다 (본가 2566159a, fc6140a9)
     private static final int MAX_HTTP_RESPONSE_BYTES = 16 * 1024 * 1024;
     private static final int MAX_SERVERINFO_RESPONSE_BYTES = 256 * 1024;
@@ -210,6 +214,9 @@ public class NvHTTP {
                 .hostnameVerifier(hv)
                 .readTimeout(READ_TIMEOUT, TimeUnit.MILLISECONDS)
                 .connectTimeout(LONG_CONNECTION_TIMEOUT, TimeUnit.MILLISECONDS)
+                // Pocketop: 조금씩 끝없이 보내는 답에 붙들리지 않게 요청 전체의 시간도 막는다 (본가 0b098b30).
+                // 사람을 기다리는 pair·launch·resume·cancel 은 아래 NoReadTimeout 이라 막지 않는다
+                .callTimeout(LONG_CONNECTION_TIMEOUT + READ_TIMEOUT, TimeUnit.MILLISECONDS)
                 // Pocketop: 답이 다른 주소로 가라고 해도 따라가지 않는다 (본가 65abc3b8). Sunshine·Apollo 는 게임 포트에서 넘겨주지 않고,
                 // 따라가면 PC 인 척하는 쪽이 폰으로 하여금 다른 기기에 요청하게 할 수 있다
                 .followRedirects(false)
@@ -219,18 +226,24 @@ public class NvHTTP {
 
         httpClientShortConnectTimeout = httpClientLongConnectTimeout.newBuilder()
                 .connectTimeout(SHORT_CONNECTION_TIMEOUT, TimeUnit.MILLISECONDS)
+                .callTimeout(SHORT_CONNECTION_TIMEOUT + READ_TIMEOUT, TimeUnit.MILLISECONDS)
                 .build();
 
         httpClientLongConnectNoReadTimeout = httpClientLongConnectTimeout.newBuilder()
                 .readTimeout(0, TimeUnit.MILLISECONDS)
+                .callTimeout(0, TimeUnit.MILLISECONDS)
                 .build();
     }
 
     public HttpUrl getHttpsUrl(boolean likelyOnline) throws IOException {
         if (httpsPort == 0) {
             // Fetch the HTTPS port if we don't have it already
-            httpsPort = getHttpsPort(openHttpConnectionToString(likelyOnline ? httpClientLongConnectTimeout : httpClientShortConnectTimeout,
-                    baseUrlHttp, "serverinfo"));
+            try {
+                httpsPort = getHttpsPort(openHttpConnectionToString(likelyOnline ? httpClientLongConnectTimeout : httpClientShortConnectTimeout,
+                        baseUrlHttp, "serverinfo"));
+            } catch (XmlPullParserException e) {
+                throw new IOException(e);
+            }
         }
 
         return new HttpUrl.Builder().scheme("https").host(baseUrlHttp.host()).port(httpsPort).build();
@@ -274,33 +287,85 @@ public class NvHTTP {
         this.pm = new PairingManager(this, cryptoProvider);
     }
 
-    static String getXmlString(Reader r, String tagname, boolean throwIfMissing) throws XmlPullParserException, IOException {
+    private static XmlPullParser createXmlPullParser() throws XmlPullParserException {
         XmlPullParserFactory factory = XmlPullParserFactory.newInstance();
         factory.setNamespaceAware(true);
+        factory.setValidating(false);
         XmlPullParser xpp = factory.newPullParser();
+        if (xpp.getFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL)) {
+            xpp.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+        }
+        return xpp;
+    }
 
-        xpp.setInput(r);
-        int eventType = xpp.getEventType();
-        Stack<String> currentTag = new Stack<String>();
-        
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            switch (eventType) {
-            case (XmlPullParser.START_TAG):
-                if (xpp.getName().equals("root")) {
-                    verifyResponseStatus(xpp);
+    static String getXmlString(Reader r, String tagname, boolean throwIfMissing) throws XmlPullParserException, IOException {
+        XmlPullParser xpp = createXmlPullParser();
+        Stack<String> currentTag = new Stack<>();
+        boolean sawRoot = false;
+        boolean rootTerminated = false;
+        String result = null;
+        boolean found = false;
+        int capturingDepth = -1;
+        StringBuilder tagText = null;
+
+        try {
+            xpp.setInput(r);
+            int eventType = xpp.getEventType();
+
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                switch (eventType) {
+                case (XmlPullParser.START_TAG): {
+                    String name = xpp.getName();
+                    if (currentTag.size() >= MAX_XML_DEPTH) {
+                        throw new XmlPullParserException("Malformed XML: Maximum nesting depth exceeded");
+                    }
+                    if (currentTag.isEmpty()) {
+                        if (sawRoot || !"root".equals(name)) {
+                            throw new XmlPullParserException("Malformed XML: Unexpected root element: " + name);
+                        }
+                        verifyResponseStatus(xpp);
+                        sawRoot = true;
+                    }
+                    currentTag.push(name);
+                    if (!found && capturingDepth == -1 && name.equals(tagname)) {
+                        capturingDepth = currentTag.size();
+                        tagText = new StringBuilder();
+                    }
+                    break;
                 }
-                currentTag.push(xpp.getName());
-                break;
-            case (XmlPullParser.END_TAG):
-                currentTag.pop();
-                break;
-            case (XmlPullParser.TEXT):
-                if (currentTag.peek().equals(tagname)) {
-                    return xpp.getText();
+                case (XmlPullParser.END_TAG): {
+                    if (capturingDepth == currentTag.size()) {
+                        if (tagText.length() > 0) {
+                            result = tagText.toString();
+                            found = true;
+                        }
+                        capturingDepth = -1;
+                        tagText = null;
+                    }
+                    String popped = currentTag.pop();
+                    if (currentTag.isEmpty() && "root".equals(popped)) {
+                        rootTerminated = true;
+                    }
+                    break;
                 }
-                break;
+                case (XmlPullParser.TEXT):
+                    if (capturingDepth == currentTag.size()) {
+                        tagText.append(xpp.getText());
+                    }
+                    break;
+                }
+                eventType = xpp.next();
             }
-            eventType = xpp.next();
+        } catch (RuntimeException e) {
+            throw new XmlPullParserException("Malformed XML: " + e.getMessage(), xpp, e);
+        }
+
+        if (!rootTerminated) {
+            throw new XmlPullParserException("Malformed XML: Root tag was not terminated");
+        }
+
+        if (found) {
+            return result;
         }
 
         if (throwIfMissing) {
@@ -318,32 +383,37 @@ public class NvHTTP {
         return getXmlString(new StringReader(str), tagname, throwIfMissing);
     }
 
+    // Pocketop: Artemis 에만 있는 메서드라, 본가 6f5349ae 가 getXmlString 에 한 것을 여기에도 한다
     static List<String> getXmlArray(Reader r, String tagname, boolean throwIfMissing) throws XmlPullParserException, IOException {
-        XmlPullParserFactory factory = XmlPullParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        XmlPullParser xpp = factory.newPullParser();
-
-        xpp.setInput(r);
-        int eventType = xpp.getEventType();
+        XmlPullParser xpp = createXmlPullParser();
         Stack<String> currentTag = new Stack<>();
-
         List<String> array = new ArrayList<>();
 
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            switch (eventType) {
-            case (XmlPullParser.START_TAG):
-                currentTag.push(xpp.getName());
-                break;
-            case (XmlPullParser.END_TAG):
-                currentTag.pop();
-                break;
-            case (XmlPullParser.TEXT):
-                if (currentTag.peek().equals(tagname)) {
-                    array.add(xpp.getText());
+        try {
+            xpp.setInput(r);
+            int eventType = xpp.getEventType();
+
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                switch (eventType) {
+                case (XmlPullParser.START_TAG):
+                    if (currentTag.size() >= MAX_XML_DEPTH) {
+                        throw new XmlPullParserException("Malformed XML: Maximum nesting depth exceeded");
+                    }
+                    currentTag.push(xpp.getName());
+                    break;
+                case (XmlPullParser.END_TAG):
+                    currentTag.pop();
+                    break;
+                case (XmlPullParser.TEXT):
+                    if (currentTag.peek().equals(tagname)) {
+                        array.add(xpp.getText());
+                    }
+                    break;
                 }
-                break;
+                eventType = xpp.next();
             }
-            eventType = xpp.next();
+        } catch (RuntimeException e) {
+            throw new XmlPullParserException("Malformed XML: " + e.getMessage(), xpp, e);
         }
 
         if (throwIfMissing && array.isEmpty()) {
@@ -357,12 +427,23 @@ public class NvHTTP {
         return getXmlArray(new StringReader(str), tagname, throwIfMissing);
     }
     
-    private static void verifyResponseStatus(XmlPullParser xpp) throws HostHttpResponseException {
+    private static void verifyResponseStatus(XmlPullParser xpp) throws HostHttpResponseException, XmlPullParserException {
         // We use Long.parseLong() because in rare cases GFE can send back a status code of
         // 0xFFFFFFFF, which will cause Integer.parseInt() to throw a NumberFormatException due
         // to exceeding Integer.MAX_VALUE. We'll get the desired error code of -1 by just casting
         // the resulting long into an int.
-        int statusCode = (int)Long.parseLong(xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_code"));
+        String statusCodeStr = xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_code");
+        if (statusCodeStr == null) {
+            throw new XmlPullParserException("Missing status_code attribute in root element");
+        }
+
+        int statusCode;
+        try {
+            statusCode = (int) Long.parseLong(statusCodeStr);
+        } catch (NumberFormatException e) {
+            throw new XmlPullParserException("Malformed status_code attribute: " + statusCodeStr);
+        }
+
         if (statusCode != 200) {
             String statusMsg = xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_message");
             if (statusCode == -1 && "Invalid".equals(statusMsg)) {
@@ -426,6 +507,62 @@ public class NvHTTP {
         }
     }
 
+    private static final Pattern IPV4_LITERAL_PATTERN = Pattern.compile(
+            "((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)");
+
+    // Pocketop: PC 가 적어 보낸 주소는 IP 글자일 때만 쓴다 (본가 fe34100a)
+    static String parseHostIpLiteral(String ipStr) {
+        if (ipStr == null || ipStr.isEmpty() || ipStr.indexOf('%') != -1 ||
+                ipStr.indexOf('[') != -1 || ipStr.indexOf(']') != -1) {
+            return null;
+        }
+
+        // Validate syntax as a numeric IP literal before calling InetAddress.getByName()
+        // so host-supplied strings can never trigger DNS resolution.
+        String canonicalHost;
+        if (ipStr.indexOf(':') != -1) {
+            try {
+                canonicalHost = new HttpUrl.Builder()
+                        .scheme("http")
+                        .host(ipStr)
+                        .build()
+                        .host();
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        else if (IPV4_LITERAL_PATTERN.matcher(ipStr).matches()) {
+            canonicalHost = ipStr;
+        }
+        else {
+            return null;
+        }
+
+        InetAddress addr;
+        try {
+            addr = InetAddress.getByName(canonicalHost);
+        } catch (UnknownHostException e) {
+            return null;
+        }
+
+        if (addr.isLoopbackAddress() || addr.isMulticastAddress() || addr.isAnyLocalAddress()) {
+            return null;
+        }
+
+        if (addr instanceof Inet4Address) {
+            byte[] v4Bytes = addr.getAddress();
+            if (v4Bytes[0] == (byte) 0xFF && v4Bytes[1] == (byte) 0xFF &&
+                    v4Bytes[2] == (byte) 0xFF && v4Bytes[3] == (byte) 0xFF) {
+                return null;
+            }
+        }
+        else if (!(addr instanceof Inet6Address) || ((Inet6Address) addr).getScopeId() != 0) {
+            return null;
+        }
+
+        return addr.getHostAddress();
+    }
+
     private static ComputerDetails.AddressTuple makeTuple(String address, int port) {
         if (address == null) {
             return null;
@@ -437,8 +574,11 @@ public class NvHTTP {
     public ComputerDetails getComputerDetails(String serverInfo) throws IOException, XmlPullParserException {
         ComputerDetails details = new ComputerDetails();
 
+        // Validate mandatory appversion field is present
+        getServerVersion(serverInfo);
+
         details.name = getXmlString(serverInfo, "hostname", false);
-        if (details.name == null || details.name.isEmpty()) {
+        if (details.name == null || details.name.trim().isEmpty()) {
             details.name = "UNKNOWN";
         }
 
@@ -459,11 +599,25 @@ public class NvHTTP {
         details.macAddress = getXmlString(serverInfo, "mac", false);
 
         // FIXME: Do we want to use the current port?
-        details.localAddress = makeTuple(getXmlString(serverInfo, "LocalIP", false), baseUrlHttp.port());
+        String localIp = getXmlString(serverInfo, "LocalIP", false);
+        String parsedLocalIp = parseHostIpLiteral(localIp);
+        if (parsedLocalIp != null) {
+            details.localAddress = makeTuple(parsedLocalIp, baseUrlHttp.port());
+        }
+        else if (localIp != null && !localIp.isEmpty() && !localIp.startsWith("127.")) {
+            LimeLog.warning("Ignoring invalid LocalIP from serverinfo"); // Pocketop: 주소는 로그에 남기지 않는다
+        }
 
-        // This is missing on on recent GFE versions, but it's present on Sunshine
+        // This is missing on recent GFE versions, but it's present on Sunshine
         details.externalPort = getExternalPort(serverInfo);
-        details.remoteAddress = makeTuple(getXmlString(serverInfo, "ExternalIP", false), details.externalPort);
+        String externalIp = getXmlString(serverInfo, "ExternalIP", false);
+        String parsedExternalIp = parseHostIpLiteral(externalIp);
+        if (parsedExternalIp != null) {
+            details.remoteAddress = makeTuple(parsedExternalIp, details.externalPort);
+        }
+        else if (externalIp != null && !externalIp.isEmpty()) {
+            LimeLog.warning("Ignoring invalid ExternalIP from serverinfo");
+        }
 
         details.vDisplaySupported = getServerSupportsVDisplay(serverInfo);
         if (details.vDisplaySupported) {
@@ -639,16 +793,27 @@ public class NvHTTP {
     }
 
     public PairingManager.PairState getPairState(String serverInfo) throws IOException, XmlPullParserException {
-        // appversion is present in all supported GFE versions
-        return NvHTTP.getXmlString(serverInfo, "PairStatus", true).equals("1") ?
-                PairState.PAIRED : PairState.NOT_PAIRED;
+        String pairStatus = NvHTTP.getXmlString(serverInfo, "PairStatus", true);
+        if ("1".equals(pairStatus)) {
+            return PairState.PAIRED;
+        }
+        else if ("0".equals(pairStatus)) {
+            return PairState.NOT_PAIRED;
+        }
+        else {
+            throw new XmlPullParserException("Malformed PairStatus field: " + pairStatus);
+        }
     }
     
     public long getMaxLumaPixelsH264(String serverInfo) throws XmlPullParserException, IOException {
         // MaxLumaPixelsH264 wasn't present on old GFE versions
         String str = getXmlString(serverInfo, "MaxLumaPixelsH264", false);
         if (str != null) {
-            return Long.parseLong(str);
+            try {
+                return Long.parseLong(str);
+            } catch (NumberFormatException e) {
+                throw new XmlPullParserException("Malformed MaxLumaPixelsH264 field: " + str);
+            }
         } else {
             return 0;
         }
@@ -658,7 +823,11 @@ public class NvHTTP {
         // MaxLumaPixelsHEVC wasn't present on old GFE versions
         String str = getXmlString(serverInfo, "MaxLumaPixelsHEVC", false);
         if (str != null) {
-            return Long.parseLong(str);
+            try {
+                return Long.parseLong(str);
+            } catch (NumberFormatException e) {
+                throw new XmlPullParserException("Malformed MaxLumaPixelsHEVC field: " + str);
+            }
         } else {
             return 0;
         }
@@ -676,7 +845,11 @@ public class NvHTTP {
         // ServerCodecModeSupport wasn't present on old GFE versions
         String str = getXmlString(serverInfo, "ServerCodecModeSupport", false);
         if (str != null) {
-            return Long.parseLong(str);
+            try {
+                return Long.parseLong(str);
+            } catch (NumberFormatException e) {
+                throw new XmlPullParserException("Malformed ServerCodecModeSupport field: " + str);
+            }
         } else {
             return 0;
         }
@@ -707,37 +880,52 @@ public class NvHTTP {
         // has the semantics that its name would indicate. To contain the effects of this change as much
         // as possible, we'll force the current game to zero if the server isn't in a streaming session.
         if (getXmlString(serverInfo, "state", true).endsWith("_SERVER_BUSY")) {
-            return Integer.parseInt(getXmlString(serverInfo, "currentgame", true));
+            String currentGameStr = getXmlString(serverInfo, "currentgame", true);
+            try {
+                return Integer.parseInt(currentGameStr);
+            } catch (NumberFormatException e) {
+                throw new XmlPullParserException("Malformed currentgame field: " + currentGameStr);
+            }
         }
         else {
             return 0;
         }
     }
 
-    public int getHttpsPort(String serverInfo) {
-        try {
-            return Integer.parseInt(getXmlString(serverInfo, "HttpsPort", true));
-        } catch (XmlPullParserException e) {
-            e.printStackTrace();
-            return DEFAULT_HTTPS_PORT;
-        } catch (IOException e) {
-            e.printStackTrace();
+    public int getHttpsPort(String serverInfo) throws XmlPullParserException, IOException {
+        String httpsPortStr = getXmlString(serverInfo, "HttpsPort", false);
+        if (httpsPortStr == null) {
             return DEFAULT_HTTPS_PORT;
         }
+        int port;
+        try {
+            port = Integer.parseInt(httpsPortStr);
+        } catch (NumberFormatException e) {
+            throw new XmlPullParserException("Malformed HttpsPort field: " + httpsPortStr);
+        }
+        if (port < 1 || port > 65535) {
+            throw new XmlPullParserException("Malformed HttpsPort field: " + httpsPortStr);
+        }
+        return port;
     }
 
-    public int getExternalPort(String serverInfo) {
+    public int getExternalPort(String serverInfo) throws XmlPullParserException, IOException {
         // This is an extension which is not present in GFE. It is present for Sunshine to be able
         // to support dynamic HTTP WAN ports without requiring the user to manually enter the port.
-        try {
-            return Integer.parseInt(getXmlString(serverInfo, "ExternalPort", true));
-        } catch (XmlPullParserException e) {
-            // Expected on non-Sunshine servers
-            return baseUrlHttp.port();
-        } catch (IOException e) {
-            e.printStackTrace();
+        String externalPortStr = getXmlString(serverInfo, "ExternalPort", false);
+        if (externalPortStr == null) {
             return baseUrlHttp.port();
         }
+        int port;
+        try {
+            port = Integer.parseInt(externalPortStr);
+        } catch (NumberFormatException e) {
+            throw new XmlPullParserException("Malformed ExternalPort field: " + externalPortStr);
+        }
+        if (port < 1 || port > 65535) {
+            throw new XmlPullParserException("Malformed ExternalPort field: " + externalPortStr);
+        }
+        return port;
     }
 
     /**
@@ -780,68 +968,117 @@ public class NvHTTP {
     }
     
     public static LinkedList<NvApp> getAppListByReader(Reader r) throws XmlPullParserException, IOException {
-        XmlPullParserFactory factory = XmlPullParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        XmlPullParser xpp = factory.newPullParser();
-
-        xpp.setInput(r);
-        int eventType = xpp.getEventType();
-        LinkedList<NvApp> appList = new LinkedList<NvApp>();
-        Stack<String> currentTag = new Stack<String>();
+        XmlPullParser xpp = createXmlPullParser();
+        LinkedList<NvApp> appList = new LinkedList<>();
+        Stack<String> currentTag = new Stack<>();
+        boolean sawRoot = false;
         boolean rootTerminated = false;
+        NvApp currentApp = null;
+        int appDepth = -1;
+        String currentFieldName = null;
+        StringBuilder currentFieldText = null;
 
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            switch (eventType) {
-            case (XmlPullParser.START_TAG):
-                if (xpp.getName().equals("root")) {
-                    verifyResponseStatus(xpp);
+        try {
+            xpp.setInput(r);
+            int eventType = xpp.getEventType();
+
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                switch (eventType) {
+                case (XmlPullParser.START_TAG): {
+                    String name = xpp.getName();
+                    if (currentTag.size() >= MAX_XML_DEPTH) {
+                        throw new XmlPullParserException("Malformed XML: Maximum nesting depth exceeded");
+                    }
+                    if (currentTag.isEmpty()) {
+                        if (sawRoot || !"root".equals(name)) {
+                            throw new XmlPullParserException("Malformed XML: Unexpected root element: " + name);
+                        }
+                        verifyResponseStatus(xpp);
+                        sawRoot = true;
+                    }
+                    currentTag.push(name);
+                    if ("App".equals(name)) {
+                        if (currentApp != null) {
+                            throw new XmlPullParserException("Malformed XML: Nested App element");
+                        }
+                        currentApp = new NvApp();
+                        appDepth = currentTag.size();
+                        appList.addLast(currentApp);
+                    }
+                    else if (currentApp != null && currentTag.size() == appDepth + 1 &&
+                            ("AppTitle".equals(name) || "UUID".equals(name) || "IDX".equals(name) || "ID".equals(name) || "IsHdrSupported".equals(name))) {
+                        currentFieldName = name;
+                        currentFieldText = new StringBuilder();
+                    }
+                    break;
                 }
-                currentTag.push(xpp.getName());
-                if (xpp.getName().equals("App")) {
-                    appList.addLast(new NvApp());
+                case (XmlPullParser.END_TAG): {
+                    if (currentFieldText != null && currentTag.size() == appDepth + 1) {
+                        String value = currentFieldText.toString();
+                        if ("AppTitle".equals(currentFieldName)) {
+                            if (currentFieldText.length() > 0) {
+                                currentApp.setAppName(value);
+                            }
+                        } else if ("UUID".equals(currentFieldName)) {
+                            // Apollo 만 준다. 권한이 없을 때의 앱은 비어 있다
+                            currentApp.setAppUUID(value);
+                        } else if ("IDX".equals(currentFieldName)) {
+                            try {
+                                currentApp.setAppIndex(Integer.parseInt(value));
+                            } catch (NumberFormatException e) {
+                                throw new XmlPullParserException("Malformed app index: " + value);
+                            }
+                        } else if ("ID".equals(currentFieldName)) {
+                            try {
+                                currentApp.setAppId(Integer.parseInt(value));
+                            } catch (NumberFormatException e) {
+                                throw new XmlPullParserException("Malformed app ID: " + value);
+                            }
+                        } else if ("IsHdrSupported".equals(currentFieldName)) {
+                            if (currentFieldText.length() > 0) {
+                                if ("1".equals(value)) {
+                                    currentApp.setHdrSupported(true);
+                                } else if ("0".equals(value)) {
+                                    currentApp.setHdrSupported(false);
+                                } else {
+                                    throw new XmlPullParserException("Malformed IsHdrSupported value: " + value);
+                                }
+                            }
+                        }
+                        currentFieldName = null;
+                        currentFieldText = null;
+                    }
+                    if (currentApp != null && currentTag.size() == appDepth) {
+                        if (!currentApp.isInitialized()) {
+                            throw new XmlPullParserException("Malformed XML: App missing ID");
+                        }
+                        // Pocketop: 본가는 이름이 없는 앱이 하나라도 있으면 목록을 통째로 거절한다. PC 에서 이름을 비워 둘 수 있어, 지금까지처럼 그대로 둔다
+                        currentApp = null;
+                        appDepth = -1;
+                    }
+                    String popped = currentTag.pop();
+                    if (currentTag.isEmpty() && "root".equals(popped)) {
+                        rootTerminated = true;
+                    }
+                    break;
                 }
-                break;
-            case (XmlPullParser.END_TAG):
-                currentTag.pop();
-                if (xpp.getName().equals("root")) {
-                    rootTerminated = true;
+                case (XmlPullParser.TEXT):
+                    if (currentFieldText != null && currentTag.size() == appDepth + 1) {
+                        currentFieldText.append(xpp.getText());
+                    }
+                    break;
                 }
-                break;
-            case (XmlPullParser.TEXT):
-                NvApp app = appList.getLast();
-                if (currentTag.peek().equals("AppTitle")) {
-                    app.setAppName(xpp.getText());
-                } else if (currentTag.peek().equals("UUID")) {
-                    app.setAppUUID(xpp.getText());
-                } else if (currentTag.peek().equals("IDX")) {
-                    app.setAppIndex(Integer.parseInt(xpp.getText()));
-                } else if (currentTag.peek().equals("ID")) {
-                    app.setAppId(xpp.getText());
-                } else if (currentTag.peek().equals("IsHdrSupported")) {
-                    app.setHdrSupported(xpp.getText().equals("1"));
-                }
-                break;
+                eventType = xpp.next();
             }
-            eventType = xpp.next();
+        } catch (RuntimeException e) {
+            throw new XmlPullParserException("Malformed XML: " + e.getMessage(), xpp, e);
         }
-        
+
         // Throw a malformed XML exception if we've not seen the root tag ended
         if (!rootTerminated) {
             throw new XmlPullParserException("Malformed XML: Root tag was not terminated");
         }
-        
-        // Ensure that all apps in the list are initialized
-        ListIterator<NvApp> i = appList.listIterator();
-        while (i.hasNext()) {
-            NvApp app = i.next();
-            
-            // Remove uninitialized apps
-            if (!app.isInitialized()) {
-                LimeLog.warning("GFE returned incomplete app: "+app.getAppId()+" "+app.getAppName());
-                i.remove();
-            }
-        }
-        
+
         return appList;
     }
     
@@ -907,16 +1144,17 @@ public class NvHTTP {
     
     public int[] getServerAppVersionQuad(String serverInfo) throws XmlPullParserException, IOException {
         String serverVersion = getServerVersion(serverInfo);
-        if (serverVersion == null) {
-            throw new IllegalArgumentException("Missing server version field");
-        }
         String[] serverVersionSplit = serverVersion.split("\\.");
         if (serverVersionSplit.length != 4) {
-            throw new IllegalArgumentException("Malformed server version field: "+serverVersion);
+            throw new XmlPullParserException("Malformed server version field: " + serverVersion);
         }
         int[] ret = new int[serverVersionSplit.length];
         for (int i = 0; i < ret.length; i++) {
-            ret[i] = Integer.parseInt(serverVersionSplit[i]);
+            try {
+                ret[i] = Integer.parseInt(serverVersionSplit[i]);
+            } catch (NumberFormatException e) {
+                throw new XmlPullParserException("Malformed server version field: " + serverVersion);
+            }
         }
         return ret;
     }

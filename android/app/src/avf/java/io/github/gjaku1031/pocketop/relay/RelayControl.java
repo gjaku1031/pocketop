@@ -100,13 +100,6 @@ public final class RelayControl implements Closeable {
     public boolean inUbuntu() { return Boolean.TRUE.equals(hello.opt("ubuntu")); }
 
     /**
-     * 이번 부팅의 이름. 게스트가 다시 켜졌는지 견준다.
-     *
-     * @return 리눅스의 boot id
-     */
-    public String bootId() { return hello.optString("boot"); }
-
-    /**
      * 요청 하나를 하고 답을 기다린다.
      *
      * @param what      요청의 이름 ({@code status}, {@code grow} …)
@@ -182,7 +175,7 @@ public final class RelayControl implements Closeable {
                 }
                 if (answer != null) answer.complete(line);   // 없으면 기다리다 만 요청의 늦은 답
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {   // 듣는 쪽이 던져도 이 프로세스가 죽으면 가상 머신까지 꺼진다: 끊고 새로 붙게 한다
             synchronized (this) {
                 lost = true;
                 for (CompletableFuture<JSONObject> a : waiting.values()) a.completeExceptionally(e);

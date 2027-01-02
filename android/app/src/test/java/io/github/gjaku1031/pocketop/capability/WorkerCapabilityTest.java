@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.capability.Readings.Found;
-import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
 import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
 
@@ -16,7 +15,6 @@ class WorkerCapabilityTest {
     @Test void 이름이_셸_길과_같다() {
         assertEquals(ShellAnswer.HAL, WorkerOutputs.HAL);
         assertEquals(DexSigns.SETTING, WorkerOutputs.DEX_SETTING);
-        assertEquals(ChildProcessLimit.SETTING, WorkerOutputs.CHILD_SETTING);
         assertEquals(SecureSettingsGrant.PERMISSION, WorkerOutputs.SECURE_PERMISSION);
     }
 
@@ -26,16 +24,5 @@ class WorkerCapabilityTest {
         assertEquals(Found.YES, a.hal());
         assertTrue(a.complete());
         assertFalse(ShellAnswer.parse(WorkerOutputs.capabilityBlock(false, "")).complete(), "HAL 을 모르면 다음에 다시");
-    }
-
-    @Test void 자식_프로세스_한도_명령이_셸_길과_같은_차례() {
-        for (int sdk : new int[]{31, 33, 34}) {
-            StringBuilder joined = new StringBuilder();
-            for (java.util.List<String> argv : WorkerOutputs.childLimitOff(sdk)) {
-                if (joined.length() > 0) joined.append("; ");
-                joined.append(String.join(" ", argv.subList(0, argv.size())).replace("/system/bin/", ""));
-            }
-            assertEquals(ChildProcessLimit.offCommand(sdk), joined.toString(), "sdk " + sdk);
-        }
     }
 }

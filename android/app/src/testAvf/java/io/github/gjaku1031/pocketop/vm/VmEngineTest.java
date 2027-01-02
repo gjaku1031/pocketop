@@ -43,7 +43,7 @@ class VmEngineTest {
     private final List<State> seen = new CopyOnWriteArrayList<>();
     private final ExecutorService main = Executors.newSingleThreadExecutor();
     private VmEngine engine;
-    private volatile boolean linksThrow;
+    private volatile boolean linksThrow, changedThrows;
     /** 붙이는 쪽이 들은 것 */
     private final List<String> links = new CopyOnWriteArrayList<>();
     private final VmEngine.Linked linked = new VmEngine.Linked() {
@@ -71,6 +71,18 @@ class VmEngineTest {
         volatile int page = 4096;
         volatile int cores = 10;
         volatile long pool = -1;
+        volatile String lang = "ko_KR.UTF-8";
+        /** 물으면 뜻밖의 예외가 나는 것 */
+        volatile boolean blind, clockless, pinless;
+        final List<Throwable> caught = new CopyOnWriteArrayList<>();
+
+        private static long odd(boolean now, long v) {
+            if (now) throw new IllegalStateException("뜻밖");
+            return v;
+        }
+
+        @Override public void caught(Throwable e) { caught.add(e); }
+
         /** 쉬는 앱을 정리해 달라고 하면 할 일. 없으면 부탁할 곳이 없다 */
         volatile Runnable maker;
         final java.util.concurrent.atomic.AtomicInteger asks = new java.util.concurrent.atomic.AtomicInteger();
@@ -85,14 +97,15 @@ class VmEngineTest {
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
+        @Override public String lang() { return lang; }
         @Override public int appLimitMb() { return appLimit; }
         @Override public long zramFreeMb() { return zramFree; }
-        @Override public long pinnedMb() { return pinned; }
+        @Override public long pinnedMb() { return odd(pinless, pinned); }
         @Override public int pageBytes() { return page; }
         @Override public int cores() { return cores; }
         @Override public Net net() { return net; }
-        @Override public long clock() { return clock; }
-        @Override public long availableMb() { return available; }
+        @Override public long clock() { return odd(clockless, clock); }
+        @Override public long availableMb() { return odd(blind, available); }
         @Override public long freeMb(File dir) { return free; }
         @Override public Held held(File disk) { return held; }
         @Override public int boots() { return boots; }
@@ -144,7 +157,10 @@ class VmEngineTest {
 
     private VmEngine make() {
         VmEngine[] e = new VmEngine[1];
-        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()), linked, swaps);
+        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> {
+            if (changedThrows) throw new IllegalStateException("뜻밖");
+            seen.add(e[0].status().state());
+        }, linked, swaps);
     }
 
     private static void await(String what, BooleanSupplier done) throws InterruptedException {
@@ -190,6 +206,30 @@ class VmEngineTest {
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
         assertTrue(log().contains("started: 2048 MB, 8 cores, network on"), log());
+    }
+
+    @Test void 메모리가_모자라_끝난_프로그램은_상태와_기록에_남는다() throws Exception {
+        VmDesk desk = desk();
+        on();
+        assertFalse(desk.status().contains("메모리가 부족하여"), desk.status());
+        vm.now.tell("{\"event\":\"oom\",\"killed\":2,\"last\":\"cc1plus\"}");
+        await("끝남", () -> engine.status().ended().count() == 2);
+        assertTrue(desk.status().contains("\n메모리가 부족하여 우분투가 종료한 프로그램: 2개 (마지막: cc1plus)"), desk.status());
+        String log = String.join("\n", new VmLog(dir).tail(false, 100));
+        assertTrue(log.contains("ended a program: cc1plus (2 since it started)"), log);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(VmStatus.Ended.NONE, engine.status().ended());
+    }
+
+    @Test void 켤_때마다_지금_고른_언어를_우분투에_준다() throws Exception {
+        for (String lang : List.of("ko_KR.UTF-8", "en_US.UTF-8")) {   // 설치 가이드에서 바꾸면 이 프로세스는 그대로 떠 있다
+            phone.lang = lang;
+            on();
+            assertTrue(vm.started.get(vm.started.size() - 1).params().contains("pocketop.lang=" + lang));
+            engine.stop(false);
+            until(State.OFF);
+        }
     }
 
     @Test void 폰의_몫으로_코어_둘을_남긴다() throws Exception {
@@ -685,12 +725,98 @@ class VmEngineTest {
         assertFalse(files("1").markedOn());
     }
 
-    @Test void 뜻밖의_예외가_나면_도는_것을_두지_않고_끊는다() throws Exception {
+    @Test void 걸_때마다_뜻밖의_예외가_나면_부팅_한도에_끊는다() throws Exception {
+        times.boot = 100;
         vm.broken = true;
         engine.start(0);
         until(State.DIED);
+        assertEquals(VmWhy.Kind.NO_ANSWER, why());
         assertEquals(1, vm.kills);
         assertEquals(1, vm.releases);
+        assertEquals(1, phone.caught.size(), "되풀이되는 것은 한 번만 남긴다");
+    }
+
+    @Test void 켜진_뒤_거는_데_뜻밖의_예외가_나도_끄지_않고_다시_붙는다() throws Exception {
+        on();
+        vm.broken = true;
+        vm.now.drop();
+        await("예외", () -> !phone.caught.isEmpty());
+        Thread.sleep(50);
+        assertEquals(State.UP, engine.status().state());
+        vm.broken = false;
+        await("다시 붙음", () -> engine.status().answers());
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 폰의_메모리를_잠깐_읽지_못해도_끄지_않고_다시_지킨다() throws Exception {
+        on();
+        phone.blind = phone.clockless = true;
+        await("예외", () -> phone.caught.size() == 2);
+        Thread.sleep(50);
+        assertEquals(State.UP, engine.status().state());
+        assertEquals(2, phone.caught.size(), "되풀이되는 것은 한 번만 남긴다");
+        phone.blind = phone.clockless = false;
+        await("다시 봄", () -> { try { return log().contains("watching again: free memory"); } catch (IOException e) { return false; } });
+        assertTrue(log().contains("internal error, carrying on (free memory)"), log());
+        phone.available = 1000;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why());
+    }
+
+    @Test void 폰의_메모리를_오래_읽지_못하면_까닭을_남기고_정상으로_끈다() throws Exception {
+        times.blind = 100;
+        on();
+        phone.blind = true;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.BLIND, why());
+        assertEquals(List.of(false), vm.powerOffs, "디스크를 맞출 틈을 준다");
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 메모리를_읽지_못해_끄는데_우분투가_버티면_한도_뒤에_끊는다() throws Exception {
+        times.blind = 50;
+        times.powerOff = 100;
+        vm.deaf = true;
+        on();
+        phone.blind = true;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.BLIND, why());
+        assertEquals(1, vm.kills);
+    }
+
+    @Test void 메모리를_읽지_못하는_동안에는_스왑을_더_담지_않는다() throws Exception {
+        phone.limit = 2048;
+        vm.ubuntu = true;
+        swaps.held = 300;
+        on();
+        await("스왑", () -> swaps.limit > 300);
+        phone.blind = true;
+        await("멈춤", () -> swaps.limit == 300);
+        phone.blind = false;
+        await("다시", () -> swaps.limit > 300);
+        assertEquals(State.UP, engine.status().state());
+    }
+
+    @Test void 붙잡힌_메모리를_더는_읽지_못하면_말없이_지나가지_않는다() throws Exception {
+        times.blind = 100;
+        phone.limit = 2048;
+        phone.pinned = 100;
+        vm.ubuntu = true;
+        on();
+        phone.pinned = -1;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.BLIND, why());
+        assertTrue(log().contains("pinned memory"), log());
+    }
+
+    @Test void 상태를_알리는_쪽이_던져도_우분투는_돈다() throws Exception {
+        on();
+        changedThrows = true;
+        vm.now.tell("{\"event\":\"ports\",\"list\":[]}");
+        await("예외", () -> !phone.caught.isEmpty());
+        changedThrows = false;
+        assertEquals(State.UP, engine.status().state());
+        assertEquals(0, vm.kills);
     }
 
     @Test void 안드로이드의_서비스가_죽었으면_디스크를_놓았는지_모른다() throws Exception {
@@ -743,7 +869,7 @@ class VmEngineTest {
         });
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
-        assertEquals(596, engine.status().why().shortMb());
+        assertEquals("596", engine.status().why().args()[1]);
         assertEquals(0, vm.started.size());
     }
 
@@ -771,7 +897,7 @@ class VmEngineTest {
         phone.pool = 1798;
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
-        assertEquals(1, engine.status().why().shortMb());
+        assertEquals("1", engine.status().why().args()[1]);
         phone.pool = 1800;
         on();
         phone.pool = 3000;

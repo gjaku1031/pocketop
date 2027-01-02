@@ -11,7 +11,9 @@ import org.json.JSONObject;
  * @param version 그때 돌던 앱의 판
  */
 record Crash(Kind kind, long at, String process, String thread, App version, String stack) {
-    enum Kind { JAVA("java"), NATIVE("native");
+    enum Kind { JAVA("java"), NATIVE("native"),
+        /** 잡아서 프로세스는 살았다 ({@link AndroidCrash#caught}) */
+        CAUGHT("caught");
         final String id;
         Kind(String id) { this.id = id; }
     }

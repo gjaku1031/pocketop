@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.command.DebugCommands.Word;
-import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -49,17 +48,7 @@ public final class DebugWords {
     /** 첫 낱말 뒤의 글 (띄어쓰기째) */
     private static String afterFirst(String rest) { return rest.isEmpty() ? "" : rest.substring(rest.split("\\s+")[0].length()).trim(); }
 
-    // ================= 옛 키: 게스트 명령·스트리밍 =================
-    /**
-     * guicmd: 컴포지터 명령 하나. 연결 전이면 GuiClient 가 쥐었다가 보낸다.
-     *
-     * @param gui 컴포지터에 명령을 보내는 길
-     * @return 디버그 낱말
-     */
-    public static Word guicmd(GuiCommands gui) {
-        return c -> gui.cmd(c) ? "보냄 (결과는 files/gui/cmd.log)" : "연결되면 보냄 (결과는 files/gui/cmd.log)";
-    }
-
+    // ================= 옛 키: 스트리밍 =================
     /**
      * moon: {@link MoonlightStream#debug}. 화면에 PIN 안내·영상이 보여야 하는 명령은 모니터 앱부터 문라이트로.
      *

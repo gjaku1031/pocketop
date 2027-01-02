@@ -1,4 +1,4 @@
-# 창 애니메이션, 흐림, 투명 효과는 GPU 와 메모리를 쓴다 (지금 판의 pocketop-desktop-light 와 같은 목록)
+# 창 애니메이션, 흐림, 투명 효과는 GPU 와 메모리를 쓴다
 [Plugins]
 blurEnabled=false
 contrastEnabled=false

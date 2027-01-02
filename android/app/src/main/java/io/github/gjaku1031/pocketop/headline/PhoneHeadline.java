@@ -196,10 +196,8 @@ public final class PhoneHeadline {
         IMPOSSIBLE,
         /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다. 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
         INSTALLING,
-        /** 1단계를 하다 끊김 */
+        /** 깔다가 끊김 */
         INTERRUPTED,
-        /** 이 APK 가 새 게스트 판을 들고 옴 */
-        REFRESH,
         OK;
 
         /**
@@ -211,10 +209,9 @@ public final class PhoneHeadline {
          * @return 단계
          */
         public static Guest of(GuestState g, boolean installing, boolean impossible) {
-            if (installing && !g.stage1Done()) return INSTALLING;
-            if (!g.installed) return impossible ? IMPOSSIBLE : MISSING;
-            if (g.stage1Interrupted()) return INTERRUPTED;
-            if (g.refreshNeeded()) return REFRESH;
+            if (installing && !g.ready()) return INSTALLING;
+            if (g == GuestState.NONE) return impossible ? IMPOSSIBLE : MISSING;
+            if (g == GuestState.CUT) return INTERRUPTED;
             return OK;
         }
 
@@ -327,7 +324,7 @@ public final class PhoneHeadline {
 
         /**
          * 디버그로 한 경우만 켠 값 (완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
-         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · cut(저장 공간이 모자라 멈춘 설치) · refresh · all.
+         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · cut(저장 공간이 모자라 멈춘 설치) · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          *
          * @param what 경우의 이름 (위 목록)
@@ -336,11 +333,11 @@ public final class PhoneHeadline {
         public static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
-                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "cut": case "refresh": case "all": break;
+                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "cut": case "all": break;
                 default: return null;
             }
             return new State(all || what.equals("claude"),
-                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("cut") ? Guest.INTERRUPTED : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
+                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("cut") ? Guest.INTERRUPTED : Guest.OK,
                     PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi") || what.equals("wifi2"), !what.equals("wifi2"), all || what.equals("vpn"),
                     fakeMedia(what), false, what.equals("cut") ? new InstallCut(6, 7, ShownText.of(R.string.job_name_base), InstallCut.Why.SPACE) : null);
         }
@@ -398,7 +395,7 @@ public final class PhoneHeadline {
 
     /**
      * 머리줄 한 목록. 차례: 잠깐 알림(수명 동안, 주황 '알릴 것' 보다 앞) → 카메라·마이크 사용 중(막힌 까닭·대신 씀 포함, 알림 뒤에 늘 남는다)
-     * → 명령이 폰 답을 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
+     * → 명령이 폰 답을 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면. 새 업데이트는 넣지 않는다 (사용자 12-02).
      * 키보드 잡기는 지금 친 키가 어디로 가는지라 우분투·기준 화면보다 앞 (꺼진 줄 모르고 문라이트에서 키가 안 된다고 헤맸다).
      * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음. VPN 탓 손실도 같다.
      * 카메라·마이크는 알릴 것 맨 앞 (사용자 12-06): 게스트 앱이 폰 카메라·마이크를 열어 둔 것을 모르고 지나치지 않게 (안드로이드 초록 점과 같은 뜻).
@@ -483,7 +480,6 @@ public final class PhoneHeadline {
         if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
         else if (s.guest == Guest.INTERRUPTED) out.add(s.cut != null ? s.cut.headline() : Texts.get(R.string.headline_guest_interrupted));
         if (s.pacerMisses) out.add(pacerLine(s.pacer, s.pairingLost));
-        if (s.guest == Guest.REFRESH) out.add(Texts.get(R.string.headline_guest_refresh));
         return out;
     }
 
@@ -508,8 +504,7 @@ public final class PhoneHeadline {
             case PAIRING: return Texts.get(R.string.pacer_todo_code);
             case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로
             case OFF: return Texts.get(R.string.pacer_todo_on);
-            case NO_GUEST: return Texts.get(R.string.pacer_todo_guest);
-            case INSTALLING: case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);
+            case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);
             default: return Texts.get(R.string.pacer_todo_retry);   // IGNORED · FAILED (APPLIED·NO_MONITOR 는 여기 오지 않는다)
         }
     }

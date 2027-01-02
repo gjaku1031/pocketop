@@ -20,8 +20,8 @@ public enum UbuntuStep {
      *
      * @param busy        우분투를 만지는 일이 돈다 (백업·복원 포함)
      * @param exists      우분투 폴더가 있다 (망가진 것 포함)
-     * @param done        1단계가 끝났다
-     * @param interrupted 1단계의 마무리가 끊겼다
+     * @param done        우분투가 깔렸다
+     * @param interrupted 설치의 마무리가 끊겼다
      * @param free        우분투 자리에 남은 바이트
      * @param need        우분투 설치에 드는 바이트
      * @return 보일 것

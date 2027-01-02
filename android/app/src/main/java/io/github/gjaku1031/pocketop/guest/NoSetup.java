@@ -27,14 +27,12 @@ public class NoSetup implements UbuntuSetup {
     @Override public void clearGuestUsers(GuestUsers u) { }
 
     @Override public long freeBytes() { return 0; }
-    @Override public long desktopFree() { return 0; }
     @Override public long baseFree() { return 0; }
     @Override public long baseDownload() { return 0; }
-    @Override public long desktopDownload(String language) { return 0; }
     @Override public GuestSize size() { return new GuestSize(0, 0, freeBytes()); }
 
     @Override public boolean start(Job j, boolean keepHome) { return false; }
-    @Override public GuestRun begin(Job j, boolean keepHome) { return null; }
+    @Override public GuestRun begin(Job j, boolean keepHome, Plan agreed) { return null; }
     @Override public GuestRun lastRun(Job j) { return null; }
     @Override public boolean cancelReplace() { return false; }
     @Override public String resume() { return null; }

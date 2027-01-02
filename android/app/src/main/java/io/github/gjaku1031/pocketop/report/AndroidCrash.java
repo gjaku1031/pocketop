@@ -10,7 +10,10 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
+import org.json.JSONException;
+
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,23 +45,28 @@ public final class AndroidCrash {
         });
     }
 
+    /**
+     * 잡아서 프로세스가 죽지 않은 뜻밖의 예외를 같은 자리에 남긴다. 기록은 몇 개뿐이라 되풀이되는 것은 부르는 쪽이 한 번만 부른다.
+     *
+     * @param c 아무 Context
+     * @param e 예외
+     */
+    public static void caught(Context c, Throwable e) {
+        try {
+            new CrashBox(dir(c)).keep(new Crash(Crash.Kind.CAUGHT, System.currentTimeMillis(), process(c, Application.getProcessName()), Thread.currentThread().getName(), version(), CrashText.of(e)), Process.myPid());
+        } catch (IOException | JSONException failed) {
+            Log.w(AndroidReport.TAG, "잡은 예외를 적어 두지 못함", failed);
+        }
+    }
+
     private static File dir(Context c) { return new File(c.getFilesDir(), "crash"); }
 
     private static Crash.App version() { return new Crash.App(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE); }
 
-    /** 메인 프로세스는 빈 글, 나머지는 ":wayland" 처럼 */
+    /** 메인 프로세스는 빈 글, 나머지는 ":gpu" 처럼 */
     private static String process(Context c, String name) { return name.replace(c.getPackageName(), ""); }
 
     // ================= 메인 프로세스 =================
-    /**
-     * 옛 판의 크래시 자동 보고가 남긴 파일(보낼 보고·장부·묻기 표시)을 지운다. {@code PocketopApp} 이 메인 프로세스의 뒷 스레드에서 부른다.
-     *
-     * @param c 아무 Context
-     */
-    public static void sweep(Context c) {
-        if (new CrashBox(dir(c.getApplicationContext())).sweepRetired()) Log.i(AndroidReport.TAG, "옛 크래시 자동 보고의 파일을 지움");
-    }
-
     /**
      * 문제 보고에 담을 남은 기록. 크래시마다 머리 한 줄(때·종류·프로세스·스레드·앱의 판)과 스택의 줄들. 가리기는 보고가 한다.
      *

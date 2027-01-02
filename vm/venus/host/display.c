@@ -252,6 +252,19 @@ void pv_display_vsync(struct pv_display *d, uint64_t time_ns, uint64_t period_ns
 	pthread_mutex_unlock(&d->clock_mutex);
 }
 
+static int64_t lead_of(int32_t us)
+{
+	return us < 0 ? 0 : (us ? us : DEFAULT_LEAD_US) * 1000ll;
+}
+
+void pv_display_lead(struct pv_display *d, int32_t lead_us)
+{
+	pthread_mutex_lock(&d->clock_mutex);
+	d->lead_ns = lead_of(lead_us);
+	publish_clock(d);
+	pthread_mutex_unlock(&d->clock_mutex);
+}
+
 void pv_display_latched(struct pv_display *d, uint64_t frame, uint64_t time_ns)
 {
 	pthread_mutex_lock(&d->clock_mutex);
@@ -1782,8 +1795,7 @@ struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop
 	d->busy = d->busy_fd = d->front = -1;
 	d->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
 	d->offset_ns[0] = d->offset_ns[1] = INT64_MAX;
-	const int32_t lead_us = config->vblank_lead_us;
-	d->lead_ns = lead_us < 0 ? 0 : (lead_us ? lead_us : DEFAULT_LEAD_US) * 1000ll;
+	d->lead_ns = lead_of(config->vblank_lead_us);
 	pthread_mutex_init(&d->mutex, NULL);
 	pthread_condattr_init(&monotonic);
 	pthread_condattr_setclock(&monotonic, CLOCK_MONOTONIC);

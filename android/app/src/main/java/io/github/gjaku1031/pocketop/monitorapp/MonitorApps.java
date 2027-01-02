@@ -92,6 +92,18 @@ public final class MonitorApps {
         void afterSwitch();
     }
 
+    private static volatile UbuntuBoot boot;
+
+    /**
+     * 우분투가 어디까지 켜졌는지를 대는 쪽을 꽂는다. 앱이 뜰 때 한 번.
+     *
+     * @param b 대는 쪽
+     */
+    public static void use(UbuntuBoot b) { boot = b; }
+
+    /** @return {@link #use} 로 꽂은 것 */
+    public static UbuntuBoot boot() { return boot; }
+
     /** 모니터 앱마다의 adapter. 컴포지터를 쓰는 데스크탑은 화면이 붙어 있을 때만 있다 ({@link #attach}) */
     private final java.util.Map<MonitorApp, Adapter> adapters = new java.util.EnumMap<>(MonitorApp.class);
     private DesktopApp desktop;
@@ -104,7 +116,7 @@ public final class MonitorApps {
     private Integer hold, holdHint;
     /**
      * 내린 까닭마다 그 아래 글, 건 차례대로. 주인마다 제 까닭 하나만 걸고 풀어, 한 주인이 풀어도 다른 주인의 것은 남는다
-     * (Windows 프로그램 준비가 우분투 갱신과 겹칠 때 남의 까닭을 대신 되돌리다 갇히던 일, 리뷰 12-20).
+     * (두 일이 겹칠 때 남의 까닭을 대신 되돌리다 갇히던 일, 리뷰 12-20).
      * 데스크탑 끄기({@link MonitorNotice#QUIT})만은 다른 까닭이 걸리면 빠진다: 그 일이 끝나면 데스크탑이 다시 뜬다 (전과 같다).
      * 거꾸로 사람이 데스크탑을 끄면 남은 까닭을 모두 지운다: 끈 뒤 타일을 누르면 데스크탑이 돌아온다. 주인이 풀지 못하고 남은 까닭에서 사람이 벗어나는 길이다
      * (예: 백업이 시간을 넘겨 내림을 풀지 못한 채 끝남. 전에도 한 칸을 바꿔 써 그랬다, 리뷰 12-20). 지워진 까닭의 주인이 나중에 풀면 아무것도 하지 않는다

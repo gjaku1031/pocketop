@@ -121,7 +121,7 @@ class InstallCutTest {
             fake.now = null;
             openVm();
             if (r != null) r.end(-1);
-            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE));
+            if (was.live()) for (VmClient.StatusListener l : watchers) l.status(new VmStatus(VmClient.State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, 2048, was.run(), VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE, VmStatus.Ended.NONE));
         }
 
         void settle() throws InterruptedException {
@@ -296,7 +296,7 @@ class InstallCutTest {
                 d.settle();
                 d.cut = cut;
                 d.dies = dies;
-                d.app.setup.begin(Job.BASE, keep);
+                d.app.setup.start(Job.BASE, keep);
                 if (cut == Cut.INSTALLING) {
                     await("켜짐: " + where, () -> d.fake.started.size() == 2 && d.engine.status().answers());
                     d.fake.now.tell("{\"event\":\"install\",\"state\":\"running\",\"step\":6,\"of\":7,\"what\":\"desktop\"}");
@@ -329,12 +329,12 @@ class InstallCutTest {
         Device d = new Device();
         d.cut = Cut.POWER_OFF;
         d.dies = Dies.BOTH;
-        d.app.setup.begin(Job.BASE, false);
+        d.app.setup.start(Job.BASE, false);
         d.app.join();
         d.app = new App(d);
         d.engine.start(0);
         assertEquals(VmWhy.Kind.UNFINISHED, d.engine.status().why().kind());
-        d.app.setup.begin(Job.BASE, false);
+        d.app.setup.start(Job.BASE, false);
         await("켜짐", () -> d.fake.started.size() == 1 && d.engine.status().answers());
         assertFalse(d.homeKept());
         d.fake.now.tell("{\"event\":\"install\",\"state\":\"done\"}");

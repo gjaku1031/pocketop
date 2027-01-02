@@ -121,7 +121,7 @@ class ImportReaderTest {
         }
     }
 
-    /** 기존 방식의 앱이 우분투에 놓은 파일이 하나라도 "사람의 것" 으로 모이면 안 된다 */
+    /** 옛 판이 우분투에 놓은 파일이 하나라도 "사람의 것" 으로 모이면 안 된다 */
     @Test void 옛_앱이_우분투에_놓은_파일은_모두_우리_것으로_안다() throws Exception {
         String list;
         try (var in = getClass().getResourceAsStream("/backup/old-ubuntu-files.txt")) { list = new String(in.readAllBytes(), StandardCharsets.UTF_8); }

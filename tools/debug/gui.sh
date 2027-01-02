@@ -7,7 +7,7 @@
 # 명령은 따옴표를 더 씌우지 않고 준다: adb 를 건너는 따옴표는 여기서 씌운다.
 # --until: 답 뒤에도 앱 로그에 그 줄이 나올 때까지 기다린다. 앱이 죽으면 바로 멈춘다. --wait 기본 20초.
 # 종료: 0 답을 받음(--until 이면 그 줄까지), 1 앱이 못 한다고 답함, 3 앱이 죽음, 4 시간 안에 안 나옴, 5 남이 폰을 쓰는 중.
-# 답이 "보냄" 인 명령은 컴포지터에 넘겼다는 뜻이다. 한 일은 PocketopGui 줄에 나온다 (--until 로 기다릴 수 있다).
+# 답이 "보냄" 인 명령은 데스크탑의 프로세스(:gpu)에 넘겼다는 뜻이다. 한 일은 PocketopGui 줄에 나온다 (--until 로 기다릴 수 있다).
 set -euo pipefail
 # shellcheck source=tools/dev/adb-env.sh
 . "$(dirname "$0")/../dev/adb-env.sh"
