@@ -30,6 +30,7 @@ python3 vm/session/clip/test.py          # 가짜 KWin 과 가짜 앱. 40초, CI
 python3 tools/ci/pocketop-ime-test.py    # 입력기
 python3 vm/session/phone/test/test.py    # 가짜 KWin. 1초, CI 도 돈다
 vm/session/phone/desktop-test.sh         # 둘째 모니터를 QEMU 의 KDE 에서 꽂고, 돌리고, 뺀다. 20분. 러너에서는 vm-system.yml 의 phone
+vm/session/ime/test/run.sh               # 한글을 진짜 KWin 에서 Qt 와 GTK4 의 입력란에. 데스크탑의 꾸러미로 이미지를 만든다. docker, 1분
 vm/session/import/test.sh                # 지어낸 백업을 진짜 relay 로 옮기고, 뜨고, 되돌린다. docker, 3분
 vm/session/import/desktop-test.sh        # 같은 것을 QEMU 의 KDE 와 ext4 에서, 전원도 끊어 본다. 러너에서는 vm-system.yml 의 home
 ```

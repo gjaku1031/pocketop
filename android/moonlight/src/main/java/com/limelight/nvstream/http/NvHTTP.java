@@ -1,11 +1,11 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2027-01). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.http;
 
+import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
 import java.net.Inet4Address;
@@ -71,6 +71,9 @@ public class NvHTTP {
     public static final int SHORT_CONNECTION_TIMEOUT = 3000;
     public static final int LONG_CONNECTION_TIMEOUT = 5000;
     public static final int READ_TIMEOUT = 7000;
+    // Pocketop: PC 가 보낸 답을 끝없이 담지 않는다 (본가 2566159a, fc6140a9)
+    private static final int MAX_HTTP_RESPONSE_BYTES = 16 * 1024 * 1024;
+    private static final int MAX_SERVERINFO_RESPONSE_BYTES = 256 * 1024;
 
     // Print URL and content to logcat on debug builds
     // Pocketop: 끈다. Pocketop 은 늘 디버그 빌드라 켜 두면 launch·resume 주소의 rikey(입력 암호 키)와 uniqueid 가 logcat 에 남는다
@@ -196,6 +199,10 @@ public class NvHTTP {
                 .hostnameVerifier(hv)
                 .readTimeout(READ_TIMEOUT, TimeUnit.MILLISECONDS)
                 .connectTimeout(LONG_CONNECTION_TIMEOUT, TimeUnit.MILLISECONDS)
+                // Pocketop: 답이 다른 주소로 가라고 해도 따라가지 않는다 (본가 65abc3b8). Sunshine·Apollo 는 게임 포트에서 넘겨주지 않고,
+                // 따라가면 PC 인 척하는 쪽이 폰으로 하여금 다른 기기에 요청하게 할 수 있다
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .proxy(Proxy.NO_PROXY)
                 .build();
 
@@ -531,6 +538,37 @@ public class NvHTTP {
         }
     }
 
+    // Pocketop: 본가 2566159a 를 옮김. 알린 길이가 크면 읽지 않고, 길이를 알리지 않으면 읽다가 넘는 데서 멈춘다
+    private static byte[] readResponseBodyBytes(ResponseBody body, int maxBytes) throws IOException {
+        long contentLength = body.contentLength();
+        if (contentLength > maxBytes) {
+            throw new IOException("HTTP response body too large: " + contentLength);
+        }
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream(
+                contentLength > 0 ? (int) Math.min(contentLength, 64 * 1024) : 4096);
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        try (InputStream in = body.byteStream()) {
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("HTTP response body exceeded maximum size");
+                }
+                out.write(buffer, 0, read);
+            }
+        }
+        return out.toByteArray();
+    }
+
+    private static String readResponseBodyString(ResponseBody body, int maxBytes) throws IOException {
+        byte[] bytes = readResponseBodyBytes(body, maxBytes);
+        try (ResponseBody boundedBody = ResponseBody.create(bytes, body.contentType())) {
+            return boundedBody.string();
+        }
+    }
+
     private String openHttpConnectionToString(OkHttpClient client, HttpUrl baseUrl, String path) throws IOException {
         return openHttpConnectionToString(client, baseUrl, path, null, null);
     }
@@ -540,10 +578,8 @@ public class NvHTTP {
     }
 
     private String openHttpConnectionToString(OkHttpClient client, HttpUrl baseUrl, String path, String query, RequestBody requestBody) throws IOException {
-        try {
-            ResponseBody resp = openHttpConnection(client, baseUrl, path, query, requestBody);
-            String respString = resp.string();
-            resp.close();
+        try (ResponseBody resp = openHttpConnection(client, baseUrl, path, query, requestBody)) {
+            String respString = readResponseBodyString(resp, path.equals("serverinfo") ? MAX_SERVERINFO_RESPONSE_BYTES : MAX_HTTP_RESPONSE_BYTES);
 
             if (verbose && !path.equals("serverinfo")) {
                 LimeLog.info(getCompleteUrl(baseUrl, path, query)+" -> "+respString);
@@ -809,7 +845,7 @@ public class NvHTTP {
         }
         else {
             try (final ResponseBody resp = openHttpConnection(httpClientLongConnectTimeout, getHttpsUrl(true), "applist", null, null)) {
-                return getAppListByReader(new InputStreamReader(resp.byteStream()));
+                return getAppListByReader(new StringReader(readResponseBodyString(resp, MAX_HTTP_RESPONSE_BYTES)));
             }
         }
     }
