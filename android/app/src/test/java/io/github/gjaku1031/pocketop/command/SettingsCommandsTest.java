@@ -84,11 +84,11 @@ class SettingsCommandsTest {
         assertEquals(List.of("mouseSpeed", "mouseSpeed"), applied, "바꿀 때마다 화면에 반영한다");
     }
 
-    @Test void 없앤_폰_터미널_설정은_모르는_설정이다() {
+    @Test void 없앤_설정은_모르는_설정이다() {
         String unknown = run("settings get nope").text;
-        store.putAll(Map.of("phoneTextSize", 40, "termTheme", "Dracula", "termFont", "d2coding"));   // 예전에 바꿔 둔 폰
+        store.putAll(Map.of("phoneTextSize", 40, "termTheme", "Dracula", "termFont", "d2coding", "cursorScale", 1.5f));   // 예전에 바꿔 둔 폰
         String list = run("settings list").text;
-        for (String key : new String[]{"phoneTextSize", "termTheme", "termFont", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"}) {
+        for (String key : new String[]{"phoneTextSize", "termTheme", "termFont", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "cursorScale"}) {
             for (String c : new String[]{"get " + key, "set " + key + " 1", "reset " + key}) {
                 Reply r = run("settings " + c);
                 assertEquals(Exit.USAGE, r.exit, c);

@@ -37,8 +37,7 @@ class PocketopCursorTest {
 
     private final FakePointer pointer = new FakePointer();
     private final FakeOverlay overlay = new FakeOverlay();
-    private float scale = 1f;
-    private final PocketopCursor cursor = new PocketopCursor(pointer, () -> scale);
+    private final PocketopCursor cursor = new PocketopCursor(pointer);
 
     /** 모니터 화면이 떴고 안내나 모달이 덮고 있다 */
     private void covered() {
@@ -50,7 +49,7 @@ class PocketopCursorTest {
     @Test void 안내나_모달이_덮은_동안은_화살표를_그린다() {
         cursor.bind(overlay);
 
-        assertEquals(new PocketopCursor.Arrow(100, 200, 1f), cursor.arrow(true));
+        assertEquals(new PocketopCursor.Arrow(100, 200), cursor.arrow(true));
         assertEquals(List.of("cover"), log);
     }
 
@@ -86,7 +85,7 @@ class PocketopCursorTest {
 
         cursor.desktop(false);
 
-        assertEquals(new PocketopCursor.Arrow(300, 200, 1f), cursor.arrow(true));
+        assertEquals(new PocketopCursor.Arrow(300, 200), cursor.arrow(true));
         assertEquals(List.of("uncover", "cover"), log);
     }
 
@@ -99,11 +98,6 @@ class PocketopCursorTest {
         cursor.update();
         cursor.update();
         assertEquals(1, overlay.redraws);
-
-        scale = 1.5f;
-        cursor.update();
-        assertEquals(2, overlay.redraws);
-        assertEquals(new PocketopCursor.Arrow(150, 200, 1.5f), cursor.arrow(true));
         assertTrue(log.isEmpty());
     }
 
@@ -114,18 +108,18 @@ class PocketopCursorTest {
 
         cursor.layout(1920, 1080);
 
-        assertEquals(new PocketopCursor.Arrow(1919, 1079, 1f), cursor.arrow(true));
+        assertEquals(new PocketopCursor.Arrow(1919, 1079), cursor.arrow(true));
     }
 
     @Test void 배치_전의_크기_0_은_커서를_옮기지_않는다() {
         covered();
         cursor.layout(0, 0);
-        assertEquals(new PocketopCursor.Arrow(100, 200, 1f), cursor.arrow(true));
+        assertEquals(new PocketopCursor.Arrow(100, 200), cursor.arrow(true));
     }
 
     @Test void 막지_않은_오버레이에_그릴_것이_오면_바로잡는다() {
         covered();
-        assertEquals(new PocketopCursor.Arrow(100, 200, 1f), cursor.arrow(false));
+        assertEquals(new PocketopCursor.Arrow(100, 200), cursor.arrow(false));
         assertEquals(List.of("cover"), log);
     }
 

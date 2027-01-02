@@ -29,7 +29,6 @@ class SettingEffectsTest {
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
-        @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
@@ -83,7 +82,6 @@ class SettingEffectsTest {
         SettingEffects e = new SettingEffects(apps);
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
-            @Override public void cursorScale() { }
             @Override public void mouseSpeed() { }
             @Override public void hangulToggle() { }
             @Override public void pocketopLook() { } @Override public void language() { }

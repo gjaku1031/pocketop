@@ -80,7 +80,7 @@ public class MouseController {
 
     /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
     public void updateCursor() {
-        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰 화면이 제 커서를 그린다). 모니터 모달이 떠 있으면 보인다:
+        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰의 그림에는 KWin 이 커서를 그린다). 모니터 모달이 떠 있으면 보인다:
         // 마우스는 모달의 버튼을 가리킨다
         visible = host.pocketopCursor() && (host.modal() != null || !onPhone());
     }

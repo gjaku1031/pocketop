@@ -62,7 +62,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
     /**
-     * Pocketop 커서 module: 모니터의 안내와 모달 위에 그리는 화살표. 마우스·잡기·설정이 바뀌면 {@link PocketopCursor#update},
+     * Pocketop 커서 module: 모니터의 안내와 모달 위에 그리는 화살표. 마우스·잡기가 바뀌면 {@link PocketopCursor#update},
      * 모니터 화면은 제 상태를 알린다
      */
     public final PocketopCursor cursor = new PocketopCursor(new PocketopCursor.Pointer() {
@@ -70,7 +70,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         @Override public float y() { return mouse.y; }
         @Override public boolean visible() { return mouse.visible(); }
         @Override public void keepInside(int w, int h) { mouse.keepInside(w, h); }
-    }, () -> this.settings.getFloat(PocketopSettings.CURSOR_SCALE));
+    });
     /**
      * 잡은 마우스의 이동을 폰 박자에 묶지 않고 오는 대로 받는다 ({@link #unbufferMouse}).
      * 디버그 {@code debug mouse unbuffered off} 가 꺼서 견준다
@@ -665,7 +665,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      * 설정을 바꾸는 길(명령·폰 타일·디버그)은 모두 표를 거쳐 여기에 닿는다
      */
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
-        @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
