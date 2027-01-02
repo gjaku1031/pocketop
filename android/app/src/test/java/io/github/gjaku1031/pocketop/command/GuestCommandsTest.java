@@ -34,6 +34,7 @@ class GuestCommandsTest {
     private final Commands cs = new Commands();
     boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
     private String busy, before;
+    private GuestRun installing;
     /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
     Supplier<String> refused, failure;
     {
@@ -53,6 +54,7 @@ class GuestCommandsTest {
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
+            @Override public GuestRun installing() { return installing; }
             @Override public boolean installed() { return installed; }
             @Override public Plan plan(Job j, boolean keepHome) {
                 return new Plan(j != Job.BASE || !replaces ? Loss.NONE : keepHome ? Loss.SYSTEM : Loss.HOME, 0);
@@ -88,6 +90,20 @@ class GuestCommandsTest {
         assertTrue(run("ubuntu_replace", Map.of("keep_home", true)).error);
         assertEquals(List.of(), phone.asked);
         assertEquals(List.of(), did);
+    }
+
+    /** 앱이 열리면 끊긴 설치를 스스로 잇는다: 이어서 친 명령이 '이미 하는 중' 이라고 거절하면 안 된다 */
+    @Test void 앱이_잇고_있는_설치에는_붙어서_그_끝을_답한다() {
+        busy = "우분투 설치";
+        installing = GuestRunsForTest.ended(null, List.of());
+        Reply r = run("ubuntu_desktop_install", Map.of());
+        assertFalse(r.error, r.text);
+        installing = GuestRunsForTest.ended(() -> "망이 끊김", List.of());
+        r = run("ubuntu_desktop_install", Map.of());
+        assertTrue(r.error && r.text.contains("망이 끊김"), r.text);
+        assertEquals(List.of(), phone.asked);
+        assertEquals(List.of(), did, "새로 시작하지 않는다");
+        assertTrue(run("ubuntu_desktop_remove", Map.of()).error, "다른 일은 그대로 거절한다");
     }
 
     @Test void 이_폰에서_안_되면_허용을_묻지_않고_거절한다() {

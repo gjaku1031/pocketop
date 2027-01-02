@@ -9,6 +9,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * 게스트에서 도는 프로그램 하나. {@link Process} 라서 {@code ProcessBuilder} 를 쓰던 코드가 그대로 쓴다. 터미널이면 {@link #resize} 와 {@link #signal} 이 더 있다.
  * 출력을 읽지 않으면 (파이프처럼) 프로그램이 쓰다가 멎는다.
+ * <p>
+ * {@link #resize}, {@link #signal} 과 표준 입력에 쓰고 닫는 것은 부른 스레드에서 소켓에 쓴다. 메인 스레드에서는 부르지 않는다: 안드로이드가
+ * {@code NetworkOnMainThreadException} 을 던진다. {@link #destroy} 와 {@link #destroyForcibly} 는 어느 스레드에서나 된다.
  */
 public final class RelayProcess extends Process {
     /** 끝 코드를 받기 전에 게스트와 끊겼다 (가상 머신이 죽었거나 {@link #hangUp}). 프로그램의 끝 코드는 0~255 (신호로 죽었으면 128 + 번호) 라 겹치지 않는다 */
@@ -104,7 +107,10 @@ public final class RelayProcess extends Process {
         }
     }
 
-    /** 연결을 바로 끊는다: 터미널 창을 닫은 것과 같다. 프로그램은 SIGHUP 을 받고, 끝 코드는 {@link #LOST} 다. */
+    /**
+     * 연결을 바로 끊는다: 터미널 창을 닫은 것과 같다. 프로그램은 SIGHUP 을 받고, 끝 코드는 {@link #LOST} 다.
+     * {@link #destroy} 바로 뒤에 부르면 그 신호가 나가기 전에 끊겨 SIGHUP 만 갈 수 있다.
+     */
     public void hangUp() {
         spill();
         closeLink();

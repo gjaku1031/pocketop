@@ -78,6 +78,7 @@
 | `docs/research/hook-direct-syscall-2026-12.md` | libc 를 거치지 않는 시스템 콜을 훅으로 받는 법: 고른 방법과 버린 방법 |
 | `android/app/src/main/cpp/waylandcomp/ZERO_COPY_SPIKE.md` | DroidDeck 이 zero-copy 를 만들기 전에 쓴 조사 (영어) |
 | `docs/releases/0.5.1.md` ~ `0.5.5.md` | 비공개 때의 출시 글 |
+| `docs/releases/0.7.2.md` | 내지 않은 판의 출시 글. 옛 판의 0.7.2 는 시험판 rc4 에서 멈췄다. `v0.7.1` 에는 없고 [가지 `072`](https://github.com/gjaku1031/pocketop/blob/072/docs/releases/0.7.2.md) 에 있다 |
 
 실측(F-번호)은 [v0.7.1 의 FINDINGS](https://github.com/gjaku1031/pocketop/blob/v0.7.1/docs/FINDINGS.md) 에서 그 번호로 찾는다.
 

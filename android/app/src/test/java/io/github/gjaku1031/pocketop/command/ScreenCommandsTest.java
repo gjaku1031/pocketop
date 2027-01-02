@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.NoGuest;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.TermTheme;
 
@@ -110,6 +112,28 @@ class ScreenCommandsTest {
     boolean tick = true;
 
     Exchange.Result run(Entrance from, String... argv) { if (tick) clock += ScreenTakeLimit.WINDOW_MS; return new Exchange(cs, phone, from).run(List.of(argv), t -> { }); }
+
+    @Test void 우분투가_데스크탑을_내리지_못하면_껐다고_답하지_않는다() {
+        Guest was = Guest.get();
+        boolean[] stays = {true};
+        Guest.use(new NoGuest() {
+            @Override public void closeDesktop() throws java.io.IOException {
+                did.add("wait");
+                if (stays[0]) throw new java.io.IOException("systemctl is still running");
+            }
+        });
+        try {
+            Exchange.Result r = run(Entrance.ADB, "desktop", "close");
+            assertEquals(Exit.FAILED, r.reply().exit, r.reply().text);
+            stays[0] = false;
+            assertFalse(run(Entrance.ADB, "desktop", "close").reply().error);
+            assertEquals(List.of("desktop close", "wait", "desktop close", "wait"), did);
+            refuse = "화면 없음";
+            did.clear();
+            run(Entrance.ADB, "desktop", "close");
+            assertEquals(List.of("desktop close"), did, "끄라고 하지 못했으면 기다리지 않는다");
+        } finally { Guest.use(was); }
+    }
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
         List<String> always = List.of("capture status", "second-screen status", "tile list", "monitor status", "camera status", "mic status", "audio status",

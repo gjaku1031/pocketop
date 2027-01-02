@@ -62,9 +62,17 @@
 
 가져올 수 있는 코드는 virglrenderer·Mesa(MIT)다. Podroid 는 [CREDITS](https://github.com/ExTV/Podroid/blob/52999c80e444/CREDITS.md)에 "v2.0 (or later)" 라고 적었지만, AVF 와 9P 파일의 머리에는 그 말이 없고 CONTRIBUTING 은 "v2.0" 이라고만 한다. 우리 GPL-3.0 에 넣을 수 있는지 분명하지 않아 방식만 보고 새로 썼다. HyperWin·Viruasior·U-AVF 도 라이선스 때문에 방식만 참고했다. 커널 모듈에는 우리 GPL-3.0 코드를 못 넣는다.
 
+## 남의 기록에서 본 위험
+
+우리가 겪은 것은 아니다 [제보]. 비슷한 일이 나면 먼저 견준다.
+
+- **안드로이드 갱신**: 가상 머신은 숨은 API 에 기댄다. 안드로이드 17 에서 안쪽 구조가 바뀌어 Podroid 는 코어 수 설정이 풀리고 CPU 를 456~620% 썼다 ([#125](https://github.com/ExTV/Podroid/issues/125)).
+- **앱 메모리 한도**: 가상 머신도 앱의 몫으로 쳐서 [닫힌 기록](https://github.com/nanofuxion/hyperwin/issues/5)이 있다. 한도의 값과 우리가 하는 것은 [설계](../avf/DESIGN.md#기준-폰과-메모리)에 있다.
+- **네트워크**: 제조사가 가상 머신의 네트워크를 뺀 폰이 있다 ([#43](https://github.com/ExTV/Podroid/issues/43)).
+
 ## 조사한 물음과 결론
 
-- **A. GPU 길**: 안드로이드에 든 GPU 기능 대신 앱 안의 Venus 를 쓴다. 창은 보통 RAM 과 같은 길로 [등록되고](https://android.googlesource.com/platform/external/crosvm/+/c7dd8d695091/src/crosvm/sys/linux.rs#1598) [소스], S26 에서 붙었다 [폰]. [HyperWin](https://github.com/nanofuxion/hyperwin/blob/71107ff2f38e/gpu/README.md) 이 다른 폰에서 윈도우 게스트로 이렇게 한다 [제보]. gfxstream 은 Mesa 가 게스트 쪽을 [12-25 에 지워](https://gitlab.freedesktop.org/mesa/mesa/-/commit/bdeb60153649) 고르지 않았다.
+- **A. GPU 길**: 안드로이드에 든 GPU 기능 대신 앱 안의 Venus 를 쓴다. 창은 보통 RAM 과 같은 길로 [등록되고](https://android.googlesource.com/platform/external/crosvm/+/c7dd8d695091/src/crosvm/sys/linux.rs#1598) [소스], S26 에서 붙었다 [폰]. [HyperWin](https://github.com/nanofuxion/hyperwin/blob/71107ff2f38e/gpu/README.md) 이 다른 폰에서 윈도우 게스트로 이렇게 한다 [제보]. 안드로이드 17 의 crosvm 에서 virgl 과 Venus 는 빠졌고 gfxstream 은 [남아 있다](https://android.googlesource.com/platform/external/rust/rutabaga_gfx/+/1f181b0b3e4b/Android.bp#30) [소스]. 그러나 Halla 는 GPU 의 메모리를 VM 에 붙이지 못하는 구조로 보이고 [추론], gfxstream 은 Mesa 가 게스트 쪽을 [12-25 에 지워](https://gitlab.freedesktop.org/mesa/mesa/-/commit/bdeb60153649) 고르지 않았다.
 - **B. 화면 길**: AVF 의 표준 화면은 외부 앱에 [막혀 있다](https://android.googlesource.com/platform/system/sepolicy/+/e066568e98d8/private/vmlauncher_app.te#20) [소스]. 1440p 120Hz 로 낸 기록은 없다. 가장 가까운 것은 루트를 쓴 태블릿의 1920x1200 에서 [115~118fps](https://github.com/DarcJC/Viruasior/blob/f1bb426db9cb/docs/touch-cursor-password-performance-validation.md) 다 [제보].
 - **C. AVF 를 부르는 법**: AOSP 로는 숨은 API 우회와 권한 둘이면 된다 [소스]. 본보기는 [Podroid](https://github.com/ExTV/Podroid)다. S26 에서 우리 앱의 VM 이 뜬다 [폰].
 - **D. 커널과 디스크**: KWin·Plasma·Mesa 는 우분투 26.04 의 arm64 패키지로 다 된다 [소스].

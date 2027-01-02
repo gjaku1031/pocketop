@@ -46,6 +46,8 @@ public final class GuestCommands {
         String videoDecode();
         /** @return 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
         String busy();
+        /** @return 지금 도는 우분투 설치. 설치를 시킨 명령은 이것에 붙어 끝을 본다. 없거나, 일마다 하는 것이 다른 판이면 null */
+        default GuestRun installing() { return null; }
         /** @return 우분투가 깔려 있어 게스트 프로그램을 띄울 수 있는가 */
         boolean installed();
         /**
@@ -114,10 +116,16 @@ public final class GuestCommands {
         cs.add(Command.of("ubuntu_desktop_install", Texts.get(R.string.ubuntu_desktop_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_desktop_desc))
                 .task()
-                .check(call -> planned(port, call, Job.DESKTOP, true, true))
-                .asksWhen(call -> plan(call).asks())
+                .check(call -> {
+                    // 끊긴 설치를 앱이 스스로 잇고 있으면 시키려던 바로 그 일이다: 거절하지 않고 그것의 끝을 기다린다
+                    GuestRun now = port.installing();
+                    if (now == null) return planned(port, call, Job.DESKTOP, true, true);
+                    call.keep(now);
+                    return null;
+                })
+                .asksWhen(call -> !(call.kept() instanceof GuestRun) && plan(call).asks())
                 .warn(call -> warning(plan(call), facts))
-                .body(call -> wait(port, call, port.startDesktop(plan(call)), Texts.get(R.string.ubuntu_desktop_title))));
+                .body(call -> wait(port, call, call.kept() instanceof GuestRun now ? now : port.startDesktop(plan(call)), Texts.get(R.string.ubuntu_desktop_title))));
         cs.add(Command.of("ubuntu_desktop_remove", Texts.get(R.string.ubuntu_desktop_remove_title))
                 .desc(Texts.get(R.string.ubuntu_desktop_remove_desc))
                 .dangerous()
