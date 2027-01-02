@@ -277,6 +277,7 @@ HANDLE(VkQueue, queue);
 HANDLE(VkSemaphore, semaphore);
 HANDLE(VkCommandPool, pool);
 HANDLE(VkCommandBuffer, command);
+HANDLE(VkDeviceMemory, memory);
 
 static void submit(uint32_t ctx, const struct vn_cs_encoder *enc)
 {
@@ -666,6 +667,73 @@ static void outside(void)
 	others_live("창 밖의 메모리를 되풀이해 쓰는 프로그램");
 }
 
+/* 링에 넣은 것을 다 읽기까지 걸린 초 */
+static double ring_drained(const struct vn_cs_encoder *enc)
+{
+	const double began = now();
+
+	if (!ring_put(enc))
+		result(false, "링이 멈춤");
+	while (__atomic_load_n((uint32_t *)ring, __ATOMIC_ACQUIRE) != ring_tail) {
+		if (now() - began > 10 || slots[1].state != PV_CTX_OK)
+			result(false, "링의 명령이 끝나지 않음");
+		usleep(200);
+	}
+	return now() - began;
+}
+
+/*
+ * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 늦추되 거절하지 않고, 그동안 다른 프로그램은 돌며, 자리가 나면 바로 푼다.
+ * 놓은 것은 프로그램의 몫에서 빠진다
+ */
+static void slow_memory(void)
+{
+	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 32 << 20 };
+	char text[1024];
+	double plain, slow, freed;
+	ENCODER(take);
+	ENCODER(drop);
+
+	begin();
+	if (!open_device(1))
+		result(false, "장치를 열지 못함");
+	resource_create(1, 0, 1 << 20);
+	attach(1, 1);
+	ring_create(1, 1, 0);
+	vn_encode_vkAllocateMemory(&take, 0, device, &big, NULL, &memory);
+	vn_encode_vkFreeMemory(&drop, 0, device, memory, NULL);
+	plain = ring_drained(&take);
+	pocketop_venus_describe(venus, text, sizeof(text));
+	if (!strstr(text, "바로 잡은 것 32.0MB (늦춘 시간 0ms)"))
+		result(false, "프로그램이 바로 잡은 것을 잘못 셈: %s", text);
+	ring_drained(&drop);
+	pocketop_venus_set_spare(venus, 0);
+	slow = ring_drained(&take);
+	ring_drained(&drop);
+	pocketop_venus_describe(venus, text, sizeof(text));
+	fprintf(stderr, "%s\n", text);
+	if (!strstr(text, "바로 잡은 것 0.0MB"))
+		result(false, "놓은 것을 빼지 않음");
+	if (slow < 0.4 || slow > 2)
+		result(false, "모자랄 때 32MB 를 잡는 데 %.2f초 (넉넉할 때 %.2f초)", slow, plain);
+
+	if (!ring_put(&take))
+		result(false, "링이 멈춤");
+	usleep(100 * 1000);
+	freed = now();
+	if (!open_device(20) || !context_destroy(20, 10))
+		result(false, "늦추는 동안 다른 프로그램이 돌지 못함");
+	pocketop_venus_set_spare(venus, 1ull << 30);
+	ring_drained(&drop);
+	freed = now() - freed;
+	if (!finish(1))
+		result(false, "늦춘 프로그램이 멈춤");
+	if (!context_destroy(1, 10))
+		result(false, "늦춘 프로그램을 없애지 못함");
+	fprintf(stderr, "넉넉할 때 %.3f초, 모자랄 때 %.3f초, 자리가 나기까지 더해 %.3f초\n", plain, slow, freed);
+	others_live("메모리가 모자라 늦춘 프로그램");
+}
+
 /* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
 static void lent(void)
 {
@@ -1034,6 +1102,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
+	{ "slow-memory", slow_memory },
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },

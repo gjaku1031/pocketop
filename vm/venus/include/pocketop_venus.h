@@ -161,7 +161,8 @@ pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_sta
 
 /*
  * 창 밖에 지금보다 얼마나 더 잡아도 되는지(바이트). 폰의 남은 메모리를 보고 1초에 한 번쯤 부른다. 부르지 않으면 outside_max 까지다.
- * 이미 잡은 것을 놓게 하지는 않는다.
+ * 이미 잡은 것을 놓게 하지는 않는다. 프로그램들이 자원 없이 바로 잡는 메모리(vkAllocateMemory)도 이만큼을 쓰고 나면 다음에 부를 때까지 느리게 잡힌다
+ * (초마다 64MB, 한 번에 1초까지). 둘이 저마다 이만큼을 쓸 수 있으니 남은 것의 반을 준다.
  */
 POCKETOP_VENUS_API void
 pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes);

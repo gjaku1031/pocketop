@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "vkr_device_memory.h"
 #include "vkr_renderer.h"
 #include "vkr_ring.h"
 
@@ -597,6 +598,39 @@ static void wait_writable(void *data, uint32_t scanouts)
 	pthread_mutex_unlock(&screen->mutex);
 }
 
+/* 남은 메모리를 다 쓴 뒤 프로그램이 새로 잡는 빠르기(초마다 바이트)와, 한 번에 가장 오래 붙잡는 시간 */
+#define OWN_SLOW_RATE (64ull << 20)
+#define OWN_HOLD_MAX_NS 1000000000ull
+
+/*
+ * virglrenderer 의 링 스레드가 부른다 (vkr_own_memory): 프로그램이 자원을 거치지 않고 잡는 GPU 메모리다. 게스트의 커널은 이것을 모르므로
+ * outside_max 로 막지 못한다. 앱이 알려 준 남은 메모리를 다 쓰면 잡기를 늦춘다: 앱이 폰의 쉬는 앱을 정리하고 드라이버가 쥔 것이 돌아올 틈이다.
+ * 거절하지는 않는다. 게스트의 드라이버는 답을 기다리지 않고 잡은 것으로 여겨, 거절하면 그 프로그램이 멈춘다
+ */
+static _Thread_local bool t_dispatch;
+
+static void own_memory(void *data, int64_t bytes)
+{
+	struct pv_host *host = data;
+	const uint64_t from = pv_now_ns();
+	uint64_t hold;
+	int64_t left;
+
+	atomic_fetch_add(&host->own_bytes, bytes);
+	if (bytes < 0)
+		return;
+	left = atomic_fetch_sub(&host->own_spare, bytes) - bytes;
+	if (left >= 0 || t_dispatch) /* 배차 스레드를 세우면 다른 프로그램도 선다. Mesa 는 메모리를 링에서만 잡는다 */
+		return;
+	hold = (uint64_t)(-left < bytes ? -left : bytes) / 1024 * 1000000000ull / (OWN_SLOW_RATE / 1024);
+	if (hold > OWN_HOLD_MAX_NS)
+		hold = OWN_HOLD_MAX_NS;
+	while (pv_now_ns() - from < hold && atomic_load(&host->own_spare) < 0 && !atomic_load(&host->stopping))
+		usleep(2000);
+	if (!atomic_fetch_add(&host->own_held_ns, pv_now_ns() - from))
+		pv_log(host, "폰의 메모리가 모자라 프로그램이 새로 잡는 GPU 메모리를 늦춤");
+}
+
 static void *dispatch_thread(void *arg)
 {
 	struct pv_host *host = arg;
@@ -604,6 +638,7 @@ static void *dispatch_thread(void *arg)
 	const char *reason = body ? NULL : "메모리가 모자람";
 	uint64_t last = pv_now_ns();
 
+	t_dispatch = true;
 	pthread_setname_np(pthread_self(), "pv-dispatch");
 	while (!reason && !atomic_load(&host->stopping)) {
 		const uint32_t tail = load_tail(host);
@@ -813,10 +848,13 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 		goto err_host;
 	vkr_wait_scanouts = wait_writable;
 	vkr_wait_scanouts_data = host;
+	vkr_own_memory = own_memory;
+	vkr_own_memory_data = host;
 	error = say_hello(host);
 	if (error)
 		goto err_host;
 	pocketop_venus_set_spare((struct pocketop_venus *)host, host->config.outside_max);
+	atomic_store(&host->own_spare, INT64_MAX); /* 앱이 남은 메모리를 말하기 전에는 늦추지 않는다 */
 	error = EAGAIN;
 	if (first->display && !pv_display_start(first->display))
 		goto err_host;
@@ -912,6 +950,7 @@ void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)
 	struct pv_host *host = (struct pv_host *)venus;
 	const uint64_t most = host->config.outside_max, used = atomic_load(&host->outside_bytes);
 
+	atomic_store(&host->own_spare, bytes < INT64_MAX ? (int64_t)bytes : INT64_MAX);
 	__atomic_store_n(&host->ctrl->outside_max, used < most && bytes < most - used ? used + bytes : most, __ATOMIC_RELAXED);
 }
 
@@ -997,9 +1036,10 @@ void pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t siz
 		}
 	}
 	qsort(shares, n, sizeof(*shares), by_bytes);
-	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", host->device, used / 1048576.0,
+	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB, 프로그램이 바로 잡은 것 %.1fMB (늦춘 시간 %llums)", host->device, used / 1048576.0,
 			       (host->config.window_size - PV_OFF_DATA) >> 20, hole / 1048576.0,
-			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20));
+			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20),
+			       atomic_load(&host->own_bytes) / 1048576.0, (unsigned long long)atomic_load(&host->own_held_ns) / 1000000);
 	for (uint32_t i = 0; i < n && len < size; i++)
 		len += (size_t)snprintf(out + len, size - len, "\n  %s#%u 창 %.1fMB, 밖 %.1fMB, 자원 %u",
 					shares[i].owner ? shares[i].name : "화면", shares[i].owner,

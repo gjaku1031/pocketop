@@ -150,6 +150,9 @@ struct pv_host {
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
 	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes, outside_bytes;
+	/* 프로그램이 자원 없이 바로 잡은 GPU 메모리(vkAllocateMemory)와, 남은 메모리가 모자라 그것을 늦춘 시간 */
+	_Atomic int64_t own_bytes, own_spare;
+	_Atomic uint64_t own_held_ns;
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };
 

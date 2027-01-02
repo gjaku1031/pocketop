@@ -1,0 +1,69 @@
+프로그램이 새로 잡는 GPU 메모리를 앱이 세고, 폰의 메모리가 모자라면 잡기를 늦출 수 있게 한다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-54.
+
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -749,6 +749,9 @@
+    return VK_SUCCESS;
+ }
+ 
++void (*vkr_own_memory)(void *data, int64_t bytes);
++void *vkr_own_memory_data;
++
+ static void
+ vkr_dispatch_vkAllocateMemory(struct vn_dispatch_context *dispatch,
+                               struct vn_command_vkAllocateMemory *args)
+@@ -815,8 +818,14 @@
+    if (physical_dev->mem_type_spoof && alloc_info->memoryTypeIndex > 0)
+       alloc_info->memoryTypeIndex--;
+ 
++   const uint64_t own_bytes = is_import ? 0 : alloc_info->allocationSize;
++   if (own_bytes && vkr_own_memory)
++      vkr_own_memory(vkr_own_memory_data, (int64_t)own_bytes);
++
+    struct vkr_device_memory *mem = vkr_device_memory_create_and_add(ctx, args);
+    if (!mem) {
++      if (own_bytes && vkr_own_memory)
++         vkr_own_memory(vkr_own_memory_data, -(int64_t)own_bytes);
+       if (blob_info.fd.fd >= 0)
+          close(blob_info.fd.fd);
+       if (blob_info.gbm_bo)
+@@ -841,6 +850,7 @@
+    mem->range = blob_info.range;
+    mem->ahb = blob_info.ahb.buffer;
+    mem->allocation_size = alloc_info->allocationSize;
++   mem->own_bytes = own_bytes;
+    mem->memory_type_index = alloc_info->memoryTypeIndex;
+ }
+ 
+@@ -1040,6 +1050,9 @@
+ void
+ vkr_device_memory_release(struct vkr_device_memory *mem)
+ {
++   if (mem->own_bytes && vkr_own_memory)
++      vkr_own_memory(vkr_own_memory_data, -(int64_t)mem->own_bytes);
++
+    if (mem->ahb)
+       vkr_ahb_release(mem->ahb);
+    vkr_shm_destroy(mem->shm);
+--- a/src/venus/vkr_device_memory.h
++++ b/src/venus/vkr_device_memory.h
+@@ -39,10 +39,18 @@
+    struct AHardwareBuffer *ahb;
+ 
+    uint64_t allocation_size;
++   /* Pocketop: vkr_own_memory 에 더한 크기 */
++   uint64_t own_bytes;
+    uint32_t memory_type_index;
+ 
+    bool exported;
+ };
++/* Pocketop: 프로그램이 들여오지 않고 새로 잡는 메모리의 크기를 알린다. 잡기 바로 전에 더하고(양수), 놓은 뒤나 잡지 못했을 때 뺀다(음수).
++ * 잡는 쪽은 프로그램의 링 스레드라 그 안에서 잠깐 세워 둘 수 있다. 렌더러를 켜기 전에 적는다.
++ */
++extern void (*vkr_own_memory)(void *data, int64_t bytes);
++extern void *vkr_own_memory_data;
++
+ VKR_DEFINE_OBJECT_CAST(device_memory, VK_OBJECT_TYPE_DEVICE_MEMORY, VkDeviceMemory)
+ 
+ void
