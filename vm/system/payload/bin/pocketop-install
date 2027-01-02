@@ -131,13 +131,25 @@ language() {
     echo "$want"
 }
 
+# 그 언어의 번역을 남기게 dpkg 에 적는다. 이미 깐 우분투에는 앞선 판이 적은 것만 있을 수 있어, 데스크탑의 것을 깔기 전에도 부른다.
+# 더하기만 한다: 사람이 언어를 바꿨어도 처음 언어의 번역은 남는다
+keep_language() {
+    local file=/etc/dpkg/dpkg.cfg.d/pocketop-lang
+    # 전원이 끊겨 반쪽이 된 줄이 하나라도 남으면 dpkg 가 아예 돌지 않는다: 온전한 줄만 옮기고, 디스크에 다 적은 뒤 바꿔 놓는다
+    { grep -aE '^path-include=/[ -~]+$' $file 2> /dev/null
+      printf 'path-include=/usr/share/locale/%s/LC_MESSAGES/*.mo\n' "${1%_*}" "${1%.*}"
+      printf 'path-include=/usr/share/qt6/translations/*_%s.qm\n' "${1%_*}" "${1%.*}"; } | sort -u > "$work/lang"
+    ! cmp -s "$work/lang" $file || return 0
+    cp "$work/lang" $file.new && sync $file.new && mv $file.new $file
+}
+
 finish_system() {
     local lang; lang=$(language)
     # 두 언어는 늘, 폰의 언어가 다르면 그것도
     printf '%s UTF-8\n' en_US.UTF-8 ko_KR.UTF-8 "$lang" | sort -u > /etc/locale.gen
     locale-gen >&4 2>&1 || give_up packages "locale-gen"
     update-locale LANG="$lang" || give_up packages "update-locale"
-    printf 'path-include=/usr/share/locale/%s/LC_MESSAGES/*.mo\n' "${lang%_*}" "${lang%.*}" > /etc/dpkg/dpkg.cfg.d/pocketop-lang
+    keep_language "$lang"
 
     echo pocketop > /etc/hostname
     printf '127.0.0.1 localhost pocketop\n::1 localhost ip6-localhost ip6-loopback\n' > /etc/hosts
@@ -148,16 +160,21 @@ finish_system() {
 }
 
 language_pack() {
-    # 언어 꾸러미는 큰 것(LibreOffice 등)을 빼고 우분투의 기본 것만
-    local pack; pack=$(sed -n 's/^LANG=//p' /etc/default/locale | tr -d '"'); pack=language-pack-${pack%%_*}
-    [ "$pack" = language-pack-en ] || ! apt-cache show "$pack" > /dev/null 2>&1 || extra=$pack
+    # 언어 꾸러미는 큰 것(LibreOffice 등)을 빼고 우분투의 기본 것과 GTK 의 것만. 뒤의 것이 없으면 GTK 프로그램의 단추와 메뉴가 영어다
+    local lang pack; lang=$(sed -n 's/^LANG=//p' /etc/default/locale | tr -d '"'); extra=()
+    [[ $lang =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ ]] || return 0
+    keep_language "$lang"
+    [ "${lang%%_*}" != en ] || return 0
+    for pack in language-pack-{,gnome-}"${lang%%_*}"; do
+        ! apt-cache show "$pack" > /dev/null 2>&1 || extra+=("$pack")
+    done
 }
 
 # 전원이 끊긴 적이 있으면 깔린 파일을 꾸러미의 장부와 견준다. 사람이 고치는 설정 파일과, 일부러 깔지 않은 파일은 뺀다.
 # 비켜 놓은 파일(dpkg-divert)이면 dpkg -S 는 꾸러미 대신 원래 이름을 답한다. 그 이름으로 다시 물어야 주인이 나온다
 damaged() {
     dpkg --verify 2> /dev/null | awk '$2 != "c" { print $NF }' |
-        grep -vE '^/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$' > "$work/bad"
+        grep -vE '^/usr/share/(man|doc|info|lintian|locale|qt6/translations|vulkan/icd\.d)/|/libvulkan_[^/]*$' > "$work/bad"
     { cat "$work/bad"; owners < "$work/bad" | sed -nE 's/^(diversion by .*|local diversion) from: //p'; } | sort -u | owners |
         sed -E '/^(diversion by|local diversion) /d; s/: .*//' | tr -d ' ' | tr , '\n' | cut -d: -f1 | sort -u
 }
@@ -212,7 +229,11 @@ user_session() {
     [ -S /run/user/1000/bus ] || return 0
     local u=(setpriv --reuid=1000 --regid=1000 --init-groups env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user)
     "${u[@]}" daemon-reload; "${u[@]}" reload dbus.service; "${u[@]}" reset-failed; "${u[@]}" start --no-block default.target
+    # 앱을 갱신한 뒤의 데스크탑은 이 깔기를 기다리지 않고 먼저 뜬다. 떠 있는 포털은 나중에 깔린 뒷단을 끝내 쓰지 않아 GTK4 의 한글이 그대로 안 된다 (F-212).
+    # 화면 공유도 이 포털이 쥐고 있으므로 뒷단이 정말 늘었을 때만 다시 띄운다. 떠 있지 않으면 아무 일도 없다
+    [ "$portals" = "$(portal_backends)" ] || { note "new portal backend"; "${u[@]}" try-restart xdg-desktop-portal.service; }
 }
+portal_backends() { find /usr/share/xdg-desktop-portal/portals -name '*.portal' 2> /dev/null | sort; }
 
 # 깔기가 실패했다. 세 번까지 처음부터 다시 한다
 setup_failed() {
@@ -295,8 +316,9 @@ fi
 
 step "${at[@]}"
 wait_clock
-extra=''
+extra=()
 tries=0
+portals=$(portal_backends)
 # 끊긴 apt 목록은 비었거나 반쪽일 수 있다. 빈 것은 update 가 온전하다고 여겨 저장소에 아무것도 없는 것이 되므로 처음부터 다시 받는다
 [ -z "$cut" ] || { find /var/lib/apt/lists -type f ! -name lock -delete; rm -f /var/cache/apt/*.bin; }
 while :; do
@@ -315,7 +337,7 @@ while :; do
     fi
     [ "$stage" != desktop ] || language_pack
     mend || continue
-    install=(install --no-install-recommends --fix-broken "${list[@]}" ${extra:+"$extra"})
+    install=(install --no-install-recommends --fix-broken "${list[@]}" "${extra[@]}")
     total=$(to_download "${install[@]}") || {
         # 받기 전에 셈부터 안 된다: 목록의 이름이 저장소에 없거나 기대는 것이 어긋났다
         cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
