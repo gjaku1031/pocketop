@@ -69,11 +69,11 @@ struct Link {
     bool lent = false;    // 더 빌려주지 않는다
 
     // 장마다의 때를 적는 파일. 자바의 watch 스레드만 만진다
-    FILE* log = nullptr;
+    FILE* csv = nullptr;
     std::string scene;
 
     ~Link() {
-        if (log) fclose(log);
+        if (csv) fclose(csv);
         screen.reset();
         if (window) munmap(window, size);
     }
@@ -154,13 +154,13 @@ struct Link {
     bool record(const std::string& folder) {
         const std::string want = property("debug.pocketop.frames");
         drain(want != scene);
-        if (want == scene) return log;
+        if (want == scene) return csv;
         scene = want;
         if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
         mkdir(folder.c_str(), 0700);
-        log = fopen((folder + "/" + scene + ".csv").c_str(), "we");
-        if (!log) return false;
-        fprintf(log, "# %ux%u, %u.%03uHz, 버퍼 %zu, 길 %s\n%s", width, height, refreshMhz / 1000, refreshMhz % 1000, screen->buffers().size(), way().c_str(),
+        csv = fopen((folder + "/" + scene + ".csv").c_str(), "we");
+        if (!csv) return false;
+        fprintf(csv, "# %ux%u, %u.%03uHz, 버퍼 %zu, 길 %s\n%s", width, height, refreshMhz / 1000, refreshMhz % 1000, screen->buffers().size(), way().c_str(),
                 pocketop::FrameLog::kColumns);
         venus->frames();  // 켜기 전의 것은 버린다
         venus->jobs();
@@ -169,18 +169,18 @@ struct Link {
     }
 
     void drain(bool last) {
-        if (!log) return;
+        if (!csv) return;
         const std::string lines = screen->log(venus->frames(), last);
-        fwrite(lines.data(), 1, lines.size(), log);
+        fwrite(lines.data(), 1, lines.size(), csv);
         uint64_t queued = 0, gpu = 0;
         const auto jobs = venus->jobs();
         for (const auto& j : jobs) queued += j.queued_us, gpu += j.gpu_us;
-        fprintf(log, "gpu,%lld,%zu,%llu,%llu\n", static_cast<long long>(monotonic()), jobs.size(), static_cast<unsigned long long>(queued),
+        fprintf(csv, "gpu,%lld,%zu,%llu,%llu\n", static_cast<long long>(monotonic()), jobs.size(), static_cast<unsigned long long>(queued),
                 static_cast<unsigned long long>(gpu));
-        fflush(log);
+        fflush(csv);
         if (!last) return;
-        fclose(log);
-        log = nullptr;
+        fclose(csv);
+        csv = nullptr;
     }
 
     template <typename F>
