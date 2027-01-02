@@ -35,7 +35,10 @@ cd android && ./gradlew lintAvfDebug          # lint-baseline.xml 밖의 경고�
 2. 커밋 제목은 한국어 한 줄로 무엇을 바꿨는지 쓰고, 끝에 이슈 번호를 단다. 본문에는 까닭을 쓴다.
 3. **모든 커밋에 서명한다**: `git commit -s`. [DCO](https://developercertificate.org/) 에 동의한다는 뜻이다. 빠뜨렸으면 `git rebase --signoff origin/main`.
 4. `Co-Authored-By` 같은 도구 꼬리말은 붙이지 않는다.
-5. PR 은 [양식](.github/pull_request_template.md) 을 채운다.
+5. PR 은 [양식](.github/pull_request_template.md) 을 채운다. 코드를 고쳤으면 **어울림** 석 줄을 적는다 (기준: [임시방편](CODING_STANDARDS.md#임시방편)).
+   - 까닭과 주인: 왜 그랬고, 그 일을 맡은 코드가 어디인지
+   - 다른 길: 무엇이 더 있었고 왜 이것을 골랐는지
+   - 남은 임시방편: 없앨 조건과 이슈. 없으면 "없음"
 
 **개인 정보를 올리지 않는다.** 로그와 스크린샷의 주소, 계정, 기계 이름을 먼저 지운다. 예시에는 `192.0.2.x` 와 `example.com` 을 쓴다.
 `git config core.hooksPath tools/git-hooks` 를 하면 커밋과 push 때 검사한다. 이 훅은 `~/.config/pocketop/privacy-values.txt`(권한 600, 한 줄에 하나)에 적어 둔 내 이름과 기계 이름도 찾고, 목록이 없으면 커밋을 막는다.
