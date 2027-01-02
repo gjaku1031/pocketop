@@ -86,7 +86,7 @@ public final class CpuDesk {
     /** 절전 모드를 켜면 저절로 켜지는 나머지 절전: 배경 데이터와 네트워크. 켠 <b>뒤에</b> 끈다 */
     private static final List<Setting> REST = List.of(new Setting("global", "low_power_back_data_off", "0"), new Setting("global", "psm_network_power_saving", "0,0"),
             new Setting("global", "psm_network_power_saving_power_mode_state", "0"), new Setting("secure", "sm_connectivity_disable", "0"));
-    private static final List<Setting> ALL = java.util.stream.Stream.concat(java.util.stream.Stream.of(PERCENT), REST.stream()).toList();
+    private static final List<Setting> ALL = List.of(PERCENT, REST.get(0), REST.get(1), REST.get(2), REST.get(3));
 
     /**
      * 디스크의 기록.
