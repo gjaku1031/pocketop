@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * 폰 마이크를 게스트 소스 'Pocketop 마이크' 로 내는 일의 주인. 메인 프로세스에 하나 (포그라운드 서비스와 같은 프로세스).
- * 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link GuestPulse#start}~{@link #stop}) 게스트 pactl 을
+ * 데스크탑 컴포지터(:gpu, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link GuestPulse#start}~{@link #stop}) 게스트 pactl 을
  * 지켜보는 {@link PulseWatch} 가 센 것을 받아({@link #demand}) 게스트 앱이 소스를 쓰면 {@link MicIn} 을 켠다.
  * <ul>
  * <li>켤 때 포그라운드 서비스를 다시 건다 ({@code PocketopService.mediaOpening}).</li>

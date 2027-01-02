@@ -4,7 +4,7 @@
 usage: tools/ci/apk-align-check.py <apk> | --selftest
 
 LOAD 구간의 정렬(p_align)이 모두 16KB 이상이어야 한다. 하나라도 작으면 실패한다.
-assets/ 의 것은 앱이 풀어 따로 올리는 파일(게스트 훅, turnip)이라 보지 않는다.
+assets/ 의 것(가상 머신의 커널과 initrd)은 폰의 로더가 올리지 않으므로 보지 않는다.
 """
 import io
 import struct

@@ -1,5 +1,5 @@
 # 처음 받는 우분투. build.sh 가 initrd 의 /etc/pocketop/source 로 담고 init 이 읽는다.
-# 지금 판(guest/GuestManifest 의 BASE)과 같은 파일이다. 올릴 때는 tools/rootfs/verify-base.sh 로 서명을 확인한다.
+# 올릴 때는 tools/rootfs/verify-base.sh 로 서명을 확인한다.
 BASE_DIR=http://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release
 BASE_FILE=ubuntu-base-26.04.1-base-arm64.tar.gz
 BASE_SHA256=5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd

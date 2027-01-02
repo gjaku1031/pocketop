@@ -10,7 +10,7 @@
 | `../../relay/{net,udp,conntrack}.go` | 폰에 VPN 이 켜진 동안 나가는 연결을 돌려 앱에 넘긴다 |
 | `units/pocketop-net-hold.service` | 부팅 때 앱이 길을 정해 줄 때까지 밖으로 나가는 것을 막는다. 커널 인자 `pocketop.net=held` 가 있을 때만. 규칙은 `vm/relay/net.go` |
 | `payload/bin/pocketop-net-check` | 폰의 네트워크가 바뀐 뒤 앱이 부른다. 게이트웨이가 사라졌으면 주소를 새로 받는다 |
-| `payload/bin/pocketop-remote` | 원격 통로의 프로그램 ([REMOTE.md](../../../docs/REMOTE.md)). 두 판이 같은 것을 쓴다. 시험은 `vm/session/terminal/test.sh` |
+| `payload/bin/pocketop-remote` | 원격 통로의 프로그램 ([REMOTE.md](../../../docs/REMOTE.md)). 시험은 `vm/session/terminal/test.sh` |
 | `packages/desktop.list` | `nftables` |
 
 ```sh

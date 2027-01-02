@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * adb 디버그 입구 (docs/DEBUGGING.md "앱 디버그 인텐트", PRD 결정 110): {@code am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"}.
+ * adb 디버그 입구 (docs/DEBUGGING.md "앱 디버그 인텐트", PRD 결정 110): {@code am start -n io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop "<명령>"}.
  * 인텐트에서 명령을 꺼내 지우고 명령 코어({@link PocketopCommands#debug}, 입구 {@link Entrance#ADB})로 넘기고, 답 한 줄을 남긴다
  * (logcat 태그 Pocketop, {@code pocketop <첫 낱말> → <답>}).
  * <p>

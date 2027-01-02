@@ -37,7 +37,7 @@ final class ImportReader {
     private static final int MAX_APT = 1 << 20, MAX_APT_FILES = 500, MAX_ENTRY = 64 << 10, MAX_LISTED = 200, MAX_JSON = 8 << 20;
     /** 이보다 큰 설정 파일은 견주지 않고 모아 둔다 */
     private static final int MAX_CONF = 4 << 20;
-    /** 지금 판의 데스크탑이 함께 깔던 것 가운데 스스로 다시 까는 것. 없으면 홈의 저장소와 스크립트가 바로 멎는다 */
+    /** 옛 판의 데스크탑이 함께 깔던 것 가운데 스스로 다시 까는 것. 없으면 홈의 저장소와 스크립트가 바로 멎는다 */
     private static final List<String> BASICS = List.of("git", "rsync");
     /** 함께 깔려 있던 명령줄 도구. 창이 있는 것은 백업의 desktop-apps.list 에 있다 */
     private static final List<String> BUNDLED_TOOLS = List.of("ffmpeg", "flatpak", "gdb", "man-db", "smbclient", "socat");
@@ -132,7 +132,7 @@ final class ImportReader {
         if (rel != null ? !OldUbuntu.homeMoves(rel) : !sorted() && !OldUbuntu.mayKeep(path)) return;
         if (i.type == '3' || i.type == '4' || i.type == '6') { plan.special++; return; }
         if (rel != null) { home(t, i, path, rel); return; }
-        if (i.isDir() || !sorted() && path.startsWith("/etc/") && i.isLink()) return;   // 폴더는 따라 생기고, 지금 판의 /etc 에 있는 링크는 까는 스크립트가 만든 것이다
+        if (i.isDir() || !sorted() && path.startsWith("/etc/") && i.isLink()) return;   // 폴더는 따라 생기고, 옛 판의 /etc 에 있는 링크는 까는 스크립트가 만든 것이다
         byte[] conf = i.isFile() && (path.startsWith("/etc/") || path.startsWith("/root/.")) && i.size <= MAX_CONF ? t.all(i) : null;
         if (conf != null && OldUbuntu.hasLines(path) && OldUbuntu.asMade(path, new String(conf, StandardCharsets.UTF_8))) return;
         track(i, path);

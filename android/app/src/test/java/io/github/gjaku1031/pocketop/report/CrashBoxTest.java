@@ -14,7 +14,7 @@ import java.util.List;
 class CrashBoxTest {
     @TempDir File dir;
 
-    private static Crash crash(long at) { return new Crash(Crash.Kind.JAVA, at, ":wayland", "main", new Crash.App("0.6.0", 1), "java.lang.IllegalStateException\n\tat a.B.c(B.java:1)\n"); }
+    private static Crash crash(long at) { return new Crash(Crash.Kind.JAVA, at, ":gpu", "main", new Crash.App("0.6.0", 1), "java.lang.IllegalStateException\n\tat a.B.c(B.java:1)\n"); }
 
     @Test void 상한을_넘으면_오래된_것부터_지우고_가장_새것이_남는다() throws Exception {
         CrashBox box = new CrashBox(dir);

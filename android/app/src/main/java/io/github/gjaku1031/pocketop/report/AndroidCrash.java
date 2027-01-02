@@ -46,7 +46,7 @@ public final class AndroidCrash {
 
     private static Crash.App version() { return new Crash.App(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE); }
 
-    /** 메인 프로세스는 빈 글, 나머지는 ":wayland" 처럼 */
+    /** 메인 프로세스는 빈 글, 나머지는 ":gpu" 처럼 */
     private static String process(Context c, String name) { return name.replace(c.getPackageName(), ""); }
 
     // ================= 메인 프로세스 =================

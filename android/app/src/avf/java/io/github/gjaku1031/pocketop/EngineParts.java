@@ -39,7 +39,7 @@ import io.github.gjaku1031.pocketop.vm.VmHints;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
-/** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다 */
+/** 가상 머신에서 도는 우분투의 부품을 꽂는다 */
 final class EngineParts {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static VmHints hints;

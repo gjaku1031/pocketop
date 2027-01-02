@@ -42,7 +42,7 @@ record VmWhy(Kind kind, String... args) {
         DISK_NEWER(R.string.vm_why_disk_newer),
         /** 이 앱이 더는 읽지 못하는 옛 디스크다 */
         DISK_OLDER(R.string.vm_why_disk_older),
-        /** 지금 판의 Pocketop 이 이 폰에서 켜져 있다: 둘이 모니터와 키보드를 다툰다 */
+        /** 옛 판의 Pocketop 이 이 폰에서 켜져 있다: 둘이 모니터와 키보드를 다툰다 */
         OTHER_APP(R.string.vm_why_other_app),
         /** 짧은 동안 되풀이해 갑자기 꺼졌다. 이번 한 번만 켜지 않는다 */
         CRASHING(R.string.vm_why_crashing),

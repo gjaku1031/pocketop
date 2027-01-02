@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 지금 판(hook)의 우분투에서 무엇이 새 우분투에서도 쓸모 있는지의 규칙과, 새 앱의 백업에 담을 것의 규칙({@link #backsUp}). 경로는 그 우분투의 절대 경로다.
+ * 옛 판(hook)의 우분투에서 무엇이 새 우분투에서도 쓸모 있는지의 규칙과, 새 앱의 백업에 담을 것의 규칙({@link #backsUp}). 경로는 그 우분투의 절대 경로다.
  * <ul>
  * <li>홈은 옮긴다. 훅과 폰 GPU 에 맞춘 우리 설정, 다시 만들어지는 것, 죽은 프로그램의 잠금만 뺀다.</li>
  * <li>{@link #KEEP} 아래에서 사람이 두거나 고친 것은 제자리에 넣지 않고 홈의 폴더 하나에 모은다: 새 우분투를 깨뜨릴 수 있지만 말없이 버리면 잃는다.</li>
@@ -27,11 +27,11 @@ final class OldUbuntu {
     private static final Set<String> LOCKS = Set.of("SingletonLock", "SingletonCookie", "SingletonSocket");
     /** pulseaudio 가 {@code /tmp} 를 가리키게 만든 링크 */
     private static final Pattern PULSE_RUNTIME = Pattern.compile("\\.config/pulse/[^/]+-runtime");
-    /** 지금 판의 pocketop-desktop-light 가 홈에서 가린 자동 시작. 새 앱은 /run 에서 가린다 */
+    /** 옛 판의 pocketop-desktop-light 가 홈에서 가린 자동 시작. 새 앱은 /run 에서 가린다 */
     private static final Pattern HIDDEN_START = Pattern.compile("\\.config/autostart/(org\\.kde\\.discover\\.notifier|org\\.kde\\.kdeconnect\\.daemon"
             + "|geoclue-demo-agent|kup-daemon|org\\.kde\\.kunifiedpush-distributor|snap-userd-autostart|baloo_file|kaccess|orca-autostart)\\.desktop");
 
-    /** 까는 동안이나 켤 때 저절로 생기는 지금 판의 /etc 의 것과, 새 우분투가 제 것을 가진 것 */
+    /** 까는 동안이나 켤 때 저절로 생기는 옛 판의 /etc 의 것과, 새 우분투가 제 것을 가진 것 */
     private static final Set<String> MADE_ETC = Set.of("passwd", "passwd-", "group", "group-", "shadow", "shadow-", "gshadow", "gshadow-", "subuid", "subuid-",
             "subgid", "subgid-", ".pwd.lock", ".updated", "machine-id", "hostname", "resolv.conf", "timezone", "localtime", "mtab", "adjtime",
             "ld.so.cache", "locale.gen", "locale.conf", "default/locale", "ca-certificates.conf", "ca-certificates.conf.dpkg-old", "bash.bashrc",
@@ -137,7 +137,7 @@ final class OldUbuntu {
 
     /**
      * 새 앱의 백업에 담을 것인지. 우분투의 {@code pocketop-home candidates} 가 꾸러미의 것과 우리가 놓은 것을 이미 뺐으므로, 스스로 바뀌는 것만 더 뺀다.
-     * 지금 판의 목록은 쓰지 않는다: 거기서는 까는 스크립트의 것이던 자리(유닛, PipeWire, dconf)가 새 우분투에서는 사람의 것이다.
+     * 옛 판의 목록은 쓰지 않는다: 거기서는 까는 스크립트의 것이던 자리(유닛, PipeWire, dconf)가 새 우분투에서는 사람의 것이다.
      */
     static boolean backsUp(String path) {
         return (placeOfTheirs(path) || source(path)) && !path.equals("/usr/local/man") && !in(path, SELF_ETC, SELF_ETC_DIRS);

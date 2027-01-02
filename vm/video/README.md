@@ -17,7 +17,7 @@
 | `phone/` | 폰의 셸에서 재는 프로그램: `vtest`(빠르기), `vunits`(AV1 의 입력) |
 | `test/` | QEMU 에서 도는 시험. `lavc-mediandk.c` 가 libavcodec 으로 MediaCodec 을 흉내 낸다 |
 
-- 고침은 지금 판의 드라이버와 데몬(`tools/video-decode-build`) 위에 얹는다. 전송 방식 하나를 더할 뿐이고 `TERMUX_VA_GPU_BACKEND=window` 가 없으면 지금 판과 같다. 상류의 커밋도 거기서 읽는다.
+- 고침은 `tools/video-decode-build` 의 드라이버와 데몬 위에 얹는다. 전송 방식 하나를 더할 뿐이고 `TERMUX_VA_GPU_BACKEND=window` 가 없으면 거기 것과 같다. 상류의 커밋도 거기서 읽는다.
 - 켜고 끄는 것은 [`vm/session/video/`](../session/README.md) 의 `pocketop-video` 다.
 
 ```sh
@@ -27,4 +27,4 @@ vm/video/test-qemu.sh      # 네 코덱, GPU 가 읽은 그림, 메모리가 모
 vm/video/test-qemu.sh chrome   # 실행 옵션 없는 Chrome. 30분쯤
 ```
 
-패치를 고칠 때: 지은 뒤 남는 `vm/build/video/{mesa,termux-va}` 는 커밋이 없는 펼친 폴더다. 상류를 따로 받아 지금 판의 패치까지 커밋한 뒤 그 위에서 고치고, `git diff` 를 패치 파일의 머리말 아래에 적는다.
+패치를 고칠 때: 지은 뒤 남는 `vm/build/video/{mesa,termux-va}` 는 커밋이 없는 펼친 폴더다. 상류를 따로 받아 `tools/video-decode-build` 의 패치까지 커밋한 뒤 그 위에서 고치고, `git diff` 를 패치 파일의 머리말 아래에 적는다.

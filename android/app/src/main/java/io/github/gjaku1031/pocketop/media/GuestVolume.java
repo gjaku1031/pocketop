@@ -134,7 +134,7 @@ public final class GuestVolume {
      * 메인 스레드.
      *
      * @param guest 게스트 bash 를 띄우는 길
-     * @param gain  소리를 내는 쪽(:wayland 의 AudioOut)에 데스크탑 음량을 알리는 길 (pulseaudio 날값). 메인 스레드에서 부른다
+     * @param gain  소리를 내는 쪽(:gpu 의 AudioOut)에 데스크탑 음량을 알리는 길 (pulseaudio 날값). 메인 스레드에서 부른다
      */
     void start(PulseWatch.Guest guest, IntConsumer gain) {
         this.guest = guest;

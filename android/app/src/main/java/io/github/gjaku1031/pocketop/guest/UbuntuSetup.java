@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.function.Function;
 
 /**
- * 우분투를 깔고 고치고 맞추는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 까는 법은 판마다 다르고, 설정·설치 가이드·머리줄·명령은 이것만 안다.
+ * 우분투를 깔고 고치고 맞추는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 까는 법은 {@code AvfSetup} 에 있고, 설정·설치 가이드·머리줄·명령은 이것만 안다.
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}).
  * 부르는 쪽은 붙었다 떨어질 수 있어 상태는 여기에 두고 그쪽은 읽기만 한다. 우분투의 프로그램을 돌리는 것은 {@link Guest} 다.
  */

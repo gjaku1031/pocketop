@@ -57,7 +57,7 @@ class PocketopQuitTest {
                 "WIRELESS_OFF", "NOTIFICATIONS", "WATCHDOG", "UPDATE", "TASK", "PROCESS"), device.did);
     }
 
-    /** 우분투가 가상 머신인 판 */
+    /** 가상 머신을 끄는 길이 있다 */
     private static final class MachineDevice extends FakeDevice {
         boolean stuck;
 
@@ -153,7 +153,7 @@ class PocketopQuitTest {
     private static final int POCKETOP = 10345;
     private final List<PocketopQuit.Proc> procs = List.of(
             new PocketopQuit.Proc(100, POCKETOP, "io.github.gjaku1031.pocketop", false),            // 나 (메인 프로세스)
-            new PocketopQuit.Proc(200, POCKETOP, "io.github.gjaku1031.pocketop:wayland", false),    // 컴포지터: 제가 데스크탑을 내리고 내려간다
+            new PocketopQuit.Proc(200, POCKETOP, "io.github.gjaku1031.pocketop:gpu", false),    // 컴포지터: 제가 데스크탑을 내리고 내려간다
             new PocketopQuit.Proc(300, POCKETOP, "/data/data/io.github.gjaku1031.pocketop/files/linuxfs/lib/ld-linux-aarch64.so.1", false),
             new PocketopQuit.Proc(301, POCKETOP, "bash", false),
             new PocketopQuit.Proc(400, 2000, "app_process", false),             // 셸 uid (경주 상주): Pocketop 이 시그널을 보낼 수 없다
@@ -161,7 +161,7 @@ class PocketopQuitTest {
 
     @Test
     void SIGTERM_은_같은_uid_의_게스트에만_나와_컴포지터는_뺀다() {
-        assertEquals(List.of(300, 301), PocketopQuit.guests(procs, 100, POCKETOP, "io.github.gjaku1031.pocketop:wayland"));
+        assertEquals(List.of(300, 301), PocketopQuit.guests(procs, 100, POCKETOP, "io.github.gjaku1031.pocketop:gpu"));
     }
 
     @Test
@@ -173,11 +173,11 @@ class PocketopQuitTest {
     void SIGTERM_이_막힌_것은_기다리지_않고_컴포지터는_기다린다() {
         List<PocketopQuit.Proc> all = List.of(
                 new PocketopQuit.Proc(100, POCKETOP, "io.github.gjaku1031.pocketop", true),
-                new PocketopQuit.Proc(200, POCKETOP, "io.github.gjaku1031.pocketop:wayland", true),
+                new PocketopQuit.Proc(200, POCKETOP, "io.github.gjaku1031.pocketop:gpu", true),
                 new PocketopQuit.Proc(300, POCKETOP, "pulseaudio", true),
                 new PocketopQuit.Proc(301, POCKETOP, "bash", false),
                 new PocketopQuit.Proc(400, 2000, "app_process", false));
-        assertEquals(List.of(200, 301), PocketopQuit.awaited(all, 100, POCKETOP, "io.github.gjaku1031.pocketop:wayland"));
+        assertEquals(List.of(200, 301), PocketopQuit.awaited(all, 100, POCKETOP, "io.github.gjaku1031.pocketop:gpu"));
         assertEquals(List.of(200, 300, 301), PocketopQuit.guests(all, 100, POCKETOP, null), "강제로 끝낼 때는 막힌 것도 고른다");
     }
 

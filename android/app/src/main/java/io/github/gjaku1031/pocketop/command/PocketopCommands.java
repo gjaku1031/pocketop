@@ -449,7 +449,7 @@ public final class PocketopCommands {
         private static final int TAIL = 512 << 10;
 
         @Override public List<String> logcat(String tag) throws IOException {
-            // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:wayland 두 프로세스)
+            // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:gpu 두 프로세스)
             Pattern pat = tag == null ? null : Pattern.compile("[VDIWEF]/(" + tag + ")\\b");
             List<String> out = new ArrayList<>();
             for (String line : LogCommands.runLogcat(List.of("logcat", "-d", "-v", "time", "-t", "4000"),

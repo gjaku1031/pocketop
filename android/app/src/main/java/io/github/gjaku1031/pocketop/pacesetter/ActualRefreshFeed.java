@@ -18,7 +18,7 @@ import com.limelight.binding.video.MediaCodecDecoderRenderer;
  *     모니터(Presentation 화면)의 붙음·바뀜·떨어짐. Activity 가 없어도 듣는다.</li>
  * <li>박자: 메인 스레드 Choreographer 의 박자 소식 {@value #BEAT_BURST}번 (안드로이드 13 부터).</li>
  * </ul>
- * 값이 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (게스트에는 메인이 바인더로 넘긴다).
+ * 값이 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :gpu} 프로세스에서는 만들지 않는다 (게스트에는 메인이 바인더로 넘긴다).
  */
 public final class ActualRefreshFeed {
     public static final String TAG = "PocketopRefresh";

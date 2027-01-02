@@ -7,7 +7,7 @@ as() { setpriv --reuid 1000 --regid 1000 --clear-groups env HOME=/run/u "$@"; }
 as weston --backend=headless --renderer=gl --socket=pt --width=1280 --height=720 --idle-time=0 --log=/run/u/weston.log > /run/u/weston.out 2>&1 & w=$!
 for _ in $(seq 300); do [ -S /run/u/pt ] && break; sleep 0.2; done
 grep -i "renderer:\|error\|fail" /run/u/weston.log | head -5
-# hw 는 켠 것, cpu 는 드라이버가 없는 것 (지금 판). 커널 인자 pt.ways=cpu, pt.videos=vp9.webm 으로 고른다
+# hw 는 켠 것, cpu 는 드라이버가 없는 것. 커널 인자 pt.ways=cpu, pt.videos=vp9.webm 으로 고른다
 arg() { sed -n "s/.*pt\.$1=\([^ ]*\).*/\1/p" /proc/cmdline | tr , ' '; }
 SECS=$(arg secs) WAYS=$(arg ways) VIDEOS=$(arg videos)
 for way in ${WAYS:-hw cpu}; do

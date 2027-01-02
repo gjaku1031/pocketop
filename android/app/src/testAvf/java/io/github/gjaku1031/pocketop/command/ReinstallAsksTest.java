@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * avf 판에서 홈이 지워질 때는 허용 창과 답이 반드시 그렇게 말하는지. 명령, 설치 일꾼, 디스크는 진짜이고 가상 머신만 가짜다.
+ * 홈이 지워질 때는 허용 창과 답이 반드시 그렇게 말하는지. 명령, 설치 일꾼, 디스크는 진짜이고 가상 머신만 가짜다.
  * 다시 깔기를 모든 자리에서 끊은 뒤 할 수 있는 것을 모두 해 보고, {@code home.img} 가 실제로 갈렸는지와 견준다.
  */
 class ReinstallAsksTest {

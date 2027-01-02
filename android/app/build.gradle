@@ -50,7 +50,7 @@ android {
     defaultConfig {
         applicationId 'io.github.gjaku1031.pocketop'
         minSdk 30
-        // targetSdk 28: 기존 방식의 판(태그 v0.7.1 까지)이 앱 데이터 폴더의 우분투 실행 파일을 직접 돌리느라 29 미만이어야 했다 (W^X).
+        // targetSdk 28: 옛 판(태그 v0.7.1 까지)이 앱 데이터 폴더의 우분투 실행 파일을 직접 돌리느라 29 미만이어야 했다 (W^X).
         // 가상 머신에는 그 까닭이 없지만, 올리면 안드로이드가 앱을 대하는 방식이 여럿 바뀌므로 따로 확인하고 올린다
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
@@ -68,7 +68,7 @@ android {
     // 작업과 산출물 이름에 갈래가 든다: testAvfDebugUnitTest, outputs/apk/avf/debug/app-avf-debug.apk
     flavorDimensions = ['engine']
     productFlavors {
-        // 앱 ID 가 기존 방식의 판(태그 v0.7.1 까지)과 다르다: 그 판과 한 폰에 같이 깔리고, 거기서 홈을 옮겨 온다
+        // 앱 ID 가 옛 판(태그 v0.7.1 까지)과 다르다: 그 판과 한 폰에 같이 깔리고, 거기서 홈을 옮겨 온다
         avf {
             dimension = 'engine'
             isDefault = true

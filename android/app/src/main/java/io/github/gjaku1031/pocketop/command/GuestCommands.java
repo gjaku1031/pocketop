@@ -46,7 +46,7 @@ public final class GuestCommands {
         /** @return 지금 단계와 진행 (사람이 읽는 글) */
         String step();
         /**
-         * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다.
+         * 우분투를 새로 까는 일을 시작한다. 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다.
          *
          * @param keepHome true 면 /home/ubuntu 를 새 우분투로 옮기고, false 면 전부 지운다
          * @param agreed   사람이 허락한 것 ({@link #plan})

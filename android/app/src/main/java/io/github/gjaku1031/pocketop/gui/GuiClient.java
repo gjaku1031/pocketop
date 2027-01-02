@@ -16,7 +16,7 @@ import io.github.gjaku1031.pocketop.media.GuestPulse;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 
 /**
- * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
+ * 메인 프로세스 쪽: GuiService(:gpu) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
  * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
  * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.

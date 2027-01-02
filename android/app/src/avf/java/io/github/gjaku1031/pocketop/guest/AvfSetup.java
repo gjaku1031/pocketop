@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * avf 판의 {@link UbuntuSetup}: 가상 머신 안에 우분투와 데스크탑을 한 번에 깐다. 받고 푸는 것은 가상 머신 안의 우분투가 스스로 하고
+ * 앱이 쓰는 {@link UbuntuSetup}: 가상 머신 안에 우분투와 데스크탑을 한 번에 깐다. 받고 푸는 것은 가상 머신 안의 우분투가 스스로 하고
  * (vm/system/README.md), 여기는 권한을 갖추고, 새 디스크를 바라고, 켜고, 진행을 보인다.
  * <p>
  * 어디까지 했는지는 디스크가 안다: 덜 끝났다는 표시({@link VmDisks#setup})가 있는 동안은 언제 다시 해도 남은 것부터 이어진다. 그래서 하는 일은

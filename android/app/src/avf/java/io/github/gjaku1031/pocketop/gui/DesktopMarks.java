@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * 게스트의 입력기가 알려 주는 입력란과 앱 메뉴의 표시를 앱의 {@code files/.wayland-rt} 에 적는다 (docs/avf/PROTOCOL.md "세션의 데몬"). 메인 프로세스가
- * 키마다 읽는 자리이고({@code input.DesktopText}), 지금 판은 게스트가 그 폴더에 바로 적는다. 글자는 다른 이음으로 간다 ({@link ImeLine})
+ * 키마다 읽는 자리이고({@code input.DesktopText}), 적는 것은 이 클래스다. 글자는 다른 이음으로 간다 ({@link ImeLine})
  */
 final class DesktopMarks implements SessionLink.Daemon, AutoCloseable {
     private static final String FIELD = "pocketop-ime.active", MENU = "pocketop-ime.menu";

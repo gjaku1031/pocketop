@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <li>{@link #note(Kind, String)}: 고른 장치가 빠져 대신 쓰는 중 (예: '고른 마이크 없음 — 폰 마이크'). null = 고른 장치를 씀.
  *     막힌 까닭과 따로 둔다: 막힘이 풀려도 대신 쓰는 것은 그대로다. 머리줄에서는 까닭 뒤에 붙는다.</li>
  * </ul>
- * 메인 프로세스의 값이다. :wayland({@code GuiService}) 에서 부르면 그 프로세스의 빈 값을 바꿀 뿐 머리줄에 닿지 않는다.
+ * 메인 프로세스의 값이다. :gpu({@code GuiService}) 에서 부르면 그 프로세스의 빈 값을 바꿀 뿐 머리줄에 닿지 않는다.
  * 아무 스레드에서나 부른다. 바뀌면 {@link #addObserver} 로 단 것을 바꾼 스레드에서 부른다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class MediaInUse {

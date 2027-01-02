@@ -1,7 +1,7 @@
 /**
  * 모니터의 우분투 GUI: 데스크탑 타일 (브라우저 타일은 없앰, 브라우저는 데스크탑 안에서).
  * <ul>
- * <li>{@link io.github.gjaku1031.pocketop.gui.GuiService}: :wayland 프로세스. 가상 머신의 데스크탑 화면·소리·입력을 잇는다.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.gui.GuiService}: :gpu 프로세스. 가상 머신의 데스크탑 화면·소리·입력을 잇는다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.gui.GuiClient}: 메인 프로세스 쪽 Binder 클라이언트 (Surface, 입력, 한글 글자).</li>
  * <li>{@link io.github.gjaku1031.pocketop.gui.GuiLink}: 그 연결이 쥐는 것 — 원하는 상태(소리·Surface)는 연결될 때마다 다시 보내고, 일회성 명령은 연결될 때까지 줄 세움 (F-14). 안드로이드 클래스 없음.</li>
  * <li>{@link io.github.gjaku1031.pocketop.gui.DesktopStub}·{@link io.github.gjaku1031.pocketop.gui.MainReports}: 데스크탑 서비스 쪽의 같은 연결 — 받은 Parcel 을 풀기와 메인에 보내기.</li>

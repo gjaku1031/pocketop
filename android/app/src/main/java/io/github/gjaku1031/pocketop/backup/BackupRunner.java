@@ -32,7 +32,7 @@ public final class BackupRunner {
 
         /** Pocketop 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
         public final Integer hold;
-        /** 로그 줄의 앞말 ('export <글>' · 'export 실패: …', tools/debug/gui-wait.sh 의 끝 패턴) */
+        /** 로그 줄의 앞말 ('export <글>' · 'export 실패: …') */
         final String log;
         /** 실패 한 줄의 앞 글 번호 (FailureText) */
         final int failed;

@@ -30,9 +30,9 @@ public final class DeviceValues {
      * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시</li>
      * <li>{@code pocketop-shell-worker}: 0.7.x 의 일꾼 상주 토큰 자리. 이 앱은 쓰지 않지만 옛 백업에 들어 있어도 넣지 않게 남긴다</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
-     * <li>{@code pocketop-ports}: 사람이 이 폰에서 바깥에 열도록 허용한 우분투의 포트 (avf 판)</li>
+     * <li>{@code pocketop-ports}: 사람이 이 폰에서 바깥에 열도록 허용한 우분투의 포트</li>
      * <li>{@code pocketop-only}: 데스크탑 전용 모드. 이 폰의 앱 이름과, 막아 두어 풀어야 할 앱</li>
-     * <li>{@code gui-pace}·{@code gui-phone-output}·{@code wine-finish}·{@code kwin-update}: 기존 방식의 판(태그 v0.7.1 까지)이 쓰던 것.
+     * <li>{@code gui-pace}·{@code gui-phone-output}·{@code wine-finish}·{@code kwin-update}: 옛 판(태그 v0.7.1 까지)이 쓰던 것.
      * 이 앱은 쓰지 않지만 그 판의 백업에 들어 있어도 넣지 않게 남긴다</li>
      * </ul>
      */

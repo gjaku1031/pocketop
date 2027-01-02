@@ -1,8 +1,8 @@
 package io.github.gjaku1031.pocketop.gui;
 
 /**
- * 메인 프로세스와 데스크탑 서비스({@link GuiService}, {@code :wayland})가 Binder 로 주고받는 것의 번호. 데스크탑 서비스는 판마다 다르고
- * (docs/avf/DESIGN.md "앱 안의 이음새") 메인 쪽은 하나다: 어느 판의 서비스나 이 번호에 답한다. 싣는 값은 {@link GuiClient} 가 부르는 자리에 있다
+ * 메인 프로세스와 데스크탑 서비스({@link GuiService}, {@code :gpu})가 Binder 로 주고받는 것의 번호
+ * (docs/avf/DESIGN.md "앱 안의 이음새"). 싣는 값은 {@link GuiClient} 가 부르는 자리에 있다
  */
 public final class DesktopCodes {
     static final String TAG = "PocketopGui";
@@ -27,11 +27,11 @@ public final class DesktopCodes {
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
      */
     public static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
-    /** 지금 판의 Pocketop 이 이 폰에서 켜져 있어 띄우지 않았다 (avf 판만 보낸다) */
+    /** 옛 판의 Pocketop 이 이 폰에서 켜져 있어 띄우지 않았다 */
     public static final int DESKTOP_OTHER_APP = 3;
-    /** 우분투가 꺼져 있다: 누가 껐고 죽은 것이 아니다 / 우분투를 켜지 못했거나 화면을 잇지 못했다: 되풀이해 죽은 것은 아니다 (둘 다 avf 판만 보낸다) */
+    /** 우분투가 꺼져 있다: 누가 껐고 죽은 것이 아니다 / 우분투를 켜지 못했거나 화면을 잇지 못했다: 되풀이해 죽은 것은 아니다 */
     public static final int DESKTOP_UBUNTU_OFF = 4, DESKTOP_FAILED = 5;
-    /** 폰의 메모리가 모자라 우분투를 켜지 못했다 / 돌다가 모자라 껐다 (둘 다 avf 판만 보낸다). 앞의 것은 모자란 양(MB)을 {@link #DESKTOP_MB_SHIFT} 만큼 밀어 함께 싣는다 */
+    /** 폰의 메모리가 모자라 우분투를 켜지 못했다 / 돌다가 모자라 껐다. 앞의 것은 모자란 양(MB)을 {@link #DESKTOP_MB_SHIFT} 만큼 밀어 함께 싣는다 */
     public static final int DESKTOP_NO_ROOM = 6, DESKTOP_RAN_OUT = 7, DESKTOP_MB_SHIFT = 8;
 
     private DesktopCodes() { }

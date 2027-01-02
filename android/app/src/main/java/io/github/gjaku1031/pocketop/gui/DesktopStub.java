@@ -11,7 +11,7 @@ import android.view.Surface;
 
 /**
  * 데스크탑 서비스가 메인 프로세스에서 받는 쪽: {@link GuiClient} 가 실은 값을 꺼내 아래 메서드로 부른다. 싣는 꼴은 여기와 {@link GuiClient}
- * 두 곳뿐이고, 받아서 무엇을 하는지는 판마다의 {@link GuiService} 에 있다.
+ * 두 곳뿐이고, 받아서 무엇을 하는지는 {@link GuiService} 에 있다.
  * <p>
  * 모두 Binder 스레드에서 불린다. 메인이 답을 기다리는 것(동기)은 {@link #surface}·{@link #refresh}·{@link #clear}·{@link #desktopWanted}·
  * {@link #phoneSize}·{@link #phoneSurface} 여섯이고 나머지는 순서만 지켜진다. Surface 를 거두는 둘({@link #clear}, null 을 받은 {@link #phoneSurface})은

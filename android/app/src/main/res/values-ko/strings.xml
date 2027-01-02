@@ -903,7 +903,7 @@
     <string name="cut_todo_blocked">VPN·데이터 절약 먼저 확인</string>
     <string name="cut_todo_monitor">폰 홈의 ‘우분투 데스크톱’ 타일을 누르면 이어서 설치</string>
     <string name="install_stopped">멈춤</string>
-    <string name="install_need_ubuntu">우분투 미설치. 1단계 설치 필요</string>
+    <string name="install_need_ubuntu">우분투 미설치. 먼저 설치 필요</string>
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
     <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>

@@ -25,7 +25,7 @@ import java.util.function.Consumer;
  * 한 번에 하나씩, 온 차례대로 한다.
  */
 final class DesktopBrowser {
-    /** 데스크탑이 뜨기를 기다리는 한도 (ms). 지금 판과 같다 */
+    /** 데스크탑이 뜨기를 기다리는 한도 (ms) */
     static final long WAIT_MS = 10 * 60_000;
     private static final long LOOK_MS = 500;
     /** 스크립트 하나의 한도 (초). 스크립트가 스스로 기다리는 것을 다 더해도 1분이 안 된다. 지나면 systemd 가 스크립트만 끝낸다 */

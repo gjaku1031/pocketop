@@ -24,7 +24,7 @@ class DeviceValuesTest {
     private static final Pattern LITERAL = Pattern.compile("getSharedPreferences\\(\\s*\"([^\"]+)\"");
     private static final Pattern CONSTANT = Pattern.compile("\\b[A-Z_]*PREFS\\s*=\\s*\"([^\"]+)\"");
 
-    /** 기존 방식의 판만 쓰던 저장소: 소스에는 없지만 그 판의 백업에 들어 있을 수 있다 */
+    /** 옛 판만 쓰던 저장소: 소스에는 없지만 그 판의 백업에 들어 있을 수 있다 */
     private static final Set<String> BEFORE = Set.of("gui-pace", "gui-phone-output", "wine-finish", "kwin-update", "pocketop-update", "pocketop-shell-worker");
 
     /** @return 소스에 나오는 저장소 이름 전부 */

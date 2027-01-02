@@ -34,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** avf 판의 설치: 무엇을 어느 차례로 하고, 끊기거나 안 됐을 때 무엇이 남는지. 가상 머신은 가짜다 */
+/** 우분투의 설치: 무엇을 어느 차례로 하고, 끊기거나 안 됐을 때 무엇이 남는지. 가상 머신은 가짜다 */
 class AvfSetupTest {
     private static final long MB = 1L << 20;
     private static final InstallStep DOWNLOADING = new InstallStep("desktop", 6, 7, -1, 10 * MB, 40 * MB, 0, "");

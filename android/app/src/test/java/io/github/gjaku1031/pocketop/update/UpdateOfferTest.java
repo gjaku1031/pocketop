@@ -272,7 +272,7 @@ class UpdateOfferTest {
 
     // ---- 깔면 지금 우분투를 쓰지 못하는 판 ----
 
-    /** 디스크의 꼴이 3 인 우분투를 쓰는 avf 판 */
+    /** 디스크의 꼴이 3 인 우분투를 쓰는 판 */
     private void oldDisk(int oldestOfNew) throws UpdateFailure {
         Updater.only(Channel.AVF, oldest -> 3 < oldest);
         source.latest = Release.parse(listed("avf-7", 42).replace("versionCode: 42", "versionCode: 42\\noldestDisk: " + oldestOfNew).replace("pocketop-42", "pocketop-avf-7"), Channel.AVF);

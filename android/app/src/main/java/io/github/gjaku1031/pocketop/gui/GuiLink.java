@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.ArrayDeque;
 
 /**
- * 컴포지터(:wayland, {@link GuiService}) 와의 연결이 기억하는 것 (F-14).
+ * 컴포지터(:gpu, {@link GuiService}) 와의 연결이 기억하는 것 (F-14).
  * 원하는 상태(소리 출력·모니터 Surface)는 마지막 값을 쥐고 있다가 연결될 때마다 다시 보낸다.
  * 일회성 명령(주소 열기)은 연결 전에 오면 줄을 세웠다 연결되면 보낸다.
  * 키·마우스·한글 글자는 그때뿐인 입력이라 연결이 없으면 버린다 (늦게 들어가면 엉뚱한 곳을 누른다).

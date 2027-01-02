@@ -123,7 +123,7 @@ class RelayGuest extends NoGuest {
         return new RelayPty(line, command(c), cols, rows, xpixel, ypixel);
     }
 
-    /** 지금 판이 주는 환경과 같다. HOME, PATH, 세션의 폴더와 버스는 게스트의 relay 가 채운다 */
+    /** 로그인 셸의 바탕이 되는 환경. HOME, PATH, 세션의 폴더와 버스는 게스트의 relay 가 채운다 */
     private static RelayCommand command(GuestCommand c) {
         Map<String, String> env = new LinkedHashMap<>();
         env.put("LANG", GuestLanguage.FIXED);

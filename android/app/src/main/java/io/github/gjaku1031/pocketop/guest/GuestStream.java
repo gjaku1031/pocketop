@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/** 우분투의 프로그램과 이어진 흐름 하나. 무엇을 타고 오는지(폰 안의 소켓, 가상 머신의 통로)는 판마다 다르다 */
+/** 우분투의 프로그램과 이어진 흐름 하나. 무엇을 타고 오는지(폰 안의 소켓, 가상 머신의 통로)는 여는 쪽이 안다 */
 public interface GuestStream extends Closeable {
     /** 붙은 연결 하나를 맡는 쪽 */
     interface Handler {

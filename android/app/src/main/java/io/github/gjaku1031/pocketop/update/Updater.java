@@ -33,7 +33,7 @@ public final class Updater {
 
     private static Updater instance;
 
-    /** 설치하는 동안 우분투가 다시 켜지지 않게 붙잡는 쪽. 우분투가 앱의 프로세스와 함께 내려가는 가상 머신인 판만 단다 */
+    /** 설치하는 동안 우분투가 다시 켜지지 않게 붙잡는 쪽. 우분투는 앱의 프로세스와 함께 내려간다 */
     public interface Hold {
         /** 붙잡는다. 뒷 스레드에서 불리고 막혀도 된다. 안 되면 로그만 남긴다: 설치는 그대로 간다 */
         void on();

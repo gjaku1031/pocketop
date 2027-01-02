@@ -18,7 +18,7 @@ import java.io.FileDescriptor;
 import java.io.IOException;
 import java.util.List;
 
-/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고, 끄고, 소리를 잇는다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
+/** 앱이 쓰는 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고, 끄고, 소리를 잇는다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
 public final class AvfGuest extends RelayGuest {
     /** 게스트의 마이크가 인사하기를 기다리는 한도 (ms) */
     private static final int MIC_HELLO_MS = 5_000;

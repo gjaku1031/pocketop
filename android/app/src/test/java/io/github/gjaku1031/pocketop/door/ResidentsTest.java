@@ -75,7 +75,7 @@ class ResidentsTest {
         assertEquals(List.of(310), p.kill());
     }
 
-    /** 지금 판과 avf 판은 진입 클래스가 같다: 가르지 않으면 나중에 켠 쪽이 먼저 켠 쪽의 상주를 내린다 */
+    /** 옛 판과 이 판은 진입 클래스가 같다: 가르지 않으면 나중에 켠 쪽이 먼저 켠 쪽의 상주를 내린다 */
     @Test void 다른_판의_상주는_세지_않는다() {
         String hook = "io.github.gjaku1031.pocketop", avf = hook + ".avf";
         List<String> theirs = List.of("run", "/data/app/~~a==/" + avf + "-b==/base.apk", avf, "10321"),

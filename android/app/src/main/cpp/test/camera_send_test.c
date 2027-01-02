@@ -1,5 +1,5 @@
 /* 카메라의 장 보내기(../camera_send.h)의 시험: 막힌 게스트, 끊긴 게스트, 반만 받는 게스트.
- * 지금 판의 소켓(막히는 꼴, SO_SNDTIMEO)과 avf 판의 소켓(O_NONBLOCK) 둘 다로 돈다. tools/ci/native-test.sh 가 부른다 */
+ * 막히는 소켓(SO_SNDTIMEO)과 막히지 않는 소켓(가상 머신의 것, O_NONBLOCK) 둘 다로 돈다. tools/ci/native-test.sh 가 부른다 */
 #include "../camera_send.h"
 #include <assert.h>
 #include <fcntl.h>

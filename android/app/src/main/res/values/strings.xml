@@ -903,7 +903,7 @@
     <string name="cut_todo_blocked">check VPN and data saver first</string>
     <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
     <string name="install_stopped">Stopped</string>
-    <string name="install_need_ubuntu">Ubuntu isn’t installed. Install stage 1 first</string>
+    <string name="install_need_ubuntu">Ubuntu isn’t installed. Install it first</string>
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
