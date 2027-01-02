@@ -19,7 +19,8 @@ public:
     struct Display {
         uint32_t width, height, refreshMhz;
         std::vector<AHardwareBuffer*> buffers;
-        bool direct;  // 게스트가 buffers 에 바로 그린다
+        bool direct;     // 게스트가 buffers 에 바로 그린다
+        int32_t leadUs;  // 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 0 이면 렌더러의 기본
         // 새 장. fd 는 받은 쪽이 닫는다. start 가 돌아오기 전에도 온다.
         std::function<void(uint32_t buffer, int fd, uint64_t frame, uint64_t flipNs)> present;
         // 렌더러가 스스로 멈췄다. 이 안에서 이 객체를 없애지 않는다.

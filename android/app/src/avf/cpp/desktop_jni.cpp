@@ -12,6 +12,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <memory>
@@ -55,6 +56,7 @@ struct ToVenus : Screen::Sink {
 struct Link {
     uint32_t width, height, refreshMhz;
     bool direct = false;
+    int32_t leadUs = 0;
     std::unique_ptr<Screen> screen;
     ToVenus sink;
     std::unique_ptr<Venus> venus;
@@ -96,7 +98,7 @@ struct Link {
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
         size = bytes;
-        Venus::Display d{width, height, refreshMhz, screen->buffers(), direct, nullptr, nullptr};
+        Venus::Display d{width, height, refreshMhz, screen->buffers(), direct, leadUs, nullptr, nullptr};
         d.present = [this](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             screen->present(buffer, fd, frame, flip);
             if (frame == 1) set([this] { painted = true; });
@@ -148,7 +150,7 @@ struct Link {
         set([&] { lends.erase(socket); });
     }
 
-    std::string way() { return std::string(direct ? "바로" : "복사") + ", 드라이버 " + venus->driver(); }
+    std::string way() { return std::string(direct ? "바로" : "복사") + (leadUs ? "+" + std::to_string(leadUs) : "") + ", 드라이버 " + venus->driver(); }
 
     // 1초에 한 번쯤. debug.pocketop.frames 가 장면의 이름이면 folder/<이름>.csv 에 적는다. 적고 있으면 참
     bool record(const std::string& folder) {
@@ -212,6 +214,7 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     l->refreshMhz = static_cast<uint32_t>(hz * 1000);
     std::string why = Venus::problem();
     l->direct = property("debug.pocketop.screen") == "direct";
+    l->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
     if (why.empty()) l->screen = Screen::open(l->width, l->height, why, l->direct);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
     env->SetObjectArrayElement(outWhy, 0, bytes(env, why));

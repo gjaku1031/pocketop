@@ -359,7 +359,7 @@ static void 렌더러() {
     std::string why, order;
     bool late = true;
     const auto display = [&] {
-        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, false, nullptr, nullptr};
+        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr, nullptr};
         d.present = [&](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             order += std::to_string(buffer) + " " + std::to_string(fd) + " " + std::to_string(frame) + " " + std::to_string(flip) + "|";
         };

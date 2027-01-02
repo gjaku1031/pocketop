@@ -72,6 +72,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
     c.window = window;
     c.window_size = size;
     c.outside_max = mostOutside;
+    c.vblank_lead_us = v->display_.leadUs;
     c.fd = fd;
     c.log = [](void* self, const char* line) {
         auto* v = static_cast<Venus*>(self);
