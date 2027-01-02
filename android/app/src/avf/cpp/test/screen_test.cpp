@@ -456,7 +456,7 @@ static void 힌트() {
         h.choose("cpu", "");
         expect(has(h.describe(), "안 됨: 모르는 고르기: cpu"), "모르는 고르기");
         h.choose("renderer", "");
-        fakehint::wait("닫음");
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));   // 앞의 움직임이 멎을 때까지
         fakehint::take();
         move(h, 10);
         h.close();
