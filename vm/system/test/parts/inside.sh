@@ -40,7 +40,8 @@ case $state in
     taken)
         apt-get update -qq && apt-get install -y -qq --no-install-recommends wl-clipboard unzip unrar-free language-pack-gnome-ko qt6-image-formats-plugins xdg-desktop-portal-gtk > /dev/null 2>&1
         mkdir -p /etc/xdg/plasma-workspace/env /etc/systemd/system/user@.service.d
-        echo 'fs.inotify.max_user_watches = 1' > /usr/lib/sysctl.d/60-pocketop.conf
+        echo 'fs.inotify.max_user_watches = 1' > /usr/lib/sysctl.d/10-pocketop.conf
+        echo 'fs.inotify.max_user_watches = 524288' > /etc/sysctl.d/40-max-user-watches.conf   # 인터넷의 안내가 흔히 쓰는 이름
         echo '<fontconfig/>' > /etc/fonts/conf.d/59-pocketop.conf
         echo 'export SSH_ASKPASS=/usr/bin/ksshaskpass' > /etc/xdg/plasma-workspace/env/pocketop-askpass.sh
         printf '[Service]\nLimitRTPRIO=95\nLimitNICE=-19\n' > /etc/systemd/system/user@.service.d/pocketop-rt.conf
@@ -63,7 +64,7 @@ if [ "$state" != before ]; then
     # 뒷단이 새로 깔린 때만 다시 띄운다. 그대로면 도는 화면 공유가 끊기지 않게 둔다
     if [ "$state" = update ]; then check portal-restarted [ "$(portal_pid)" != "$portal" ]; else check portal-left-alone [ "$(portal_pid)" = "$portal" ]; fi
     check portal-answers-gtk portal_answers
-    for f in usr/lib/sysctl.d/60-pocketop.conf etc/fonts/conf.d/59-pocketop.conf; do check "placed-${f##*/}" cmp /$f $vm/system/disk/$f; done
+    for f in usr/lib/sysctl.d/10-pocketop.conf etc/fonts/conf.d/59-pocketop.conf; do check "placed-${f##*/}" cmp /$f $vm/system/disk/$f; done
     # 사용자의 systemd 는 다음에 켤 때 새 한도를 얻는다
     systemctl daemon-reload; systemctl restart user@1000.service; until [ -S /run/user/1000/bus ]; do sleep 0.2; done
 fi
@@ -108,6 +109,12 @@ kwin
 check nvim-clipboard as_ubuntu WAYLAND_DISPLAY=wayland-t timeout 20 nvim --headless -u NONE \
     "+call setline(1, '한글 hello')" '+normal! "+yy' '+sleep 1' "+if trim(system('wl-paste -n')) !=# '한글 hello' | cquit | endif" \
     "+call system('wl-copy', 'from outside')" '+sleep 1' "+if getreg('+') !~# 'from outside' | cquit | endif" '+qa!'
+
+# ---- 커널의 값: 모든 파일을 차례로 읽었을 때 마지막에 남는 것. 걸지는 않는다 (컨테이너에서 걸면 이 기계의 것이 바뀐다) ----
+last() { [ "$(systemd-analyze cat-config sysctl.d | sed -n "s/^-\\?$1 *= *//p" | tail -1)" = "$2" ]; }
+# 사람이 더 크게 적어 둔 것은 그대로 남는다 (taken)
+if [ "$state" = taken ]; then check watches-of-the-person last fs.inotify.max_user_watches 524288; else check watches last fs.inotify.max_user_watches 65536; fi
+for v in hardlinks=1 symlinks=1 fifos=1 regular=2; do check "protected-${v%=*}" last "fs.protected_${v%=*}" "${v#*=}"; done
 
 # ---- ssh 가 창으로 묻는 것 ----
 # shellcheck source=/dev/null

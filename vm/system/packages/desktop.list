@@ -27,6 +27,9 @@ kmenuedit
 libgl1-mesa-dri
 libegl-mesa0
 libgbm1
+# 커널의 값 가운데 우분투가 이 꾸러미로 떼어 둔 것: 남이 둔 링크와 파일을 따라가지 않기(fs.protected_*) 등. 없으면 커널의 기본대로 꺼져 있다.
+# 뼈대의 것이지만 여기 둔다: system.list 에 더한 것은 이미 깐 우분투에 닿지 않는다
+linux-sysctl-defaults
 # Qt 의 그림 형식 가운데 WebP 와 TIFF. 없으면 Gwenview 가 웹에서 받은 그림을 열지 못한다
 qt6-image-formats-plugins
 # Qt 가 스스로 그리는 창과 단추(색 고르기, 확인)의 번역. 고른 언어의 것만 남는다 (disk/etc/dpkg/dpkg.cfg.d/pocketop)
