@@ -241,7 +241,7 @@ PC 화면을 모니터로 스트리밍한다. Sunshine · Apollo 와 호환. 설
 
 ### 배포
 
-- **채널**: 안정판(태그 릴리스) 기본, 설정에서 개발판. 배포는 GitHub Release 만(`targetSdk 28` 이라 Play 불가).
+- **채널**: 하나다. 태그 `avf-N` 의 prerelease 를 내고 앱은 그것만 본다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 아래의 안정판·개발판은 옛 판의 것이다. 배포는 GitHub Release 만(`targetSdk 28` 이라 Play 불가).
   - 개발판에서 안정판으로 바꾸면 "다음 안정판부터" 적용.
 - **빌드**: 두 채널 모두 release 빌드. 이전 앱의 debug 개발판은 폰에 붙은 누구나 키·백업을 꺼낼 수 있어서다. 개발 컴퓨터의 adb 입구는 설정의 "개발자 옵션" 스위치를 켜야 열린다(결정 35·110, 결정 5 개정). debug 빌드도 등급이 같다.
 - **Google 개발자 확인 제도**: 공개 점검 목록에 "개발자 확인 등록 · 최소 targetSdk". 공개 직전에 확인하고, 요구되면 메인테이너 본인 명의로 등록. README 에 Play Protect 경고 대처를 적는다.
