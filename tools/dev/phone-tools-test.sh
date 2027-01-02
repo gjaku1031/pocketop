@@ -212,7 +212,8 @@ rm "$F/release"; ln -s 없음 "$F/app/files/gui/a.log"; run "$dbg/logs.sh" "$T/l
 yes_ "그 뒤의 파일도 받았다" [ "$(cat "$T/logs4/gui/wayland.log" "$T/logs4/guest-install.log")" = $'w\ng' ]
 
 echo "== 문라이트 재기"
-run bash "$dbg/test.sh"; is "분석 스크립트의 시험" 0 "모두 통과"
+run python3 "$dbg/moon-frames.py" --selftest; is "moon-frames.py" 0 "moon-frames.py 자체 시험 통과"
+run python3 "$dbg/stuffing.py" --selftest; is "stuffing.py" 0 "stuffing selftest 통과"
 fresh; run "$dbg/moon-frames.sh" 1 "$T/moon"; is "스트림이 없으면 없다고 적는다" 0 "프레임 기록이 없다" "모을 수 없다"
 run "$dbg/moon-frames.sh" 61; is "앱이 간직하는 것보다 길게는 못 잰다" 2 usage
 

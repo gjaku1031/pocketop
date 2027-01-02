@@ -13,9 +13,8 @@
 | `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다. 앱의 파일을 못 받았으면 나머지만 받고 3 으로 끝난다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
 | `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
-| `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
-| `tools/debug/hardlink-check.py` | 옛 판의 우분투 안에서 돌린다: `ssh <폰> python3 -B - < tools/debug/hardlink-check.py`. 서로의 하드 링크로 보이지만 내용이나 크기가 다른 묶음의 수를 센다. 옮겨 오기 전의 백업이 성한지 볼 때 쓴다. 읽기만 하고, 파일의 이름과 내용은 찍지 않는다 |
-| `tools/debug/key-count.sh latin\|hangul\|mixed\|stuck [몇 번]` | 가상 USB 키보드로 데스크탑에 사람이 치듯 넣고, 터미널이 받은 것을 기대 글과 견줘 빠짐·더 들어감·자리 바뀜을 센다 (F-54·F-55). 터미널 대신 Qt 입력란은 `--qt`, Chrome 의 입력란은 `--chrome` |
+| `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any`. `app` 의 시험음은 앱 폴더로 우분투에 넣던 것이라 가상 머신에서는 들어가지 않는다: 소리를 직접 틀고 `--no-play` 나 `--any` 로 잰다 |
+| `tools/debug/key-count.sh latin\|hangul\|mixed\|stuck [몇 번]` | 가상 USB 키보드로 데스크탑에 사람이 치듯 넣고, 터미널이 받은 것을 기대 글과 견줘 빠짐·더 들어감·자리 바뀜을 센다 (F-54·F-55). 터미널 대신 Qt 입력란은 `--qt`, Chrome 의 입력란은 `--chrome`. 기록하는 프로그램을 앱 폴더로 우분투에 넣던 것이라 가상 머신에서는 아직 돌지 않는다 |
 
 **어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.
 

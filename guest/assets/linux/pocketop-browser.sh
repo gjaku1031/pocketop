@@ -1,5 +1,5 @@
 #!/bin/bash
-# 데스크탑의 기본 브라우저로 주소 열기 (#25). 원본: 저장소 guest/assets/linux/pocketop-browser.sh (앱이 켤 때마다 덮어씀)
+# 데스크탑의 기본 브라우저로 주소 열기 (#25). 원본: 저장소 guest/assets/linux/pocketop-browser.sh (가상 머신을 켤 때마다 새로 놓는다)
 # usage: pocketop-browser [주소]   주소가 없으면 브라우저만 띄운다
 # 무엇이 기본인지는 KDE 설정을 따른다 (xdg-open). 기본 브라우저가 없으면 띄우지 못한다.
 # 앱이 데스크탑 밖에서 부르면 세션의 환경이 없다: 지킴이가 남긴 것을 읽는다 (D-Bus 주소, GPU, KDE 설정 자리). 막 뜬 데스크탑이면 남길 때까지 기다린다
