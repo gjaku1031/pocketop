@@ -106,7 +106,6 @@
 | F-16 | 컴포지터만 다시 뜨면 죽은 레이어가 화면을 가림 |
 | F-17 | 우분투 Chrome 이 영상을 CPU 로 풂 (지금은 [ADR-0087](../adr/0087-vm-video-decode.md)) |
 | F-21 | 셸 맨 위의 `Failed to create stream fd` |
-| F-26 | 60Hz 모니터에 중첩 KWin 이 120fps 로 그림 |
 | F-37 | 훅이 못 받는 시스템 콜을 직접 부르는 프로그램 (Claude Code) |
 | F-44 | 데스크탑을 다시 설치하면 소리가 안 남 |
 | F-45 | 게스트 Chrome 이 가짜 카메라와 마이크 소스를 못 찾음 |
