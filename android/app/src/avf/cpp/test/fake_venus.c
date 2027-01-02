@@ -119,6 +119,7 @@ uint32_t pocketop_venus_take_frames(struct pocketop_venus *v, struct pocketop_ve
 	return 1;
 }
 
+void pocketop_venus_set_pace(struct pocketop_venus *v, int32_t lead_us, bool look) { note(v, "pace", lead_us, look); }
 void pocketop_venus_set_spare(struct pocketop_venus *v, uint64_t bytes) { note(v, "spare", bytes, 0); }
 
 void pocketop_venus_describe(struct pocketop_venus *v, char *out, size_t size)

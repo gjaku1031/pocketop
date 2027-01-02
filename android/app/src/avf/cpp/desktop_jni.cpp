@@ -77,7 +77,8 @@ struct Monitor {
     std::atomic<uint32_t> refreshMhz;
     bool direct = false;
     std::string noBuffers;  // 바로 그릴 버퍼를 만들지 못해 복사로 돌아간 까닭
-    int32_t leadUs = 0;
+    std::atomic<int32_t> leadUs = 0;
+    std::atomic<bool> look = false;  // 늦은 장을 깨움 없이 찾아본다 (pocketop_venus_set_pace)
     bool shown = false;  // 그림이 나온 적이 있다. Link 의 mutex 로 지킨다
     std::unique_ptr<Screen> screen;
 
@@ -92,15 +93,20 @@ struct Monitor {
     static std::shared_ptr<Monitor> open(uint32_t w, uint32_t h, uint32_t mhz, std::string& why) {
         auto m = std::make_shared<Monitor>(w, h, mhz);
         m->direct = directAt(mhz);
-        m->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
         m->screen = Screen::open(w, h, why, m->direct);
         if (!m->screen && m->direct) {
             m->noBuffers = why;
             m->direct = false;
             m->screen = Screen::open(w, h, why);
         }
-        if (m->direct && !m->leadUs && mhz <= kDirectMostMhz) m->leadUs = kDirectLeadUs;
+        m->leadUs = m->wantedLead();
         return m->screen ? m : nullptr;
+    }
+
+    // 지금 속성대로면 앞에 둘 만큼. 0 이면 렌더러의 기본
+    int32_t wantedLead() const {
+        const auto us = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
+        return !us && direct && refreshMhz <= kDirectMostMhz ? kDirectLeadUs : us;
     }
 };
 
@@ -296,7 +302,7 @@ struct Link {
 
     std::string way() {
         const auto m = monitor();
-        const std::string no = m->noBuffers.empty() ? venus->notDirect() : m->noBuffers, lead = m->leadUs ? "+" + std::to_string(m->leadUs) : "";
+        const std::string no = m->noBuffers.empty() ? venus->notDirect() : m->noBuffers, lead = (m->leadUs ? "+" + std::to_string(m->leadUs) : "") + (m->look ? "+찾아보기" : "");
         return (m->direct && no.empty() ? "바로" : "복사") + lead + (no.empty() ? "" : " (바로 그리는 길을 못 씀: " + no + ")") + ", 드라이버 " + venus->driver();
     }
 
@@ -304,8 +310,9 @@ struct Link {
     bool record(const std::string& folder) {
         const std::string want = property("debug.pocketop.frames");
         const auto m = monitor();
-        // 모니터가 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
-        drain(want != scene || m != recorded);
+        const bool paced = pace(*m);
+        // 모니터나 장을 받는 법이 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
+        drain(want != scene || m != recorded || paced);
         if (want == scene) return csv;
         scene = want;
         if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
@@ -318,6 +325,17 @@ struct Link {
         venus->jobs();
         m->screen->startLog();
         recorded = m;
+        return true;
+    }
+
+    // 속성이 바뀌었으면 데스크탑을 켠 채로 듣게 한다. 바뀌었으면 참
+    bool pace(Monitor& m) {
+        const int32_t lead = m.wantedLead();
+        const bool look = property("debug.pocketop.look") == "on";
+        if (lead == m.leadUs && look == m.look) return false;
+        venus->pace(lead, look);
+        m.leadUs = lead;
+        m.look = look;
         return true;
     }
 

@@ -18,6 +18,7 @@ struct Library {
     decltype(&pocketop_venus_vsync) vsync = nullptr;
     decltype(&pocketop_venus_set_display) setDisplay = nullptr;
     decltype(&pocketop_venus_set_refresh) setRefresh = nullptr;
+    decltype(&pocketop_venus_set_pace) setPace = nullptr;
     decltype(&pocketop_venus_set_second) setSecond = nullptr;
     decltype(&pocketop_venus_second_released) secondReleased = nullptr;
     decltype(&pocketop_venus_second_latched) secondLatched = nullptr;
@@ -42,7 +43,7 @@ const Library& library() {
         const auto find = [h](auto& f, const char* name) { return (f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(dlsym(h, name))) != nullptr; };
         if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
               find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats") &&
-              find(l.setDisplay, "pocketop_venus_set_display") && find(l.setRefresh, "pocketop_venus_set_refresh") &&
+              find(l.setDisplay, "pocketop_venus_set_display") && find(l.setRefresh, "pocketop_venus_set_refresh") && find(l.setPace, "pocketop_venus_set_pace") &&
               find(l.setSecond, "pocketop_venus_set_second") && find(l.secondReleased, "pocketop_venus_second_released") &&
               find(l.secondLatched, "pocketop_venus_second_latched") && find(l.secondVsync, "pocketop_venus_second_vsync") &&
               find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share") &&
@@ -140,6 +141,8 @@ bool Venus::display(Display display) {
 }
 
 void Venus::refresh(uint32_t refreshMhz) { library().setRefresh(venus_, refreshMhz); }
+
+void Venus::pace(int32_t leadUs, bool look) { library().setPace(venus_, leadUs, look); }
 
 bool Venus::second(const Display* display) {
     std::unique_ptr<Display> next = display ? std::make_unique<Display>(*display) : nullptr;

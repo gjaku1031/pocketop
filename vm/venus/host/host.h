@@ -125,6 +125,7 @@ struct pv_host {
 
 	pthread_t thread;
 	uint32_t req_head;
+	bool looked; /* 때가 되어 스스로 깼다. 배차 스레드의 것 */
 	atomic_bool stopping;
 
 	/* 배차 스레드만 만진다 (ctx 는 일꾼이 자기 것이 사는 동안 읽는다) */
@@ -149,6 +150,7 @@ struct pv_host {
 	uint32_t frame_head, frame_tail; /* 계속 늘어난다 */
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
+	_Atomic uint64_t looks, found; /* 깨우지 않아도 링을 들여다본 횟수, 그때 요청이 있던 횟수 */
 	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes, outside_bytes;
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };
@@ -205,6 +207,8 @@ bool pv_display_direct(const struct pv_display *d);
 uint32_t pv_display_scanouts(const struct pv_display *d, uint32_t scanouts); /* vkr_host_range.scanout 에서 이 화면의 버퍼들 */
 void pv_display_wait_writable(struct pv_display *d, uint32_t buffers);
 void pv_display_vsync(struct pv_display *d, uint64_t time_ns, uint64_t period_ns);
+void pv_display_pace(struct pv_display *d, int32_t lead_us, bool look);
+uint64_t pv_display_look_at(struct pv_display *d, uint64_t now); /* 장이 늦어 링을 들여다볼 다음 때. 없으면 0 */
 void pv_display_latched(struct pv_display *d, uint64_t frame, uint64_t time_ns);
 void pv_display_released(struct pv_display *d, uint32_t buffer, int fd);
 uint32_t pv_display_take_frames(struct pv_display *d, struct pocketop_venus_display_frame *out, uint32_t max);
