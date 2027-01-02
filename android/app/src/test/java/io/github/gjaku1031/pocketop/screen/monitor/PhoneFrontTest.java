@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 class PhoneFrontTest {
     private final PhoneFront<String> front = new PhoneFront<>();
     private final List<Boolean> heard = new ArrayList<>();
+    /** 앞에 온 지 한참 됐다 (ms) */
+    private static final long LONG = 60_000;
 
     @Test void DeX_가_가져가면_보이는_채로_잃는다() {
         front.watch(heard::add);
@@ -113,6 +115,50 @@ class PhoneFrontTest {
         front.paused("폰");
         assertFalse(front.strayed(false, true));
         assertEquals(List.of(false, false, false, false), strayed);
+    }
+
+    /** 에뮬레이터의 차례 (안드로이드 17): 폰의 홈이 깨면서 모니터의 홈도 깨워, 나가는 중인데 키가 모니터로 간다 */
+    @Test void 나가는_중이면_키가_모니터로_가도_부르지_않는다() {
+        front.resumed("폰");
+        front.top("폰", true);
+        front.focus("폰", true);
+        front.leaving(LONG);
+        front.focus("폰", false);
+        assertFalse(front.strayed(true, false));
+        assertFalse(front.strayed(true, true), "모니터를 누르자마자 나갔다");
+        front.top("폰", false);
+        assertFalse(front.lost(), "모니터 화면을 띄우려고 부르지도 않는다");
+        assertFalse(front.strayed(true, true));
+    }
+
+    @Test void 나가다_말고_머물거나_돌아오면_다시_부른다() {
+        front.resumed("폰");
+        front.top("폰", true);
+        front.leaving(LONG);
+        front.stayed();
+        assertTrue(front.strayed(true, false));
+        front.leaving(LONG);
+        front.paused("폰");
+        front.resumed("폰");
+        front.top("폰", true);
+        assertTrue(front.strayed(true, false));
+    }
+
+    @Test void 앞에_없을_때_누른_홈은_남지_않는다() {
+        assertFalse(front.leaving(LONG));
+        front.resumed("폰");
+        front.top("폰", true);
+        assertTrue(front.strayed(true, false));
+    }
+
+    /** 최근 앱에서 우리를 고르면 홈 앱이 같은 방송을 하고, 그것이 우리 화면이 앞에 온 뒤에 오기도 한다 */
+    @Test void 막_앞에_왔을_때_온_말은_나가는_것이_아니다() {
+        front.resumed("폰");
+        front.top("폰", true);
+        assertFalse(front.leaving(60));
+        assertTrue(front.strayed(true, false));
+        assertTrue(front.leaving(PhoneFront.OPENING_MS));
+        assertFalse(front.strayed(true, false));
     }
 
     @Test void 홈으로_나간_뒤에는_키가_모니터로_가도_부르지_않는다() {
