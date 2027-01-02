@@ -45,6 +45,19 @@ final class MainReports {
         } finally { d.recycle(); }
     }
 
+    /** 모니터와 폰 출력의 배치 ({@code PhoneOutputLayout.line}). 둘째가 없거나 아직 모르면 null */
+    void phoneLayout(String line) {
+        IBinder to = main;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeString(line);
+            to.transact(T_PHONE_LAYOUT, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {
+            Log.w(TAG, "두 화면의 배치를 알리지 못함", e);
+        } finally { d.recycle(); }
+    }
+
     /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지. 글 내용은 로그에 쓰지 않는다 */
     void clipboard(String text, boolean secret) {
         if (text != null) clipboard(text.getBytes(StandardCharsets.UTF_8), secret);

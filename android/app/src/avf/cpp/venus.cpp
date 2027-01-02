@@ -16,6 +16,10 @@ struct Library {
     decltype(&pocketop_venus_released) released = nullptr;
     decltype(&pocketop_venus_latched) latched = nullptr;
     decltype(&pocketop_venus_vsync) vsync = nullptr;
+    decltype(&pocketop_venus_set_second) setSecond = nullptr;
+    decltype(&pocketop_venus_second_released) secondReleased = nullptr;
+    decltype(&pocketop_venus_second_latched) secondLatched = nullptr;
+    decltype(&pocketop_venus_second_vsync) secondVsync = nullptr;
     decltype(&pocketop_venus_get_stats) stats = nullptr;
     decltype(&pocketop_venus_describe) describe = nullptr;
     decltype(&pocketop_venus_set_spare) spare = nullptr;
@@ -36,12 +40,32 @@ const Library& library() {
         const auto find = [h](auto& f, const char* name) { return (f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(dlsym(h, name))) != nullptr; };
         if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
               find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats") &&
+              find(l.setSecond, "pocketop_venus_set_second") && find(l.secondReleased, "pocketop_venus_second_released") &&
+              find(l.secondLatched, "pocketop_venus_second_latched") && find(l.secondVsync, "pocketop_venus_second_vsync") &&
               find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share") &&
               find(l.frames, "pocketop_venus_take_display_frames") && find(l.jobs, "pocketop_venus_take_frames")))
             l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
         return l;
     }();
     return lib;
+}
+
+}  // namespace
+
+namespace {
+
+// 렌더러에 줄 꼴. present 에 오는 것은 이 Display 다
+pocketop_venus_display described(Venus::Display& of) {
+    pocketop_venus_display d{};
+    d.width = of.width;
+    d.height = of.height;
+    d.refresh_mhz = of.refreshMhz;
+    d.buffer_count = static_cast<uint32_t>(of.buffers.size());
+    d.buffers = of.buffers.data();
+    d.direct = of.direct;
+    d.present = [](void* self, uint32_t buffer, int ready, uint64_t frame, uint64_t flip) { static_cast<Venus::Display*>(self)->present(buffer, ready, frame, flip); };
+    d.user = &of;
+    return d;
 }
 
 }  // namespace
@@ -58,16 +82,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
     std::unique_ptr<Venus> v(new Venus);
     v->display_ = std::move(display);
     v->log_ = log;
-    pocketop_venus_display d{};
-    d.width = v->display_.width;
-    d.height = v->display_.height;
-    d.refresh_mhz = v->display_.refreshMhz;
-    d.buffer_count = static_cast<uint32_t>(v->display_.buffers.size());
-    d.buffers = v->display_.buffers.data();
-    d.direct = v->display_.direct;
-    d.present = [](void* self, uint32_t buffer, int ready, uint64_t frame, uint64_t flip) {
-        static_cast<Venus*>(self)->display_.present(buffer, ready, frame, flip);
-    };
+    const pocketop_venus_display d = described(v->display_);
     pocketop_venus_config c{};
     c.window = window;
     c.window_size = size;
@@ -99,6 +114,19 @@ bool Venus::stop() { return library().stop(venus_); }
 void Venus::released(uint32_t buffer, int fd) { library().released(venus_, buffer, fd); }
 void Venus::latched(uint64_t frame, uint64_t ns) { library().latched(venus_, frame, ns); }
 void Venus::vsync(uint64_t ns, uint64_t period) { library().vsync(venus_, ns, period); }
+
+bool Venus::second(const Display* display) {
+    std::unique_ptr<Display> next = display ? std::make_unique<Display>(*display) : nullptr;
+    pocketop_venus_display d{};
+    if (next) d = described(*next);
+    const bool ok = library().setSecond(venus_, next ? &d : nullptr);
+    second_ = ok ? std::move(next) : nullptr;  // 앞선 것은 여기까지 살아 있어야 한다
+    return ok;
+}
+
+void Venus::secondReleased(uint32_t buffer, int fd) { library().secondReleased(venus_, buffer, fd); }
+void Venus::secondLatched(uint64_t frame, uint64_t ns) { library().secondLatched(venus_, frame, ns); }
+void Venus::secondVsync(uint64_t ns, uint64_t period) { library().secondVsync(venus_, ns, period); }
 
 pocketop_venus_stats Venus::stats() {
     pocketop_venus_stats s{};

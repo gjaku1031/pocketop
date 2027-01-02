@@ -66,7 +66,7 @@ public final class PhoneDarkFeed {
         /** @return 허용·본인 확인 창이 떠 있다 */
         boolean asking();
 
-        /** @return 폰 화면이 데스크탑의 둘째 화면이다 (ADR-0081). 그동안은 끄지 않는다 */
+        /** @return 폰 화면이 데스크탑의 둘째 화면이다 (ADR-0088). 그동안은 끄지 않는다 */
         boolean secondScreen();
     }
 

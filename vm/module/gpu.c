@@ -317,10 +317,12 @@ static void pv_link_run(struct pv_dev *pv, struct socket *sock)
 {
 	u8 buf[64];
 
+	pv_second_check(pv, true);
 	while (!kthread_should_stop()) {
 		struct msghdr msg = {};
 		struct kvec vec = { .iov_base = buf, .iov_len = sizeof(buf) };
 
+		pv_second_check(pv, false);
 		pv_scan(pv);
 		if (atomic_read(&pv->waiters) > 0) {
 			pv_arm(pv);
@@ -509,7 +511,7 @@ static u64 pv_outside_room(struct pv_dev *pv, bool painter)
 /* 자리를 하나 잡는다. 없으면 -ENOSPC. mm_lock 을 쥔 채로 부른다 */
 static int pv_mem_take(struct pv_dev *pv, struct pv_mem *mem)
 {
-	const bool painter = READ_ONCE(pv->pipe.painter) == mem->owner;
+	const bool painter = READ_ONCE(pv->painter) == mem->owner;
 	struct pv_stats *s = &pv->stats;
 	int ret;
 
@@ -1301,6 +1303,7 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 {
 	struct pv_dev *pv = dev_get_drvdata(dev);
 	struct pv_stats *s = &pv->stats;
+	struct pv_beats *b = &pv->pipes[PV_SCREEN_MAIN].beats, *b2 = &pv->pipes[PV_SCREEN_SECOND].beats;
 	unsigned long id, total = 0, ctxs;
 	u64 bytes, alloc_fails, peak, reach, out, out_peak, out_fails, hole = 0, start, end;
 	struct drm_mm_node *node;
@@ -1326,15 +1329,18 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 		"requests=%lld kicks_sent=%lld wakes=%lld submits=%lld submit_bytes=%lld fences=%lld\n"
 		"window_hole=%llu window_kept=%llu outside_bytes=%llu outside_peak=%llu outside_max=%llu outside_fails=%llu\n"
 		"allocs=%lld alloc_bytes=%lld alloc_waits=%lld alloc_fails=%llu window_peak=%llu window_reach=%llu\n"
-		"flips=%lld late_vblanks=%lld flip_timeouts=%lld missed_idle=%lld missed_fence=%lld missed_app=%lld\n",
+		"flips=%lld late_vblanks=%lld flip_timeouts=%lld missed_idle=%lld missed_fence=%lld missed_app=%lld\n"
+		"second_flips=%lld second_late_vblanks=%lld second_flip_timeouts=%lld second_missed_idle=%lld second_missed_fence=%lld second_missed_app=%lld\n",
 		pv->up, pv->gen, ctxs ? ctxs - 1 : 0, total - pv->dying, pv->dying, bytes, pv->win_size - PV_OFF_DATA,
 		atomic64_read(&s->requests), atomic64_read(&s->kicks_sent), atomic64_read(&s->wakes),
 		atomic64_read(&s->submits), atomic64_read(&s->submit_bytes), atomic64_read(&s->fences),
 		hole, pv_window_kept(pv), out, out_peak, pv_outside_room(pv, true), out_fails,
 		atomic64_read(&s->allocs), atomic64_read(&s->alloc_bytes), atomic64_read(&s->waits),
 		alloc_fails, peak, reach,
-		atomic64_read(&s->flips), atomic64_read(&s->late_vblanks), atomic64_read(&s->flip_timeouts),
-		atomic64_read(&s->missed_idle), atomic64_read(&s->missed_fence), atomic64_read(&s->missed_app));
+		atomic64_read(&b->flips), atomic64_read(&b->late_vblanks), atomic64_read(&b->flip_timeouts),
+		atomic64_read(&b->missed_idle), atomic64_read(&b->missed_fence), atomic64_read(&b->missed_app),
+		atomic64_read(&b2->flips), atomic64_read(&b2->late_vblanks), atomic64_read(&b2->flip_timeouts),
+		atomic64_read(&b2->missed_idle), atomic64_read(&b2->missed_fence), atomic64_read(&b2->missed_app));
 }
 static DEVICE_ATTR_RO(stats);
 
@@ -1406,7 +1412,9 @@ static int pv_probe(struct platform_device *pdev)
 	pv->win = phys_to_virt(pv->win_phys);
 	pv->ctrl = pv->win + PV_OFF_CTRL;
 	pv->slots = pv->win + PV_OFF_CTX;
-	pv->disp = pv->win + PV_OFF_DISP;
+	pv->pipes[PV_SCREEN_MAIN].disp = pv->win + PV_OFF_DISP;
+	pv->pipes[PV_SCREEN_SECOND].disp = pv->win + PV_OFF_DISP2;
+	pv->second_mode = pv->win + PV_OFF_MODE2;
 	pv->align = PAGE_SIZE;
 	mutex_init(&pv->ring_lock);
 	mutex_init(&pv->mm_lock);

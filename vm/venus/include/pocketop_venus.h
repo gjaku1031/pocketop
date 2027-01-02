@@ -67,6 +67,7 @@ struct pocketop_venus_display {
 	 * 한 버퍼가 화면에 있는 동안은 게스트가 거기에 그리지 못하게 붙잡는다: released 의 release_fd 를 꼭 넘긴다.
 	 */
 	int32_t direct;
+	void *user; /* present 에 넘긴다. NULL 이면 config 의 user */
 };
 
 struct pocketop_venus_config {
@@ -245,6 +246,30 @@ pocketop_venus_take_display_frames(struct pocketop_venus *venus,
  */
 POCKETOP_VENUS_API int
 pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba);
+
+/*
+ * 둘째 화면: 도는 동안 모니터를 하나 더 꽂고 뺀다. 게스트에는 그대로 모니터 하나가 꽂히고 빠진 것으로 보인다. config 에 화면을
+ * 준 때만 쓸 수 있다. 첫째와 서로 기다리지 않는다: 박자도 버퍼도 따로다. direct 는 보지 않고 늘 복사한다. 켜지 않은 동안 드는 것은 없다.
+ *
+ * set_second: NULL 이면 뺀다. 이미 있으면 새것으로 바꾼다(크기가 바뀐 때). 되면 참이고, 안 되면 까닭을 로그에 남기고 빠진 채로 둔다.
+ * 베끼므로 display 는 부른 뒤 없애도 된다. 돌아온 뒤에는 앞선 화면의 present 가 더 오지 않고 앱이 그 버퍼를 놓아도 된다. 앞선 화면의 present 가
+ * 끝나기를 기다리므로 present 안에서, 또는 present 가 기다리는 잠금을 쥐고 부르지 않는다. 한 번에 한 스레드에서만, stop 과 겹치지 않게
+ * 부른다. 렌더러가 스스로 멈추면(stopped) 둘째도 없어진다.
+ *
+ * 나머지는 첫째 화면의 같은 이름과 같다. 둘째가 없을 때 불러도 된다(fd 는 닫는다).
+ */
+POCKETOP_VENUS_API bool
+pocketop_venus_set_second(struct pocketop_venus *venus, const struct pocketop_venus_display *display);
+POCKETOP_VENUS_API void
+pocketop_venus_second_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd);
+POCKETOP_VENUS_API void
+pocketop_venus_second_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns);
+POCKETOP_VENUS_API void
+pocketop_venus_second_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns);
+POCKETOP_VENUS_API uint32_t
+pocketop_venus_take_second_frames(struct pocketop_venus *venus, struct pocketop_venus_display_frame *out, uint32_t max);
+POCKETOP_VENUS_API int
+pocketop_venus_read_second(struct pocketop_venus *venus, uint32_t buffer, void *rgba);
 
 /*
  * 그리기에 드는 스레드의 번호(tid). ADPF(APerformanceHint_createSession)에 넘기라고 준다. 돌려주는 값은

@@ -888,20 +888,10 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     // ================= 둘째 화면 =================
-    /**
-     * 폰 화면을 데스크톱의 둘째 화면으로 쓰거나 그만 쓴다 (홈 타일, Ctrl+Alt+Shift+D). 처음 켤 때는 데스크톱을 다시 열어야 해서
-     * 열린 프로그램이 닫힌다고 먼저 묻는다
-     */
+    /** 폰 화면을 데스크톱의 둘째 화면으로 쓰거나 그만 쓴다 (홈 타일, Ctrl+Alt+Shift+D) */
     public void togglePhoneOutput() {
-        if (act.phoneOutput.shown()) { act.phoneOutput.off(); return; }
-        int why = act.phoneOutput.refusal();
-        if (why != 0) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(why)); return; }
-        if (!act.phoneOutput.needsRestart()) { act.phoneOutput.on(false); return; }
-        act.phoneTerminal.close();   // 묻는 창은 폰 화면에 뜬다
-        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
-        what.put(Texts.get(R.string.second_screen_reopen), () -> act.phoneOutput.on(true));
-        what.put(Texts.get(R.string.page_cancel), () -> { });
-        ask(Texts.get(R.string.home_phone_output), Texts.get(R.string.second_screen_reopen_why), what);
+        if (act.phoneOutput.shown()) act.phoneOutput.off();
+        else if (!act.phoneOutput.on()) act.toast(PhoneHeadline.Toast.WARN, Texts.get(act.phoneOutput.refusal()));
     }
 
     /** 고르기 창에 아이콘 이미지의 줄을 더한다: 사진 고르기와, 이미 골랐으면 기본 아이콘으로 */

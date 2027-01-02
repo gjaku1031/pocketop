@@ -236,11 +236,11 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
-    @Override public String secondScreenOn(boolean restart) {
+    @Override public String secondScreenOn() {
         return withScreen(a -> {
-            if (a.phoneOutput.on(restart)) return null;
+            if (a.phoneOutput.on()) return null;
             int why = a.phoneOutput.refusal();
-            return () -> Texts.get(why == 0 ? R.string.cmd_second_needs_restart : why);
+            return () -> Texts.get(why);
         });
     }
 

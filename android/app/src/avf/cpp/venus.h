@@ -42,6 +42,14 @@ public:
     void released(uint32_t buffer, int fd);
     void latched(uint64_t frame, uint64_t ns);
     void vsync(uint64_t ns, uint64_t period);
+
+    // 둘째 화면을 꽂거나(이미 있으면 새것으로 바꾼다) null 로 뺀다. stopped 는 보지 않는다. 안 되면 거짓이고 빠진 채다. 앞선 화면의 present 가
+    // 끝나기를 기다리므로 present 가 기다리는 잠금을 쥐고 부르지 않는다. 한 번에 한 스레드에서, stop 과 겹치지 않게. 돌아온 뒤에는 앞선 것이 불리지 않는다.
+    bool second(const Display* display);
+    void secondReleased(uint32_t buffer, int fd);
+    void secondLatched(uint64_t frame, uint64_t ns);
+    void secondVsync(uint64_t ns, uint64_t period);
+
     pocketop_venus_stats stats();
     // 공유 창 밖에 지금보다 더 잡아도 되는 메모리
     void spare(uint64_t bytes);
@@ -60,6 +68,7 @@ private:
     Venus() = default;
 
     Display display_{};
+    std::unique_ptr<Display> second_;
     void (*log_)(const char*) = nullptr;
     pocketop_venus* venus_ = nullptr;
     // 시작하는 동안의 글: 안 되면 까닭이 여기에 있다

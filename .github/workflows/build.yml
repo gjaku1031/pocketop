@@ -190,6 +190,10 @@ jobs:
       - name: 가상 머신의 클립보드 데몬 시험
         run: python3 vm/session/clip/test.py
 
+      # 두 화면의 배치를 앱에 알리는 pocketop-screens: 가짜 KWin 에 붙여 꽂고, 옮기고, 뺀다. 1초
+      - name: 가상 머신의 화면 배치 알림 시험
+        run: python3 vm/session/phone/test/test.py
+
       # 안드로이드 없이 도는 네이티브 코드(카메라의 장, 화면 내기, 문라이트의 암호 #9)의 시험: 호스트 cc + ASan/UBSan, 몇 초.
       # 암호 시험이 쓰는 OpenSSL 은 build.sh 가 바뀌었을 때만 짓는다 (한두 분)
       - name: 시험용 OpenSSL 캐시
