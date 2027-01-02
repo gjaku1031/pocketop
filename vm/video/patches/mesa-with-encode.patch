@@ -5,7 +5,7 @@ mesa-window.patch 까지 얹은 나무에 얹는다. TERMUX_VA_ENCODE=1 이 없�
 License: GPL-3.0-or-later
 
 diff --git a/src/gallium/frontends/va/tva_bridge.c b/src/gallium/frontends/va/tva_bridge.c
-index 2f3f7c2..7555909 100644
+index 2f3f7c2..e419c37 100644
 --- a/src/gallium/frontends/va/tva_bridge.c
 +++ b/src/gallium/frontends/va/tva_bridge.c
 @@ -208,9 +208,7 @@ tva_encode_profile_supported(enum pipe_video_profile profile)
@@ -38,7 +38,34 @@ index 2f3f7c2..7555909 100644
          target->flags = p->as_601 ? TVA_TARGET_709_601 : 0;
          found = true;
      }
-@@ -4619,82 +4622,6 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -921,9 +924,15 @@ tva_mark_broken_locked(struct tva_codec *c)
+     u_cnd_monotonic_broadcast(&c->pend_cond);
+ }
+ 
++/* When an encoder last failed.  None is opened for a while after it (TVA_CHIP_AVOID_NS): a call changes its picture
++ * size again and again, and each new size would try the one that has just failed, and lose pictures. */
++static uint64_t tva_encoder_failed_ns;                 /* atomic */
++
+ static void
+ tva_mark_broken(struct tva_codec *c)
+ {
++    if (c->encoder)
++        __atomic_store_n(&tva_encoder_failed_ns, os_time_get_nano(), __ATOMIC_RELEASE);
+     mtx_lock(&c->pend_mutex);
+     tva_mark_broken_locked(c);
+     mtx_unlock(&c->pend_mutex);
+@@ -2544,6 +2553,10 @@ tva_bridge_contiguous_copy(struct pipe_context *pipe,
+ 
+     if (!pipe || !src || !tva_bridge_active())
+         return NULL;
++    /* The guest's CPU cannot map the window's blobs, so the copy below would end in the same answer after making
++     * one blob for nothing - and a browser that encodes asks before every picture, then uses vaPutImage. */
++    if (tva_window_enabled())
++        return NULL;
+ 
+     /* A session whose GL is zink over the vendor Vulkan driver imports AHardwareBuffers and no dma-buf
+      * (zink-ahb-import.patch): it would refuse this copy's fd, and the client would fail in the middle of its EGL
+@@ -4619,82 +4632,6 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
                       struct pipe_fence_handle *fence_handle,
                       uint64_t timeout);
  
@@ -121,7 +148,7 @@ index 2f3f7c2..7555909 100644
  static uint32_t
  tva_encode_picture_bitrate(const struct tva_codec *c,
                             const struct pipe_picture_desc *picture)
-@@ -4801,6 +4728,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
+@@ -4801,6 +4738,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
      cfg.fps_num = c->encode_fps_num;
      cfg.fps_den = c->encode_fps_den;
      cfg.want_shm = 0;
@@ -129,7 +156,7 @@ index 2f3f7c2..7555909 100644
      if (cfg.codec < 0)
          return -1;
  
-@@ -4812,6 +4740,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
+@@ -4812,6 +4750,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
                       err.msg[0] ? err.msg : "unknown error");
          return -1;
      }
@@ -137,7 +164,7 @@ index 2f3f7c2..7555909 100644
      TVA_TRACE("encoder session ready codec=%d %ux%u bitrate=%u",
                cfg.codec, cfg.width, cfg.height, cfg.bitrate);
      return 0;
-@@ -4839,15 +4768,113 @@ tva_encode_write_destination(struct tva_codec *c, struct pipe_resource *dest,
+@@ -4839,15 +4778,113 @@ tva_encode_write_destination(struct tva_codec *c, struct pipe_resource *dest,
      return 0;
  }
  
@@ -253,7 +280,7 @@ index 2f3f7c2..7555909 100644
  }
  
  static void
-@@ -4857,39 +4884,64 @@ tva_codec_encode_bitstream(struct pipe_video_codec *codec,
+@@ -4857,39 +4894,64 @@ tva_codec_encode_bitstream(struct pipe_video_codec *codec,
                             void **feedback)
  {
      struct tva_codec *c = tva_codec(codec);
@@ -341,7 +368,7 @@ index 2f3f7c2..7555909 100644
  static void
  tva_codec_begin_frame(struct pipe_video_codec *codec,
                        struct pipe_video_buffer *target,
-@@ -4931,6 +4983,19 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
+@@ -4931,6 +4993,19 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
              c->encode_width = vp9->width;
              c->encode_height = vp9->height;
          }
@@ -361,7 +388,7 @@ index 2f3f7c2..7555909 100644
          uint32_t bitrate = tva_encode_picture_bitrate(c, picture);
          if (bitrate)
              c->encode_bitrate = bitrate;
-@@ -4940,7 +5005,6 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
+@@ -4940,7 +5015,6 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
  
      /* begin_frame is emitted once before the first slice data by the
       * frontend; the bridge delimits pictures via end_frame instead. */
@@ -369,7 +396,7 @@ index 2f3f7c2..7555909 100644
  }
  
  static void
-@@ -5865,6 +5929,8 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -5865,6 +5939,8 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
  {
      struct tva_codec *c = tva_codec(codec);
  
@@ -378,7 +405,7 @@ index 2f3f7c2..7555909 100644
      if (tva_codec_is_broken(c)) {
          TVA_TRACE("end_frame on broken session");
          return -1;
-@@ -6558,6 +6624,8 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -6558,6 +6634,8 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
  
      if (!fence)
          return 1;
@@ -387,7 +414,7 @@ index 2f3f7c2..7555909 100644
  
      struct tva_pending *p;
  
-@@ -6780,6 +6848,11 @@ tva_codec_destroy_fence(struct pipe_video_codec *codec,
+@@ -6780,6 +6858,11 @@ tva_codec_destroy_fence(struct pipe_video_codec *codec,
      if (!fence)
          return;
      mtx_lock(&c->pend_mutex);
@@ -399,7 +426,7 @@ index 2f3f7c2..7555909 100644
      /* Chromium destroys a surface fence immediately before reusing the VA
       * surface for another picture.  Do not let a reordered daemon output
       * arrive after that reuse: it would overwrite the newer picture and make
-@@ -6853,6 +6926,8 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+@@ -6853,6 +6936,8 @@ tva_codec_destroy(struct pipe_video_codec *codec)
      mtx_lock(&c->pend_mutex);
      while (c->pend_count)
          tva_pend_pop_locked(c);
@@ -408,7 +435,22 @@ index 2f3f7c2..7555909 100644
      mtx_unlock(&c->pend_mutex);
      tva_av1_pending_clear(&c->av1_pending);
      tva_av1_prefix_clear(c);
-@@ -7126,6 +7201,7 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+@@ -7025,6 +7110,14 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+         return NULL;   /* no encode / unsupported profiles through the bridge */
+     }
+ 
++    if (encoder) {
++        const uint64_t failed = __atomic_load_n(&tva_encoder_failed_ns, __ATOMIC_ACQUIRE);
++        if (failed && os_time_get_nano() - failed < TVA_CHIP_AVOID_NS) {
++            fprintf(stderr, "tva: the phone's encoder failed %u s ago; leaving it to the program's own\n",
++                    (unsigned)((os_time_get_nano() - failed) / 1000000000ull));
++            return NULL;
++        }
++    }
+     int codec_id = encoder ? tva_encode_codec_id(templat->profile)
+                            : tva_codec_id(templat->profile);
+     if (codec_id < 0)
+@@ -7126,6 +7219,7 @@ tva_pipe_create_video_codec(struct pipe_context *context,
      c->base.height = templat->height;
      c->base.max_references = templat->max_references;
      c->encoder = encoder;

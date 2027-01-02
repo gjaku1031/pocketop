@@ -16,10 +16,11 @@ import io.github.gjaku1031.pocketop.relay.FdLink;
 import io.github.gjaku1031.pocketop.relay.RelayCalls;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
+import java.util.List;
 import java.util.Map;
 
 /**
- * 우분투의 영상을 폰의 영상 칩으로 푸는 프로세스({@code :video}). 게스트의 VA 드라이버가 {@code /run/pocketop/video.sock} 에 붙으면 그 연결을
+ * 우분투의 영상을 폰의 영상 칩으로 풀고, 고른 사람에게는 만들기도 하는 프로세스({@code :video}). 게스트의 VA 드라이버가 {@code /run/pocketop/video.sock} 에 붙으면 그 연결을
  * 네이티브의 데몬에 넘기고, 데몬은 푼 그림을 렌더러({@code :gpu})가 빌려준 메모리에 바로 쓴다.
  * <p>
  * 웹의 영상은 믿을 수 없는 입력이라 화면과 가상 머신에서 가른다: 이 프로세스가 죽으면 우분투의 드라이버가 CPU 로 잇는다.
@@ -57,8 +58,8 @@ public final class VideoService extends Service {
             ParcelFileDescriptor renderer = data.readTypedObject(ParcelFileDescriptor.CREATOR);
             String use = data.readString();
             if (renderer != null && calls != null) {
-                nativeShare(renderer.detachFd());
                 codecs = use == null ? "" : use;
+                nativeShare(renderer.detachFd(), List.of(codecs.split(" ")).contains(GuestVideo.ENCODE));
                 calls.start();
             }
             return true;
@@ -87,10 +88,10 @@ public final class VideoService extends Service {
         super.onDestroy();
     }
 
-    /** 앞의 것은 닫는다. fd 는 네이티브의 것이 된다 */
-    private static native void nativeShare(int socket);
+    /** 앞의 것은 닫는다. fd 는 네이티브의 것이 된다. encode 가 거짓이면 우분투가 인코더를 열지 못한다 */
+    private static native void nativeShare(int socket, boolean encode);
     /** 해독 하나를 맡아 끝날 때까지 돌아오지 않는다. fd 는 그대로 부른 쪽의 것이다 */
     private static native void nativeServe(int socket);
-    /** @return 요즘의 해독기 ({@link VideoNow#recent}) */
+    /** @return 요즘의 해독기와 인코더 ({@link VideoNow#recent}) */
     private static native String nativeStatus();
 }

@@ -101,6 +101,7 @@ public final class SettingEffects {
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(PocketopSettings.PHONE_FILES,         Apps::phoneFiles,      null);   // 켠 것은 우분투의 프로그램을 띄울 때 읽는다
         row(PocketopSettings.VIDEO_DECODE,        Apps::videoDecode,     null);   // 데스크톱은 다음에 뜰 때 읽는다
+        row(PocketopSettings.VIDEO_ENCODE,        null,                  null);   // 데스크톱은 다음에 뜰 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.PHONE_SCREEN_OFF,    Apps::phoneScreenOff,  null);

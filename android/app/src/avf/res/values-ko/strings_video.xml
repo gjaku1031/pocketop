@@ -5,4 +5,7 @@
     <string name="video_decode_now">지금: %1$s %2$s, %3$s, %4$s장</string>
     <string name="video_decode_last">지난 영상: %1$s %2$s, %3$s, %4$s장</string>
     <string name="video_decode_phone_cpu">폰의 CPU로 해독(하드웨어 해독기가 멈춤)</string>
+    <string name="video_encode_on">보내는 영상을 하드웨어로 인코딩: H.264</string>
+    <string name="video_encode_now">지금 인코딩: %1$s %2$s, %3$s, %4$s장</string>
+    <string name="video_encode_last">지난 인코딩: %1$s %2$s, %3$s, %4$s장</string>
 </resources>

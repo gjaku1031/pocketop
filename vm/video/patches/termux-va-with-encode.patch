@@ -34,7 +34,7 @@ index a657ba5..6f8e34c 100644
   *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
   *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 29db143..fcbfb99 100644
+index 29db143..9e6cf38 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -138,6 +138,8 @@
@@ -149,13 +149,100 @@ index 29db143..fcbfb99 100644
               s->bitrate, s->fps_num, s->fps_den);
      else
          dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
-@@ -2368,6 +2418,140 @@ static int encoder_run(Session *s)
+@@ -2368,13 +2418,235 @@ static int encoder_run(Session *s)
      return 0;
  }
  
+-/* Pocketop: the last decoders, for the app to show (tva_status). */
 +/* ---- Pocketop: an encoder for a guest whose pictures are resources (XFER_TARGET) ---- */
 +
 +/* One access unit out.  MediaCodec gives SPS and PPS once, in front; whoever joins later needs them at every IDR. */
++/* Nobody told the encoder what the colors are, yet Exynos writes "BT.709" into its SPS.  A browser's camera and
++ * canvas pictures are BT.601, its own encoder claims nothing, and the peer believes the SPS: the colors would be
++ * off.  So claim nothing either.  Works on the first SPS of an Annex B buffer, in place; whatever is not plain
++ * is left as it came. */
++struct sps_bits { const uint8_t *d; size_t n, at; };      /* at, n: in bits */
++static unsigned sps_u(struct sps_bits *b, int count)
++{
++    unsigned v = 0;
++    while (count--) {
++        v = v << 1 | (b->at < b->n ? b->d[b->at >> 3] >> (7 - (b->at & 7)) & 1u : 0);
++        b->at++;
++    }
++    return v;
++}
++static unsigned sps_ue(struct sps_bits *b)
++{
++    int zeros = 0;
++    while (b->at < b->n && zeros < 31 && !sps_u(b, 1)) zeros++;
++    return (1u << zeros) - 1 + sps_u(b, zeros);
++}
++
++static size_t sps_forget_color(uint8_t *unit, size_t len)
++{
++    size_t start = 0, end = len, n = 0, k = 0;
++    while (start + 4 < len && !(!unit[start] && !unit[start + 1] && unit[start + 2] == 1 && (unit[start + 3] & 0x1f) == 7)) start++;
++    if (start + 4 >= len) return len;
++    start += 3;
++    for (size_t i = start; i + 2 < len; i++)
++        if (!unit[i] && !unit[i + 1] && unit[i + 2] <= 1) { end = i; break; }
++
++    uint8_t raw[256], out[256], put[512];
++    if (end - start > sizeof(raw)) return len;
++    for (size_t i = start; i < end; i++)
++        if (!(i >= start + 2 && unit[i] == 3 && !unit[i - 1] && !unit[i - 2])) raw[n++] = unit[i];
++    while (n && !raw[n - 1]) n--;
++    if (n < 5) return len;
++    struct sps_bits b = { raw, n * 8, 8 };
++    while (!(raw[(b.n - 1) >> 3] >> (7 - ((b.n - 1) & 7)) & 1)) b.n--;
++    b.n--;                                                /* what is left: everything before the stop bit */
++
++    const unsigned profile = sps_u(&b, 8);
++    sps_u(&b, 16);
++    sps_ue(&b);
++    if (profile == 100 || profile == 110 || profile == 122 || profile == 244) {
++        if (sps_ue(&b) != 1) return len;                  /* 4:2:0 */
++        sps_ue(&b); sps_ue(&b); sps_u(&b, 1);
++        if (sps_u(&b, 1)) return len;                     /* scaling lists */
++    } else if (profile != 66 && profile != 77) {
++        return len;
++    }
++    sps_ue(&b);
++    const unsigned order = sps_ue(&b);
++    if (order == 0) sps_ue(&b);
++    else if (order == 1) return len;
++    sps_ue(&b); sps_u(&b, 1); sps_ue(&b); sps_ue(&b);
++    if (!sps_u(&b, 1)) sps_u(&b, 1);
++    sps_u(&b, 1);
++    if (sps_u(&b, 1)) for (int i = 0; i < 4; i++) sps_ue(&b);
++    if (!sps_u(&b, 1)) return len;                        /* no VUI */
++    if (sps_u(&b, 1) && sps_u(&b, 8) == 255) sps_u(&b, 32);
++    if (sps_u(&b, 1)) sps_u(&b, 1);
++    const size_t flag = b.at;
++    if (!sps_u(&b, 1)) return len;                        /* says nothing about colors */
++    sps_u(&b, 4);
++    if (sps_u(&b, 1)) sps_u(&b, 24);
++    if (b.at > b.n) return len;
++
++    /* The bits before the flag, a zero for it, what came after the colors, and the stop bit */
++    size_t bits = 0;
++    memset(out, 0, sizeof(out));
++    for (size_t i = 0; i <= b.n; i++) {
++        if (i > flag && i < b.at) continue;
++        const int bit = i == b.n ? 1 : i == flag ? 0 : raw[i >> 3] >> (7 - (i & 7)) & 1;
++        out[bits >> 3] |= (uint8_t)(bit << (7 - (bits & 7)));
++        bits++;
++    }
++    for (size_t i = 0; i < (bits + 7) / 8; i++) {
++        if (k >= 2 && !put[k - 1] && !put[k - 2] && out[i] <= 3) put[k++] = 3;
++        put[k++] = out[i];
++    }
++    if (k > end - start) return len;
++    memcpy(unit + start, put, k);
++    memmove(unit + start + k, unit + end, len - end);
++    return len - (end - start - k);
++}
++
 +static int encoder_answer(Session *s, uint8_t **csd, size_t *csd_len, size_t *csd_cap, uint32_t picture)
 +{
 +    for (int waited = 0; waited < ENCODE_WAIT_MS && running && !s->stop;) {
@@ -172,18 +259,20 @@ index 29db143..fcbfb99 100644
 +        if (rc == 0 && info.flags & FLAG_CODEC_CONFIG) {
 +            *csd_len = 0;
 +            rc = encoder_append_csd(csd, csd_len, csd_cap, ob + off, len);
++            if (rc == 0) *csd_len = sps_forget_color(*csd, *csd_len);
 +        } else if (rc == 0 && len) {
 +            const uint8_t *unit = ob + off;
 +            /* Its own SPS in front: 00 00 (00) 01 x7 */
 +            const size_t start = len > 5 && !unit[2] ? 4 : 3;
 +            const int has = len > start + 1 && (unit[start] & 0x1f) == 7, add = info.flags & FLAG_KEY_FRAME && !has;
-+            const size_t all = len + (add ? *csd_len : 0);
-+            uint8_t *packet = add ? malloc(all) : NULL;
-+            if (add && packet) {
-+                memcpy(packet, *csd, *csd_len);
-+                memcpy(packet + *csd_len, unit, len);
++            size_t all = len + (add ? *csd_len : 0);
++            uint8_t *packet = add || has ? malloc(all) : NULL;
++            if (packet) {
++                if (add) memcpy(packet, *csd, *csd_len);
++                memcpy(packet + (all - len), unit, len);
++                if (has) all = sps_forget_color(packet, all);
 +            }
-+            rc = add && !packet ? -1 : encoder_send_packet(s, packet ? packet : unit, all,
++            rc = (add || has) && !packet ? -1 : encoder_send_packet(s, packet ? packet : unit, all,
 +                                                                info.flags & FLAG_KEY_FRAME ? TVA_PACKET_KEY : 0, picture);
 +            free(packet);
 +            sent = 1;
@@ -287,10 +376,37 @@ index 29db143..fcbfb99 100644
 +    free(csd);
 +}
 +
- /* Pocketop: the last decoders, for the app to show (tva_status). */
++/* Pocketop: the last decoders and encoders, for the app to show (tva_status). */
  enum { RECENT = 6 };
  static pthread_mutex_t recent_lock = PTHREAD_MUTEX_INITIALIZER;
-@@ -2474,6 +2658,13 @@ static void *session_thread(void *arg)
+ static struct recent {
+     Session *live;                     /* NULL: it has ended */
+     const char *mime;
+-    int w, h, cpu;
++    int w, h, cpu, makes;              /* makes: an encoder */
+     long pictures;
+     char name[64];
+ } recent[RECENT];                      /* newest first */
+@@ -2387,7 +2659,7 @@ static void recent_opened(Session *s, const char *name)
+     for (int i = RECENT - 1; i >= 0; i--)
+         if (!recent[i].live) { out = i; break; }
+     memmove(&recent[1], &recent[0], (size_t)out * sizeof(recent[0]));
+-    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software };
++    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software, .makes = s->encoder };
+     snprintf(recent[0].name, sizeof(recent[0].name), "%s", name ? name : "?");
+     pthread_mutex_unlock(&recent_lock);
+ }
+@@ -2412,7 +2684,8 @@ size_t tva_status(char *out, size_t size)
+     pthread_mutex_lock(&recent_lock);
+     for (int i = 0; i < RECENT && recent[i].mime && n < size; i++) {
+         const struct recent *r = &recent[i];
+-        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n", r->live ? "now" : "ended", r->mime, r->w, r->h,
++        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n",
++                                 r->makes ? (r->live ? "making" : "made") : r->live ? "now" : "ended", r->mime, r->w, r->h,
+                                  r->cpu ? "cpu" : "chip", r->name,
+                                  r->live ? __atomic_load_n(&r->live->frames_out, __ATOMIC_RELAXED) : r->pictures);
+         if (got < 0 || (size_t)got >= size - n) { out[n] = 0; break; }
+@@ -2474,6 +2747,13 @@ static void *session_thread(void *arg)
          AMediaFormat_setInt32(enc_fmt, "bitrate-mode", 2); /* CBR */
          AMediaFormat_setInt32(enc_fmt, "max-bframes", 0);
          AMediaFormat_setInt32(enc_fmt, "low-latency", 1);
@@ -304,11 +420,16 @@ index 29db143..fcbfb99 100644
          int avc_profile = encoder_avc_profile(s->codec_id);
          if (avc_profile) {
              AMediaFormat_setInt32(enc_fmt, "profile", avc_profile);
-@@ -2489,7 +2680,14 @@ static void *session_thread(void *arg)
-         char *encoder_name = NULL;
+@@ -2486,10 +2766,18 @@ static void *session_thread(void *arg)
+             AMediaFormat_delete(enc_fmt);
+             goto out_fd;
+         }
+-        char *encoder_name = NULL;
++        char *encoder_name = NULL, shown[64] = "?";
          if (AMediaCodec_getName(s->codec, &encoder_name) == AMEDIA_OK &&
              encoder_name) {
 -            dlog(1, "[%d] selected encoder: %s", s->id, encoder_name);
++            snprintf(shown, sizeof(shown), "%s", encoder_name);
 +            const int cpu = !strncmp(encoder_name, "c2.android.", 11) || !strncmp(encoder_name, "OMX.google.", 11);
 +            dlog(1, "[%d] selected encoder: %s%s", s->id, encoder_name, cpu ? ", refused: not hardware" : "");
 +            if (cpu) {
@@ -320,12 +441,14 @@ index 29db143..fcbfb99 100644
              AMediaCodec_releaseName(s->codec, encoder_name);
          }
          media_status_t st = AMediaCodec_configure(s->codec, enc_fmt, NULL, NULL, 1);
-@@ -2504,6 +2702,10 @@ static void *session_thread(void *arg)
+@@ -2504,6 +2792,12 @@ static void *session_thread(void *arg)
              dlog(0, "[%d] encoder start failed: %d", s->id, st);
              goto out_started;
          }
 +        if (s->xfer == XFER_TARGET) {
++            recent_opened(s, shown);
 +            encoder_run_target(s);
++            recent_ended(s);
 +            goto out_started;
 +        }
          encoder_run(s);
@@ -401,19 +524,23 @@ index 6b8a9fc..d631191 100644
  
  /* MediaImage2 of Android's media/hardware/VideoAPI.h, as 32-bit words */
 diff --git a/daemon/tva_target.h b/daemon/tva_target.h
-index 0ffb8df..c3032a8 100644
+index 0ffb8df..16ee4f9 100644
 --- a/daemon/tva_target.h
 +++ b/daemon/tva_target.h
-@@ -44,6 +44,9 @@ typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
+@@ -44,8 +44,11 @@ typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
  void tva_share_set(tva_share_fn fn, void *user);
  bool tva_share_ready(void);
  
+-/* The last few decoders, newest first, one per line:
+- *   now|ended <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
 +/* Whether a guest may open the phone's encoders.  Off until somebody says so. */
 +void tva_encode_allow(bool on);
 +
- /* The last few decoders, newest first, one per line:
-  *   now|ended <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
++/* The last few decoders and encoders, newest first, one per line:
++ *   now|ended|making|made <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
   * Returns the length, whole lines only. */
+ size_t tva_status(char *out, size_t size);
+ 
 @@ -65,6 +68,10 @@ struct tva_maps {
  
  /* Writes the visible part of @p into @t.  false: nothing usable was written. */

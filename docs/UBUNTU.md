@@ -62,6 +62,18 @@ Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해
 - 하드웨어가 안 되면 CPU 로 이어진다. 재생 중에 그렇게 되면 1~5초 멈췄다 이어지고, H.264 는 그 영상이 끝날 때까지 일부 장면이 되풀이될 수 있다. 해독 데몬이 죽어 있는 동안은 그림이 멈춘 채 재생 시간만 가고, 30초 안에 돌아오지 않으면 영상이 오류로 끝난다: 새로고침하면 CPU 로 나온다.
 - 다른 프로그램(mpv 등)도 VA-API 를 켜면 이 드라이버를 쓴다. Chrome 과 ffmpeg 밖에는 확인하지 않았다.
 
+## 영상 인코딩
+
+avf 판만, 시험 중이라 기본은 꺼져 있다. 화상회의와 화면 공유로 내보내는 영상(H.264)을 CPU 대신 폰의 인코더로 만든다 ([ADR-0087](adr/0087-vm-video-decode.md) 결정 8).
+
+1. '우분투 영상 하드웨어 해독' 을 켠 채로 `pocketop settings set videoEncode on` 을 하고 데스크톱을 다시 연다.
+2. Chrome 계열 브라우저는 실행 줄에 `--enable-features=AcceleratedVideoEncoder` 를 넣는다. 이미 `--enable-features=` 가 있으면 쉼표로 이어 하나로 적는다. 브라우저를 모두 닫았다 연다.
+
+- ffmpeg 은 `h264_vaapi` 로 쓴다: `-vaapi_device /dev/dri/renderD128 -vf format=nv12,hwupload -c:v h264_vaapi -b:v 4M`.
+- 확인: 회의 중에 `chrome://webrtc-internals` 의 `outbound-rtp` 에서 `encoderImplementation` 이 `VaapiVideoEncodeAccelerator` 면 하드웨어, `OpenH264`·`libvpx` 면 CPU 다. `pocketop video-decode status` 에도 보인다.
+- 코덱은 회의 사이트가 고른다. VP8·VP9·AV1 을 고르는 사이트와 높이 360 아래의 영상은 CPU 로 만든다.
+- 하드웨어가 안 되면 브라우저가 CPU 로 이어 만든다.
+
 ## Wine 으로 Windows 프로그램 깔기
 
 Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더는 `~/.wine` 하나이고, 모든 프로그램이 거기에 깔린다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). x86 프로그램은 번역(FEX·box64)을 거쳐 돌아서 PC 보다 느리다.

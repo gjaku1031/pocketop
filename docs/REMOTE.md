@@ -76,7 +76,7 @@ pocketop remote close
 
 - 명령으로 안 바뀌는 열쇠(`developer`, `wirelessDebugging`): 어디서나처럼 끝 6.
 - 켜려면 폰 허용이 필요한 열쇠(`shellInput`, `cameraFacing`, `micDevice`, `phoneFiles`): 서버에서는 허용 창을 띄우지 않으므로 끄는 값도 받지 않는다. 끄는 것은 `camera off`·`mic off`.
-- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다), `wirelessAutoOff`(폰의 무선 디버깅을 끄고 켠다), `phoneScreenOff`(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다), `videoDecode`(켜면 폰이 부품을 받아 깔고 끄면 지운다).
+- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다), `wirelessAutoOff`(폰의 무선 디버깅을 끄고 켠다), `phoneScreenOff`(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다), `videoDecode`(켜면 폰이 부품을 받아 깔고 끄면 지운다), `videoEncode`(다음 데스크톱부터의 동작으로 세션 밖까지 남는다).
 
 판단이 서지 않는 열쇠는 거절 쪽에 둔다. 글자 크기·커서·글꼴·색 같은 모양 열쇠는 된다.
 

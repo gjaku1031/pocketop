@@ -75,6 +75,7 @@ static media_status_t enc_open(AMediaCodec *c, const AMediaFormat *f) {
   a->max_b_frames = 0; a->gop_size = 1 << 20; a->thread_count = 1; a->flags |= AV_CODEC_FLAG_GLOBAL_HEADER; rate(c, f->bitrate);
   av_opt_set(a->priv_data, "preset", "superfast", 0); av_opt_set(a->priv_data, "tune", "zerolatency", 0); av_opt_set(a->priv_data, "forced-idr", "1", 0);
   av_opt_set(a->priv_data, "profile", f->profile == 8 ? "high" : f->profile == 2 ? "main" : "baseline", 0);
+  a->color_range = AVCOL_RANGE_MPEG; a->color_primaries = AVCOL_PRI_BT709; a->color_trc = AVCOL_TRC_BT709; a->colorspace = AVCOL_SPC_BT709; a->level = 52;   // S26 의 인코더가 아무도 말하지 않아도 이렇게 적는다
   shape(&c->in_shape, f->w, f->h, 0); c->in_shape.color = 21; if (avcodec_open2(a, a->codec, NULL) < 0) return -1;
   fprintf(stderr, "lavc: 인코더 %dx%d %d bps %d fps profile 0x%x\n", f->w, f->h, f->bitrate, f->fps, f->profile); return AMEDIA_OK; }
 static void enc_put(AMediaCodec *c, const uint8_t *d, size_t n, int64_t pts, uint32_t flags) { uint8_t *p = malloc(n); memcpy(p, d, n);
