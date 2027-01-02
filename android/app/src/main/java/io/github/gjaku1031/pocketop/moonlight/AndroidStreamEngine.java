@@ -504,7 +504,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             clipPullRunning = true;
             String text = null, why = null;
             try {
-                // 받은 글 크기는 여기서 자르지 못한다: 상류 NvHTTP 가 응답을 통째로 글로 읽는다. 1 MiB 상한은 ClipRelay 가 본다
+                // NvHTTP 는 답이 16 MiB 를 넘으면 IOException 을 던진다. 1 MiB 상한은 ClipRelay 가 본다
                 NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(pc.address, pc.httpPort), pc.httpsPort, uniqueId(), certOf(pc), crypto());
                 text = http.getClipboard();
             } catch (HostHttpResponseException e) {
