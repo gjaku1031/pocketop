@@ -46,7 +46,7 @@ Once it is released:
 4. Open Pocketop and follow the setup guide. It checks the phone, asks for permissions, pairs wireless debugging, and then installs Ubuntu and the desktop in one go.
 5. Plug in the monitor and tap the **Ubuntu desktop** tile.
 
-This is a separate app from the previous version (0.7.x). It installs next to it, not over it, and the two can't run at the same time. Import a backup from the previous version in **Settings › Ubuntu** to bring over your home folder.
+This is a separate app from the previous version (0.7.x). It installs next to it, not over it, and the two can't run at the same time. Both are called Pocketop, so check the version in App info before you uninstall one. Import a backup from the previous version in **Settings › Ubuntu** to bring over your home folder.
 
 ### If Play Protect blocks the app
 
