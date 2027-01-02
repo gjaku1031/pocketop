@@ -49,6 +49,8 @@ final class SecondScreen<S> implements AutoCloseable {
     private int w, h;
     private S surface;
     private int surfaceW, surfaceH;
+    /** 새 Surface 를 아직 펴지 않았다 */
+    private boolean moved;
     /** 떠 있는 데스크탑의 렌더러. 없으면 null */
     private Link<S> link;
     /** 마지막으로 꽂은 곳과 크기. 빠져 있으면 null 과 0 */
@@ -87,14 +89,19 @@ final class SecondScreen<S> implements AutoCloseable {
         again();
     }
 
-    /** 폰의 Surface. null 이면 거둔다: 돌아왔을 때 손을 떼었다 */
+    /**
+     * 폰의 Surface. null 이면 거둔다: 돌아왔을 때 손을 떼었다. 새 Surface 는 일하는 스레드가 펴므로 기다리지 않는다: 부르는 것은 메인의 UI
+     * 스레드이고, 꽂는 동안(수십 ms) 막히면 모니터의 마우스까지 멈칫한다.
+     */
     void surface(S s, int w, int h) {
         synchronized (this) {
             surface = s;
             surfaceW = w;
             surfaceH = h;
+            moved = s != null;   // 거두는 것은 아래에서 바로
+            notifyAll();
         }
-        synchronized (work) { show(); }
+        if (s == null) synchronized (work) { show(); }
     }
 
     /** 이 렌더러에서 둘째의 첫 장이 나왔다 */
@@ -138,6 +145,7 @@ final class SecondScreen<S> implements AutoCloseable {
             s = surface;
             sw = surfaceW;
             sh = surfaceH;
+            moved = false;
         }
         if (to != null) to.showSecond(s, sw, sh);
     }
@@ -146,14 +154,20 @@ final class SecondScreen<S> implements AutoCloseable {
 
     private void run() {
         while (awaitChange()) {
-            synchronized (work) { settle(); }
+            synchronized (work) {
+                if (settled()) show();
+                else settle();
+            }
         }
     }
 
-    /** 바라는 것과 꽂힌 것이 다를 때까지 기다린다 */
+    /** 바라는 대로 꽂혀 있거나 빠져 있다 */
+    private synchronized boolean settled() { return wanted() ? at == link && atW == w && atH == h : at == null; }
+
+    /** 할 일이 생길 때까지 기다린다 */
     private synchronized boolean awaitChange() {
         try {
-            while (!closed && (wanted() ? at == link && atW == w && atH == h : at == null)) wait();
+            while (!closed && settled() && !moved) wait();
         } catch (InterruptedException e) {
             return false;
         }

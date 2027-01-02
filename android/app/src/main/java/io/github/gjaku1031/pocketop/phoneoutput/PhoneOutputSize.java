@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.phoneoutput;
 /**
  * 폰 출력의 크기 (게스트 픽셀). 모니터 해상도를 기준으로 정한다: 폰 화면은 픽셀이 촘촘해서 제 해상도 그대로 쓰면
  * 글자가 모니터보다 훨씬 작아진다. 그래서 폰의 긴 변을 "모니터 높이의 몇 %" 로 잡고, 짧은 변은 폰 화면의 비율을 따른다.
- * 그린 그림은 컴포지터가 폰 화면 가득 늘려 보인다. 순수 계산.
+ * 그린 그림은 렌더러가 폰 화면 가득 늘려 보인다. 순수 계산.
  */
 public final class PhoneOutputSize {
     private PhoneOutputSize() { }

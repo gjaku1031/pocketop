@@ -118,6 +118,19 @@ class SecondScreenTest {
         then("상태 " + PHONE_WAITING, "꽂음 300x200", "a 300x200", "a -");
     }
 
+    @Test void 꽂는_사이에_새_창을_넘겨도_기다리지_않는다() throws Exception {
+        a.hold = new CountDownLatch(1);
+        second.desktop(a);
+        second.size(300, 200);
+        second.on(true);
+        then("꽂음 300x200", "a 300x200");
+        second.surface("폰", 600, 400);   // 메인의 UI 스레드다. 막히면 시험이 여기서 끝나지 않는다
+        quiet();
+        a.hold.countDown();
+        then("a 폰 600x400");
+        quiet();
+    }
+
     @Test void 꽂는_사이에_거둔_창에는_올리지_않는다() throws Exception {
         a.hold = new CountDownLatch(1);
         second.desktop(a);

@@ -96,6 +96,7 @@ struct pv_ctx {
 struct pv_host {
 	struct pocketop_venus_config config;
 	struct pv_display *display; /* 화면이 없으면 NULL */
+	pthread_mutex_t second_end;   /* 둘째를 떼어 없애는 동안. second_mutex 보다 먼저 잡는다 */
 	pthread_mutex_t second_mutex; /* 아래 셋. 이것을 쥔 채 화면의 잠금을 잡는다 */
 	struct pv_display *second;    /* 폰의 화면. 도는 동안 생기고 없어진다 */
 	uint64_t second_seen;	      /* 게스트가 둘째 화면에 낸 마지막 장 */

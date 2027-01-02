@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.phoneoutput;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 두 출력의 배치: 게스트 KWin 의 전체 좌표에서 모니터 출력(WL-0)과 폰 출력(WL-1)이 차지하는 사각형.
+ * 두 출력의 배치: 게스트 KWin 의 전체 좌표에서 모니터 출력(Virtual-1)과 폰 출력(Virtual-2)이 차지하는 사각형.
  * 게스트의 {@code pocketop-screens} 이 적는 한 줄을 읽는다
  * ("모니터x 모니터y 모니터너비 모니터높이 폰x 폰y 폰너비 폰높이 켜짐"). 자리는 쓰는 사람이 KDE 의 디스플레이 설정에서 정한다. 순수 값.
  */

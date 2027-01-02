@@ -108,10 +108,13 @@ static void on_log(void *user, const char *line)
 	fprintf(stderr, "[venus] %s\n", line);
 }
 
+static atomic_bool may_stop; /* 일부러 멈추는 시험 */
+
 static void on_stopped(void *user, const char *reason)
 {
 	(void)user;
-	result(false, "렌더러가 통째로 멈춤: %s", reason);
+	if (!atomic_load(&may_stop))
+		result(false, "렌더러가 통째로 멈춤: %s", reason);
 }
 
 static void ring_write(uint32_t at, const void *data, uint32_t len)
@@ -827,6 +830,72 @@ static void second(void)
 	       (unsigned long long)frame, atomic_load(&shown[0]), atomic_load(&shown[1]), slowest * 1000);
 }
 
+/* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
+
+static atomic_bool presenting;
+static atomic_uint presented;
+
+static void show_slowly(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+{
+	(void)user;
+	(void)buffer;
+	(void)frame;
+	(void)flip_ns;
+	atomic_store(&presenting, true);
+	usleep(500000);
+	if (fd >= 0)
+		close(fd);
+	atomic_fetch_add(&presented, 1);
+	atomic_store(&presenting, false);
+}
+
+/*
+ * 렌더러가 스스로 멈추며 둘째를 없애는 바로 그때 앱도 둘째를 뺀다. 앱은 set_second 가 돌아오면 그 화면의 버퍼를 놓으므로, 그때
+ * present 안에 있는 스레드가 없어야 하고 더 오지도 않아야 한다.
+ */
+static void second_stop(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 3, .present = show_main,
+	};
+	static const struct pocketop_venus_display phone = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 3, .present = show_slowly,
+	};
+	const struct pv_flip flip = { .width = 64, .height = 64, .stride = 256, .guest_ns = 1 };
+	const double began = now();
+	uint32_t shown_then;
+	double took;
+
+	screen = &main_screen;
+	begin();
+	if (!pocketop_venus_set_second(venus, &phone))
+		result(false, "둘째 화면을 만들지 못함");
+	resource_create(1, 0, 1 << 16);
+	request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = 1, .arg1 = 1, .body_len = sizeof(flip) }, &flip);
+	while (!atomic_load(&presenting)) {
+		if (now() - began > 10)
+			result(false, "둘째에 낸 장이 오지 않음");
+		usleep(1000);
+	}
+	atomic_store(&may_stop, true);
+	shutdown(sock[1], SHUT_RDWR);	/* 게스트가 끊었다 */
+	usleep(100000);			/* 배차 스레드가 옛 화면을 기다리기 시작한다 */
+	if (!atomic_load(&presenting))
+		result(false, "재려던 틈을 놓침");
+	pocketop_venus_set_second(venus, NULL);
+	if (atomic_load(&presenting))
+		result(false, "둘째를 뺀 뒤에도 present 가 돌고 있음: 앱이 놓은 버퍼를 쓴다");
+	shown_then = atomic_load(&presented);
+	usleep(200000);
+	if (atomic_load(&presented) != shown_then || atomic_load(&presenting))
+		result(false, "둘째를 뺀 뒤에 present 가 또 옴");
+	if (pocketop_venus_set_second(venus, &phone))
+		result(false, "멈춘 렌더러에 둘째 화면이 꽂힘");
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	result(true, "렌더러가 멈추는 동안 뺀 둘째는 present 가 끝난 뒤에 돌아옴");
+}
+
 static const struct {
 	const char *name;
 	void (*run)(void);
@@ -845,6 +914,7 @@ static const struct {
 	{ "outside", outside },
 	{ "lent", lent },
 	{ "second", second },
+	{ "second-stop", second_stop },
 };
 
 int main(int argc, char **argv)

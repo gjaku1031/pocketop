@@ -24,12 +24,12 @@ import io.github.gjaku1031.pocketop.text.Texts;
 /**
  * 폰 출력을 켜고 끈다 (타일, Ctrl+Alt+Shift+D, 명령 {@code second-screen}). 우분투 데스크탑에서만 켜진다: 게임 스트리밍에서는 쓰지 않는다.
  * <ol>
- * <li>언제 켜지고 꺼지는지, 데스크탑을 언제 다시 띄우는지는 {@link PhoneOutputLife} 가 정한다.</li>
+ * <li>언제 켜지고 꺼지는지는 {@link PhoneOutputLife} 가 정한다.</li>
  * <li>켜면 폰 화면에 {@link PhoneOutputView} 를 덮고, 게스트의 폰 출력을 켠다.</li>
  * <li>게스트가 적는 배치({@code phone-output.layout})를 읽어 마우스가 넘어갈 자리를 맞춘다 ({@link PhoneOutputPointer}).
  *     배치는 쓰는 사람이 KDE 의 디스플레이 설정에서 정한다.</li>
  * </ol>
- * 켠 적이 없으면 컴포지터와 게스트에 아무것도 보내지 않는다. Activity 에 하나, 메인 스레드 전용.
+ * 켜지 않으면 데스크탑 서비스와 게스트에 아무것도 보내지 않는다. Activity 에 하나, 메인 스레드 전용.
  */
 public final class PhoneOutput {
     private static final String TAG = "PocketopPhoneOutput";
@@ -41,7 +41,7 @@ public final class PhoneOutput {
         /** @return 폰 화면의 Activity */
         Activity activity();
 
-        /** @return 데스크탑 컴포지터의 연결 */
+        /** @return 데스크탑 서비스의 연결 */
         GuiClient gui();
 
         /** @return 모니터에 보이는 것이 우분투 데스크탑이면 true */
@@ -73,16 +73,9 @@ public final class PhoneOutput {
     private final PhoneOutputLife life = new PhoneOutputLife(new PhoneOutputLife.Port() {
         @Override public boolean desktopFront() { return host().desktopFront(); }
         @Override public boolean desktopUp() { return host().gui().desktopUp(); }
-        @Override public boolean desktopGaveUp() { return host().gui().desktopGaveUp(); }
-        @Override public boolean supported() { return host().gui().phoneState() != DesktopCodes.PHONE_UNSUPPORTED; }
-        @Override public boolean secondOutput() { return host().gui().phoneState() >= DesktopCodes.PHONE_WAITING; }
         @Override public void open() { cover(); }
         @Override public void close() { uncover(); }
         @Override public void guest(boolean on) { host().gui().phoneOn(on); }
-        @Override public void restart() {
-            Log.i(TAG, "데스크탑을 출력 둘로 다시 띄운다");
-            host().gui().restartDesktop();
-        }
     });
 
     /**
@@ -94,7 +87,7 @@ public final class PhoneOutput {
 
     private Host host() { return host; }
 
-    /** Activity 가 만들어진 뒤 한 번: 컴포지터 연결의 알림을 받는다 */
+    /** Activity 가 만들어진 뒤 한 번: 데스크탑 서비스의 알림을 받는다 */
     public void attach() {
         host.gui().phoneOutput = new GuiClient.PhoneOutputEvents() {
             @Override public void monitorSize(int w, int h) {
@@ -120,28 +113,17 @@ public final class PhoneOutput {
     /** @return 폰 화면이 둘째 화면이면 true (그러려고 데스크탑을 다시 띄우는 동안도) */
     public boolean shown() { return life.shown(); }
 
-    /** @return 켤 수 없는 까닭의 글 (R.string). 켤 수 있으면 0 (데스크탑을 다시 띄워야 하는 것은 {@link #needsRestart}) */
-    public int refusal() {
-        switch (life.need()) {
-            case DESKTOP: return R.string.second_screen_no_desktop;
-            case SUPPORT: return R.string.second_screen_unsupported;
-            default: return 0;
-        }
-    }
-
-    /** @return 켜려면 데스크탑을 다시 띄워야 하면 true: 열린 프로그램이 닫힌다고 먼저 알린다 */
-    public boolean needsRestart() { return life.need() == PhoneOutputLife.Need.RESTART; }
+    /** @return 켤 수 없는 까닭의 글 (R.string). 켤 수 있으면 0 */
+    public int refusal() { return life.ready() ? 0 : R.string.second_screen_no_desktop; }
 
     /**
      * 켠다. 이미 켜져 있으면 그대로다.
      *
-     * @param mayRestart 데스크탑을 다시 띄워도 된다 (열린 프로그램이 닫힌다고 알렸다)
-     * @return 켰거나 켜져 있으면 true. {@link #refusal} 이 있거나, 다시 띄워야 하는데 허락이 없으면 false
+     * @return 켰거나 켜져 있으면 true. {@link #refusal} 이 있으면 false
      */
-    public boolean on(boolean mayRestart) {
-        PhoneOutputLife.Need missing = life.on(mayRestart);
-        if (missing == PhoneOutputLife.Need.NONE) return true;
-        Log.i(TAG, "켜지 않음: " + missing);
+    public boolean on() {
+        if (life.on()) return true;
+        Log.i(TAG, "켜지 않음: 모니터에 데스크탑이 없음");
         return false;
     }
 
@@ -197,7 +179,7 @@ public final class PhoneOutput {
         orientation = act.getRequestedOrientation();
         // 폰을 돌린 대로 가로·세로 (폰 터미널과 같다). 돌리면 Surface 의 크기가 바뀌고 새 크기가 간다
         act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
-        sendSize();   // 데스크탑을 다시 띄우기 전에: 새 컴포지터가 둘째 출력을 알고 뜬다
+        sendSize();   // 켜라는 말보다 먼저
         say();
         main.removeCallbacks(poll);
         main.postDelayed(poll, POLL_MS);
@@ -228,7 +210,6 @@ public final class PhoneOutput {
 
     /** @return 켜 두었는데 폰 화면에 그림이 없는 까닭 (부른 스레드의 글 언어). 그림이 보이면 null */
     private String missing() {
-        if (life.restarting()) return Texts.get(R.string.second_screen_restarting);
         switch (host.gui().phoneState()) {
             case DesktopCodes.PHONE_SHOWN: return null;
             case DesktopCodes.PHONE_FAILED: return Texts.get(R.string.second_screen_failed);
@@ -244,7 +225,7 @@ public final class PhoneOutput {
     }
 
     /**
-     * 폰 출력의 크기를 정해 컴포지터에 넘긴다. 켜져 있는 동안 폰을 돌리면 새 크기가 가고 KWin 이 그 출력을 다시 맞춘다.
+     * 폰 출력의 크기를 정해 데스크탑 서비스에 넘긴다. 켜져 있는 동안 폰을 돌리면 새 크기가 가고 KWin 이 그 출력을 다시 맞춘다.
      * 같은 크기는 {@link GuiClient} 가 거른다
      */
     private void sendSize() {
@@ -267,7 +248,7 @@ public final class PhoneOutput {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!shown()) return;
-            PhoneOutputLayout l = life.restarting() ? null : read();
+            PhoneOutputLayout l = read();
             if (l != null && !l.equals(layout)) {
                 layout = l;
                 Log.i(TAG, "배치: " + l);

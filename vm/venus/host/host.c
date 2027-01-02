@@ -531,23 +531,28 @@ static void wait_for_stop(struct pv_host *host)
 		poll(&pfd, 1, -1);
 }
 
-/* 둘째 화면을 떼어 내고 없앤다. 화면의 스레드를 기다리므로 second_mutex 를 쥐지 않고 부른다 */
+/*
+ * 둘째 화면을 떼어 내고 없앤다. 화면의 스레드를 기다리므로 second_mutex 를 쥐지 않고 부른다. 앱(set_second)과 배차 스레드(멈출 때)가 함께
+ * 부를 수 있다: 이미 다른 쪽이 없애는 중이면 끝나기를 기다린다. 돌아온 뒤에는 present 가 없다는 것이 앱과의 약속이다.
+ */
 static void end_second(struct pv_host *host, bool closed)
 {
 	struct pv_display *old;
 
+	pthread_mutex_lock(&host->second_end);
 	pthread_mutex_lock(&host->second_mutex);
 	old = host->second;
 	host->second = NULL;
 	host->second_closed |= closed;
 	pthread_mutex_unlock(&host->second_mutex);
-	if (!old)
-		return;
-	pv_display_destroy(old);
-	/* 떼어 낸 사이에 건너뛴 장의 번호를 옛 화면이 더 작은 것으로 되돌려 놓았을 수 있다 */
-	pthread_mutex_lock(&host->second_mutex);
-	skip_second(host);
-	pthread_mutex_unlock(&host->second_mutex);
+	if (old) {
+		pv_display_destroy(old);
+		/* 떼어 낸 사이에 건너뛴 장의 번호를 옛 화면이 더 작은 것으로 되돌려 놓았을 수 있다 */
+		pthread_mutex_lock(&host->second_mutex);
+		skip_second(host);
+		pthread_mutex_unlock(&host->second_mutex);
+	}
+	pthread_mutex_unlock(&host->second_end);
 }
 
 static void *dispatch_thread(void *arg)
@@ -688,6 +693,7 @@ static void free_host(struct pv_host *host)
 	if (host->stop_fd >= 0)
 		close(host->stop_fd);
 	pthread_mutex_destroy(&host->second_mutex);
+	pthread_mutex_destroy(&host->second_end);
 	pthread_mutex_destroy(&host->freed_mutex);
 	pthread_mutex_destroy(&host->live_mutex);
 	pthread_mutex_destroy(&host->frame_mutex);
@@ -729,6 +735,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	host->ctrl = (struct pv_ctrl *)(host->win + PV_OFF_CTRL);
 	host->slots = (struct pv_ctx_slot *)(host->win + PV_OFF_CTX);
 	pthread_mutex_init(&host->second_mutex, NULL);
+	pthread_mutex_init(&host->second_end, NULL);
 	pthread_mutex_init(&host->freed_mutex, NULL);
 	pthread_mutex_init(&host->live_mutex, NULL);
 	pthread_mutex_init(&host->frame_mutex, NULL);
