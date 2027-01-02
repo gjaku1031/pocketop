@@ -5,7 +5,7 @@
 #   vm/video/build.sh guest     우분투의 드라이버 → out/guest/pocketop_drv_video.so
 #   vm/video/build.sh android   앱의 데몬 → out/android/libpocketopvideo.so (arm64-v8a)
 #   vm/video/build.sh host      이 기계에서 시험할 데몬. MediaCodec 은 libavcodec 으로 흉내 낸다 (test/lavc-mediandk.c) → out/host/
-#   vm/video/build.sh phone     폰의 셸에서 재는 프로그램 vtest, vunits → out/phone/
+#   vm/video/build.sh phone     폰의 셸에서 재는 프로그램 vtest, vunits, venc → out/phone/
 #   vm/video/build.sh fetch     상류를 받기만 한다
 # 드라이버와 데몬은 한 벌이다(소켓의 약속이 같아야 한다). 둘 다 앱의 APK 에 든다: 드라이버는 initrd 안에, 데몬은 jniLibs 에.
 set -euo pipefail
@@ -117,7 +117,7 @@ phone() {
     local out=$here/out/phone o cc ld p
     android_objects
     rm -rf "$out"; mkdir -p "$out"
-    for p in vtest vunits; do
+    for p in vtest vunits venc; do
         "${cc[@]}" -s "$here/phone/$p.c" "$o/tva_target.o" "${ld[@]}" -o "$out/$p" -lmediandk -lnativewindow
     done
 }
@@ -126,10 +126,11 @@ host() {
     daemon_tree
     local out=$here/out/host ndk=$vm/../tools/video-decode-test/fake-ndk c
     rm -rf "$out"; mkdir -p "$out"
-    c=(cc -O2 -g -Wall -Werror -std=gnu11 -D_GNU_SOURCE -I "$daemon/common" -I "$daemon/daemon" -I "$ndk")
+    c=(cc -O2 -g -Wall -Werror -std=gnu11 -D_GNU_SOURCE -I "$daemon/common" -I "$daemon/daemon" -I "$ndk" -include "$here/test/ndk-more.h")
     "${c[@]}" -Wno-unused-function -DTVA_NO_MAIN "$here/host/video-host.c" "$here/test/lavc-mediandk.c" "$daemon"/daemon/{termux-va,tva_target}.c \
         -o "$out/video-host" -lavcodec -lavutil -lpthread
     "${c[@]}" "$here/phone/vunits.c" "$here/test/lavc-mediandk.c" "$daemon/daemon/tva_target.c" -o "$out/vunits" -lavcodec -lavutil -lpthread
+    "${c[@]}" "$here/phone/venc.c" "$here/test/lavc-mediandk.c" -o "$out/venc" -lavcodec -lavutil -lpthread
     "${c[@]}" -Wno-unused-function -DTVA_NO_MAIN "$here/test/maps.c" "$here/test/lavc-mediandk.c" "$daemon"/daemon/{termux-va,tva_target}.c \
         -o "$out/maps" -lavcodec -lavutil -lpthread
 }

@@ -6,14 +6,17 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <time.h>
 #include <libavcodec/avcodec.h>
+#include <libavutil/opt.h>
 enum { SLOTS = 8, IN = 8 << 20, CONFIG = 2, END = 4, OUTS = 64 };
-struct AMediaFormat { int32_t w, h, row, slice, color; uint32_t image[6 + 4 * 5]; int at[3], crow, step, size; };
+struct AMediaFormat { int32_t w, h, row, slice, color, bitrate, fps, profile, sync; uint32_t image[6 + 4 * 5]; int at[3], crow, step, size; };
 struct AMediaCodec {
   pthread_mutex_t m; pthread_cond_t c; int cpu, lost, fed, many, w, h, busy[SLOTS]; uint8_t *in[SLOTS];
   AVCodecContext *av; AVPacket *pkt; AVFrame *fr; FILE *dump; uint8_t *head; int headlen;
+  int enc, sync; AMediaFormat in_shape; /* 인코더 */
   struct { AMediaCodecBufferInfo i; uint8_t *p; int w, h; } q[OUTS]; unsigned rd, wr; int told_w, told_h;
 };
 static int is(const char *k) { const char *e = getenv("LAVC_LAYOUT"); return e && !strcmp(e, k); }
@@ -28,7 +31,11 @@ AMediaFormat *AMediaFormat_new(void) { return calloc(1, sizeof(AMediaFormat)); }
 media_status_t AMediaFormat_delete(AMediaFormat *f) { free(f); return AMEDIA_OK; }
 void AMediaFormat_setFloat(AMediaFormat *f, const char *k, float v) { (void)f; (void)k; (void)v; }
 void AMediaFormat_setString(AMediaFormat *f, const char *k, const char *v) { (void)f; (void)k; (void)v; }
-void AMediaFormat_setInt32(AMediaFormat *f, const char *k, int32_t v) { if (!strcmp(k, "width")) f->w = v; if (!strcmp(k, "height")) f->h = v; }
+void AMediaFormat_setInt32(AMediaFormat *f, const char *k, int32_t v) { if (!strcmp(k, "width")) f->w = v; if (!strcmp(k, "height")) f->h = v;
+  if (!strcmp(k, "bitrate") || !strcmp(k, "video-bitrate")) f->bitrate = v;
+  if (!strcmp(k, "frame-rate")) f->fps = v;
+  if (!strcmp(k, "profile")) f->profile = v;
+  if (!strcmp(k, "request-sync")) f->sync = 1; }
 bool AMediaFormat_getInt32(AMediaFormat *f, const char *k, int32_t *v) {
   if (!strcmp(k, "width")) *v = f->w; else if (!strcmp(k, "height")) *v = f->h; else if (!strcmp(k, "stride")) *v = f->row;
   else if (!strcmp(k, "slice-height")) *v = f->slice; else if (!strcmp(k, "color-format")) *v = f->color; else { return false; }
@@ -57,9 +64,32 @@ static size_t exynos(const uint8_t *d, size_t n) {
     if (type == 3 && seen) return at;
     seen |= type == 6; p += size; }
   return n; }
-AMediaCodec *AMediaCodec_createEncoderByType(const char *m) { (void)m; return NULL; }
+/* 인코더: libx264, 그림 하나에 답 하나. 첫 답은 SPS·PPS 만 든 것이다 (안드로이드가 그런다). 입력의 꼴은 LAVC_LAYOUT=pad 면 줄과 면 사이가 뜬 NV12. LAVC_ENC=none 이면 없고, LAVC_ENC_STOP=<장> 이면 그만큼 내고 멎는다. LAVC_ENC_HANG=<장> 이면 그 뒤로 꺼내는 함수가 한도를 지나도 돌아오지 않는다 */
+AMediaCodec *AMediaCodec_createEncoderByType(const char *m) {
+  const AVCodec *k = strstr(m, "avc") ? avcodec_find_encoder_by_name("libx264") : NULL; if (!k || (getenv("LAVC_ENC") && !strcmp(getenv("LAVC_ENC"), "none"))) return NULL;
+  AMediaCodec *c = calloc(1, sizeof *c); pthread_mutex_init(&c->m, NULL); pthread_cond_init(&c->c, NULL); for (int i = 0; i < SLOTS; i++) c->in[i] = malloc(IN);
+  c->enc = 1; c->av = avcodec_alloc_context3(k); c->pkt = av_packet_alloc(); c->fr = av_frame_alloc(); __atomic_add_fetch(&codecs, 1, __ATOMIC_RELAXED); return c; }
+static void rate(AMediaCodec *c, int bps) { c->av->bit_rate = c->av->rc_max_rate = bps; c->av->rc_buffer_size = bps / 2; }
+static media_status_t enc_open(AMediaCodec *c, const AMediaFormat *f) {
+  AVCodecContext *a = c->av; a->width = c->w = f->w; a->height = c->h = f->h; a->pix_fmt = AV_PIX_FMT_NV12; a->time_base = (AVRational){ 1, 1000000 }; a->framerate = (AVRational){ f->fps ? f->fps : 30, 1 };
+  a->max_b_frames = 0; a->gop_size = 1 << 20; a->thread_count = 1; a->flags |= AV_CODEC_FLAG_GLOBAL_HEADER; rate(c, f->bitrate);
+  av_opt_set(a->priv_data, "preset", "superfast", 0); av_opt_set(a->priv_data, "tune", "zerolatency", 0); av_opt_set(a->priv_data, "forced-idr", "1", 0);
+  av_opt_set(a->priv_data, "profile", f->profile == 8 ? "high" : f->profile == 2 ? "main" : "baseline", 0);
+  shape(&c->in_shape, f->w, f->h, 0); c->in_shape.color = 21; if (avcodec_open2(a, a->codec, NULL) < 0) return -1;
+  fprintf(stderr, "lavc: 인코더 %dx%d %d bps %d fps profile 0x%x\n", f->w, f->h, f->bitrate, f->fps, f->profile); return AMEDIA_OK; }
+static void enc_put(AMediaCodec *c, const uint8_t *d, size_t n, int64_t pts, uint32_t flags) { uint8_t *p = malloc(n); memcpy(p, d, n);
+  c->q[c->wr % OUTS].i = (AMediaCodecBufferInfo){ 0, n, pts, flags }; c->q[c->wr % OUTS].p = p; c->q[c->wr % OUTS].w = c->told_w = c->w; c->q[c->wr % OUTS].h = c->told_h = c->h; c->wr++; }
+static void enc_take(AMediaCodec *c, const uint8_t *d, int64_t pts) {
+  AVFrame *f = c->fr; f->format = AV_PIX_FMT_NV12; f->width = c->w; f->height = c->h; f->pts = pts; f->pict_type = c->sync ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE; c->sync = 0;
+  f->data[0] = (uint8_t *)d; f->data[1] = (uint8_t *)d + c->in_shape.at[1]; f->linesize[0] = f->linesize[1] = c->in_shape.row;
+  if (!c->fed++) enc_put(c, c->av->extradata, c->av->extradata_size, 0, CONFIG);
+  if (getenv("LAVC_ENC_STOP") && c->fed > atoi(getenv("LAVC_ENC_STOP"))) return;
+  if (avcodec_send_frame(c->av, f) < 0) fprintf(stderr, "lavc: 인코더가 그림을 받지 않음\n");
+  while (avcodec_receive_packet(c->av, c->pkt) == 0) { enc_put(c, c->pkt->data, c->pkt->size, c->pkt->pts, c->pkt->flags & AV_PKT_FLAG_KEY ? 1 : 0); av_packet_unref(c->pkt); } }
+media_status_t AMediaCodec_setParameters(AMediaCodec *c, const AMediaFormat *f) { pthread_mutex_lock(&c->m);
+  if (f->bitrate) { rate(c, f->bitrate); fprintf(stderr, "lavc: 인코더의 비트레이트 %d\n", f->bitrate); } if (f->sync) c->sync = 1; pthread_mutex_unlock(&c->m); return AMEDIA_OK; }
 media_status_t AMediaCodec_delete(AMediaCodec *c) { if (c->fed && !strcmp(c->av->codec->name, "libdav1d")) fprintf(stderr, "lavc: av1 입력 %d, 그림 없는 입력 %d, 둘 넘는 입력 %d\n", c->fed, c->lost, c->many); __atomic_sub_fetch(&codecs, 1, __ATOMIC_RELAXED); for (int i = 0; i < SLOTS; i++) free(c->in[i]); if (c->dump) fclose(c->dump); avcodec_free_context(&c->av); av_packet_free(&c->pkt); av_frame_free(&c->fr); free(c); return AMEDIA_OK; }
-media_status_t AMediaCodec_configure(AMediaCodec *c, const AMediaFormat *f, void *s, void *d, uint32_t g) { (void)s; (void)d; (void)g; c->w = f->w; c->h = f->h; return AMEDIA_OK; }
+media_status_t AMediaCodec_configure(AMediaCodec *c, const AMediaFormat *f, void *s, void *d, uint32_t g) { (void)s; (void)d; (void)g; c->w = f->w; c->h = f->h; return c->enc ? enc_open(c, f) : AMEDIA_OK; }
 media_status_t AMediaCodec_start(AMediaCodec *c) { (void)c; return AMEDIA_OK; }
 media_status_t AMediaCodec_stop(AMediaCodec *c) { (void)c; return AMEDIA_OK; }
 media_status_t AMediaCodec_flush(AMediaCodec *c) { pthread_mutex_lock(&c->m); avcodec_flush_buffers(c->av); c->rd = c->wr; memset(c->busy, 0, sizeof c->busy); pthread_mutex_unlock(&c->m); return AMEDIA_OK; }
@@ -80,7 +110,8 @@ static void take(AMediaCodec *c) {
   } }
 media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *c, size_t i, off_t o, size_t size, uint64_t pts, uint32_t fl) {
   (void)o; pthread_mutex_lock(&c->m);
-  if (fl & CONFIG) { c->head = realloc(c->head, c->headlen + size); memcpy(c->head + c->headlen, c->in[i], size); c->headlen += size; }
+  if (c->enc) { if (size) enc_take(c, c->in[i], pts); if (fl & END) enc_put(c, NULL, 0, pts, END); }
+  else if (fl & CONFIG) { c->head = realloc(c->head, c->headlen + size); memcpy(c->head + c->headlen, c->in[i], size); c->headlen += size; }
   else { const bool strict = !getenv("LAVC_LAX") && !strcmp(c->av->codec->name, "libdav1d"); const unsigned had = c->wr;
     if (c->dump && size) { const uint32_t n = size; fwrite(&n, 4, 1, c->dump); fwrite(c->in[i], 1, size, c->dump); fflush(c->dump); }
     if (strict && !c->cpu) size = exynos(c->in[i], size);
@@ -90,14 +121,15 @@ media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *c, size_t i, off_t o, s
     if (fl & END) { avcodec_send_packet(c->av, NULL); take(c); c->q[c->wr % OUTS].i = (AMediaCodecBufferInfo){0, 0, (int64_t)pts, END}; c->q[c->wr % OUTS].p = NULL; c->q[c->wr % OUTS].w = c->w; c->q[c->wr % OUTS].h = c->h; c->wr++; } }
   c->busy[i] = 0; pthread_cond_broadcast(&c->c); pthread_mutex_unlock(&c->m); return AMEDIA_OK; }
 ssize_t AMediaCodec_dequeueOutputBuffer(AMediaCodec *c, AMediaCodecBufferInfo *info, int64_t us) {
+  if (c->enc && getenv("LAVC_ENC_HANG") && c->fed > atoi(getenv("LAVC_ENC_HANG"))) for (;;) pause();
   struct timespec u = after(us); ssize_t got = AMEDIACODEC_INFO_TRY_AGAIN_LATER; pthread_mutex_lock(&c->m);
   while (c->rd == c->wr && waits(c, &u)) { }
   if (c->rd != c->wr) { got = c->rd % OUTS; if (c->told_w != c->q[got].w || c->told_h != c->q[got].h) { c->told_w = c->q[got].w; c->told_h = c->q[got].h; got = AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED; } else { *info = c->q[got].i; c->rd++; pthread_cond_broadcast(&c->c); } }
   pthread_mutex_unlock(&c->m); return got; }
-uint8_t *AMediaCodec_getOutputBuffer(AMediaCodec *c, size_t i, size_t *s) { AMediaFormat f = { 0 }; shape(&f, c->q[i].w, c->q[i].h, 0); *s = f.size; return c->q[i].p; }
+uint8_t *AMediaCodec_getOutputBuffer(AMediaCodec *c, size_t i, size_t *s) { if (c->enc) { *s = c->q[i].i.size; return c->q[i].p; } AMediaFormat f = { 0 }; shape(&f, c->q[i].w, c->q[i].h, 0); *s = f.size; return c->q[i].p; }
 media_status_t AMediaCodec_releaseOutputBuffer(AMediaCodec *c, size_t i, bool r) { (void)r; pthread_mutex_lock(&c->m); free(c->q[i].p); c->q[i].p = NULL; pthread_mutex_unlock(&c->m); return AMEDIA_OK; }
 AMediaFormat *AMediaCodec_getOutputFormat(AMediaCodec *c) { AMediaFormat *f = AMediaFormat_new(); shape(f, c->told_w, c->told_h, 1); return f; }
 AMediaFormat *AMediaCodec_getBufferFormat(AMediaCodec *c, size_t i) { AMediaFormat *f = AMediaFormat_new(); shape(f, c->q[i].w, c->q[i].h, 0); return f; }
-AMediaFormat *AMediaCodec_getInputFormat(AMediaCodec *c) { return AMediaCodec_getOutputFormat(c); }
-media_status_t AMediaCodec_getName(AMediaCodec *c, char **n) { (void)c; *n = strdup("lavc.decoder"); return AMEDIA_OK; }
+AMediaFormat *AMediaCodec_getInputFormat(AMediaCodec *c) { if (!c->enc) return AMediaCodec_getOutputFormat(c); AMediaFormat *f = AMediaFormat_new(); *f = c->in_shape; return f; }
+media_status_t AMediaCodec_getName(AMediaCodec *c, char **n) { *n = strdup(c->enc ? "lavc.encoder" : "lavc.decoder"); return AMEDIA_OK; }
 void AMediaCodec_releaseName(AMediaCodec *c, char *n) { (void)c; free(n); }

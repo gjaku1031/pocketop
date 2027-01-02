@@ -3,7 +3,7 @@
  *
  * 앱의 :video 프로세스 노릇: 게스트의 relay(7004)에 "video" 를 받는 빈 연결을 걸어 두고, 부름이 오면 그 연결로 해독 세션을 연다.
  * 자원의 메모리는 렌더러(:gpu, 여기서는 venus-host 의 PV_SHARE)에게 파일로 빌린다.
- *   video-host <게스트 CID> <PV_SHARE 의 이름>      SIGTERM 이면 tva_status 를 적고 끝난다
+ *   video-host <게스트 CID> <PV_SHARE 의 이름>      PV_ENCODE=1 이면 인코더도 연다. SIGTERM 이면 tva_status 를 적고 끝난다
  */
 #include <fcntl.h>
 #include <pthread.h>
@@ -114,6 +114,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IOLBF, 0);
     tva_library_init(1);
     tva_share_set(share, argv[2]);
+    tva_encode_allow(getenv("PV_ENCODE") != NULL);
     for (int i = 0; i < 4; i++)
         pthread_create(&t, NULL, line, NULL);
     /* 시험이 끝낼 때: 앱이 보일 상태를 남긴다 */
