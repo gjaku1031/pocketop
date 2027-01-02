@@ -242,6 +242,8 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 - `adb shell uinput` 의 가상 마우스는 폰이 바쁘면 사건을 늦게 낸다. 그 둘레의 흔들림은 앱 탓이 아니다.
 - 스트리밍 중의 커서는 PC 가 그린 영상이다.
 
+커서 모션 블러가 늘린 시간은 `pocketop cursor-blur measure [초]` 로 잰다. 1초마다 번갈아 블러를 끄고, 블러가 그려질 만큼 빠르게 움직인 장만 센다. 그동안 마우스를 계속 빠르게 움직인다. CPU 와 GPU 는 KWin 이 한 장을 그리는 데 쓴 시간이고, 늦게 나온 장은 앞 장과 한 박자 반 넘게 벌어진 것이다.
+
 ## 기준 화면
 
 `PocketopPacesetter` 의 끝 줄이 `APPLIED` 면 걸렸다.

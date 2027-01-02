@@ -420,6 +420,13 @@ public class GuiClient implements GuiCommands {
     public void keyboardLayout(String xkb) { link.keyboardLayout(xkb); }
 
     /**
+     * 커서의 모션 블러를 켜고 끈다. 떠 있는 데스크탑도 바로 바뀐다.
+     *
+     * @param on 켜면 true
+     */
+    public void cursorBlur(boolean on) { link.cursorBlur(on); }
+
+    /**
      * 기준 화면이 모니터로 걸렸는지 알린다: wayland.log 의 모니터 기준 끊김을 믿을지. 연결될 때마다 다시 보낸다.
      *
      * @param on 모니터가 기준 화면이면 true

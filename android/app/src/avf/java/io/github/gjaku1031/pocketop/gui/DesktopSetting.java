@@ -11,18 +11,22 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-/** 게스트의 KWin 이 키를 풀 키보드 배열. 데스크탑이 떠 있지 않으면 뜰 때 넣는다 */
-final class DesktopLayout implements AutoCloseable {
-    /** 배열을 바꾸는 데 두는 한도 (초). kwriteconfig6 을 세 번 돌린다 */
+/** 떠 있는 데스크탑에 게스트의 명령으로 넣는 설정 하나 (키보드 배열, 커서의 모션 블러). 데스크탑이 떠 있지 않으면 뜰 때 넣는다 */
+final class DesktopSetting implements AutoCloseable {
+    /** 명령 하나에 두는 한도 (초). 키보드 배열은 kwriteconfig6 을 세 번 돌린다 */
     private static final int SECONDS = 30;
 
     private final Relay relay;
+    /** 명령의 파일 이름 (로그) */
+    private final String name;
+    private final String[] command;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "pocketop-layout");
+        Thread t = new Thread(r, "pocketop-setting");
         t.setDaemon(true);
         return t;
     });
@@ -31,8 +35,17 @@ final class DesktopLayout implements AutoCloseable {
     private boolean up;
     private String wanted, applied;
 
-    /** @param dialer 게스트에 거는 길 */
-    DesktopLayout(RelayDialer dialer) { relay = new Relay(dialer); }
+    /**
+     * 설정 하나를 만든다. 값은 {@link #set} 으로 정한다.
+     *
+     * @param dialer  게스트에 거는 길
+     * @param command 게스트의 명령. 값은 마지막 인자로 붙는다
+     */
+    DesktopSetting(RelayDialer dialer, String... command) {
+        relay = new Relay(dialer);
+        this.command = command;
+        name = command[0].substring(command[0].lastIndexOf('/') + 1);
+    }
 
     /** 데스크탑이 떠 있나 */
     synchronized void up(boolean on) {
@@ -41,9 +54,9 @@ final class DesktopLayout implements AutoCloseable {
         if (on) worker.execute(this::apply);
     }
 
-    /** XKB 배열 ({@code de}, {@code ch:fr}) */
-    synchronized void set(String xkb) {
-        wanted = xkb;
+    /** 바라는 값. 떠 있는 데스크탑에는 바로 넣는다 */
+    synchronized void set(String value) {
+        wanted = value;
         worker.execute(this::apply);
     }
 
@@ -56,17 +69,21 @@ final class DesktopLayout implements AutoCloseable {
             want = wanted;
         }
         try {
-            RelayProcess p = relay.start(new RelayCommand("/run/pocketop/bin/pocketop-keyboard-layout", "--live", want).mergeErrors());
+            String[] argv = Arrays.copyOf(command, command.length + 1);
+            argv[command.length] = want;
+            String answer;
+            RelayProcess p = relay.start(new RelayCommand(argv).mergeErrors());
             try {
                 if (!p.waitFor(SECONDS, TimeUnit.SECONDS)) throw new IOException("still running");
-                if (p.exitValue() != 0) throw new IOException(new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8)).readLine());
+                answer = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8)).readLine();
+                if (p.exitValue() != 0) throw new IOException(answer);
             } finally {
                 p.destroy();
             }
             synchronized (this) { applied = want; }
-            Log.i(DesktopCodes.TAG, "키보드 배열 " + want);
+            Log.i(DesktopCodes.TAG, name + " " + want + (answer == null || answer.equals(want) ? "" : ": " + answer));
         } catch (IOException e) {
-            Log.w(DesktopCodes.TAG, "키보드 배열 " + want + " 를 넣지 못함. 데스크탑이 다시 뜨거나 배열을 고르면 다시 한다", e);
+            Log.w(DesktopCodes.TAG, name + " " + want + " 를 넣지 못함. 데스크탑이 다시 뜨거나 값을 고르면 다시 한다", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

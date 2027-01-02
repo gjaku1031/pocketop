@@ -1,7 +1,7 @@
 #!/bin/bash
 # 가상 머신에 드는 것을 처음부터 짓고, 앱에 넣을 자리대로 vm/out/ 에 모은다. docker 가 있는 arm64 리눅스에서 돈다.
 #
-#   vm/kit.sh build     커널 → 모듈 → Venus → RADV → 영상 해독 → initrd → 모으기 (4코어에서 35~50분, 바뀐 것만 다시 짓는다). Go 도 있어야 한다
+#   vm/kit.sh build     커널 → 모듈 → Venus → RADV → 영상 해독 → KWin 의 효과 → initrd → 모으기 (4코어에서 35~50분, 바뀐 것만 다시 짓는다). Go 도 있어야 한다
 #   vm/kit.sh collect   지어 둔 것을 모으기만
 #   vm/kit.sh test      지은 것으로 렌더러의 시험과 QEMU 시험 모두 (/dev/vhost-vsock, /dev/udmabuf 가 있어야 한다)
 #   vm/kit.sh fetch     상류와 우분투의 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낸다 (tools/ci/source-bundle.sh)
@@ -42,8 +42,8 @@ collect() {
 }
 
 case ${1:-} in
-    build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; "$vm/radv/build.sh"; "$vm/video/build.sh"; "$vm/system/build.sh"; collect ;;
-    test) "$vm/venus/test-host.sh"; "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh"; "$vm/video/test-qemu.sh"; "$vm/system/test.sh" ;;
+    build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; "$vm/radv/build.sh"; "$vm/video/build.sh"; "$vm/kwin/build.sh"; "$vm/system/build.sh"; collect ;;
+    test) "$vm/venus/test-host.sh"; "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh"; "$vm/video/test-qemu.sh"; "$vm/kwin/test.sh" trail; "$vm/kwin/test.sh" screen; "$vm/system/test.sh" ;;
     collect) collect ;;
     fetch) "$vm/kernel/build.sh" fetch; "$vm/module/build.sh" fetch; "$vm/venus/build.sh" fetch; "$vm/radv/build.sh" fetch; "$vm/video/build.sh" fetch; "$vm/system/sources.sh" fetch ;;
     *) sed -n '2,17p' "$0"; exit 2 ;;

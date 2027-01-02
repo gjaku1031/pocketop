@@ -87,6 +87,8 @@ public final class PocketopSettings {
      * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 되는 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을, 가상 머신 판에서는 {@code gui.GuestVideo.wanted} 를 부른다
      */
     public static final String VIDEO_DECODE = "videoDecode";
+    /** 커서의 모션 블러 "on"/"off" (ADR-0089, 기본 끔). 우분투가 가상 머신에서 도는 판에서만 듣는다: 그리는 것은 게스트의 KWin 이다 ({@code guest.CursorBlur}) */
+    public static final String CURSOR_BLUR = "cursorBlur";
     /**
      * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
      * 기본 켬이고 화면에 줄이 없다: 끄는 것은 명령 {@code settings set wirelessAutoOff off} 뿐이다 (adb 로 디버깅하는 개발자, 등급은 개발자 옵션).
@@ -260,6 +262,7 @@ public final class PocketopSettings {
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(PHONE_FILES, R.string.setting_phone_files, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(VIDEO_DECODE, R.string.setting_video_decode, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(CURSOR_BLUR, R.string.setting_cursor_blur, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
@@ -290,6 +293,14 @@ public final class PocketopSettings {
      * @return 켜져 있으면 true
      */
     public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }
+
+    /**
+     * {@link #CURSOR_BLUR} 를 읽는다. 아무 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 켜져 있으면 true
+     */
+    public static boolean cursorBlur(Context c) { return switchedOn(c, CURSOR_BLUR); }
 
     /**
      * {@link #WIRELESS_AUTO_OFF} 를 읽는다. 아무 스레드에서.

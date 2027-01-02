@@ -1,0 +1,90 @@
+background white
+frame 60,60
+frame
+save w-fast
+frame 120,60 200,60 300,60
+save w-stop
+frame
+save w-idle
+frame
+save w-bent
+frame 300,120 300,180 240,180 180,180
+save w-slow
+frame 183,180 186,180
+save w-still
+frame
+save w-short
+frame 196,184 206,188
+save w-warp
+warp 60 60
+frame
+background black
+warp 60 220
+frame
+save b-fast
+frame 120,220 200,220 300,220
+save b-stop
+frame
+save b-bent
+frame 300,160 300,100 240,100 180,100
+frame
+background #1e1e1e
+warp 60 60
+frame
+save g-1e1e1e
+frame 140,60 220,60 300,60
+frame
+background #282c34
+warp 60 60
+frame
+save g-282c34
+frame 140,60 220,60 300,60
+frame
+background #808080
+warp 60 60
+frame
+save g-808080
+frame 140,60 220,60 300,60
+frame
+background #d0d0d0
+warp 60 60
+frame
+save g-d0d0d0
+frame 140,60 220,60 300,60
+frame
+background #ffffff
+warp 60 60
+frame
+save g-ffffff
+frame 140,60 220,60 300,60
+frame
+background white
+warp 60 60
+frame
+save w-curve
+frame 130,70 200,96 260,136 300,190 310,240
+frame
+warp 340 60
+shape text
+frame
+save w-text
+frame 280,60 200,60 140,60
+save w-text-stop
+frame
+shape hand
+frame
+save w-hand
+frame 200,60 300,60 360,60
+save w-hand-stop
+frame
+save w-edge
+frame 420,60 470,60 560,60
+save w-edge-stop
+frame
+shape arrow
+warp 40 200
+frame
+grab
+frame
+save w-move
+frame 250,150 330,150 400,150
