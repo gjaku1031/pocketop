@@ -58,6 +58,14 @@ class VmSpecTest {
         assertEquals(256L << 20, of(512).windowBytes());
     }
 
+    /** 콘솔이 둘이거나 부팅 콘솔이 남으면 커널의 글이 줄마다 되풀이된다 */
+    @Test void 커널의_글은_한_곳에만_찍힌다() {
+        List<String> params = of(2048).params();
+        assertEquals(List.of("console=ttyS0"), params.stream().filter(p -> p.startsWith("console=")).toList());
+        assertTrue(params.contains("earlycon"), "드라이버가 오르기 전에 멎은 부팅도 글을 남겨야 한다");
+        assertTrue(!params.contains("keep_bootcon"));
+    }
+
     @Test void 스왑의_자리는_창의_끝에서_떼고_커널에_따로_알린다() {
         VmSpec s = of(2048, 4096);
         assertEquals("pocketop_window=0xd7e00000,0x28000000,0x200000", s.params().get(0));
