@@ -1573,6 +1573,7 @@
     <string name="cmd_desktop_close_title">Turn off the desktop</string>
     <string name="cmd_desktop_close_desc">Turn off the Ubuntu desktop, like the Turn off desktop tile. The programs on the desktop close. Open it again with pocketop desktop open.</string>
     <string name="cmd_desktop_closed">Desktop turned off</string>
+    <string name="cmd_desktop_close_failed">Couldn’t turn off the desktop: its programs may still be running in Ubuntu</string>
     <string name="cmd_stream_open_title">Connect game streaming</string>
     <string name="cmd_stream_open_desc">Switch the monitor to game streaming and connect to the PC, like Connect on the game streaming page. Without pc, the last chosen PC.</string>
     <string name="cmd_stream_open_pc">PC name, uuid or address (pocketop stream status)</string>

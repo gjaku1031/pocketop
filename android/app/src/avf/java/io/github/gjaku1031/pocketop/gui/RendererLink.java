@@ -27,8 +27,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
-    /** 우분투의 영상 해독. 데스크탑이 쓸 때만 있다. 주인 스레드만 만진다 */
-    private VideoLink video;
+    /** 우분투의 영상 해독 */
+    private final VideoUse video;
     /** {@link #lend(ParcelFileDescriptor)} 안에 있는 스레드의 수. this */
     private int lending;
     /** 네이티브가 다 만들어졌다 */
@@ -37,6 +37,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
      *
+     * @param c       아무 Context
      * @param phone   폰에 남은 메모리를 물을 곳
      * @param machine 게스트에 거는 길
      * @param owner   첫 장과 멈춤을 알릴 곳
@@ -45,7 +46,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param hz      게스트에 알릴 주사율
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+    RendererLink(Context c, ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+        video = new VideoUse(codecs -> new VideoLink(c, this, codecs));
         this.phone = phone;
         this.machine = machine;
         this.owner = owner;
@@ -108,13 +110,12 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     }
 
     /**
-     * 우분투의 영상 해독을 잇는다. 이 이음에 이미 있으면 그대로 둔다. 주인 스레드에서.
+     * 우분투의 영상 해독을 데스크탑이 쓰는 대로 잇거나 놓는다. 주인 스레드에서.
      *
-     * @param c      아무 Context
-     * @param codecs 데스크탑이 쓰는 코덱. 빈 글이면 쓰지 않는다
+     * @param codecs {@link VideoUse#settle}
      */
-    void decode(Context c, String codecs) {
-        if (running && video == null && !codecs.isEmpty()) video = new VideoLink(c, this, codecs);
+    void decode(String codecs) {
+        if (running) video.settle(codecs);
     }
 
     /**
@@ -143,7 +144,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
 
     @Override public boolean close() {
-        if (video != null) video.close();
+        video.close();
         boolean interrupted = false;
         if (watcher != null) {
             nativeLeave(handle);

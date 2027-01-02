@@ -89,6 +89,17 @@ class PhoneSideTest {
         assertEquals(0, side.bring(held + PhoneSide.SOON_MS));
     }
 
+    /** 오래 지켰으면 늘어난 사이도 처음으로 돌아간다. 아니면 그 뒤 한 번 더 잃었을 때 몇 초씩 키보드가 먹지 않는다 */
+    @Test void 한동안_지킨_뒤에는_또_잃어도_처음의_사이만_기다린다() {
+        long now = 0, wait;
+        while ((wait = side.bring(now)) <= 2 * PhoneSide.BRING_MS) now += wait > 0 ? wait : 200;   // 사이가 늘어날 때까지
+        now += wait;
+        assertEquals(0, side.bring(now));
+        long held = now + 60_000;
+        assertEquals(0, side.bring(held));
+        assertTrue(side.bring(held + 200) <= PhoneSide.BRING_MS);
+    }
+
     @Test void 기다리는_사이에_사람이_되찾으면_처음부터_센다() {
         side.bring(0);
         side.bring(1_000);
