@@ -69,6 +69,13 @@ class UsageRowsTest {
     }
 
     @Test
+    void 폰_전체의_GPU_를_읽을_길이_없으면_막대를_뺀다() {
+        UsageSnapshot s = full();
+        s.phoneGpu = Float.NaN;
+        assertEquals(List.of("CPU", "메모리"), UsageRows.meters(s).stream().map(Bar::label).toList());
+    }
+
+    @Test
     void 줄에는_모니터_배터리가_없고_온도는_남는다() {
         List<Line> rows = UsageRows.of(full(), null);
         assertEquals(1, rows.size(), "문라이트가 아니면 스트림 줄이 없고, 셸이 붙어 있으면 안내 줄도 없다: " + rows);

@@ -71,6 +71,8 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private final Runnable quit;
     private final PanelDesk panel;
     private final StopDesk apps;
+    /** 사용량의 {@code dumpsys} 를 마지막으로 돌린 때 (폰이 켜진 뒤의 초). 아직이면 음수 */
+    private double dumpedAt = -1;
 
     /**
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
@@ -170,9 +172,23 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     /** 셸 길의 고리({@code usage.ShellUsage.script})가 한 바퀴에 내는 묶음과 같은 줄들 */
     private WorkerDoor.Done usage() {
         String up = phone.read("/proc/uptime"), stat = phone.read("/proc/stat");
-        String gpu = phone.exec(List.of(DUMPSYS, "-t", DUMP_TIMEOUT_S, "gpu", "--gpuwork")).out();
-        String thermal = phone.exec(List.of(DUMPSYS, "-t", DUMP_TIMEOUT_S, "thermalservice")).out();
-        return new WorkerDoor.Done(0, usageBlock(up, stat, gpu, thermal, appUid));
+        String gpu = "", thermal = "";
+        double now = seconds(up);
+        if (now < 0 || dumpedAt < 0 || now - dumpedAt >= WorkerVerb.DUMP_EVERY_S) {
+            dumpedAt = now;
+            gpu = phone.exec(List.of(DUMPSYS, "-t", DUMP_TIMEOUT_S, "gpu", "--gpuwork")).out();
+            thermal = phone.exec(List.of(DUMPSYS, "-t", DUMP_TIMEOUT_S, "thermalservice")).out();
+        }
+        return new WorkerDoor.Done(0, usageBlock(up, stat, phone.read(WorkerVerb.GPU_BUSY), gpu, thermal, appUid));
+    }
+
+    /** {@code /proc/uptime} 의 첫 칸. 못 읽으면 -1 */
+    private static double seconds(String uptime) {
+        try {
+            return uptime == null ? -1 : Double.parseDouble(uptime.trim().split("\\s+")[0]);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     /**
@@ -180,18 +196,20 @@ final class WorkerJobs implements WorkerDoor.Jobs {
      *
      * @param uptime  {@code /proc/uptime} (null 이면 그 줄을 뺀다)
      * @param stat    {@code /proc/stat} (첫 줄만 쓴다)
+     * @param busy    {@link WorkerVerb#GPU_BUSY} (null 이면 그 줄을 뺀다)
      * @param gpu     {@code dumpsys gpu --gpuwork} 출력 (앱 uid 가 든 줄만 남긴다)
      * @param thermal {@code dumpsys thermalservice} 출력 (HAL 온도 머리 줄과 그 뒤 {@value #HAL_LINES}줄)
      * @param uid     앱 uid
      * @return {@code @up …} … {@code @end} 줄들
      */
-    static String usageBlock(String uptime, String stat, String gpu, String thermal, int uid) {
+    static String usageBlock(String uptime, String stat, String busy, String gpu, String thermal, int uid) {
         StringBuilder b = new StringBuilder();
         if (uptime != null && !uptime.trim().isEmpty()) b.append("@up ").append(uptime.trim().split("\\s+")[0]).append('\n');
         if (stat != null) {
             int nl = stat.indexOf('\n');
             b.append(nl < 0 ? stat : stat.substring(0, nl)).append('\n');
         }
+        if (busy != null) b.append("@gpu ").append(busy.trim()).append('\n');
         String mine = " " + uid + " ";
         for (String l : gpu.split("\n")) if (l.contains(mine)) b.append(l).append('\n');
         String[] t = thermal.split("\n");

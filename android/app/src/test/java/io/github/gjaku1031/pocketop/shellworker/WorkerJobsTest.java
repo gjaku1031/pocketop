@@ -31,7 +31,8 @@ class WorkerJobsTest {
         @Override public WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max) { throw new AssertionError(argv); }
         @Override public String read(String path) {
             if (path.equals("/proc/meminfo")) return "MemTotal: 12000000 kB\nMemAvailable: " + (meminfoReads++ == 0 ? 2000000 : 4000000) + " kB\n";
-            if (path.equals("/proc/uptime")) return "1234.56 9999.00\n";
+            if (path.equals("/proc/uptime")) return uptime + " 9999.00\n";
+            if (path.equals(WorkerVerb.GPU_BUSY)) return " 37%\n";
             if (path.equals("/proc/stat")) return "cpu  1 2 3 4 5 6 7\ncpu0 1 2 3\n";
             return null;
         }
@@ -39,6 +40,7 @@ class WorkerJobsTest {
         @Override public void sleep(long ms) { slept.add(ms); }
     };
     private boolean sfdo = true;
+    private String uptime = "1234.56";
     private String serviceCheck = "Service vendor.qti.hardware.display.config.IDisplayConfig/default: found";
     private final List<String> childOuts = new ArrayList<>();
 
@@ -67,10 +69,18 @@ class WorkerJobsTest {
 
     @Test void 사용량은_앱_uid_의_줄만() {
         String out = jobs.run(WorkerRequest.of(WorkerVerb.USAGE)).out();
-        assertTrue(out.startsWith("@up 1234.56\ncpu  1 2 3 4 5 6 7\n"), out);
+        assertTrue(out.startsWith("@up 1234.56\ncpu  1 2 3 4 5 6 7\n@gpu 37%\n"), out);
         assertTrue(out.contains(" 10123 ") && !out.contains("10999"), out);
         assertTrue(out.contains("mName=AP"), out);
         assertTrue(out.endsWith("@end\n"), out);
+    }
+
+    @Test void 사용량을_자주_물어도_dumpsys_는_10초에_한_번() {
+        for (String up : List.of("100.00", "102.00", "109.90", "110.00")) {
+            uptime = up;
+            jobs.run(WorkerRequest.of(WorkerVerb.USAGE));
+        }
+        assertEquals(4, ran.size(), "두 번 가운데 둘씩: " + ran);
     }
 
     @Test void 누구냐고_물으면_APK_경로() {
@@ -84,7 +94,7 @@ class WorkerJobsTest {
     }
 
     @Test void 사용량_묶음이_비어도_끝_표시는_있다() {
-        assertEquals("@end\n", WorkerJobs.usageBlock(null, null, "", "", 1));
+        assertEquals("@end\n", WorkerJobs.usageBlock(null, null, null, "", "", 1));
     }
 
     // ================= 꽂는 순간의 셸 일 (door-narrow 2) =================

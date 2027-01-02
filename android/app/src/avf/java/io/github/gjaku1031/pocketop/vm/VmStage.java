@@ -93,6 +93,11 @@ public final class VmStage {
                 why != null && why.kind() == VmWhy.Kind.STORAGE ? R.string.home_desktop_no_storage : 0);
     }
 
+    /** @return 우분투에 준 폰의 메모리 (kB): 가상 머신의 메모리와 담아 둔 스왑. 꺼져 있으면 0, 아직 모르면 -1 */
+    public synchronized long ubuntuKb() {
+        return last == null ? -1 : last.live() ? (last.memMb() + last.swap().heldMb()) * 1024L : 0;
+    }
+
     /**
      * {@link #now} 의 답이 시간 말고 다른 것으로 바뀔 때마다 듣는다.
      *

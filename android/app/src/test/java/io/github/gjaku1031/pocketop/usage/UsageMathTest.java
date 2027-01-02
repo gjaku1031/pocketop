@@ -36,9 +36,10 @@ class UsageMathTest {
     }
 
     @Test
-    void statm_은_둘째_값이_상주_쪽_수() {
-        assertEquals(51234, UsageMath.statmRssPages("812345 51234 20000 10 0 300000 0\n"));
-        assertEquals(-1, UsageMath.statmRssPages(""));
+    void 백분율_하나만_든_글을_읽는다() {
+        assertEquals(5f, UsageMath.percent("5\n"));
+        assertEquals(37f, UsageMath.percent(" 37 %"));
+        assertTrue(Float.isNaN(UsageMath.percent("")) && Float.isNaN(UsageMath.percent(null)) && Float.isNaN(UsageMath.percent("-")));
     }
 
     @Test

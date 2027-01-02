@@ -37,6 +37,7 @@ import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
 import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.update.Channel;
 import io.github.gjaku1031.pocketop.update.Updater;
+import io.github.gjaku1031.pocketop.usage.UsageSampler;
 import io.github.gjaku1031.pocketop.vm.PhoneSpare;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
@@ -60,7 +61,7 @@ final class EngineParts {
     /** 아래 둘이 함께 쓰는, 가상 머신의 상태를 듣는 길 */
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static VmClient machine;
-    private static VmStage stage;
+    private static volatile VmStage stage;
 
     private EngineParts() { }
 
@@ -71,6 +72,10 @@ final class EngineParts {
      */
     static void plug(Context app) {
         MonitorApps.use(boot(app));
+        UsageSampler.ubuntu(() -> {
+            VmStage s = stage;   // 모니터 안내가 먼저 듣기 시작한다
+            return s == null ? -1 : s.ubuntuKb();
+        });
         VmService.onCaught(e -> AndroidCrash.caught(app, e));
         Guest.use(new AvfGuest(app));
         VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다

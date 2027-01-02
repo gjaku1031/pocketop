@@ -96,6 +96,14 @@ class VmStageTest {
         assertFalse(stage.now(0).diskBroken());
     }
 
+    @Test void 우분투의_메모리는_준_것과_담은_스왑이고_꺼지면_없다() {
+        assertEquals(-1, stage.ubuntuKb());
+        to.status(new VmStatus(State.UP, null, 2048, 4, true, true, 2048, 1, ubuntu, null, 0, Disk.FINE, new VmStatus.Swap(VmStatus.Swap.Now.ON, 4096, 1000)));
+        assertEquals(3048 * 1024, stage.ubuntuKb());
+        say(State.OFF, null, Disk.FINE);
+        assertEquals(0, stage.ubuntuKb());
+    }
+
     @Test void 디스크의_우분투가_답하면_안내를_다시_그린다() {
         stage.add(() -> calls++);
         ubuntu = VmClient.Ubuntu.ABSENT;
