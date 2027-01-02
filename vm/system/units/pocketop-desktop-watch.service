@@ -1,8 +1,7 @@
-# 멎은 KWin 을 되살린다 (UPSTREAM.md U-33)
+# 렌더러를 잃었거나 멎은 KWin 을 다시 띄운다 (FINDINGS.md F-211, UPSTREAM.md U-33)
 [Unit]
-Description=Pocketop: restart KWin when it hangs
-# ready 는 바탕 화면이 그려져야 끝난다. 뜨는 동안의 느린 KWin 은 보지 않는다
-After=pocketop-desktop.service pocketop-desktop-ready.service
+Description=Pocketop: restart KWin when it hangs or loses the renderer
+After=pocketop-desktop.service
 PartOf=pocketop-desktop.service
 StartLimitIntervalSec=0
 [Service]
