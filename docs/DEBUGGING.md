@@ -191,6 +191,20 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 바로 그리는 길에서 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
 
+#### 검은 번쩍임이나 깨진 조각 (RADV)
+
+`pocketop vm gpu radv` 로 쓰는 중에 화면이 잠깐 검게 번쩍이거나 조각이 깨져 보이면, 그림 압축(DCC)을 끄고 같은 일을 다시 해 본다. 같은 드라이버를 쓰는 S26 에서 압축을 끄자 번쩍임이 사라졌다는 [글](https://github.com/JimVulkan/radv-xclipse/issues/62)이 있다.
+
+```bash
+adb shell setprop debug.radv_xclipse_dcc 0      # 끄기. 되돌리려면 1
+adb shell getprop debug.radv_xclipse_dcc        # 들어갔는지
+```
+
+- 드라이버는 이 값을 열릴 때 한 번 읽는다. 바꾼 뒤 데스크탑을 껐다 켠다. 폰을 다시 켜면 사라진다.
+- 차례대로 가른다: ① 폰의 드라이버(`pocketop vm gpu system`)에서도 보이면 RADV 탓이 아니다. ② RADV 에서만 보이고 `0` 으로 사라지면 압축 탓이다. ③ `0` 으로도 보이면 다른 까닭이다.
+- 드문 번쩍임은 한 번 안 보인 것으로 사라졌다고 하지 않는다. 켜고 끈 것을 번갈아 몇 번씩 본다.
+- 압축을 끄면 그림이 메모리와 대역을 더 쓴다. 가르는 데만 쓰고, 그대로 두려면 속도와 메모리를 먼저 잰다.
+
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
 표시되기까지 한 박자를 더 기다린 장을 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).

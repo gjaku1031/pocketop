@@ -1,0 +1,34 @@
+상류에 열려 있는 병합 요청의 첫 커밋을 그대로 옮긴 것 (Pocketop 이 쓴 코드는 없다).
+
+  커밋   6d2df1cf4723ba0805b9d75b05ca4f960863dc46 (virglrenderer !1706 의 셋 가운데 첫째, 2027-01-03 에 아직 열려 있다)
+  제목   vkr: refuse vkCmdBindPipeline with a VK_NULL_HANDLE pipeline
+  지은이 Willie Abrams, steamac, 2026-11-04
+
+프로그램이 빈(0번) 파이프라인을 묶으면 드라이버가 그것을 읽다 죽고, 렌더러는 앱의 스레드라 우분투의 화면이 모두 꺼진다.
+그 프로그램의 컨텍스트만 끝낸다. 나머지 둘(만들다 실패한 파이프라인을 견디기)은 상류에 들어간 뒤에 받는다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-56.
+
+diff --git a/src/venus/vkr_command_buffer.c b/src/venus/vkr_command_buffer.c
+index 766c5c718..fd6e4c7c4 100644
+--- a/src/venus/vkr_command_buffer.c
++++ b/src/venus/vkr_command_buffer.c
+@@ -142,9 +142,18 @@ vkr_dispatch_vkEndCommandBuffer(UNUSED struct vn_dispatch_context *dispatch,
+ }
+ 
+ static void
+-vkr_dispatch_vkCmdBindPipeline(UNUSED struct vn_dispatch_context *dispatch,
++vkr_dispatch_vkCmdBindPipeline(struct vn_dispatch_context *dispatch,
+                                struct vn_command_vkCmdBindPipeline *args)
+ {
++   /* An unknown pipeline id fails the lookup and is fatal, but id 0 decodes to
++    * VK_NULL_HANDLE without an error, and the driver dereferences it.
++    */
++   if (!args->pipeline) {
++      vkr_log("vkCmdBindPipeline with VK_NULL_HANDLE pipeline");
++      vkr_context_set_fatal(dispatch->data);
++      return;
++   }
++
+    VKR_CMD_CALL(CmdBindPipeline, args, args->pipelineBindPoint, args->pipeline);
+ }
+ 

@@ -12,6 +12,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-cert
 # 저장소를 다른 uid 로 끼워도 지나갈 수 있게
 RUN chmod 755 /home/ubuntu
 
+# util-linux 와 그 라이브러리를 적은 까닭: initrd 에 들어가는데 바탕 이미지의 것에는 보안 고침이 빠져 있다 (docs/UPSTREAM.md 의 쓰는 법)
 FROM base AS build
 RUN apt-get install -y -qq --no-install-recommends --allow-downgrades \
       build-essential bc bison flex libssl-dev libelf-dev cpio kmod xz-utils zstd unzip patch rsync file \
@@ -21,17 +22,17 @@ RUN apt-get install -y -qq --no-install-recommends --allow-downgrades \
       libdrm-dev libvulkan-dev libgbm-dev libegl-dev libgles-dev mesa-vulkan-drivers \
       libwayland-dev libwayland-egl-backend-dev wayland-protocols zlib1g-dev libexpat1-dev libudev-dev libzstd-dev \
       libx11-dev libx11-xcb-dev libxcb1-dev libxcb-dri3-dev libxcb-present-dev libxcb-randr0-dev libxcb-shm0-dev \
-      libxcb-sync-dev libxcb-xfixes0-dev libxshmfence-dev > /dev/null && rm -rf /var/lib/apt/lists/*
+      libxcb-sync-dev libxcb-xfixes0-dev libxshmfence-dev util-linux libblkid1 libuuid1 > /dev/null && rm -rf /var/lib/apt/lists/*
 
 # build 에 바로 넣지 않는 까닭: Venus 의 Mesa 가 있는 것을 찾아 쓰면 산출물이 달라진다. 뒤의 둘은 시험용 데몬만 쓴다 (vm/video/build.sh host)
 FROM build AS video
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends --allow-downgrades libva-dev libavcodec-dev libavutil-dev > /dev/null && rm -rf /var/lib/apt/lists/*
 
-# Mesa 는 배포판의 것 그대로다. 끝의 넷은 커널의 네트워크와 카메라를 보는 데만 쓴다 (test/guest-init.sh 의 stage_kernel)
+# Mesa 는 배포판의 것 그대로다. 끝의 넷은 커널의 네트워크와 카메라를 보는 데만 쓴다 (test/guest-init.sh 의 stage_kernel). xwayland 는 X11 창을 본다 (stage_x11)
 FROM base AS guest
 RUN apt-get install -y -qq --no-install-recommends --allow-downgrades \
       kmod mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgles2 libgl1 libgbm1 vulkan-tools mesa-utils mesa-utils-bin \
-      weston glmark2-es2-wayland strace procps busybox-static cpio \
+      weston xwayland glmark2-es2-wayland strace procps busybox-static cpio \
       iproute2 nftables iptables v4l-utils > /dev/null && rm -rf /var/lib/apt/lists/* && mkdir -p /pt
 
 FROM guest AS video-guest

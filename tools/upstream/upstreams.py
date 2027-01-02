@@ -5,17 +5,21 @@
 
   key       짧은 이름 (`--only`, `--from` 이 쓴다)
   name      사람이 읽을 이름과 어디에 쓰는지
-  kind      git | linux | ubuntu | tags | maven | hand
+  kind      git | linux | ubuntu | packaged | tags | maven | sdk | reference | hand
               git     이력을 받아 고정한 커밋과 새 커밋 사이를 본다 (파일 내용은 필요할 때만 받는다)
               linux   kernel.org 의 안정판. 이력 대신 판마다의 ChangeLog 와 차이(incr)를 받는다
               ubuntu  우분투의 저장소. 시험하는 이미지의 날짜와 지금을 견준다
+              packaged  우분투가 싣는 꾸러미(package)가 상류의 같은 줄기에서 얼마나 뒤졌는지. 고정한 판이 없다
               tags    새 판이 나왔는지와 알려진 취약점만 본다. url 의 태그에서 판을 찾는다
               maven   tags 와 같고 판을 Maven Central 에서 찾는다
+              sdk     안드로이드 SDK 의 꾸러미(package). 새 판만 본다
+              reference  코드를 쓰지 않고 방식만 보는 저장소(github). 본 데(seen, issue)와 license 를 여기 적고, 그 뒤의 것만 알린다
               hand    받을 곳이 없다. 사람이 볼 곳(see)만 알린다
   pin       (파일, 정규식): 첫 괄호가 고정한 판이나 커밋
   url       git 저장소
   tag       판을 태그로 바꾸는 꼴 ("mesa-{}"). 없으면 pin 은 커밋이고 branch(기본 HEAD)와 견준다
   series    판의 앞에서 몇 마디까지가 같은 줄기인지. 6.12.124 에서 2 면 6.12 만 따라간다. 없으면 가장 새 판
+  calendar  앞으로 낼 판의 일정(CSV). 거기에 우리 줄기가 없으면 끝난 줄기라고 알린다
   skip      tags 에서 세지 않을 판의 정규식 (숫자로만 된 시험판)
   patches   이 상류에 얹는 우리 패치 (glob)
   apply     True 면 새 판에 우리 패치가 그대로 얹히는지도 해 본다
@@ -45,8 +49,14 @@ UPSTREAMS = [
     {"key": "mesa", "name": "Mesa (게스트의 Venus 드라이버)", "kind": "git",
      "url": "https://gitlab.freedesktop.org/mesa/mesa.git", "branch": "main",
      "pin": ("vm/venus/SOURCE", r"(?m)^MESA_VERSION=(\S+)"), "tag": "mesa-{}", "series": 2,
+     "calendar": "https://gitlab.freedesktop.org/api/v4/projects/mesa%2Fmesa/repository/files/docs%2Frelease-calendar.csv/raw?ref=main",
      "patches": ["vm/venus/patches/mesa-*.patch"], "apply": True,
      "scope": ["src/virtio/vulkan", "src/virtio/venus-protocol", "src/vulkan/wsi", "src/gallium/drivers/zink", "src/gallium/frontends/dri"]},
+
+    # 게스트의 OpenGL(zink)은 우리가 짓지 않고 우분투의 것을 쓴다. U-31, U-33 이 그 안의 결함을 피해 간다
+    {"key": "mesa-ubuntu", "name": "우분투의 Mesa (게스트의 OpenGL: zink, EGL, GBM)", "kind": "packaged", "package": "libgl1-mesa-dri",
+     "url": "https://gitlab.freedesktop.org/mesa/mesa.git", "repo": "mesa", "branch": "main", "tag": "mesa-{}", "series": 2,
+     "scope": ["src/gallium/drivers/zink", "src/gallium/auxiliary/util/u_threaded_context.c", "src/egl", "src/gbm"]},
 
     {"key": "virglrenderer", "name": "virglrenderer (앱의 Venus 렌더러)", "kind": "git",
      "url": "https://gitlab.freedesktop.org/virgl/virglrenderer.git",
@@ -58,6 +68,15 @@ UPSTREAMS = [
      "url": "https://github.com/JimVulkan/radv-xclipse.git", "repo": "mesa",
      "pin": ("vm/radv/SOURCE", r"(?m)^RADV_COMMIT=(\S+)"),
      "patches": ["vm/radv/patches/*.patch"], "apply": True, "scope": ["src/amd", "src/android_stub"]},
+
+    {"key": "libdrm", "name": "libdrm (RADV 에 묶는다)", "kind": "tags", "url": "https://gitlab.freedesktop.org/mesa/libdrm.git",
+     "pin": ("vm/radv/SOURCE", r"(?m)^libdrm-([0-9.]+)\.tar"), "tag": "libdrm-{}"},
+    {"key": "zlib", "name": "zlib (RADV 에 묶는다)", "kind": "tags", "url": "https://github.com/madler/zlib.git",
+     "pin": ("vm/radv/SOURCE", r"(?m)^zlib-([0-9.]+)\.tar"), "tag": "v{}",
+     "judged": {"CVE-2026-85091": "gzwrite 의 결함이다. RADV 는 추적 파일(MESA_GPU_TRACES)을 남길 때만 부르고, 앱은 그것을 켜지 않는다",
+                "CVE-2026-3381": "펄의 묶음(Compress::Raw::Zlib)의 것이다",
+                "CVE-2026-27171": "crc32_combine 의 결함이다. RADV 는 부르지 않는다",
+                "CVE-2026-22184": "함께 든 프로그램 untgz 의 결함이다. 라이브러리에 들지 않는다"}},
 
     {"key": "venus-protocol", "name": "venus-protocol (게스트와 렌더러 사이의 규약)", "kind": "git",
      "url": "https://gitlab.freedesktop.org/virgl/venus-protocol.git",
@@ -150,4 +169,14 @@ UPSTREAMS = [
     {"key": "hiddenapibypass", "name": "hiddenapibypass (AVF 의 숨은 API 를 부른다)", "kind": "maven",
      "maven": "org.lsposed.hiddenapibypass:hiddenapibypass",
      "pin": ("android/app/build.gradle", r"org\.lsposed\.hiddenapibypass:hiddenapibypass:([0-9.]+)")},
+    {"key": "ndk", "name": "안드로이드 NDK (앱의 네이티브 코드에 런타임이 들어간다)", "kind": "sdk", "package": "ndk", "series": 1,
+     "pin": ("android/app/build.gradle", r"ndkVersion '([0-9.]+)'")},
+
+    # 코드를 가져오지 않고 방식만 본다. 본 뒤에는 seen 과 issue 를 그때의 것으로 고친다
+    {"key": "podroid", "name": "Podroid (AVF 로 리눅스를 돌리는 앱)", "kind": "reference", "github": "ExTV/Podroid",
+     "seen": "v1.3.1-dev1", "license": "GPL-2.0"},
+    {"key": "hyperwin", "name": "HyperWin (AVF 로 윈도우를 돌리는 앱)", "kind": "reference", "github": "nanofuxion/hyperwin",
+     "seen": "v0.1.4-issue11-test", "license": "MIT"},
+    {"key": "radv-issues", "name": "radv-xclipse 의 이슈 (같은 드라이버를 쓰는 사람들의 증상)", "kind": "reference", "github": "JimVulkan/radv-xclipse",
+     "seen": "v2.0.0", "license": "MIT", "issue": 62},
 ]
