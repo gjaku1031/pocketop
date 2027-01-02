@@ -28,6 +28,16 @@ interface VmPhone {
     /** @return 폰의 메모리 쪽의 크기 (바이트) */
     default int pageBytes() { return SwapPlan.PAGE_BYTES; }
 
+    /** @return 폰의 메모리의 몫들. 기록과 켤 때의 셈에 쓴다 */
+    default PhoneMemory memory() { return PhoneMemory.NONE; }
+
+    /**
+     * 폰에서 쉬는 앱들을 정리해 달라고 부탁한다. 바로 돌아오고, 다 하면 {@link VmEngine#roomMade} 로 온다. 보이는 앱, 소리를 내는 앱, 알림을 띄우고 도는 앱은 남는다.
+     *
+     * @return 부탁할 곳이 있다
+     */
+    default boolean makeRoom() { return false; }
+
     /** @return 폰이 움직이지 못하게 붙잡은 메모리 (MB): 가상 머신이 만진 것이 든다. 이 폰이 읽게 해 주지 않으면 -1 */
     default long pinnedMb() { return -1; }
 

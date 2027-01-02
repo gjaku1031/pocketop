@@ -124,6 +124,7 @@ public final class VmService extends Service {
         phone = new AndroidVmPhone(getApplicationContext(), avf);
         engine = new VmEngine(files, new VmLog(dir), phone, avf, new VmEngine.Times(),
                 BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles(), new PhoneSwap());
+        phone.roomMaker(() -> main.post(this::askRoom));
         holder = new VmHolder(engine::hold);
         PowerManager.WakeLock wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:ubuntu");
         wake.setReferenceCounted(false);
@@ -257,6 +258,18 @@ public final class VmService extends Service {
         stopSelf(lastStart);   // 그 사이 새로 켜라고 했으면 남는다
     }
 
+    /** 메인 스레드. 쉬는 앱을 정리할 수 있는 쪽은 메인 프로세스에 있다: 셸 권한의 일꾼은 그쪽만 부른다 */
+    private void askRoom() {
+        for (int i = watchers.beginBroadcast() - 1; i >= 0; i--) {
+            try {
+                send(watchers.getBroadcastItem(i).binder(), VmWire.ROOM, p -> { });
+            } catch (RemoteException e) {
+                Log.i(TAG, "듣던 쪽이 없어짐");
+            }
+        }
+        watchers.finishBroadcast();
+    }
+
     /** @param s 알릴 상태. 그대로면 null */
     private static void tell(IBinder watcher, VmStatus s, long run, Map<String, String> events) {
         try {
@@ -326,6 +339,7 @@ public final class VmService extends Service {
                     main.post(() -> awake.setting(keep));
                 }
                 case VmWire.LIMITED -> phone.limited(data.readInt() != 0);
+                case VmWire.ROOM_MADE -> engine.roomMade(data.readInt());
                 case VmWire.SWAP -> {
                     String failed = null;
                     try {

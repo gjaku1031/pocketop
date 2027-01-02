@@ -102,10 +102,18 @@ void *calloc(size_t count, size_t size)
 
 /* ---- 게스트의 커널 모듈 흉내 (vm/venus/PROTOCOL.md) ---- */
 
+/* 무엇이 GPU 메모리를 쓰는지 나눠 적은 번과, short_memory 가 바라는 줄이 나왔는지 */
+static atomic_uint bursts;
+static atomic_bool burst_told;
+
 static void on_log(void *user, const char *line)
 {
 	(void)user;
 	fprintf(stderr, "[venus] %s\n", line);
+	if (strstr(line, "GPU 메모리 (빨리 늚)"))
+		atomic_fetch_add(&bursts, 1);
+	if (strstr(line, "bad: 576MB (가장 많을 때 576MB), 잡음 4 놓음 1") && strstr(line, "그림 192MB (화소마다 4바이트면 4MB)"))
+		atomic_store(&burst_told, true);
 }
 
 static atomic_bool may_stop; /* 일부러 멈추는 시험 */
@@ -157,6 +165,7 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
+static uint64_t own_floor; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
 static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
 
 /* 시작해 본다. 0 이거나 errno */
@@ -170,7 +179,7 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -277,6 +286,7 @@ HANDLE(VkQueue, queue);
 HANDLE(VkSemaphore, semaphore);
 HANDLE(VkCommandPool, pool);
 HANDLE(VkCommandBuffer, command);
+HANDLE(VkDeviceMemory, memory);
 
 static void submit(uint32_t ctx, const struct vn_cs_encoder *enc)
 {
@@ -666,6 +676,111 @@ static void outside(void)
 	others_live("창 밖의 메모리를 되풀이해 쓰는 프로그램");
 }
 
+/* 링에 넣은 것을 다 읽기까지 걸린 초 */
+static double ring_drained(const struct vn_cs_encoder *enc)
+{
+	const double began = now();
+
+	if (!ring_put(enc))
+		result(false, "링이 멈춤");
+	while (__atomic_load_n((uint32_t *)ring, __ATOMIC_ACQUIRE) != ring_tail) {
+		if (now() - began > 10 || slots[1].state != PV_CTX_OK)
+			result(false, "링의 명령이 끝나지 않음");
+		usleep(200);
+	}
+	return now() - began;
+}
+
+static void expect_own(const char *want)
+{
+	char text[1024];
+
+	pocketop_venus_describe(venus, text, sizeof(text));
+	fprintf(stderr, "%s\n", text);
+	if (!strstr(text, want))
+		result(false, "\"%s\" 이 아님: %s", want, text);
+}
+
+/*
+ * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 잠깐 기다렸다 거절한다. 거절당한 프로그램도 다른 프로그램도 살아 있고, 이어지는
+ * 것은 기다리지 않고 거절하며, 선 아래에서 모두 합쳐 주는 128MB 안의 것은 준다. 놓은 것은 셈에서 빠진다. 1초에 512MB 넘게 늘면 무엇이 느는지 한 번 적는다
+ */
+static void short_memory(void)
+{
+	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 192 << 20 };
+	const VkMemoryAllocateInfo small = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 1 << 20 };
+	const VkImageCreateInfo picture = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM,
+		.extent = { 1024, 1024, 1 }, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT,
+		.usage = VK_IMAGE_USAGE_SAMPLED_BIT };
+	static uint64_t image_id = 5100;
+	VkImage image = (VkImage)&image_id;
+	double took, again;
+	ENCODER(take);
+	ENCODER(take_small);
+	ENCODER(flood);
+	ENCODER(drop);
+
+	begin();
+	vn_encode_vkAllocateMemory(&take, 0, device, &big, NULL, &memory);
+	vn_encode_vkAllocateMemory(&take_small, 0, device, &small, NULL, &memory);
+	vn_encode_vkFreeMemory(&drop, 0, device, memory, NULL);
+	for (uint64_t i = 0; i < 4; i++) {
+		static uint64_t ids[4];
+		VkDeviceMemory more = (VkDeviceMemory)&ids[i];
+
+		ids[i] = 5000 + i;
+		vn_encode_vkAllocateMemory(&flood, 0, device, &big, NULL, &more);
+		if (!i) {
+			vn_encode_vkCreateImage(&flood, 0, device, &picture, NULL, &image);
+			vn_encode_vkBindImageMemory(&flood, 0, device, image, more, 0);
+		}
+	}
+	for (int round = 0; round < 2; round++) {
+		if (!open_device(1))
+			result(false, "장치를 열지 못함");
+		resource_create(1, 0, 1 << 20);
+		attach(1, 1);
+		ring_create(1, 1, 0);
+		if (round)
+			break;
+		ring_drained(&take);
+		expect_own("바로 잡은 것 192.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
+		ring_drained(&drop);
+		expect_own("바로 잡은 것 0.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
+		if (atomic_load(&bursts))
+			result(false, "빨리 늘지 않았는데 나눠 적음");
+		ring_drained(&flood); /* 192MB 를 네 번. 합이 선을 처음 넘는 것만 적는다 */
+		if (atomic_load(&bursts) != 1 || !atomic_load(&burst_told))
+			result(false, "빨리 느는 것을 %u번 적음", atomic_load(&bursts));
+		if (!context_destroy(1, 10) || !stop(&took))
+			result(false, "멈추지 못함");
+		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */
+		if (start())
+			result(false, "다시 시작하지 못함");
+		tail = 0;
+	}
+	if (!ring_put(&take))
+		result(false, "링이 멈춤");
+	usleep(100 * 1000);
+	took = now();
+	if (!open_device(20) || !context_destroy(20, 10) || now() - took > 1)
+		result(false, "기다리는 동안 다른 프로그램이 돌지 못함");
+	took = ring_drained(&take) + 0.1;
+	expect_own("거절 2번)");
+	again = ring_drained(&take);
+	if (took < 1 || took > 3 || again > 0.2)
+		result(false, "거절까지 %.2f초, 다음 것은 %.2f초", took, again);
+	ring_drained(&take_small);
+	expect_own("바로 잡은 것 1.0MB");
+	ring_drained(&drop);
+	if (!finish(1))
+		result(false, "거절당한 프로그램이 멈춤");
+	if (!context_destroy(1, 10))
+		result(false, "거절당한 프로그램을 없애지 못함");
+	others_live("메모리가 모자라 거절당한 프로그램");
+}
+
 /* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
 static void lent(void)
 {
@@ -1034,6 +1149,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
+	{ "short-memory", short_memory },
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },

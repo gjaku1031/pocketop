@@ -94,6 +94,9 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
          * @param json 사건의 모든 칸
          */
         default void event(long run, String name, String json) { }
+
+        /** 폰의 메모리가 모자라니 쉬는 앱을 정리해 달라고 한다. 할 수 있는 쪽만 하고 {@link VmDesk.Remote#roomMade} 로 답한다 */
+        default void room() { }
     }
 
     /** 우분투가 알린 것 하나 */
@@ -116,6 +119,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             switch (code) {
                 case VmWire.CHANGED -> heard(VmWire.read(data));
                 case VmWire.EVENT -> heard(new Told(data.readLong(), data.readString(), data.readString()));
+                case VmWire.ROOM -> { for (StatusListener l : listeners) l.room(); }
                 default -> { return super.onTransact(code, data, reply, flags); }
             }
             return true;
@@ -229,6 +233,13 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     /** @return 켜지 않은 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이면 true. 마지막으로 들은 상태로 답한다 */
     public synchronized boolean blockedByOther() { return last != null && last.why() != null && last.why().kind() == VmWhy.Kind.OTHER_APP; }
 
+    /**
+     * 우분투가 꺼져 있는 까닭이 폰의 메모리인지. 마지막으로 들은 상태로 답한다.
+     *
+     * @return 모자라 켜지 못했으면 모자란 양 (MB, 1 이상). 돌다가 모자라 껐으면 0. 메모리 탓이 아니면 -1
+     */
+    public synchronized int shortMb() { return last == null || last.why() == null ? -1 : last.why().shortMb(); }
+
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {
         synchronized (telling) {
@@ -285,6 +296,15 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             c.send(VmWire.SWAP);
             String failed = c.reply.readString();
             if (failed != null) throw new IOException(failed);
+        }
+    }
+
+    @Override public void roomMade(int gainedMb) {
+        try (Call c = new Call()) {
+            c.data.writeInt(gainedMb);
+            c.send(VmWire.ROOM_MADE);
+        } catch (IOException e) {
+            Log.i(TAG, "부탁한 프로세스가 그 사이 죽음");
         }
     }
 

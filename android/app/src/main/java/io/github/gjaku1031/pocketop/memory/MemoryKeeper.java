@@ -105,6 +105,26 @@ public final class MemoryKeeper {
         }
     }
 
+    /** {@link #makeRoom} 의 답: 일꾼이 방금 정리했거나 바빠 하지 않았다. 헛일이었던 것이 아니다 */
+    public static final int NOT_YET = -2;
+
+    /**
+     * 지금 한 번 정리한다: 우분투를 켜거나 돌리는 데 자리가 모자라다. 모니터와 쉬는 시간을 보지 않는다. 얼마나 자주 부를지는 부르는 쪽이 지키고, 일꾼 상주도 1분에 한 번만 받는다.
+     *
+     * @param done 끝나면 뒷 스레드에서 는 메모리 (MB) 를 받는다. 방금 정리해 아직 하지 않았으면 {@link #NOT_YET}, 정리하지 못했으면 그 밖의 음수
+     */
+    public void makeRoom(java.util.function.IntConsumer done) {
+        worker.execute(() -> {
+            int gained = -1;
+            try {
+                gained = trim(forUbuntu());
+            } catch (RuntimeException e) {
+                Log.w(TAG, "메모리 정리 실패", e);
+            }
+            done.accept(gained);
+        });
+    }
+
     /**
      * 상주가 한 정리의 로그 한 줄.
      *
@@ -133,7 +153,7 @@ public final class MemoryKeeper {
             MemoryNeed.Look look = MemoryNeed.with(need.look(available, line, now), host);
             if (look != logged) Log.i(TAG, seen(look, available, line, m.threshold >> 20, need.restMin(now)));
             logged = look;
-            if (look == MemoryNeed.Look.TRIM) trim(line);
+            if (look == MemoryNeed.Look.TRIM) trim(why(line));
         } catch (RuntimeException e) {
             // 주기 일은 예외가 나면 다음 차례가 취소된다: 삼키고 로그만. 같은 예외를 1분마다 되풀이하지 않게 쉰다
             need.failed(SystemClock.elapsedRealtime());
@@ -163,32 +183,35 @@ public final class MemoryKeeper {
     }
 
     @NotShown("로그")
+    private static String forUbuntu() { return "우분투의 자리가 모자람"; }
+
+    @NotShown("로그")
     private static String why(long line) { return "기준 " + line + "MB"; }
 
-    /** 뒷 스레드: 정리하고 얼마나 쉴지 정한다 */
-    private void trim(long line) {
-        String why = why(line);
+    /** 뒷 스레드: 정리하고 얼마나 쉴지 정한다. 돌려주는 것은 {@link #makeRoom} 의 답 */
+    private int trim(String why) {
         // 일꾼 상주가 살아 있으면 그에게 (ADR-0073): 무선 디버깅에 붙지 않는다. 닿지 않을 때만 셸 길
         WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.TRIM));
         if (w.reached()) {
             Log.i(TAG, byWorker(why, w));
-            if (w.limited() || w.busy()) return;   // 하지 않았다: 다음에 볼 때 다시
-            done(w.ok(), w.out());
-            return;
+            if (w.limited() || w.busy()) return NOT_YET;   // 하지 않았다: 다음에 볼 때 다시
+            return done(w.ok(), w.out());
         }
+        if (host.clearing()) return -1;   // 셸 길의 정리는 남기기로 한 앱을 가리지 못한다
         PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);
         MemoryTrim.Result m = MemoryTrim.parse(r.out());
         if (!r.ran()) Log.i(TAG, "kill-all 건너뜀 (" + why + "): " + r.why());
         else Log.i(TAG, m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + r.out().trim());
-        done(r.ran(), r.out());
+        return done(r.ran(), r.out());
     }
 
     /** 정리의 끝. 남은 메모리를 못 읽었으면 늘지 않은 것으로 본다 */
-    private void done(boolean ran, String out) {
+    private int done(boolean ran, String out) {
         long now = SystemClock.elapsedRealtime();
         MemoryTrim.Result m = MemoryTrim.parse(out);
         if (ran) need.trimmed(m == null ? 0 : m.gainedMb(), now);
         else need.failed(now);
         Log.i(TAG, "다음 정리는 빨라도 " + need.restMin(now) + "분 뒤");
+        return !ran || m == null ? -1 : (int) Math.max(0, m.gainedMb());
     }
 }

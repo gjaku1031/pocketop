@@ -112,6 +112,16 @@ struct pocketop_venus_config {
 	 * 있는 장치가 없으면 까닭을 log 에 남기고 폰의 것으로 돈다. 어느 것으로 도는지는 pocketop_venus_describe 의 첫 줄에 있다.
 	 */
 	const char *vulkan_driver;
+	/*
+	 * 프로그램이 자원 없이 바로 잡는 GPU 메모리(vkAllocateMemory)를 막는 선(바이트). 잡고 나서 폰에 남을 메모리(/proc/meminfo 의
+	 * MemAvailable)가 own_floor 보다 적으면 1.5초까지 기다렸다 VK_ERROR_OUT_OF_DEVICE_MEMORY 로 거절한다. 그 아래에서도 own_hard 까지는
+	 * 놓았던 만큼 다시 잡는 것(그래픽 드라이버가 쥔 GpuFreePagePool 이 그 두 배일 때)과, 모두 합쳐 128MB 까지 새로 잡는 것을 준다. 컴포지터
+	 * (kwin_wayland)는 거절하지 않는다.
+	 * own_floor 가 0 이면 세기만 한다.
+	 */
+	uint64_t own_floor, own_hard;
+	/* 프로그램에 알리는 메모리 힙의 크기를 이만큼까지로 줄인다(바이트, 드라이버가 말한 것의 1% 단위). 0 이면 그대로. 막는 선은 아니다 */
+	uint64_t heap_max;
 };
 
 /* 모두 시작한 뒤로 쌓인 수. 뒤의 넷은 지금 값. */
@@ -161,7 +171,7 @@ pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_sta
 
 /*
  * 창 밖에 지금보다 얼마나 더 잡아도 되는지(바이트). 폰의 남은 메모리를 보고 1초에 한 번쯤 부른다. 부르지 않으면 outside_max 까지다.
- * 이미 잡은 것을 놓게 하지는 않는다.
+ * 이미 잡은 것을 놓게 하지는 않는다. 프로그램들이 자원 없이 바로 잡는 메모리는 own_floor 로 막는다.
  */
 POCKETOP_VENUS_API void
 pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes);

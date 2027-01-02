@@ -387,6 +387,12 @@ public final class MonitorApps {
      */
     public boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
 
+    /** @return 데스크탑이 뜨지 않으면 우분투 데스크탑 타일에 적을 글. 아니면 null */
+    public String desktopTrouble() {
+        MonitorNotice n = notice();
+        return n.kind == MonitorNotice.Kind.FAILED ? io.github.gjaku1031.pocketop.text.Texts.get(n.tile) : null;
+    }
+
     /**
      * 모니터 화면이 컴포지터의 SurfaceView 를 보일지 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다).
      *

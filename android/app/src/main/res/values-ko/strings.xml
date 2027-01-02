@@ -13,6 +13,7 @@
     <string name="home_desktop_installing_step">설치 중 %1$d/%2$d — 누르면 진행</string>
     <string name="home_desktop_not_installed">데스크톱 없음 — 눌러서 설치</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
+    <string name="home_desktop_no_room">폰 메모리 부족 — 눌러서 다시 시작</string>
     <string name="home_desktop_limit_on">프로그램 수 한도 켜짐 — %1$s 필요</string>
     <string name="home_desktop_limit_unknown">프로그램 수 한도 확인 안 됨 — %1$s 필요</string>
     <string name="home_desktop_way_wireless">무선 디버깅</string>
@@ -657,6 +658,10 @@
     <string name="notice_other_app">다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음</string>
     <string name="notice_other_app_hint">그 앱에서 ‘종료’를 누른 뒤 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_off">우분투 꺼짐</string>
+    <string name="notice_no_room">폰 메모리가 부족하여 우분투를 켜지 못함</string>
+    <string name="notice_no_room_hint">%1$dMB가 더 필요함\n폰의 최근 앱 화면에서 쓰지 않는 앱을 닫고 우분투 데스크톱 타일을 누르십시오\n그래도 부족하면 폰을 다시 시작하십시오</string>
+    <string name="notice_no_room_phone">우분투를 켜지 못함: 폰 메모리 %1$dMB가 더 필요함. 쓰지 않는 앱을 닫으십시오</string>
+    <string name="notice_ran_out">폰 메모리가 부족하여 우분투를 껐습니다</string>
     <string name="notice_quit">데스크톱 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>

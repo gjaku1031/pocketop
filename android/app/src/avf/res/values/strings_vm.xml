@@ -25,6 +25,8 @@
     <string name="vm_swap_failed">couldn’t connect. For details: pocketop vm log</string>
     <string name="vm_swap_next">Set to %1$s. Takes effect the next time the virtual machine starts</string>
     <string name="vm_swap_set">Set to %1$s</string>
+    <string name="vm_phone_memory">Free phone memory: %1$d MB</string>
+    <string name="vm_phone_gpu">Graphics memory: %1$d MB in use, %2$d MB freed but kept by the driver</string>
     <string name="vm_gpu_system">system: the desktop uses the phone’s own GPU driver</string>
     <string name="vm_gpu_radv">radv: the desktop uses the app’s RADV driver</string>
     <string name="vm_gpu_unusable">system: RADV couldn’t start, so the phone’s own driver is used. To try again: pocketop vm gpu radv</string>
@@ -51,7 +53,7 @@
     <string name="vm_why_broken">Unusable file: %1$s</string>
     <string name="vm_why_size">%1$s MB of memory isn’t allowed: %2$s to %3$s MB on this phone</string>
     <string name="vm_why_storage">Not enough storage: %1$s MB free, %2$s MB needed</string>
-    <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB needed</string>
+    <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB more needed</string>
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
     <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
     <string name="vm_why_disk_new">Couldn’t create the disk for Ubuntu. Check the phone’s storage</string>
@@ -76,7 +78,7 @@
     <string name="notice_updating">Installing the Pocketop update</string>
     <string name="cmd_vm_none">No virtual machine here</string>
     <string name="cmd_vm_status_title">Virtual machine status</string>
-    <string name="cmd_vm_status_desc">Whether the virtual machine that runs Ubuntu is on, why it stopped, its memory, cores and network, the memory limit on this phone, and how much phone memory is used as swap.</string>
+    <string name="cmd_vm_status_desc">Whether the virtual machine that runs Ubuntu is on, why it stopped, its memory, cores and network, the memory limit on this phone, how much phone memory is used as swap, and how much is left.</string>
     <string name="cmd_vm_start_title">Start virtual machine</string>
     <string name="cmd_vm_start_desc">Start the virtual machine and wait until Ubuntu responds. Does nothing if it is already on.</string>
     <string name="cmd_vm_start_memory_arg">memory in MB, up to the limit on this phone (default 2048)</string>

@@ -103,4 +103,17 @@ class DesktopLifeTest {
         life.stopped(DesktopCodes.DESKTOP_GAVE_UP);
         assertFalse(life.otherApp());
     }
+
+    @Test void 메모리_까닭은_모자란_양과_함께_오고_다시_띄우면_잊는다() {
+        life.starting(0);
+        life.stopped(DesktopCodes.DESKTOP_NO_ROOM | 596 << DesktopCodes.DESKTOP_MB_SHIFT);
+        assertTrue(life.gaveUp());
+        assertEquals(596, life.shortMb());
+        assertFalse(life.ranOut() || life.otherApp() || life.ubuntuOff() || life.failed());
+        life.starting(1);
+        assertEquals(0, life.shortMb());
+        life.stopped(DesktopCodes.DESKTOP_RAN_OUT);
+        assertTrue(life.ranOut());
+        assertEquals(0, life.shortMb());
+    }
 }

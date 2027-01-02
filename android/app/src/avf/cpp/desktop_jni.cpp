@@ -26,6 +26,7 @@
 #include "screen.h"
 #include "venus.h"
 
+using pocketop::MemoryLimits;
 using pocketop::Screen;
 using pocketop::Venus;
 
@@ -242,14 +243,14 @@ struct Link {
         return "";
     }
 
-    std::string start(int windowFd, size_t bytes, uint64_t mostOutside, const std::string& driver, int socket, bool& late) {
+    std::string start(int windowFd, size_t bytes, const MemoryLimits& memory, const std::string& driver, int socket, bool& late) {
         void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, windowFd, 0);
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
         size = bytes;
         std::string why;
         venus = Venus::start(
-            window, size, mostOutside, driver, socket, described(monitor()), [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); }, log, why, late);
+            window, size, memory, driver, socket, described(monitor()), [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); }, log, why, late);
         if (!venus) return why;
         sink.venus = venus.get();
         monitor()->screen->attach(&sink);
@@ -369,16 +370,19 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
 }
 
 // outLate 는 게스트가 아직 답하지 않는지, outOwn 은 준 드라이버로 도는지
-JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jlong mostOutside, jstring driver, jint socket, jbooleanArray outLate,
+JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jlongArray limits, jstring driver, jint socket, jbooleanArray outLate,
                             jbooleanArray outOwn) {
     bool late = false;
+    jlong l4[4];  // 차례는 GpuRoom.limits
+    env->GetLongArrayRegion(limits, 0, 4, l4);
+    const MemoryLimits memory{static_cast<uint64_t>(l4[0]), static_cast<uint64_t>(l4[1]), static_cast<uint64_t>(l4[2]), static_cast<uint64_t>(l4[3])};
     std::string name;
     if (driver) {
         const char* s = env->GetStringUTFChars(driver, nullptr);
         name = s;
         env->ReleaseStringUTFChars(driver, s);
     }
-    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), static_cast<uint64_t>(mostOutside), name, socket, late);
+    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), memory, name, socket, late);
     const jboolean l = late;
     env->SetBooleanArrayRegion(outLate, 0, 1, &l);
     const jboolean own = why.empty() && link(handle)->venus->stats().own_driver;
