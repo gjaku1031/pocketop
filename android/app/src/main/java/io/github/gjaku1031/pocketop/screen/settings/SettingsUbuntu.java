@@ -6,7 +6,6 @@ import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
-import io.github.gjaku1031.pocketop.guest.CursorBlur;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.InstallCut;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
@@ -31,36 +30,28 @@ public final class SettingsUbuntu {
      * @param size        잰 용량 (아직 재는 중이면 null)
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
-     * @param videoDecode 이 폰에서 영상 하드웨어 해독을 확인했다: 아니면 스위치 대신 그렇다는 줄만
      * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
      * @param only        데스크톱 전용 모드. 이 판에 없으면 null
      * @param cut         멈춰 있는 설치. 없으면 null
-     * @param blur        커서 모션 블러의 마지막으로 본 상태. 본 적이 없거나 꺼 두었으면 null
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut, CursorBlur.State blur) {
+                  boolean inVm, DesktopOnly.Look only, InstallCut cut) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, false);
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false);
         }
 
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-               boolean videoDecode, boolean inVm) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, null);
+               boolean inVm) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, inVm, null);
         }
 
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-               boolean videoDecode, boolean inVm, DesktopOnly.Look only) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, only, null);
-        }
-
-        Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
-               String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-               boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, only, cut, null);
+               boolean inVm, DesktopOnly.Look only) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, inVm, only, null);
         }
 
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
@@ -78,7 +69,8 @@ public final class SettingsUbuntu {
             out.add(new Row(STOP, Kind.RUN, Texts.get(R.string.settings_ubuntu_stop), null, u.installed ? Texts.get(R.string.settings_ubuntu_stop_sub) : null, false));
         if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
         boolean cut = u.inVm && u.old;
-        out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu),
+        // 가상 머신 판은 우분투의 판 번호를 모른다: 멀쩡히 깔려 있으면 말할 것이 없다
+        if (!u.inVm || !u.installed || cut) out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu),
                 !u.installed ? Texts.get(R.string.install_missing) : cut ? u.cut != null && !u.cut.stopped() ? u.cut.title() : Texts.get(R.string.install_interrupted) : ("Ubuntu " + u.version).trim(),
                 u.installed && !u.inVm ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : cut && u.cut != null && !u.cut.note().isEmpty() ? u.cut.note() : null, false));
         if (u.inVm) {

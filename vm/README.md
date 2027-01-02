@@ -1,4 +1,4 @@
-# vm: AVF 판의 가상 머신에 드는 것
+# vm: 가상 머신에 드는 것
 
 왜 이렇게 나눴는지는 [DESIGN.md](../docs/avf/DESIGN.md).
 

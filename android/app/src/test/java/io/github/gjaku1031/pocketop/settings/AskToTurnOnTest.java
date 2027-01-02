@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,7 +23,7 @@ class AskToTurnOnTest {
         for (String x : AskToTurnOn.POCKETOP) assertFalse(CommandLocked.locked("pocketop", x), x + ": 잠긴 열쇠는 허용으로도 안 된다");
     }
 
-    @Test void 목록의_열쇠는_끈_값과_기본값이_설정의_것과_같고_입력_상주는_기본값이_끔이다() {
+    @Test void 목록의_열쇠는_끈_값과_기본값이_설정의_것과_같다() {
         for (String x : AskToTurnOn.POCKETOP) {
             PocketopSettings.Choice c = null;
             for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (i.key.equals(x)) c = (PocketopSettings.Choice) i;
@@ -32,9 +31,8 @@ class AskToTurnOnTest {
             assertTrue(c != null && java.util.Arrays.asList(c.values).contains(r.off()), x + ": 끈 값이 고를 수 있는 값");
             assertEquals(c.def, r.def(), x + ": 기본값이 설정과 같아야 되돌리기·지우기의 판정이 맞다");
         }
-        assertFalse(AskToTurnOn.rule(k).onByDefault());
+        assertTrue(AskToTurnOn.rule(k).onByDefault(), "그래서 꺼 둔 것은 settings reset·reset-all·가져오기의 지우기로도 켜지지 않는다 (held)");
         assertTrue(java.util.Arrays.asList(((PocketopSettings.Choice) PocketopSettings.ITEMS.stream().filter(i -> i.key.equals(k)).findFirst().orElseThrow()).values).contains(AskToTurnOn.ON));
-        assertNotEquals(AskToTurnOn.ON, AskToTurnOn.rule(k).def(), "입력 상주의 기본값이 켬이면 settings reset·reset-all·가져오기의 지우기가 켠다");
         assertNull(AskToTurnOn.rule(k).onCommand(), "입력 상주는 settings set 이 폰 허용으로 켠다");
         assertEquals("pocketop camera on", AskToTurnOn.rule(PocketopSettings.CAMERA_FACING).onCommand());
         assertEquals("pocketop mic on", AskToTurnOn.rule(PocketopSettings.MIC_DEVICE).onCommand());
@@ -59,7 +57,8 @@ class AskToTurnOnTest {
     }
 
     @Test void 켜지_않은_것을_켜려는_값만_막는다() {
-        assertTrue(AskToTurnOn.held("pocketop", k, "on", Map.of()), "값 없음(기본 끔) → 켬");
+        assertFalse(AskToTurnOn.held("pocketop", k, "on", Map.of()), "값 없음 = 이미 켜짐");
+        assertTrue(AskToTurnOn.held("pocketop", k, null, Map.of(k, "off")), "끈 것을 지우면(기본값) 켜진다 → 둔다");
         assertTrue(AskToTurnOn.held("pocketop", k, "on", Map.of(k, "off")));
         assertFalse(AskToTurnOn.held("pocketop", k, "on", Map.of(k, "on")), "이미 켜진 것은 그대로");
         assertFalse(AskToTurnOn.held("pocketop", k, "off", Map.of(k, "on")), "끄기는 된다");
@@ -69,7 +68,7 @@ class AskToTurnOnTest {
     @Test void 가져오는_값_묶음에서_켜는_값을_지금_값으로_바꾼다() {
         Map<String, Object> in = new HashMap<>(Map.of(k, "on", "phoneTextSize", 14));
         AskToTurnOn.keepNow("pocketop", in, Map.of());
-        assertEquals(Map.of("phoneTextSize", 14), in, "값이 없던 폰은 없는 채 (기본 끔)");
+        assertEquals(Map.of(k, "on", "phoneTextSize", 14), in, "값이 없던 폰은 이미 켜져 있다");
         in = new HashMap<>(Map.of(k, "on"));
         AskToTurnOn.keepNow("pocketop", in, Map.of(k, "off"));
         assertEquals(Map.of(k, "off"), in);
