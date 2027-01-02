@@ -28,6 +28,36 @@ frame
 save b-bent
 frame 300,160 300,100 240,100 180,100
 frame
+background #1e1e1e
+warp 60 60
+frame
+save g-1e1e1e
+frame 140,60 220,60 300,60
+frame
+background #282c34
+warp 60 60
+frame
+save g-282c34
+frame 140,60 220,60 300,60
+frame
+background #808080
+warp 60 60
+frame
+save g-808080
+frame 140,60 220,60 300,60
+frame
+background #d0d0d0
+warp 60 60
+frame
+save g-d0d0d0
+frame 140,60 220,60 300,60
+frame
+background #ffffff
+warp 60 60
+frame
+save g-ffffff
+frame 140,60 220,60 300,60
+frame
 background white
 warp 60 60
 frame

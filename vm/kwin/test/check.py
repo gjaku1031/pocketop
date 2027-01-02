@@ -39,6 +39,23 @@ def near(points, x, y, r=34):
     return {p for p in points if x - 16 <= p[0] <= x + r and y - 16 <= p[1] <= y + r}
 
 
+def lightness(r, g, b):
+    """CIE L*: 사람이 보는 밝기, 0~100"""
+    y = sum(k * (v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), (r, g, b)))
+    return 116 * y ** (1 / 3) - 16 if y > 0.008856 else 903.3 * y
+
+
+def contrast(picture, ground, top):
+    """60 에서 300 까지 간 번짐의 가운데 절반이 바탕과 얼마나 다른가. 커서의 몸통 높이에서 평균.
+    L* 차이 4 는 사용자가 거의 안 보인다고 한 것이고, 7 을 보이는 것으로 친다"""
+    flat = lightness(*bytes.fromhex(ground))
+    rows = []
+    for y in range(top, top + 18):
+        line = picture.data[(y * picture.w + 120) * 3:(y * picture.w + 240) * 3]
+        rows.append(abs(sum(lightness(*line[i:i + 3]) - flat for i in range(0, len(line), 3)) / (len(line) // 3)))
+    return sum(rows) / len(rows)
+
+
 def one():
     white, black = 255, 0
     fast, stop = Picture("w-fast"), Picture("w-stop")
@@ -48,9 +65,9 @@ def one():
     check("none" == lines["w-still"], "천천히 움직이다 멈춰도 더 나오지 않는다")
     check(box(trail)[2] <= box(still)[2], "커서보다 앞에는 아무것도 없다")
     check(box(trail)[0] < 80, "꼬리가 지난 장의 자리까지 닿는다")
-    darks = [255 - min(fast.at(x, y) for y in range(56, 84)) for x in (100, 150, 200, 250, 290)]
+    darks = [255 - min(fast.at(x, y) for y in range(56, 84)) for x in (100, 140, 180, 220, 255)]
     check(darks == sorted(darks) and darks[0] > 4 and darks[-1] < 160, f"꼬리는 커서에서 멀수록 옅고 커서보다 옅다 {darks}")
-    steps = [abs(fast.at(x, 66) - fast.at(x + 1, 66)) for x in range(90, 285)]
+    steps = [abs(fast.at(x, 66) - fast.at(x + 1, 66)) for x in range(90, 255)]
     check(max(steps) <= 4, f"꼬리에 마디가 없다 (옆 점과의 차이 {max(steps)})")
     solid = [p for p in still if stop.at(*p) < 60]
     check(len(solid) > 30 and all(fast.at(*p) < 60 for p in solid), "움직이는 커서의 몸통이 또렷하다")
@@ -63,8 +80,18 @@ def one():
     check(warp == near(warp, 60, 60), "옮겨진 커서는 번지지 않는다")
     dark, rest = Picture("b-fast"), Picture("b-stop").marks(black)
     check(rest == near(rest, 300, 220), "검은 바탕에도 남지 않는다")
-    lights = [max(dark.at(x, y) for y in range(216, 244)) for x in (100, 200, 290)]
-    check(lights == sorted(lights) and lights[-1] > 20, f"검은 바탕에서는 커서의 테두리가 번진다 {lights}")
+    lights = [max(dark.at(x, y) for y in range(216, 244)) for x in (100, 180, 255)]
+    check(lights == sorted(lights) and lights[-1] > 20, f"검은 바탕에서는 밝게 번진다 {lights}")
+    # 커서에서 가장 넓은 줄이 번짐에서도 가장 짙다. 그림이 뒤집히거나 밀리면 어긋난다
+    wide = [sum(255 - stop.at(x, y) for x in range(290, 330)) for y in range(50, 90)]
+    deep = [255 - fast.at(200, y) for y in range(50, 90)]
+    check(abs(wide.index(max(wide)) - deep.index(max(deep))) <= 1 and all(d <= 3 for w, d in zip(wide, deep) if w == 0), f"번짐의 높이가 커서와 같다 ({wide.index(max(wide))}, {deep.index(max(deep))})")
+    for ground in ("000000", "1e1e1e", "282c34", "808080", "d0d0d0", "ffffff"):
+        seen = contrast(Picture("g-" + ground if ground != "000000" else "b-fast"), ground, 220 if ground == "000000" else 60)
+        check(seen >= 7, f"바탕 #{ground} 에서 번짐이 보인다 (L* 차이 {seen:.1f})")
+    # 커서 바로 뒤에는 커서의 모양이 남는다: 번짐만 있으면 옆 점과의 차이가 작다
+    shape = [max(abs(fast.at(x, y) - fast.at(x + 1, y)) for y in range(62, 76)) for x in range(262, 298)]
+    check(sum(s > 12 for s in shape) >= 3, f"커서 뒤에 커서의 모양이 옅게 남는다 (가장 큰 차이 {max(shape)})")
     text, hand = Picture("w-text").marks(white), Picture("w-hand").marks(white)
     check(box(text)[2] > 300 and box(hand)[0] < 180, "글자 입력과 손 모양도 번진다")
     shapes = [len(Picture(n).marks(white)) for n in ("w-stop", "w-text-stop", "w-hand-stop")]
