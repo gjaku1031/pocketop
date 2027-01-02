@@ -105,7 +105,7 @@ public final class PhoneDark {
      *
      * @param monitor        모니터 화면 id, 없으면 -1
      * @param settled        기준 화면 맞추기가 끝났다 (하는 중이 아니다)
-     * @param front          Pocketop 이 폰에서 앞이고 포커스가 있다
+     * @param front          폰의 앞에 Pocketop 의 화면이 있다 ({@link PhoneDarkFeed#front(boolean, boolean, boolean)})
      * @param asking         허용·본인 확인 창이 떠 있다
      * @param call           통화 중이거나 전화·알람이 울린다 ({@link Ringing})
      * @param phoneIsMonitor 폰을 둘째 화면으로 쓰는 중

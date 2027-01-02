@@ -1673,7 +1673,7 @@
     <string name="setting_phone_screen_off">폰 화면 저절로 끄기</string>
     <string name="setting_minute_1">1분</string>
     <string name="setting_minute_5">5분</string>
-    <string name="settings_phone_screen_off_sub">모니터 연결 중 이 시간 동안 폰을 만지지 않으면 폰 화면만 꺼짐. 화면이 꺼져도 폰은 잠기지 않은 상태.\n\n켜는 법: 폰 화면 두 번 두드리기, 볼륨 위아래 동시에 누르기, 전원 버튼. 전화·알람이 울리거나 허용 창이 뜨거나 모니터를 뽑아도 켜짐. 소리와 진동을 모두 꺼 두면 일부 메신저 통화에는 켜지지 않음.\n\n셸 상주가 없거나 USB 디버깅이 켜진 것이 확인되지 않으면 끄지 않고 어둡게만 표시: Wi-Fi가 끊기면 다시 켤 방법이 사라질 수 있음</string>
+    <string name="settings_phone_screen_off_sub">모니터 연결 중 이 시간 동안 폰을 만지지 않으면 폰 화면만 꺼짐. 화면이 꺼져도 폰은 잠기지 않은 상태.\n\n켜는 법: 폰 화면 두 번 두드리기, 볼륨 위아래 동시에 누르기, 전원 버튼. 전화·알람이 울리거나 허용 창이 뜨거나 모니터를 뽑아도 켜짐. 소리와 진동을 모두 꺼 두면 일부 메신저 통화에는 켜지지 않음.\n\n완전히 끄려면 안드로이드 설정 &gt; 개발자 옵션 &gt; USB 디버깅 켜기 필요. 꺼져 있으면 어둡게만 표시: 무선 디버깅만으로는 Wi-Fi가 끊길 때 화면을 다시 켤 방법이 사라짐. 일부 금융 앱은 USB 디버깅이 켜진 폰에서 실행되지 않음</string>
     <string name="favourite_phone_screen">폰 화면 끄기</string>
     <string name="phone_dark_tile">폰 화면</string>
     <string name="phone_dark_hint">두 번 두드리면 켜짐</string>
@@ -1691,7 +1691,7 @@
     <string name="phone_dark_asking">폰에 허용 창이 떠 있음</string>
     <string name="phone_dark_stuck">폰 화면이 켜지지 않으면 전원 버튼을 누르고 3초 뒤 다시 누르기</string>
     <string name="cmd_phone_screen_off_title">폰 화면 끄기</string>
-    <string name="cmd_phone_screen_off_desc">모니터가 연결된 동안 폰 화면만 끈다. 모니터는 그대로고 폰은 잠기지 않는다. 셸 상주가 없으면 끄는 대신 어둡게 한다.</string>
+    <string name="cmd_phone_screen_off_desc">모니터가 연결된 동안 폰 화면만 끈다. 모니터는 그대로고 폰은 잠기지 않는다. 셸 상주가 없거나 USB 디버깅이 꺼져 있으면 끄는 대신 어둡게 한다.</string>
     <string name="cmd_phone_screen_on_title">폰 화면 켜기</string>
     <string name="cmd_phone_screen_on_desc">꺼 둔 폰 화면을 다시 켠다.</string>
     <string name="cmd_phone_screen_status_title">폰 화면 상태</string>
@@ -1701,8 +1701,9 @@
     <string name="phone_dark_dim_usb_unknown">어둡게 (USB 디버깅 확인 안 됨)</string>
     <string name="phone_dark_dim_calls">어둡게 (전화 상태를 읽지 못함)</string>
     <string name="phone_dark_unconfirmed">켜는 중 (켜졌는지 확인 안 됨)</string>
-    <string name="settings_phone_screen_usb_off">USB 디버깅 꺼짐 — 어둡게만</string>
-    <string name="settings_phone_screen_usb_unknown">USB 디버깅 확인 안 됨 — 어둡게만</string>
+    <string name="settings_phone_screen_usb_off">어둡게만 — USB 디버깅을 켜면 꺼짐</string>
+    <string name="settings_phone_screen_usb_unknown">어둡게만 — USB 디버깅 확인 필요</string>
+    <string name="phone_dark_usb_tip">USB 디버깅을 켜면 완전히 꺼짐 (개발자 옵션)</string>
     <string name="only_title">데스크톱 전용 모드</string>
     <string name="only_sub">데스크톱을 쓰는 동안 다른 앱 끄기</string>
     <string name="only_info">모니터에서 데스크톱을 쓰는 동안 다른 앱을 끄고, 다시 켜진 앱도 끔. 전화·문자·알람·키보드·VPN 앱은 남김. 메신저도 꺼지므로 알림이 오지 않음. 통화나 녹음 중인 앱은 끝난 뒤에 끔. 모니터를 뽑거나 우분투가 꺼지고 1분이 지나면 앱이 다시 동작함</string>
