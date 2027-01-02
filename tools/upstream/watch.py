@@ -136,6 +136,13 @@ def say_versions(report, pin, same, top):
         report.say(NOTE, f"다른 줄기의 새 판 {top}")
 
 
+def line_ended(calendar, pin, series):
+    """앞으로 낼 판의 일정(CSV)에 이 줄기가 없으면 참. Mesa 는 줄기의 마지막 판을 내면 일정에서 지운다"""
+    mine = numbers(pin)[:series]
+    planned = {numbers(v)[:series] for v in re.findall(r"\b(\d+(?:\.\d+)+)(?:-rc\d+)?,", calendar)}
+    return bool(planned) and mine not in planned
+
+
 # ---- 밖에서 받기 ----
 
 def fetch(url, data=None):
@@ -311,9 +318,66 @@ def look_git(up, pin, report, run):
         report.say(weight, f"보안 낱말이 든 커밋 {len(security)}개 ({label})", security)
     if up.get("osv") is not False:
         say_osv(report, up, {"commit": fixed})
+    if up.get("calendar") and run.online and line_ended(fetch(up["calendar"]).decode(), pin, up["series"]):
+        report.say(LOOK, f"{'.'.join(map(str, numbers(pin)[:up['series']]))} 줄기가 끝남: 고침은 다음 줄기에만 온다")
 
 
-# ---- 태그만, Maven ----
+def look_packaged(up, pin, report, run):
+    """우분투의 꾸러미가 같은 줄기의 가장 새 판보다 얼마나 뒤졌는지. 꾸러미의 판이 그대로여도 상류에는 고침이 쌓인다"""
+    package = up["package"]
+    u = run.ubuntu()
+    shipped = u.now.get(package) or u.then.get(package)
+    if not shipped:
+        raise Unreachable(f"우분투의 목록에 {package} 가 없음")
+    have = run.starts.get(up["key"]) or upstream_version(shipped)
+    repo, tag = Repo(up, run.cache), up["tag"]
+    versions = remote_versions(up["url"], tag) if run.online else repo.versions(tag)
+    same, top = newest(versions, have, up["series"])
+    report.say(SAME, f"우분투의 {package} 는 {shipped}")
+    if top and top != same:
+        report.say(SAME, f"다른 줄기의 새 판 {top}")
+    if not same:
+        return
+    if run.online:
+        repo.take([tag.format(have), tag.format(same)], [], f"refs/heads/{up['branch']}")
+    a, b = (repo.commit(repo.tag(tag.format(v))) for v in (have, same))
+    log = repo.log(a, b, up["scope"])
+    counts = [f"{len(repo.log(a, b, [path]))}개  {path}" for path in up["scope"]]
+    report.say(NOTE, f"{same} 까지 우분투에 없는 커밋 {len(log)}개", counts)
+    report.say(SAME, f"제목은: git -C {repo.dir} log --oneline {a[:12]}..{b[:12]} -- {' '.join(up['scope'])}")
+    run.words[up["key"]] = log
+
+
+def upstream_version(package_version):
+    """데비안의 판에서 상류의 판: 26.2.4-1ubuntu1~26.04.1 → 26.2.4"""
+    return re.match(r"(?:\d+:)?(\d+(?:\.\d+)*)", package_version).group(1)
+
+
+# ---- 참고하는 저장소 ----
+
+def reference_news(up, releases, license_id, issues):
+    """참고하는 저장소에서 본 데 뒤로 바뀐 것: [(표시, 글, 줄들)]"""
+    out, names = [], [r["tag_name"] for r in releases]
+    fresh = names[:names.index(up["seen"])] if up["seen"] in names else names
+    if fresh:
+        out.append((NOTE, f"본 판({up['seen']}) 뒤로 낸 판 {len(fresh)}개", fresh))
+    if license_id != up["license"]:
+        out.append((LOOK, f"라이선스가 바뀜: {up['license']} → {license_id}", []))
+    fresh = [f"#{i['number']} {i['title']}" for i in issues if "pull_request" not in i and i["number"] > up.get("issue", 1 << 30)]
+    if fresh:
+        out.append((NOTE, f"본 이슈(#{up['issue']}) 뒤로 열린 이슈 {len(fresh)}개", fresh))
+    return out
+
+
+def look_reference(up, pin, report, run):
+    api = "https://api.github.com/repos/" + up["github"]
+    about, releases = json.loads(fetch(api)), json.loads(fetch(api + "/releases?per_page=30"))
+    issues = json.loads(fetch(api + "/issues?state=open&per_page=50")) if "issue" in up else []
+    for news in reference_news(up, releases, (about["license"] or {}).get("spdx_id"), issues):
+        report.say(*news)
+
+
+# ---- 태그만, Maven, 안드로이드 SDK ----
 
 def look_tags(up, pin, report, run):
     versions = {v: c for v, c in remote_versions(up["url"], up["tag"]).items() if not re.fullmatch(up.get("skip", ""), v)}
@@ -331,6 +395,11 @@ def look_maven(up, pin, report, run):
     meta = fetch(f"https://repo1.maven.org/maven2/{group.replace('.', '/')}/{name}/maven-metadata.xml").decode()
     say_versions(report, pin, *newest(re.findall(r"<version>([^<]+)</version>", meta), pin, up.get("series")))
     say_osv(report, up, {"version": pin, "package": {"ecosystem": "Maven", "name": up["maven"]}})
+
+
+def look_sdk(up, pin, report, run):
+    listed = fetch("https://dl.google.com/android/repository/repository2-3.xml").decode()
+    say_versions(report, pin, *newest(re.findall(rf'path="{up["package"]};([0-9.]+)"', listed), pin, up.get("series")))
 
 
 # ---- 리눅스 커널 ----
@@ -457,14 +526,21 @@ def look_ubuntu(up, pin, report, run):
 # ---- 우리 고침마다 ----
 
 def issue_closed(url):
-    """GitLab 이나 GitHub 의 이슈가 닫혔는가"""
-    m = re.fullmatch(r"https://(gitlab\.[^/]+)/(.+?)/-/issues/(\d+)", url)
+    """GitLab 이나 GitHub 의 이슈, PR, 병합 요청이 끝났는가: 끝났으면 어떻게(닫힘, 합쳐짐), 열려 있으면 None"""
+    api, merged = issue_api(url)
+    got = json.loads(fetch(api))
+    return None if got["state"] in ("opened", "open", "locked") else "합쳐짐" if merged(got) else "닫힘"
+
+
+def issue_api(url):
+    """주소에서 (물어볼 곳, 그 답이 합쳐졌다는 것인지 보는 함수)"""
+    m = re.fullmatch(r"https://(gitlab\.[^/]+)/(.+?)/-/(issues|merge_requests)/(\d+)", url)
     if m:
-        return json.loads(fetch(f"https://{m[1]}/api/v4/projects/{urllib.parse.quote(m[2], safe='')}/issues/{m[3]}"))["state"] == "closed"
+        return (f"https://{m[1]}/api/v4/projects/{urllib.parse.quote(m[2], safe='')}/{m[3]}/{m[4]}", lambda got: got["state"] == "merged")
     m = re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)", url)
     if not m:
         raise ValueError(f"이슈의 주소를 읽지 못함: {url}")
-    return json.loads(fetch(f"https://api.github.com/repos/{m[1]}/issues/{m[2]}"))["state"] == "closed"
+    return f"https://api.github.com/repos/{m[1]}/issues/{m[2]}", lambda got: bool((got.get("pull_request") or {}).get("merged_at"))
 
 
 def owners(paths, files):
@@ -488,8 +564,9 @@ def look_row(row, run):
                 if found:
                     report.say(LOOK, f"{key} 의 새 커밋에 '{value}'", found)
         elif kind == "이슈":
-            if issue_closed(value):
-                report.say(LOOK, f"닫힘: {value}")
+            ended = issue_closed(value)
+            if ended:
+                report.say(LOOK, f"{ended}: {value}")
         elif kind == "폰":
             report.say(SAME, f"폰의 펌웨어가 바뀌었으면 손으로 본다: {value}")
         else:
@@ -506,8 +583,8 @@ def look_row(row, run):
 class Run:
     """한 번 돌리는 동안 나눠 쓰는 것"""
 
-    def __init__(self, cache, online, rows):
-        self.cache, self.online, self.files = cache, online, our_files()
+    def __init__(self, cache, online, rows, starts):
+        self.cache, self.online, self.starts, self.files = cache, online, starts, our_files()
         self.words = {}         # 상류 → 새 커밋의 제목들. 표의 낱말을 여기서 찾는다
         self.packages = {v for r in rows for k, v in r["watch"] if k == "꾸러미"}
         self._ubuntu = None
@@ -519,7 +596,8 @@ class Run:
         return self._ubuntu
 
 
-LOOKS = {"git": look_git, "linux": look_linux, "ubuntu": look_ubuntu, "tags": look_tags, "maven": look_maven}
+LOOKS = {"git": look_git, "linux": look_linux, "ubuntu": look_ubuntu, "packaged": look_packaged, "tags": look_tags, "maven": look_maven,
+         "sdk": look_sdk, "reference": look_reference}
 
 
 def watch(cache, online, only, starts):
@@ -528,7 +606,7 @@ def watch(cache, online, only, starts):
     if set(only) - known or set(starts) - known:
         print("모르는 이름:", ", ".join(sorted((set(only) | set(starts)) - known)))
         return 1
-    run, marks, failed = Run(cache, online, rows), [], 0
+    run, marks, failed = Run(cache, online, rows, starts), [], 0
     picked = [r for r in rows if not only or r["id"] in only]
     # 고침 하나만 볼 때도 그 패치의 상류에서 낱말을 찾아야 한다
     needed = {key for r in picked if only for key in owners(r["files"], run.files)}
@@ -538,8 +616,8 @@ def watch(cache, online, only, starts):
         if up["kind"] == "hand":
             print(f"[손으로] {up['name']}\n    받을 곳이 없다. {up['see']} 를 본다")
             continue
-        pin = starts.get(up["key"]) or pinned(up)
-        report = Report(f"{up['name']}  {up['key']} {pin[:16]}")
+        pin = starts.get(up["key"]) or (pinned(up) if "pin" in up else "")
+        report = Report(f"{up['name']}  {up['key']} {pin[:16]}".rstrip())
         try:
             LOOKS[up["kind"]](up, pin, report, run)
         except Unreachable as e:
@@ -580,12 +658,33 @@ def selftest():
     for title, hit in (("Fix heap buffer overflow in parser", True), ("venus: fix use-after-free", True), ("docs: update", False)):
         same(f"보안 낱말: {title}", bool(SECURITY.search(title)), hit)
 
+    calendar = "branch,date,release\n26.3,2026-12-30,26.3.4,x,\n,2027-02-24,26.3.8,x,the last\n27.0,2027-01-27,27.0.0-rc1,y\n"
+    same("끝난 줄기", [line_ended(calendar, v, 2) for v in ("26.2.8", "26.3.3", "27.0.0")], [True, False, False])
+    same("우분투의 판에서 상류의 판", [upstream_version(v) for v in ("26.2.4-1ubuntu1~26.04.1", "4:6.6.7-0ubuntu0.1")], ["26.2.4", "6.6.7"])
+    api, merged = issue_api("https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/12")
+    same("병합 요청의 주소", api, "https://gitlab.freedesktop.org/api/v4/projects/virgl%2Fvirglrenderer/merge_requests/12")
+    same("병합 요청의 끝", [merged({"state": s}) for s in ("merged", "closed")], [True, False])
+    api, merged = issue_api("https://github.com/a/b/pull/3")
+    same("PR 의 끝", (api, merged({"pull_request": {"merged_at": "2027"}}), merged({"pull_request": {"merged_at": None}}), merged({})),
+         ("https://api.github.com/repos/a/b/issues/3", True, False, False))
+    seen = {"seen": "v2", "license": "MIT", "issue": 5}
+    opened = [{"number": 7, "title": "깨짐"}, {"number": 6, "title": "PR", "pull_request": {}}, {"number": 5, "title": "본 것"}]
+    same("참고 저장소의 새 것", reference_news(seen, [{"tag_name": "v3"}, {"tag_name": "v2"}], "GPL-3.0", opened),
+         [(NOTE, "본 판(v2) 뒤로 낸 판 1개", ["v3"]), (LOOK, "라이선스가 바뀜: MIT → GPL-3.0", []), (NOTE, "본 이슈(#5) 뒤로 열린 이슈 1개", ["#7 깨짐"])])
+    same("참고 저장소가 그대로", reference_news(seen, [{"tag_name": "v2"}], "MIT", opened[2:]), [])
+
     files = our_files()
+    for row in ledger.rows(ROOT):
+        for url in (value for kind, value in row["watch"] if kind == "이슈"):
+            try:
+                issue_api(url)
+            except ValueError as e:
+                bad.append(f"{row['id']}: {e}")
     same("옮겨 둔 파일의 상류", owners([JNI + "moonlight-common-c/src/RtpAudioQueue.c"], files), ["moonlight-common-c"])
     keys = [u["key"] for u in UPSTREAMS]
     same("겹친 key", sorted(set(keys)), sorted(keys))
     for up in UPSTREAMS:
-        if up["kind"] == "hand":
+        if "pin" not in up:
             continue
         try:
             pinned(up)
