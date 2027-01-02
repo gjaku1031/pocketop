@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.guest.CursorBlur;
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
@@ -62,11 +63,13 @@ class SettingsPageTest {
         Row off = row("cursorBlur", values(Map.of(), false, false, c, inVm(true)));
         assertFalse(off.on(), "기본은 끔");
         assertEquals(SettingsPage.set("cursorBlur", "on"), SettingsPage.press(off).args());
-        SettingsUbuntu.Ubuntu newer = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, true, true, null, null, true);
-        Row paused = row("cursorBlur", values(Map.of("cursorBlur", "on"), false, false, c, newer));
-        assertTrue(paused.on());
-        assertTrue(paused.sub().contains("쉬는 중"), paused.sub());
-        assertEquals(null, row("cursorBlur", values(Map.of(), false, false, c, newer)).sub(), "꺼 둔 것은 쉬는 것이 아니다");
+        for (CursorBlur.State s : CursorBlur.State.values()) {
+            SettingsUbuntu.Ubuntu seen = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, true, true, null, null, s);
+            Row on = row("cursorBlur", values(Map.of("cursorBlur", "on"), false, false, c, seen));
+            assertTrue(on.on());
+            assertEquals(s == CursorBlur.State.OUTDATED || s == CursorBlur.State.STOPPED, on.sub() != null && on.sub().contains("쉬는 중"), s + ": " + on.sub());
+            assertEquals(null, row("cursorBlur", values(Map.of(), false, false, c, seen)).sub(), "꺼 둔 것은 쉬는 것이 아니다");
+        }
     }
 
     private static SettingsUbuntu.Ubuntu inVm(boolean chip) {
