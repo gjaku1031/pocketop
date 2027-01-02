@@ -18,7 +18,7 @@ class GpuDriverTest {
     private GpuDriver driver() { return new GpuDriver(dir); }
 
     @Test void 정하지_않으면_폰의_것이고_탈이_나도_적지_않는다() {
-        assertEquals(GpuDriver.Choice.SYSTEM, driver().now());
+        assertEquals(GpuDriver.Choice.SYSTEM, driver().use());
         driver().failed(GpuDriver.Why.ENDED);
         assertEquals(0, dir.list().length);
     }
@@ -26,7 +26,7 @@ class GpuDriverTest {
     @Test void 탈이_나면_폰의_것으로_돌아가고_다시_고르면_풀린다() throws IOException {
         for (GpuDriver.Why why : GpuDriver.Why.values()) {
             driver().choose("radv");
-            assertEquals(GpuDriver.Choice.RADV, driver().now());
+            assertEquals(GpuDriver.Choice.RADV, driver().use());
             assertTrue(driver().choose(null).startsWith("radv"));
             driver().failed(why);
             assertEquals(GpuDriver.Choice.SYSTEM, driver().now());
@@ -35,6 +35,40 @@ class GpuDriverTest {
         driver().choose("radv");
         driver().choose("system");
         assertEquals(GpuDriver.Choice.SYSTEM, driver().now());
+    }
+
+    /** 폰의 것으로 그리던 중에 골라 두기만 했다. 그러고 폰을 다시 켜거나 그 데스크탑이 죽는다 */
+    @Test void 써_보지_않은_것은_탓하지_않는다() throws IOException {
+        for (GpuDriver.Why why : new GpuDriver.Why[] {GpuDriver.Why.PHONE_RESTARTED, GpuDriver.Why.ENDED}) {
+            driver().choose("system");
+            driver().use();
+            driver().choose("radv");
+            driver().failed(why);
+            assertTrue(driver().choose(null).startsWith("radv"), why.name());
+            assertEquals(GpuDriver.Choice.RADV, driver().use());
+            driver().failed(why);
+            assertTrue(driver().choose(null).startsWith("system"), why.name());
+        }
+    }
+
+    /** RADV 로 그리던 중에 폰의 것을 골라 두었다. 그 데스크탑이 죽어도 고른 대로다 */
+    @Test void 폰의_것을_골라_두었으면_까닭을_적지_않는다() throws IOException {
+        driver().choose("radv");
+        driver().use();
+        driver().choose("system");
+        String chosen = driver().choose(null);
+        driver().failed(GpuDriver.Why.ENDED);
+        assertEquals(chosen, driver().choose(null));
+        driver().use();
+        driver().choose("radv");
+        driver().failed(GpuDriver.Why.PHONE_RESTARTED);
+        assertEquals(GpuDriver.Choice.RADV, driver().now());
+    }
+
+    @Test void 적을_수_없으면_폰의_것을_쓴다() throws IOException {
+        driver().choose("radv");
+        assertTrue(new File(dir, "gpu-driver-radv-ran").mkdir());
+        assertEquals(GpuDriver.Choice.SYSTEM, driver().use());
     }
 
     @Test void 틀린_파일이면_폰의_것이다() throws IOException {

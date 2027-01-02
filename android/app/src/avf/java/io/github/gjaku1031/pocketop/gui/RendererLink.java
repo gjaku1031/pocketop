@@ -68,7 +68,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
             boolean[] late = new boolean[1], own = new boolean[1];
-            GpuDriver.Choice chosen = driver.now();
+            GpuDriver.Choice chosen = driver.use();
             byte[] why = nativeStart(handle, memory.getFd(), window.size, (long) GpuRoom.MOST_MB << 20, chosen.library, socket.getFd(), late, own);
             // 늦은 것은 게스트의 일이다
             if (chosen != GpuDriver.Choice.SYSTEM && !own[0] && !late[0]) driver.failed(GpuDriver.Why.UNUSABLE);

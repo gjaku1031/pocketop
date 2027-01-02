@@ -44,13 +44,18 @@ public final class GpuDriver {
     }
 
     private final File file;
+    /** 있으면 마지막 이음이 RADV 로 그렸다. 고른 것은 다음 이음부터라 {@link #file} 만으로는 무엇이 돌던 중이었는지 모른다 */
+    private final File radvRan;
 
     /**
      * 적어 둔 것을 읽을 준비만 한다.
      *
      * @param dir 앱의 파일 폴더
      */
-    public GpuDriver(File dir) { file = new File(dir, "gpu-driver"); }
+    public GpuDriver(File dir) {
+        file = new File(dir, "gpu-driver");
+        radvRan = new File(dir, "gpu-driver-radv-ran");
+    }
 
     /** 셰이더를 둘 곳을 RADV 에 알린다: 스스로 찾는 곳은 앱이 쓸 수 없어 켤 때마다 다시 만든다. 드라이버를 열기 전에 */
     static void keepShaders(File cache) {
@@ -85,9 +90,26 @@ public final class GpuDriver {
         return radv(s) && s.length == 1 ? Choice.RADV : Choice.SYSTEM;
     }
 
-    /** 데스크탑이 고른 드라이버 탓으로 끝났을 수 있다. 폰의 것을 쓰던 중이면 아무 일도 하지 않는다 */
+    /**
+     * 지금 잇는다: 쓸 것을 정하고, 탈이 나면 무엇이 돌던 중이었는지 알게 적어 둔다.
+     *
+     * @return 이 이음이 쓸 것. 적지 못하면 폰의 것이다: 적지 않고 RADV 를 쓰면 되풀이해 죽어도 돌아가지 못한다
+     */
+    Choice use() {
+        Choice c = now();
+        try {
+            if (c == Choice.RADV) Files.write(radvRan.toPath(), new byte[0]);
+            else Files.deleteIfExists(radvRan.toPath());
+            return c;
+        } catch (IOException e) {
+            Log.w(DesktopCodes.TAG, "쓸 GPU 드라이버를 적지 못함: 폰의 것을 씀", e);
+            return Choice.SYSTEM;
+        }
+    }
+
+    /** 데스크탑이 고른 드라이버 탓으로 끝났을 수 있다. 마지막 이음이 폰의 것을 썼으면 아무 일도 하지 않는다: 고르기만 한 것은 아직 탓할 수 없다 */
     void failed(Why why) {
-        if (now() == Choice.SYSTEM) return;
+        if (now() == Choice.SYSTEM || !radvRan.exists()) return;
         Log.w(DesktopCodes.TAG, "고른 GPU 드라이버를 그만 쓰고 폰의 것으로 돌아감: " + why);
         try {
             write(Choice.RADV.word() + " " + why);
