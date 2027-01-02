@@ -34,7 +34,7 @@ index a657ba5..6f8e34c 100644
   *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
   *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 29db143..9e6cf38 100644
+index 29db143..03ce884 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -138,6 +138,8 @@
@@ -156,7 +156,6 @@ index 29db143..9e6cf38 100644
 -/* Pocketop: the last decoders, for the app to show (tva_status). */
 +/* ---- Pocketop: an encoder for a guest whose pictures are resources (XFER_TARGET) ---- */
 +
-+/* One access unit out.  MediaCodec gives SPS and PPS once, in front; whoever joins later needs them at every IDR. */
 +/* Nobody told the encoder what the colors are, yet Exynos writes "BT.709" into its SPS.  A browser's camera and
 + * canvas pictures are BT.601, its own encoder claims nothing, and the peer believes the SPS: the colors would be
 + * off.  So claim nothing either.  Works on the first SPS of an Annex B buffer, in place; whatever is not plain
@@ -243,6 +242,7 @@ index 29db143..9e6cf38 100644
 +    return len - (end - start - k);
 +}
 +
++/* One access unit out.  MediaCodec gives SPS and PPS once, in front; whoever joins later needs them at every IDR. */
 +static int encoder_answer(Session *s, uint8_t **csd, size_t *csd_len, size_t *csd_cap, uint32_t picture)
 +{
 +    for (int waited = 0; waited < ENCODE_WAIT_MS && running && !s->stop;) {
@@ -455,7 +455,7 @@ index 29db143..9e6cf38 100644
          dlog(1, "[%d] encoder session end: %ld units in, %ld packets out",
               s->id, s->units_in, s->frames_out);
 diff --git a/daemon/tva_target.c b/daemon/tva_target.c
-index 6b8a9fc..d631191 100644
+index 6b8a9fc..286c49b 100644
 --- a/daemon/tva_target.c
 +++ b/daemon/tva_target.c
 @@ -4,12 +4,16 @@
@@ -485,7 +485,7 @@ index 6b8a9fc..d631191 100644
 +static bool read_rows(int fd, off_t at, size_t at_stride, uint8_t *dst, size_t stride, size_t bytes, size_t rows)
 +{
 +    enum { BATCH = 128 };
-+    static uint8_t rest[65536];            /* what lies between the rows; nobody reads it */
++    static uint8_t rest[65536];            /* what lies between the rows; nobody reads it. fits() allows no longer row */
 +    struct iovec iov[2 * BATCH];
 +
 +    for (size_t y = 0; y < rows;) {
