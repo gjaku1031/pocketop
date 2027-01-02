@@ -155,6 +155,7 @@ tests() {
     "${c[@]}" "$here/test/kmstest.c" -o "$out/kmstest" -ldrm
     "${c[@]}" -DWITH_GL "$here/test/kmstest.c" "$here/test/gl-paint.c" -o "$out/kmstest-gl" -ldrm -lgbm -lEGL -lGLESv2
     "${c[@]}" "$here/test/wl-close.c" -o "$out/wl-close" -lwayland-client -lwayland-egl -lEGL -lGLESv2
+    "${c[@]}" "$here/test/window.c" -o "$out/window" -lxcb -lEGL -lGLESv2
     "${c[@]}" "$here/test/plane.c" -o "$out/plane" -ldl
 }
 

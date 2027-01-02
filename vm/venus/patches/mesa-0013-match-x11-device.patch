@@ -1,0 +1,96 @@
+상류의 고침을 그대로 옮긴 것 (Pocketop 이 쓴 코드는 없다).
+
+  커밋   4e4fed8f5c6c4a53d42da4b853a93539303258c4 (mesa/mesa main !47387, 26.3.3 에는 c9ae9245d49)
+  제목   venus/wsi: match the X11 device without PCI
+  지은이 Willie Abrams, 2026-12-12
+
+X11 의 창은 X 서버가 같은 GPU 를 쓰면 그린 그림을 그대로 넘긴다. Mesa 는 그것을 PCI 주소로만 알아보는데 우리 GPU 는 PCI 가 아니다.
+그래서 X11 프로그램은 창마다 그림을 한 벌 더 쥐고 장마다 한 번 더 복사했다. 26.2 줄기에는 오지 않는다 (26.2.8 이 마지막 판이다).
+없앨 조건과 시험은 docs/UPSTREAM.md U-58.
+
+diff --git a/src/virtio/vulkan/vn_wsi.c b/src/virtio/vulkan/vn_wsi.c
+index 62a1ca25b765..d0e312ea0f84 100644
+--- a/src/virtio/vulkan/vn_wsi.c
++++ b/src/virtio/vulkan/vn_wsi.c
+@@ -10,6 +10,16 @@
+ 
+ #include "vn_wsi.h"
+ 
++#ifdef HAVE_LIBDRM
++#include <sys/stat.h>
++#ifdef MAJOR_IN_MKDEV
++#include <sys/mkdev.h>
++#endif
++#ifdef MAJOR_IN_SYSMACROS
++#include <sys/sysmacros.h>
++#endif
++#endif
++
+ #include "vk_enum_to_str.h"
+ #include "wsi_common_entrypoints.h"
+ 
+@@ -128,6 +138,34 @@ vn_wsi_proc_addr(VkPhysicalDevice physicalDevice, const char *pName)
+       &physical_dev->instance->base.vk, pName);
+ }
+ 
++static bool
++vn_wsi_can_present_on_device(VkPhysicalDevice physicalDevice, int fd)
++{
++#ifdef HAVE_LIBDRM
++   VK_FROM_HANDLE(vk_physical_device, vk_physical_dev, physicalDevice);
++
++   /* vn_wsi_init hides this extension to force prime blit. */
++   if (!vk_physical_dev->supported_extensions.EXT_physical_device_drm)
++      return false;
++
++   struct stat st;
++   if (fstat(fd, &st) || !S_ISCHR(st.st_mode))
++      return false;
++
++   const struct vk_properties *props = &vk_physical_dev->properties;
++   return (props->drmHasRender &&
++           major(st.st_rdev) == props->drmRenderMajor &&
++           minor(st.st_rdev) == props->drmRenderMinor) ||
++          (props->drmHasPrimary &&
++           major(st.st_rdev) == props->drmPrimaryMajor &&
++           minor(st.st_rdev) == props->drmPrimaryMinor);
++#else
++   (void)physicalDevice;
++   (void)fd;
++   return false;
++#endif
++}
++
+ VkResult
+ vn_wsi_init(struct vn_physical_device *physical_dev)
+ {
+@@ -163,7 +201,9 @@ vn_wsi_init(struct vn_physical_device *physical_dev)
+       props->pciDevice = 0;
+       props->pciFunction = 0;
+ 
+-      /* Fail same_gpu check on wayland. See wsi_wl_display_init. */
++      /* Fail same_gpu check on wayland and non-PCI x11. See
++       * wsi_wl_display_init and vn_wsi_can_present_on_device.
++       */
+       physical_dev->base.vk.supported_extensions.EXT_physical_device_drm =
+          false;
+       props->drmHasPrimary = false;
+@@ -186,6 +226,18 @@ vn_wsi_init(struct vn_physical_device *physical_dev)
+    if (result != VK_SUCCESS)
+       return result;
+ 
++   /* The default wsi_device_matches_drm_fd only matches PCI devices, so it
++    * fails when the guest's virtio-gpu is on virtio-mmio. Conditionally
++    * override to compare device numbers then.
++    */
++   const struct vn_renderer *renderer = physical_dev->instance->renderer;
++   if (!renderer->info.pci.has_bus_info &&
++       (renderer->info.drm.props.hasPrimary ||
++        renderer->info.drm.props.hasRender)) {
++      physical_dev->wsi_device.can_present_on_device =
++         vn_wsi_can_present_on_device;
++   }
++
+    physical_dev->wsi_device.supports_scanout = false;
+    physical_dev->wsi_device.supports_modifiers =
+       physical_dev->base.vk.supported_extensions.EXT_image_drm_format_modifier;

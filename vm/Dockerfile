@@ -28,11 +28,11 @@ RUN apt-get install -y -qq --no-install-recommends --allow-downgrades \
 FROM build AS video
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends --allow-downgrades libva-dev libavcodec-dev libavutil-dev > /dev/null && rm -rf /var/lib/apt/lists/*
 
-# Mesa 는 배포판의 것 그대로다. 끝의 넷은 커널의 네트워크와 카메라를 보는 데만 쓴다 (test/guest-init.sh 의 stage_kernel)
+# Mesa 는 배포판의 것 그대로다. 끝의 넷은 커널의 네트워크와 카메라를 보는 데만 쓴다 (test/guest-init.sh 의 stage_kernel). xwayland 는 X11 창을 본다 (stage_x11)
 FROM base AS guest
 RUN apt-get install -y -qq --no-install-recommends --allow-downgrades \
       kmod mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgles2 libgl1 libgbm1 vulkan-tools mesa-utils mesa-utils-bin \
-      weston glmark2-es2-wayland strace procps busybox-static cpio \
+      weston xwayland glmark2-es2-wayland strace procps busybox-static cpio \
       iproute2 nftables iptables v4l-utils > /dev/null && rm -rf /var/lib/apt/lists/* && mkdir -p /pt
 
 FROM guest AS video-guest

@@ -379,10 +379,7 @@ gl_session() {
     fi
 
     gl_long "$name" "$w"
-    # weston 이 합성한 화면. 밖에서 그림으로 푼다
-    (cd /tmp && timeout 60 weston-screenshooter 2>&1 | head -3)
-    [ -s "$(ls /tmp/wayland-screenshot-*.png 2>/dev/null)" ] &&
-        { echo "PNG-BEGIN $name"; base64 /tmp/wayland-screenshot-*.png; echo "PNG-END"; }
+    shoot_weston "$name"
     pkill -x glmark2-es2-way; sleep 1
     gl_validate "$name"
 
@@ -426,6 +423,48 @@ stage_close() {
     esac
     kill $w; wait $w 2>/dev/null
     check_empty close-clean
+}
+
+# start_weston <드라이버의 json> [weston 인자…]: 창을 보여 줄 컴포지터. 번호는 $weston
+start_weston() {
+    local i icd=$1; shift
+    rm -rf /tmp/* /tmp/.X* /run/user/pt*
+    mkdir -m 1777 /tmp/.X11-unix
+    VK_DRIVER_FILES=$icd weston --debug --backend=headless --renderer=gl --socket=pt --width=800 --height=600 \
+        --idle-time=0 --log=/tmp/weston.log "$@" > /tmp/weston.out 2>&1 & weston=$!
+    for i in $(seq 300); do [ -S /run/user/pt ] && break; sleep 0.2; done
+}
+
+# weston 이 합성한 화면. 밖에서 <이름>.png 로 푼다
+shoot_weston() {
+    (cd /tmp && timeout 60 weston-screenshooter 2>&1 | head -3)
+    [ -s "$(ls /tmp/wayland-screenshot-*.png 2>/dev/null)" ] &&
+        { echo "PNG-BEGIN $1"; base64 /tmp/wayland-screenshot-*.png; echo "PNG-END"; }
+}
+
+# window_run <이름> <window 의 인자…>: 프로그램이 멈춰 선 자리마다 밖의 렌더러의 메모리에 표시를 남긴다 (test-qemu.sh 의 window_memory)
+window_run() {
+    local name=$1 line; shift
+    rm -f /tmp/go; mkfifo /tmp/go; exec 7<> /tmp/go
+    timeout 400 /pt/window "$@" <&7 2>&1 | while read -r line; do
+        echo "$name: $line"
+        case $line in "HOLD "*) say "$name" ASK "mark $name-${line#HOLD }"; sleep 1.5; [ "$name $line" != "x11 HOLD shown" ] || shoot_weston x11; echo go >&7 ;; esac
+    done
+    return "${PIPESTATUS[0]}"
+}
+
+# X11 프로그램의 창. 그린 그림이 X 서버와 컴포지터까지 그대로 가는지, 장마다 한 번 더 복사하지 않는지 (docs/UPSTREAM.md U-58). 복사하면 창마다
+# 그림을 한 벌 더 쥐므로 메모리로 안다. 우분투의 드라이버는 복사한다: 그것도 복사하지 않게 되면 상류의 것이 우분투에 온 것이다
+stage_x11() {
+    local -x MESA_LOADER_DRIVER_OVERRIDE=zink WAYLAND_DISPLAY=pt DISPLAY=:0 D3D_ALWAYS_SOFTWARE=1 VK_DRIVER_FILES
+    local name weston
+    for name in x11-ubuntu x11; do
+        VK_DRIVER_FILES=/pt/mesa/virtio_icd.json; [ $name = x11 ] || VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
+        start_weston /pt/mesa/virtio_icd.json --xwayland
+        if window_run $name 512 512; then say $name PASS "X 서버가 받은 그림이 모두 맞음"; else say $name FAIL "끝난 값 $?"; grep -hv "^\[.*  *extension\|^ " /tmp/weston.log /tmp/weston.out | tail -n 30; fi
+        kill $weston; wait $weston 2> /dev/null
+        check_empty $name-clean
+    done
 }
 
 # 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.

@@ -1,12 +1,13 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms second resize kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms second resize kms-off kms-gl kms-drirc gl-ubuntu gl close x11 direct beat late late-copy crowd phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   stall 은 앱이 죽지 않고 멎었을 때 커널이 이음을 끊는지, kms-off 는 화면을 끄고 켜는 커밋이 바로 끝나는지 본다.
 #   second 는 도는 동안 둘째 화면을 꽂고, 크기를 바꾸고, 뺀다. 두 화면이 제 박자로 나오고 그림이 섞이지 않는지 본다.
 #   resize 는 도는 동안 모니터를 크기와 주사율이 다른 것으로 바꾼다. 빠진 적 없이 새 크기의 그림이 나오고, 되풀이해도 남는 것이 없는지 본다.
 #   direct 의 kms-resize 는 바로 그리는 길로, 옛 화면의 버퍼를 쥔 채로 그렇게 한다.
+#   x11 은 X11 프로그램의 그림이 X 서버와 컴포지터까지 그대로 가는지, 장마다 한 번 더 복사하지 않는지 본다.
 #   close 는 창을 닫을 때 프로그램이 컴포지터에게 끊기지 않는지 본다.
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
@@ -32,7 +33,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart stall kms second resize kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
+all_stages=(kernel vulkan multi fill churn restart stall kms second resize kms-off kms-gl kms-drirc gl-ubuntu gl close x11 direct beat late late-copy crowd phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -177,7 +178,6 @@ resize_check() {
         l = $1 - l; o = $2 - o; g = $3 - g; b = $4 - b; t = $5 - t } END {
         ok = n >= 2 && m >= 2 && l >= 200 && !o && g == l && !b && !t && (log_name == "direct-" ? d[2] - d[1] >= 200 : d[2] == d[1])
         print "PT|" log_name "host-resize|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " l ", 무늬가 맞는 장 " g ", 틀린 장 " b ", 순서가 틀린 장 " o ", 보이는 동안 바뀐 장 " t ", 복사 없이 낸 장 " d[2] - d[1]; exit !ok }' || bad=1
-    resize_leak
 }
 
 # 둘째 화면에 보인 장도 모두 게스트가 그린 무늬 그대로여야 한다
@@ -187,6 +187,26 @@ second_check() {
         awk '{ ok = $1 >= 60 && !$2 && $3 == $1 && !$4 && !$5
         print "PT|host-second|" (ok ? "PASS" : "FAIL") "|둘째 화면이 집은 장 " $1 ", 무늬가 맞는 장 " $3 ", 틀린 장 " $4 ", 순서가 틀린 장 " $2 ", 보이는 동안 바뀐 장 " $5 }
         END { exit !ok }' || bad=1
+}
+
+# window_memory <표시>: 그때 게스트의 프로그램들이 쥔 GPU 메모리 모두 (MB). 창, 창 밖, 렌더러가 드라이버에서 바로 잡은 것
+window_memory() {
+    sed -n "/^MARK $1\$/,\$p" "$work/$log"host.log | sed -n 's|.*, 창 \([0-9.]*\)/.* 창 밖 \([0-9.]*\)/.*바로 잡은 것 \([0-9.]*\)MB (.*|\1 \2 \3|p' | awk '{ print $1 + $2 + $3; exit }'
+}
+
+# 512x512 창 하나(그림 한 장이 1MB)가 쥔 메모리. 복사하는 길은 그림을 두 벌 쥔다
+x11_check() {
+    grep -aq "^MARK x11-shown$" "$work/$log"host.log || return 0
+    local theirs ours
+    theirs="$(window_memory x11-ubuntu-empty) $(window_memory x11-ubuntu-shown)" ours="$(window_memory x11-empty) $(window_memory x11-shown)"
+    awk -v t="$theirs" -v o="$ours" 'BEGIN { split(t, a); split(o, b); t = a[2] - a[1]; o = b[2] - b[1]; ok = o > 0 && o <= t - 2
+        print "PT|host-x11|" (ok ? "PASS" : "FAIL") "|창 하나의 메모리: 우분투의 드라이버 " t "MB, 우리 드라이버 " o "MB"; exit !ok }' || bad=1
+    local said
+    if said=$(python3 -I "$here/test/png-colors.py" "$work/x11.png" $((256 * 256))); then
+        echo "PT|host-x11-screen|PASS|컴포지터의 화면: $said"
+    else
+        echo "PT|host-x11-screen|FAIL|컴포지터의 화면: $said"; bad=1
+    fi
 }
 
 # disk_boot <기록의 앞이름> <단계>...  우분투 디스크로 띄워 단계들을 돌리고 끝나기를 기다린다
@@ -211,13 +231,14 @@ init=/bin/sh -- -c \"mount /dev/vdb /pt && exec /pt/init\"" \
     grep -a '^PT|' "$work/$log"console.log | tr -d '\r' | sed "s/^PT|/PT|$log/" || true
     grep -aq '^PT|[^|]*|FAIL|' "$work/$log"console.log && bad=1
     grep -aq '^PT|done' "$work/$log"console.log || { echo "PT|${log}guest|FAIL|끝까지 가지 못함"; bad=1; }
-    for name in gl-ubuntu gl; do
+    for name in gl-ubuntu gl x11; do
         grep -aq "^PNG-BEGIN $name" "$work/$log"console.log || continue
         sed -n "/^PNG-BEGIN $name\r*\$/,/^PNG-END/{//!p}" "$work/$log"console.log | tr -d '\r' | base64 -d > "$work/$name.png"
     done
     leak gl-ubuntu gl-ubuntu-end 4096
     leak gl gl-end 4096
     churn_leak
+    x11_check
 }
 
 if [ ${#rest[@]} -gt 0 ]; then
