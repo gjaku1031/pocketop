@@ -24,6 +24,9 @@ public final class GuestCursor extends CursorPicture {
      * 메인 프로세스로 가는 oneway Binder 한 번에 싣는 양(상한 128x128 = 64KB)을 묶어 둔다
      */
     public static final int MAX_SIDE = 128;
+    /** 스냅샷을 받을 배열 크기: 컴포지터의 상한(CURSOR_MAX_PX = 256x256)까지 받는다 (작으면 네이티브가 아무것도 주지 않는다) */
+    public static final int SNAPSHOT_INTS = HEADER + 256 * 256;
+
     /** 컴포지터가 그림·숨김을 바꿀 때마다 1 씩 는다. 0 = 게스트가 아직 아무것도 정하지 않았다 */
     public final int serial;
     public final boolean hidden;
@@ -63,6 +66,18 @@ public final class GuestCursor extends CursorPicture {
         int[] c = new int[w * h];
         for (int i = 0; i < c.length; i++) c[i] = unpremultiply(snap[HEADER + i]);
         return new GuestCursor(serial, false, w, h, snap[4], snap[5], c);
+    }
+
+    /**
+     * 스냅샷 머리만 보고, 넘길 만한 크기인가 (숨김은 늘 넘긴다).
+     *
+     * @param snap 스냅샷 배열
+     * @param n    채운 칸 수
+     * @return 넘길 만하면 true
+     */
+    public static boolean sendable(int[] snap, int n) {
+        if (snap == null || n < HEADER) return false;
+        return snap[1] != 0 || (snap[2] > 0 && snap[3] > 0 && snap[2] <= MAX_SIDE && snap[3] <= MAX_SIDE);
     }
 
     /** 알파가 곱해진 0xAARRGGBB → 곱하지 않은 것 */
