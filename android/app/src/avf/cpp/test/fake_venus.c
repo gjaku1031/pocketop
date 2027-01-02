@@ -80,6 +80,14 @@ uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *v, struct poc
 	return 1;
 }
 
+uint32_t pocketop_venus_take_frames(struct pocketop_venus *v, struct pocketop_venus_frame *out, uint32_t max)
+{
+	(void)v;
+	(void)max;
+	out[0] = (struct pocketop_venus_frame){ .gpu_us = 5 };
+	return 1;
+}
+
 void pocketop_venus_set_spare(struct pocketop_venus *v, uint64_t bytes) { note(v, "spare", bytes, 0); }
 
 void pocketop_venus_describe(struct pocketop_venus *v, char *out, size_t size)

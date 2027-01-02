@@ -21,6 +21,7 @@ struct Library {
     decltype(&pocketop_venus_set_spare) spare = nullptr;
     decltype(&pocketop_venus_share) share = nullptr;
     decltype(&pocketop_venus_take_display_frames) frames = nullptr;
+    decltype(&pocketop_venus_take_frames) jobs = nullptr;
     std::string problem;
 };
 
@@ -36,7 +37,7 @@ const Library& library() {
         if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
               find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats") &&
               find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share") &&
-              find(l.frames, "pocketop_venus_take_display_frames")))
+              find(l.frames, "pocketop_venus_take_display_frames") && find(l.jobs, "pocketop_venus_take_frames")))
             l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
         return l;
     }();
@@ -117,6 +118,12 @@ std::vector<pocketop_venus_display_frame> Venus::frames() {
     std::vector<pocketop_venus_display_frame> f(1024);
     f.resize(library().frames(venus_, f.data(), static_cast<uint32_t>(f.size())));
     return f;
+}
+
+std::vector<pocketop_venus_frame> Venus::jobs() {
+    std::vector<pocketop_venus_frame> j(4096);
+    j.resize(library().jobs(venus_, j.data(), static_cast<uint32_t>(j.size())));
+    return j;
 }
 
 std::string Venus::driver() {

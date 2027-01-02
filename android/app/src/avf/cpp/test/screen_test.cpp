@@ -382,7 +382,7 @@ static void 렌더러() {
     v->vsync(2, 7);
     expect(v->stats().contexts == 3, "숫자를 묻는다");
     same(v->driver(), "지어낸 것", "폰의 드라이버를 안다");
-    expect(v->frames().size() == 1, "렌더러가 잰 장들을 받는다");
+    expect(v->frames().size() == 1 && v->jobs().size() == 1, "렌더러가 잰 장들을 받는다");
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
     window[0] = 3;

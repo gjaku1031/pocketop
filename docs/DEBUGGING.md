@@ -201,7 +201,7 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `debug.pocketop.screen` | `direct`, 비우면 복사 | 데스크탑을 껐다 켤 때 |
 | `debug.pocketop.frames` | 장면의 이름(소문자, 숫자, `-`), 비우면 끔 | 1초 안에 |
 
-둘째를 주면 낸 장마다의 때가 앱의 `files/frames/<이름>.csv` 에 쌓인다(CLOCK_MONOTONIC 의 ns, 모르면 0): 게스트가 그리라고 한 때, 낸 때, 다 그려진 때, 안드로이드가 집은 때, 화면에 나타난 때, 화면이 놓은 때, 복사에 든 GPU 시간, 기다린 시간. `input` 으로 시작하는 줄은 입력을 게스트에 보낸 때다. 첫 줄에 길과 폰의 드라이버가 적힌다.
+둘째를 주면 낸 장마다의 때가 앱의 `files/frames/<이름>.csv` 에 쌓인다(CLOCK_MONOTONIC 의 ns, 모르면 0): 게스트가 그리라고 한 때, 낸 때, 다 그려진 때, 안드로이드가 집은 때, 화면에 나타난 때, 화면이 놓은 때, 복사에 든 GPU 시간, 기다린 시간. `input` 으로 시작하는 줄은 입력을 게스트에 보낸 때, `gpu` 로 시작하는 줄은 1초마다 그 사이 GPU 가 끝낸 그리기의 수와 기다린 시간·일한 시간의 합(µs)이다. 첫 줄에 길과 폰의 드라이버가 적힌다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 

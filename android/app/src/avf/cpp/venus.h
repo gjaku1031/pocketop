@@ -50,6 +50,8 @@ public:
     std::string describe();
     // 지난번 뒤로 낸 장들의 때
     std::vector<pocketop_venus_display_frame> frames();
+    // 지난번 뒤로 GPU 가 끝낸 그리기들. KWin 과 다른 프로그램의 것이 섞여 있다
+    std::vector<pocketop_venus_frame> jobs();
     // 폰의 드라이버. 렌더러가 시작하며 적은 줄 그대로
     std::string driver();
 

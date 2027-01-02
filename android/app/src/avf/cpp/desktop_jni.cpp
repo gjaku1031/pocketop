@@ -38,6 +38,12 @@ std::string property(const char* name) {
     return value;
 }
 
+int64_t monotonic() {
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1'000'000'000LL + t.tv_nsec;
+}
+
 struct ToVenus : Screen::Sink {
     Venus* venus = nullptr;
     void released(uint32_t buffer, int fd) override { venus->released(buffer, fd); }
@@ -156,7 +162,8 @@ struct Link {
         if (!log) return false;
         fprintf(log, "# %ux%u, %u.%03uHz, 버퍼 %zu, 길 %s\n%s", width, height, refreshMhz / 1000, refreshMhz % 1000, screen->buffers().size(), way().c_str(),
                 pocketop::FrameLog::kColumns);
-        venus->frames();   // 켜기 전의 것은 버린다
+        venus->frames();  // 켜기 전의 것은 버린다
+        venus->jobs();
         screen->startLog();
         return true;
     }
@@ -165,6 +172,11 @@ struct Link {
         if (!log) return;
         const std::string lines = screen->log(venus->frames(), last);
         fwrite(lines.data(), 1, lines.size(), log);
+        uint64_t queued = 0, gpu = 0;
+        const auto jobs = venus->jobs();
+        for (const auto& j : jobs) queued += j.queued_us, gpu += j.gpu_us;
+        fprintf(log, "gpu,%lld,%zu,%llu,%llu\n", static_cast<long long>(monotonic()), jobs.size(), static_cast<unsigned long long>(queued),
+                static_cast<unsigned long long>(gpu));
         fflush(log);
         if (!last) return;
         fclose(log);
@@ -269,9 +281,7 @@ JNI(jboolean, nativeRecord)(JNIEnv* env, jclass, jlong handle, jstring folder) {
 
 // 게스트에 입력을 보낸 때
 JNI(void, nativeInput)(JNIEnv*, jclass, jlong handle) {
-    timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    link(handle)->screen->input(t.tv_sec * 1'000'000'000LL + t.tv_nsec);
+    link(handle)->screen->input(monotonic());
 }
 
 // 렌더러를 멈추고 빌려주던 것을 끊는다. 거짓이면 렌더러가 멈추지 않으니 nativeFree 를 부르지 않고 프로세스를 끝낸다
