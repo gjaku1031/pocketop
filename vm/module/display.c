@@ -2,7 +2,8 @@
 /*
  * 화면 둘: 저마다 커넥터 하나, CRTC 하나, 주 플레인 하나, 제 시계.
  *
- * 첫째는 모니터이고 앱과 이을 때 크기가 정해진다. 둘째는 폰의 화면이다: 평소에는 빠져 있고, 앱이 창에 크기를 적으면
+ * 첫째는 모니터이다. 앱과 이을 때의 크기로 시작하고, 사람이 모니터를 바꿔 꽂으면 앱이 창에 새 크기를 적는다(pv_mode). 그래도
+ * 뽑힌 것으로는 보이지 않고 모드만 바뀐다: 모니터가 사라졌다 나타나면 컴포지터가 창을 옮긴다. 둘째는 폰의 화면이다: 평소에는 빠져 있고, 앱이 창에 크기를 적으면
  * (pv_mode) 꽂히고 0 을 적으면 빠진다. 컴포지터에게는 모니터를 꽂고 뺀 것과 같다. 둘은 서로 기다리지 않는다.
  *
  * 화면에 낼 그림은 창 안의 자원이다. 커밋하면 자원 번호와 놓인 꼴을 앱에 보내고(PV_REQ_FLIP), 앱이 그것을
@@ -268,7 +269,7 @@ void pv_flip_check(struct pv_dev *pv)
  */
 bool pv_is_scanout(struct pv_dev *pv, u32 blob_flags)
 {
-	return pv->direct && (blob_flags & VIRTGPU_BLOB_FLAG_USE_SHAREABLE) &&
+	return READ_ONCE(pv->direct) && (blob_flags & VIRTGPU_BLOB_FLAG_USE_SHAREABLE) &&
 	       READ_ONCE(pv->painter) == current->tgid;
 }
 
@@ -597,43 +598,58 @@ static void pv_pipe_set(struct pv_pipe *pipe, u32 width, u32 height, u32 refresh
 /* 앱이 이어졌다. 끊길 때는 부르지 않는다: 모니터가 사라졌다 나타나면 컴포지터가 창을 옮긴다. */
 void pv_display_set(struct pv_dev *pv, u32 width, u32 height, u32 refresh_mhz)
 {
+	/* 지난 이음에서 바꾸던 것이 아래의 크기를 덮지 않게 */
+	cancel_work_sync(&pv->pipes[PV_SCREEN_MAIN].mode_work);
 	pv_pipe_set(&pv->pipes[PV_SCREEN_MAIN], width, height, refresh_mhz);
 }
 
-/* ---- 둘째 화면 ---- */
+/* ---- 도는 동안 바꾸기 ---- */
 
-static void pv_second_work(struct work_struct *work)
+static void pv_mode_work(struct work_struct *work)
 {
-	struct pv_dev *pv = container_of(work, struct pv_dev, second_work);
-	const struct pv_mode *mode = pv->second_mode;
-	u32 seq, width, height, refresh_mhz;
+	struct pv_pipe *pipe = container_of(work, struct pv_pipe, mode_work);
+	struct pv_dev *pv = pipe->pv;
+	const struct pv_mode *mode = pipe->mode;
+	u32 seq, width, height, refresh_mhz, flags;
 
 	/* 앱이 쓰는 중이면 다 쓴 뒤에 앱이 깨우고, 그때 다시 온다 */
 	seq = virt_load_acquire(&mode->seq);
 	width = READ_ONCE(mode->width);
 	height = READ_ONCE(mode->height);
 	refresh_mhz = READ_ONCE(mode->refresh_mhz);
+	flags = READ_ONCE(mode->flags);
 	virt_rmb();
 	if ((seq & 1) || READ_ONCE(mode->seq) != seq)
 		return;
 	if (!width || !height || width > pv->drm.mode_config.max_width || height > pv->drm.mode_config.max_height ||
 	    !refresh_mhz)
 		width = height = refresh_mhz = 0;
-	pv_pipe_set(&pv->pipes[PV_SCREEN_SECOND], width, height, refresh_mhz);
+	if (pipe->index == PV_SCREEN_MAIN) {
+		if (!width) /* 막 이어져 비어 있거나 틀렸다. 모니터는 빠지지 않는다 */
+			return;
+		/* 컴포지터가 새 크기를 보고 만드는 그림부터다 */
+		WRITE_ONCE(pv->direct, flags & PV_MODE_F_DIRECT);
+	}
+	pv_pipe_set(pipe, width, height, refresh_mhz);
 }
 
 /*
- * 앱이 둘째 화면을 바꿨으면 그대로 한다. 앱과 잇는 스레드에서 부른다. 꽂고 빼는 것은 커밋이 쥔 잠금을 기다릴 수 있고 커밋은 이
+ * 앱이 화면을 바꿨으면 그대로 한다. 앱과 잇는 스레드에서 부른다. 꽂고 빼는 것은 커밋이 쥔 잠금을 기다릴 수 있고 커밋은 이
  * 스레드가 알려 줄 울타리를 기다리므로 여기서 하지 않고 넘긴다. linked 는 방금 이어진 때: 지난 이음의 것을 잊는다.
  */
-void pv_second_check(struct pv_dev *pv, bool linked)
+void pv_mode_check(struct pv_dev *pv, bool linked)
 {
-	const u32 seq = virt_load_acquire(&pv->second_mode->seq);
+	u32 i;
 
-	if (!linked && seq == pv->second_seq)
-		return;
-	pv->second_seq = seq;
-	queue_work(system_unbound_wq, &pv->second_work);
+	for (i = 0; i < PV_SCREENS; i++) {
+		struct pv_pipe *pipe = &pv->pipes[i];
+		const u32 seq = virt_load_acquire(&pipe->mode->seq);
+
+		if (!linked && seq == pipe->mode_seq)
+			continue;
+		pipe->mode_seq = seq;
+		queue_work(system_unbound_wq, &pipe->mode_work);
+	}
 }
 
 /* ---- CPU 로 그리는 버퍼 ---- */
@@ -669,6 +685,7 @@ static int pv_pipe_init(struct pv_dev *pv, u32 index)
 
 	pipe->pv = pv;
 	pipe->index = index;
+	INIT_WORK(&pipe->mode_work, pv_mode_work);
 	spin_lock_init(&pipe->clock_lock);
 	hrtimer_init(&pipe->timer, CLOCK_MONOTONIC, HRTIMER_MODE_ABS);
 	pipe->timer.function = pv_vblank_timer;
@@ -702,7 +719,6 @@ int pv_display_init(struct pv_dev *pv)
 
 	if (ret)
 		return ret;
-	INIT_WORK(&pv->second_work, pv_second_work);
 	drm->mode_config.min_width = 1;
 	drm->mode_config.min_height = 1;
 	drm->mode_config.max_width = 8192;

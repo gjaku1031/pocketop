@@ -15,7 +15,7 @@ namespace pocketop {
 
 class Venus {
 public:
-    // 렌더러에 줄 화면. present 와 stopped 는 렌더러의 스레드에서 온다.
+    // 렌더러에 줄 화면. present 는 렌더러의 스레드에서 온다.
     struct Display {
         uint32_t width, height, refreshMhz;
         std::vector<AHardwareBuffer*> buffers;
@@ -23,8 +23,6 @@ public:
         int32_t leadUs;  // 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 0 이면 렌더러의 기본
         // 새 장. fd 는 받은 쪽이 닫는다. start 가 돌아오기 전에도 온다.
         std::function<void(uint32_t buffer, int fd, uint64_t frame, uint64_t flipNs)> present;
-        // 렌더러가 스스로 멈췄다. 이 안에서 이 객체를 없애지 않는다.
-        std::function<void(const char* reason)> stopped;
     };
 
     // 라이브러리를 쓸 수 있으면 "", 아니면 까닭.
@@ -33,7 +31,8 @@ public:
     // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에. late 는 게스트가 제때 답하지 않은 것뿐이라 다시 해 볼 만한지.
     // window 는 stop 이 참을 줄 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
     // mostOutside 는 공유 창 밖에 잡아 줄 메모리의 천장(바이트). 0 이면 렌더러의 기본. driver 는 폰의 Vulkan 대신 쓸 드라이버의 파일 이름, 빈 글이면 폰의 것.
-    static std::unique_ptr<Venus> start(void* window, size_t size, uint64_t mostOutside, const std::string& driver, int fd, Display display, void (*log)(const char*), std::string& why, bool& late);
+    // stopped 는 렌더러가 스스로 멈췄을 때 렌더러의 스레드에서 온다. 그 안에서 이 객체를 없애지 않는다.
+    static std::unique_ptr<Venus> start(void* window, size_t size, uint64_t mostOutside, const std::string& driver, int fd, Display display, std::function<void(const char* reason)> stopped, void (*log)(const char*), std::string& why, bool& late);
 
     // 없애기 전에 부른다. 거짓이면 렌더러가 멈추지 않는다: 그 스레드들이 창과 버퍼와 이 객체를 아직 쥐고 있으니 아무것도 없애지 말고
     // 프로세스를 끝낸다.
@@ -43,7 +42,12 @@ public:
     void latched(uint64_t frame, uint64_t ns);
     void vsync(uint64_t ns, uint64_t period);
 
-    // 둘째 화면을 꽂거나(이미 있으면 새것으로 바꾼다) null 로 뺀다. stopped 는 보지 않는다. 안 되면 거짓이고 빠진 채다. 앞선 화면의 present 가
+    // 도는 동안 모니터를 새것으로 바꾼다. 게스트에서는 꽂힌 채 모드만 바뀐다. 안 되면 거짓이고 앞의 것 그대로다. 지킬 것은 second 와 같다.
+    bool display(Display display);
+    // 크기와 길이 그대로이고 주사율만 다를 때
+    void refresh(uint32_t refreshMhz);
+
+    // 둘째 화면을 꽂거나(이미 있으면 새것으로 바꾼다) null 로 뺀다. 안 되면 거짓이고 빠진 채다. 앞선 화면의 present 가
     // 끝나기를 기다리므로 present 가 기다리는 잠금을 쥐고 부르지 않는다. 한 번에 한 스레드에서, stop 과 겹치지 않게. 돌아온 뒤에는 앞선 것이 불리지 않는다.
     bool second(const Display* display);
     void secondReleased(uint32_t buffer, int fd);
@@ -69,8 +73,8 @@ public:
 private:
     Venus() = default;
 
-    Display display_{};
-    std::unique_ptr<Display> second_;
+    std::unique_ptr<Display> display_, second_;
+    std::function<void(const char*)> stopped_;
     void (*log_)(const char*) = nullptr;
     pocketop_venus* venus_ = nullptr;
     // 시작하는 동안의 글: 안 되면 까닭이 여기에 있다

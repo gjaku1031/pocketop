@@ -55,6 +55,7 @@ std::condition_variable changed;
 std::set<AHardwareBuffer*> buffers;
 std::deque<std::function<void()>> callbacks;  // 아직 앱에 오지 않은 것
 std::string screen;                           // 앱이 화면에 한 일
+std::deque<int32_t> layers;                   // 올린 차례대로 그 높이
 int64_t clock = 1'000'000'000;
 AChoreographer_frameCallback64 frame;
 void* frameData;
@@ -111,6 +112,7 @@ void ASurfaceTransaction_delete(ASurfaceTransaction* t) { delete t; }
 void ASurfaceTransaction_reparent(ASurfaceTransaction* t, ASurfaceControl* c, ASurfaceControl*) { t->control = c; t->gone = true; }
 void ASurfaceTransaction_setScale(ASurfaceTransaction* t, ASurfaceControl*, float x, float) { t->how += " x" + std::to_string(x).substr(0, 4); }
 void ASurfaceTransaction_setPosition(ASurfaceTransaction* t, ASurfaceControl*, int32_t x, int32_t y) { t->how += " (" + std::to_string(x) + "," + std::to_string(y) + ")"; }
+void ASurfaceTransaction_setZOrder(ASurfaceTransaction*, ASurfaceControl*, int32_t z) { fake::layers.push_back(z); }
 void ASurfaceTransaction_setVisibility(ASurfaceTransaction*, ASurfaceControl*, int) {}
 void ASurfaceTransaction_setBufferTransparency(ASurfaceTransaction*, ASurfaceControl*, int) {}
 void ASurfaceTransaction_setFrameRateWithChangeStrategy(ASurfaceTransaction* t, ASurfaceControl*, float hz, int8_t, int8_t) { t->how += " " + std::to_string(static_cast<int>(hz)) + "Hz"; }
@@ -245,6 +247,30 @@ static void 모니터를_뽑고_꽂기() {
     same(fake::take(), "a:-|b:3 x1.00 (0,0) 120Hz|", "그 사이 새 장이 왔으면 새 장만 올린다");
     same(r.take(), "집음 3|놓음 2|집음 4|", "그때 앞의 장은 돌려준다");
 
+    // 모니터의 크기가 바뀌면 새 화면이 같은 창에 온다. 앞의 것은 새것의 첫 장이 나올 때까지 그 아래에 남는다
+    fake::take();
+    fake::layers.clear();
+    auto next = Screen::open(1280, 720, why);
+    int first = 0;
+    next->onFirst([&] { first++; });
+    next->present(0, fence(), 1, 0);
+    fake::deliver();
+    expect(!first, "창에 나오기 전에는 첫 장이 아니다");
+    next->window(&b, kFull);
+    expect(fake::layers.size() == 1, "한 번 올린다");
+    const int32_t above = fake::layers.front();
+    s->window(&b, kFull);
+    fake::deliver();
+    expect(first == 1, "창에 나온 첫 장을 알린다");
+    next->present(1, fence(), 2, 0);
+    fake::deliver();
+    expect(first == 1, "한 번만 알린다");
+    expect(fake::layers.size() == 2 && fake::layers.back() > above, "나중에 편 것이 위에 온다");
+    next.reset();
+    fake::deliver();
+    fake::take();
+    r.take();
+
     s->attach(nullptr);
     s->present(0, fence(), 5, 0);
     fake::deliver();
@@ -365,24 +391,24 @@ static void 렌더러() {
     std::string why, order;
     bool late = true;
     const auto display = [&] {
-        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr, nullptr};
+        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr};
         d.present = [&](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             order += std::to_string(buffer) + " " + std::to_string(fd) + " " + std::to_string(frame) + " " + std::to_string(flip) + "|";
         };
-        d.stopped = [&](const char* reason) { order += reason; };
         return d;
     };
+    const auto stopped = [&](const char* reason) { order += reason; };
     const auto log = [](const char* line) { logged += std::string(line) + "|"; };
     same(Venus::problem(), "", "라이브러리를 연다");
     window[0] = 1;
-    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && !late, "거절하면 null");
+    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), stopped, log, why, late) && !late, "거절하면 null");
     same(why, "VK|장치 지어낸 것 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
     window[0] = 2;
-    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
+    expect(!Venus::start(window, sizeof window, 0, "", 5, display(), stopped, log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
     auto straight = display();
     straight.direct = true;
-    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, std::move(straight), log, why, late);
+    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, std::move(straight), stopped, log, why, late);
     expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);
@@ -395,7 +421,19 @@ static void 렌더러() {
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
     std::string shown;
-    Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr, nullptr};
+    Venus::Display next{300, 200, 50000, {nullptr, nullptr, nullptr, nullptr}, false, 2000, nullptr};
+    next.present = [&](uint32_t buffer, int, uint64_t frame, uint64_t) { shown += std::to_string(buffer) + " " + std::to_string(frame) + "|"; };
+    order.clear();
+    expect(v->display(next), "모니터를 바꾼다");
+    same(order, "0 -1 2 1500|", "바꾸는 동안에는 앞의 모니터의 장이 제자리로 온다");
+    same(shown, "1 1|", "바꾼 뒤에는 새 모니터에게 온다");
+    same(v->notDirect(), "", "앞의 모니터에서 바로 그리지 못한 까닭은 잊는다");
+    next.width = 13;
+    expect(!v->display(next), "못 만들면 거짓");
+    same(shown, "1 1|0 2|", "그러면 앞의 모니터 그대로다");
+    v->refresh(75000);
+    shown.clear();
+    Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr};
     second.present = [&](uint32_t buffer, int, uint64_t frame, uint64_t) { shown += std::to_string(buffer) + " " + std::to_string(frame) + "|"; };
     expect(v->second(&second), "둘째 화면을 꽂는다");
     same(shown, "1 1|", "둘째의 장은 둘째에게 온다");
@@ -410,7 +448,7 @@ static void 렌더러() {
     window[0] = 0;
     expect(v->stop(), "멈춘다");
     v.reset();
-    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
+    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|display 300 2000|display 13 2000|refresh 75000 0|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
     same(logged, "VK|장치 지어낸 것|들이지 못함|VK|장치 지어낸 것|답하지 않음|VK|장치 지어낸 것|화면: 바로 그리는 길 끔: 지어낸 까닭|멈춤|", "글은 줄마다 바로 나간다");
 }
 

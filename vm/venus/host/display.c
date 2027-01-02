@@ -15,6 +15,9 @@
  * (pv_display_wait_writable). 컴포지터에게는 그리는 시간이 길어진 것으로 보여 스스로 한 박자 앞서 그린다.
  * 앞세우지 못한 그림은 그대로 복사한다.
  *
+ * 모니터를 바꿔 꽂으면 host.c 가 이 화면을 새것으로 갈아 끼운다. 게스트는 옛 화면에서 빌린 버퍼를 한동안 더 쥐고 있고, 크기가 같으면
+ * 계속 쓰기도 한다. 그래서 자원이 그 dma-buf 를 따로 쥐고(pv_res.range), 다른 화면의 버퍼에 그린 장은 거기서 읽어 복사한다.
+ *
  * 밀리면 새 장만 남긴다. 버퍼가 모두 앱에 있으면 돌려받을 때까지 기다리고, 그동안 게스트의 flip 도 끝나지 않는다.
  *
  * 박자: 앱이 준 vsync 의 위상을 화면이 장을 집은 때(latched)로 고쳐, 게스트의 시계로 옮겨 창에 적는다.
@@ -85,12 +88,14 @@ struct source {
 
 struct flip {
 	struct pv_res *res; /* 참조 하나. NULL 이면 빈 칸 */
+	int lent;	    /* 이 화면이 그 자원에 앞세운 버퍼. -1 이면 복사한다 */
 	struct pv_flip info;
 	uint64_t guest_frame, submit_ns, read_ns, render_ns;
 };
 
 struct pv_display {
 	struct pv_host *host;
+	uint32_t serial; /* 렌더러가 만든 몇 번째 화면인지. 1 부터 */
 	struct pocketop_venus_display config;
 	void *user; /* present 에 넘길 것 */
 	struct pv_disp *shared;
@@ -610,7 +615,7 @@ static bool open_device(struct pv_display *d)
 			   has_extension(props, props_count, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME) &&
 			   has_extension(props, props_count, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME) &&
 			   has_extension(props, props_count, VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
-	if (d->config.direct && d->has_modifiers) {
+	if (d->has_modifiers) {
 		exts[n++] = VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME;
 		exts[n++] = VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME;
 		exts[n++] = VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME;
@@ -678,7 +683,7 @@ static bool open_device(struct pv_display *d)
 	if (d->sync_in) {
 		X(ImportSemaphoreFdKHR)
 	}
-	if (d->config.direct && d->has_modifiers) {
+	if (d->has_modifiers) {
 		X(GetMemoryFdKHR)
 		X(GetMemoryFdPropertiesKHR)
 	}
@@ -725,6 +730,53 @@ static void drop_source(struct pv_display *d, struct source *s)
 	d->vk.FreeMemory(d->dev, s->mem, NULL);
 	pv_res_unref(s->res);
 	*s = (struct source){ 0 };
+}
+
+/* 게스트가 창이 아니라 다른 화면(옛 것)의 버퍼에 그린 자원. 그림은 거기에만 있다 */
+static bool import_lent(struct pv_display *d, struct source *s, struct pv_res *res)
+{
+	const VkExternalMemoryBufferCreateInfo external = {
+		.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
+		.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+	};
+	const VkBufferCreateInfo info = {
+		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &external, .size = res->range.size,
+		.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+	};
+	VkImportMemoryFdInfoKHR import = {
+		.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR,
+		.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, .fd = -1,
+	};
+	VkMemoryAllocateInfo alloc = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &import };
+	VkMemoryFdPropertiesKHR props = { .sType = VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR };
+	VkMemoryRequirements req;
+	int32_t type;
+
+	if (!d->has_modifiers)
+		return false;
+	if (!vk_ok(d, d->vk.GetMemoryFdPropertiesKHR(d->dev, import.handleType, res->range.dmabuf_fd, &props),
+		   "옛 화면의 메모리 종류") ||
+	    !vk_ok(d, d->vk.CreateBuffer(d->dev, &info, NULL, &s->buffer), "옛 화면의 버퍼"))
+		return false;
+	d->vk.GetBufferMemoryRequirements(d->dev, s->buffer, &req);
+	type = memory_type(d, props.memoryTypeBits & req.memoryTypeBits, 0);
+	alloc.allocationSize = req.size;
+	alloc.memoryTypeIndex = (uint32_t)type;
+	import.fd = fcntl(res->range.dmabuf_fd, F_DUPFD_CLOEXEC, 0);
+	if (type >= 0 && vk_ok(d, d->vk.AllocateMemory(d->dev, &alloc, NULL, &s->mem), "옛 화면의 버퍼 들이기")) {
+		import.fd = -1; /* 드라이버가 가져갔다 */
+		if (vk_ok(d, d->vk.BindBufferMemory(d->dev, s->buffer, s->mem, 0), "옛 화면의 버퍼 묶기")) {
+			pv_res_ref(res);
+			s->res = res;
+			return true;
+		}
+	}
+	if (import.fd >= 0)
+		close(import.fd);
+	d->vk.DestroyBuffer(d->dev, s->buffer, NULL);
+	d->vk.FreeMemory(d->dev, s->mem, NULL);
+	*s = (struct source){ 0 };
+	return false;
 }
 
 static bool import_source(struct pv_display *d, struct source *s, struct pv_res *res)
@@ -786,7 +838,7 @@ static struct source *find_source(struct pv_display *d, struct pv_res *res)
 	}
 	if (pick->res)
 		drop_source(d, pick);
-	if (!import_source(d, pick, res))
+	if (!(res->range.dmabuf_fd >= 0 ? import_lent : import_source)(d, pick, res))
 		return NULL;
 	pick->used = ++d->uses;
 	return pick;
@@ -817,6 +869,23 @@ bool pv_display_direct(const struct pv_display *d)
 	return d->direct;
 }
 
+/* 이 화면이 그 자원에 앞세운 버퍼. 다른 화면의 것이거나 없으면 -1 */
+static int lent_by(const struct pv_display *d, const struct pv_res *res)
+{
+	return res->lent_by == d->serial ? res->lent : -1;
+}
+
+/*
+ * 그리는 쪽(virglrenderer)이 들고 다니는 비트에서 이 화면의 버퍼만 꺼낸다. 비트는 네 화면이 돌아가며 쓴다: 옛 화면의 버퍼에 그리는 것을
+ * 새 화면의 같은 번호에 그리는 것으로 보면 놓이지 않을 버퍼를 기다린다.
+ */
+#define LENT_SHIFT(serial) ((serial) % (32 / MAX_BUFFERS) * MAX_BUFFERS)
+
+uint32_t pv_display_scanouts(const struct pv_display *d, uint32_t scanouts)
+{
+	return scanouts >> LENT_SHIFT(d->serial) & ((1u << MAX_BUFFERS) - 1);
+}
+
 /* 화면이 아직 이 버퍼를 읽는가. mutex 를 쥔 채로 부른다 */
 static bool held(struct image *img)
 {
@@ -835,9 +904,8 @@ static bool held(struct image *img)
  * 링 스레드가 부른다: buffers(비트)에 쓰는 제출을 이제 걸려고 한다. 화면이 다 읽을 때까지 돌아가지 않는다.
  * 마지막으로 낸 장에 또 쓰는 것은 그대로 둔다: 물러날 일이 없어 기다려도 놓이지 않는다.
  */
-void pv_display_wait_writable(void *display, uint32_t buffers)
+void pv_display_wait_writable(struct pv_display *d, uint32_t buffers)
 {
-	struct pv_display *d = display;
 	const uint64_t beats = 4000000000000ull / d->config.refresh_mhz;
 	const uint64_t start = pv_now_ns(), deadline = start + (beats > WRITE_WAIT_NS ? beats : WRITE_WAIT_NS);
 	const struct timespec until = { .tv_sec = (time_t)(deadline / 1000000000), .tv_nsec = (long)(deadline % 1000000000) };
@@ -879,14 +947,14 @@ bool pv_display_may_own(const struct pv_display *d, uint64_t size)
  * 화면만 한 그림이면 놀고 있는 버퍼를 하나 준다. 두 장은 남긴다: 앞세우지 못한 그림이 오면 복사할 자리가 있어야
  * 한다(하나는 화면에, 하나는 다음 장에).
  */
-int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd)
+void pv_display_lend(struct pv_display *d, struct pv_res *res)
 {
-	const uint64_t least = (uint64_t)d->stride * d->config.height;
+	const uint64_t least = (uint64_t)d->stride * d->config.height, size = res->range.size;
 	uint32_t lent = 0;
-	int pick = -1;
+	int pick = -1, fd = -1;
 
 	if (!d->direct || size < least || size > d->linear_size + 65536)
-		return -1;
+		return;
 	pthread_mutex_lock(&d->mutex);
 	for (uint32_t i = 0; i < d->config.buffer_count; i++) {
 		struct image *img = &d->images[i];
@@ -896,11 +964,16 @@ int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd)
 		    dmabuf_size(img->dmabuf_fd) >= (int64_t)size && (int)i != d->busy)
 			pick = (int)i;
 	}
-	if (pick >= 0 && lent + 2 < d->config.buffer_count) {
+	if (pick >= 0 && lent + 2 < d->config.buffer_count)
+		fd = fcntl(d->images[pick].dmabuf_fd, F_DUPFD_CLOEXEC, 0);
+	if (fd >= 0) {
 		struct image *img = &d->images[pick];
 
 		img->lent = true;
-		*dmabuf_fd = img->dmabuf_fd;
+		res->lent = pick;
+		res->lent_by = d->serial;
+		res->range.dmabuf_fd = fd;
+		res->range.scanout = 1u << pick << LENT_SHIFT(d->serial);
 		if (img->release_fd >= 0)
 			close(img->release_fd);
 		img->release_fd = -1;
@@ -910,11 +983,14 @@ int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd)
 	pthread_mutex_unlock(&d->mutex);
 	pv_log(d->host, "화면: 게스트의 그림 %llu 바이트에 %s (빌려준 것 %u)", (unsigned long long)size,
 	       pick >= 0 ? "버퍼를 앞세움" : "앞세울 버퍼가 없음", lent + (pick >= 0));
-	return pick;
 }
 
-void pv_display_take_back(struct pv_display *d, int buffer)
+void pv_display_take_back(struct pv_display *d, const struct pv_res *res)
 {
+	const int buffer = lent_by(d, res);
+
+	if (buffer < 0)
+		return;
 	pthread_mutex_lock(&d->mutex);
 	d->images[buffer].lent = false;
 	d->images[buffer].holds = 0; /* 이 버퍼에 다시 그릴 게스트의 그림이 없다 */
@@ -1241,7 +1317,7 @@ static bool owe_taken(struct pv_display *d, uint64_t guest_frame, int before)
 /* 게스트가 앱의 버퍼에 바로 그린 장: 번호만 넘긴다 */
 static void show_direct(struct pv_display *d, struct flip *flip)
 {
-	const int index = flip->res->lent;
+	const int index = flip->lent;
 	struct image *img = &d->images[index];
 	const bool good = flip->info.stride == d->stride && !flip->info.offset;
 	const uint64_t now = pv_now_ns();
@@ -1360,10 +1436,10 @@ static int pick_target(struct pv_display *d)
 
 	if (!d->next.res)
 		return -1;
-	if (d->next.res->lent < 0)
+	if (d->next.lent < 0)
 		return pick_image(d);
-	img = &d->images[d->next.res->lent];
-	return (img->ours && !held(img)) || (!img->ours && d->next.res->lent == d->front) ? d->next.res->lent : -1;
+	img = &d->images[d->next.lent];
+	return (img->ours && !held(img)) || (!img->ours && d->next.lent == d->front) ? d->next.lent : -1;
 }
 
 /* 볼 것이 생길 때까지 잔다. mutex 를 쥔 채로 부르고 쥔 채로 돌아온다. */
@@ -1374,8 +1450,8 @@ static void wait_work(struct pv_display *d)
 	uint64_t count;
 
 	/* 다음 장의 버퍼를 돌려받았는데 화면이 아직 읽고 있다. held 를 부르는 다른 스레드가 원래 fd 를 닫을 수 있다 */
-	if (d->next.res && d->next.res->lent >= 0 && d->images[d->next.res->lent].ours)
-		fds[1].fd = dup(d->images[d->next.res->lent].release_fd);
+	if (d->next.res && d->next.lent >= 0 && d->images[d->next.lent].ours)
+		fds[1].fd = dup(d->images[d->next.lent].release_fd);
 	if (d->owed.guest_frame) {
 		const int64_t left = (int64_t)(d->owed.until_ns - pv_now_ns());
 
@@ -1412,7 +1488,7 @@ static void *display_thread(void *arg)
 		pay_taken(d);
 		const int index = pick_target(d);
 
-		if (index >= 0 && d->next.res->lent >= 0) {
+		if (index >= 0 && d->next.lent >= 0) {
 			struct flip flip = d->next;
 
 			d->next.res = NULL;
@@ -1452,18 +1528,23 @@ void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied)
 	pthread_mutex_unlock(&d->frame_mutex);
 }
 
+void pv_display_size(const struct pv_display *d, uint32_t *width, uint32_t *height)
+{
+	*width = d->config.width;
+	*height = d->config.height;
+}
+
 bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info)
 {
 	return info->width == d->config.width && info->height == d->config.height;
 }
 
-/* 배차 스레드가 부른다. 틀리면 까닭을 돌려준다. */
+/* 배차 스레드가 부른다. 틀리면 까닭을 돌려준다. *old 는 내지 않게 된 앞 장의 자원(없으면 NULL): 부른 쪽이 잠금을 놓고 푼다 */
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			    uint64_t submit_ns, uint64_t render_ns)
+			    uint64_t submit_ns, uint64_t render_ns, struct pv_res **old)
 {
 	const uint64_t row = (uint64_t)info->width * 4;
 	const uint64_t now = pv_now_ns();
-	struct pv_res *old;
 
 	if (!pv_display_fits(d, info) || info->stride % 4 || info->offset % 4 ||
 	    info->stride < row ||
@@ -1472,12 +1553,10 @@ const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const stru
 	learn_offset(d, info->guest_ns, now);
 	pv_res_ref(res);
 	pthread_mutex_lock(&d->mutex);
-	old = d->next.res;
-	d->next = (struct flip){ res, *info, frame, submit_ns, now, render_ns };
+	*old = d->next.res;
+	d->next = (struct flip){ res, lent_by(d, res), *info, frame, submit_ns, now, render_ns };
 	pthread_mutex_unlock(&d->mutex);
 	wake(d);
-	if (old)
-		pv_res_unref(old);
 	return NULL;
 }
 
@@ -1695,6 +1774,7 @@ struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop
 	if (!d)
 		return NULL;
 	d->host = host;
+	d->serial = atomic_fetch_add(&host->displays, 1) + 1;
 	d->config = *config;
 	d->config.buffers = NULL; /* 앱의 배열은 부른 뒤 없어질 수 있다 */
 	d->user = config->user ? config->user : host->config.user;
@@ -1702,8 +1782,7 @@ struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop
 	d->busy = d->busy_fd = d->front = -1;
 	d->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
 	d->offset_ns[0] = d->offset_ns[1] = INT64_MAX;
-	/* 앱이 정한 값은 첫째 화면의 길(복사, 바로)에 맞춘 것이다 */
-	const int32_t lead_us = config == host->config.display ? host->config.vblank_lead_us : 0;
+	const int32_t lead_us = config->vblank_lead_us;
 	d->lead_ns = lead_us < 0 ? 0 : (lead_us ? lead_us : DEFAULT_LEAD_US) * 1000ll;
 	pthread_mutex_init(&d->mutex, NULL);
 	pthread_condattr_init(&monotonic);

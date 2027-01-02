@@ -274,6 +274,21 @@ stage_second() {
     check_empty second-clean
 }
 
+# 모니터를 도는 동안 바꾼다. kms-resize 는 바로 그리는 길로 KWin 처럼 GL 로 그리며
+stage_resize() { resize resize /pt/kmstest resize; }
+stage_kms-resize() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    resize kms-resize /pt/kmstest-gl resize direct
+}
+resize() {
+    local name=$1; shift
+    say "$name" ASK "mark resize"; sleep 1.2
+    run "$name" 300 "$@"
+    say "$name" ASK "mark resize-end"; sleep 1.2
+    stat_line "$name"
+    check_empty "$name-clean"
+}
+
 # 화면을 끄고 켠다. 끝에서 보는 커널 경고도 이 단계의 판정이다: 남은 알림은 커널의 참조 수를 깨뜨린다
 stage_kms-off() {
     run kms-off 200 /pt/kmstest off

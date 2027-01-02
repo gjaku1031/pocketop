@@ -3,6 +3,7 @@
  * 시험용: QEMU 게스트의 RAM 파일에서 창을 열고, 앱 대신 렌더러를 돌린다.
  *   venus-host <RAM 파일> <창의 파일 안 자리> <창의 크기> <게스트 CID> [화면 [PNG 폴더]]
  * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). SIGHUP 이면 <PNG 폴더>/second 를 읽어 둘째 화면을 그 꼴로 다시 꽂거나, off 면 뺀다.
+ * SIGQUIT 이면 <PNG 폴더>/main 을 읽어 모니터를 그 꼴로 갈아 끼운다. @75 처럼 주사율만 있으면 그것만 바꾼다.
  * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
  * PV_OUTSIDE_MB 는 outside_max 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
  * (앱의 :gpu 가 :video 에 하는 일): 자원 번호 4바이트를 받아 [상태 4바이트][0 4바이트][크기 8바이트] 와 파일 하나를 준다.
@@ -86,13 +87,14 @@ static void print_stats(struct pocketop_venus *venus)
 
 	pocketop_venus_get_stats(venus, &s);
 	printf("STATS requests=%llu submits=%llu copied_bytes=%llu fences=%llu sleeps=%llu "
-	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u stuck=%u resources=%u resource_bytes=%llu outside_bytes=%llu",
+	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u stuck=%u resources=%u resource_bytes=%llu outside_bytes=%llu "
+	       "direct_frames=%llu copied_frames=%llu",
 	       (unsigned long long)s.requests, (unsigned long long)s.submits,
 	       (unsigned long long)s.copied_bytes, (unsigned long long)s.fences,
 	       (unsigned long long)s.sleeps, (unsigned long long)s.wakes_received,
 	       (unsigned long long)s.wakes_sent, (unsigned long long)s.dead_contexts, s.contexts,
 	       s.stuck_contexts, s.resources, (unsigned long long)s.resource_bytes,
-	       (unsigned long long)s.outside_bytes);
+	       (unsigned long long)s.outside_bytes, (unsigned long long)s.direct_frames, (unsigned long long)s.copied_frames);
 	print_process();
 	fake_screen_print(&fake_main);
 	fake_screen_print(&fake_second);
@@ -197,19 +199,39 @@ static bool share_start(struct pocketop_venus *venus, const char *name)
 	       !pthread_create(&t, NULL, share_accept, (void *)(intptr_t)s);
 }
 
-/* 둘째 화면을 <dir>/second 에 적힌 대로 */
-static void change_second(struct pocketop_venus *venus, const char *dir)
+static bool read_line(const char *dir, const char *name, char *text, size_t size)
 {
-	char path[512], text[128] = "";
+	char path[512];
 	FILE *f;
 
-	snprintf(path, sizeof(path), "%s/second", dir);
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	f = fopen(path, "r");
-	if (!f || !fgets(text, sizeof(text), f))
+	text[0] = 0;
+	if (!f || !fgets(text, (int)size, f))
 		perror(path);
 	if (f)
 		fclose(f);
 	text[strcspn(text, "\n")] = 0;
+	return text[0];
+}
+
+/* 모니터를 <dir>/main 에 적힌 대로 */
+static void change_main(struct pocketop_venus *venus, const char *dir)
+{
+	char text[128];
+
+	if (!read_line(dir, "main", text, sizeof(text)))
+		return;
+	fprintf(stderr, "[venus-host] 모니터 %s%s\n", text, fake_screen_change(&fake_main, text) ? "" : " 로 바꾸지 못함");
+	print_stats(venus);
+}
+
+/* 둘째 화면을 <dir>/second 에 적힌 대로 */
+static void change_second(struct pocketop_venus *venus, const char *dir)
+{
+	char text[128];
+
+	read_line(dir, "second", text, sizeof(text));
 	fake_screen_stop(&fake_second);
 	if (!strcmp(text, "off") || (fake_screen_parse(&fake_second, text, dir) && fake_screen_start(&fake_second, venus)))
 		fprintf(stderr, "[venus-host] 둘째 화면 %s\n", text);
@@ -232,7 +254,6 @@ int main(int argc, char **argv)
 	config.display = fake_screen_config(&fake_main);
 	config.spin_us = env_number("PV_SPIN_US");
 	config.ring_idle_us = env_number("PV_RING_IDLE_US");
-	config.vblank_lead_us = env_number("PV_LEAD_US");
 	config.vulkan_driver = getenv("PV_VULKAN");
 	config.outside_max = (uint64_t)env_number("PV_OUTSIDE_MB") << 20;
 	/* 멈췄을 때 시험 스크립트가 gdb 로 들여다본다 */
@@ -243,6 +264,7 @@ int main(int argc, char **argv)
 	sigaddset(&set, SIGUSR1);
 	sigaddset(&set, SIGUSR2);
 	sigaddset(&set, SIGHUP);
+	sigaddset(&set, SIGQUIT);
 	pthread_sigmask(SIG_BLOCK, &set, NULL);
 
 	config.window_size = strtoull(argv[3], NULL, 0);
@@ -280,10 +302,13 @@ int main(int argc, char **argv)
 		} else if (sig == SIGHUP) {
 			if (argc > 6)
 				change_second(venus, argv[6]);
+		} else if (sig == SIGQUIT) {
+			if (argc > 6)
+				change_main(venus, argv[6]);
 		} else {
 			print_stats(venus);
 		}
-	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2 || sig == SIGHUP);
+	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2 || sig == SIGHUP || sig == SIGQUIT);
 	fake_screen_stop(&fake_second);
 	fake_screen_stop(&fake_main);
 	/* 앱은 여기서 프로세스를 끝낸다. 시험에서는 실패다. */

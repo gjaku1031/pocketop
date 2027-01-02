@@ -46,7 +46,8 @@ public final class UbuntuInfo {
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private GuestSize size;
     private long lastBackup, measuredAt;
-    private boolean measuring, blurOutdated;
+    private boolean measuring;
+    private CursorBlur.State blurSeen;
 
     private UbuntuInfo(Context app) {
         this.app = app;
@@ -95,12 +96,13 @@ public final class UbuntuInfo {
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);
         GuestSize s;
         long at;
-        boolean blur;
+        CursorBlur.State blur;
         synchronized (this) {
             if (doing == null && !measuring && System.currentTimeMillis() - measuredAt > FRESH_MS) measure();
             s = size;
             at = lastBackup;
-            blur = blurOutdated;
+            if (!PocketopSettings.cursorBlur(app)) blurSeen = null;   // 껐다가 켜면 다시 해 보므로 앞의 까닭은 지난 것이다
+            blur = blurSeen;
         }
         return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
                 g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
@@ -124,7 +126,7 @@ public final class UbuntuInfo {
                 synchronized (this) {
                     size = s;
                     lastBackup = at;
-                    if (blur != CursorBlur.State.CLOSED && blur != CursorBlur.State.UNKNOWN) blurOutdated = blur == CursorBlur.State.OUTDATED;   // 데스크탑을 닫아도 본 것은 남는다
+                    if (blur != CursorBlur.State.CLOSED && blur != CursorBlur.State.UNKNOWN) blurSeen = blur;   // 데스크탑을 닫아도 본 것은 남는다
                     measuredAt = System.currentTimeMillis();
                     measuring = false;
                 }

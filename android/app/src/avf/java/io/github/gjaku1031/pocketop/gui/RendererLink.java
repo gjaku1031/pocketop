@@ -39,7 +39,11 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private volatile boolean running;
     /** 두 길을 견주려고 장마다의 때를 적을 폴더와, 지금 적고 있는지 */
     private final File frames;
+    /** 렌더러의 화면을 갈아 끼우는 동안 쥔다: 모니터와 둘째가 겹치지 않게 */
+    private final Object switching = new Object();
     private volatile boolean recording;
+    /** 지금 편 창. this */
+    private Surface onto;
 
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
@@ -118,20 +122,32 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     }
 
     @Override public synchronized void show(Surface surface, ScreenFit fit, float wantedHz) {
-        if (handle != 0) nativeShow(handle, surface, fit.left, fit.top, fit.scale, wantedHz);
+        if (handle != 0) nativeShow(handle, surface, fit.left, fit.top, fit.scale, wantedHz, surface == onto);
+        onto = surface;
     }
 
     @Override public synchronized void hide() {
-        if (handle != 0) nativeShow(handle, null, 0, 0, 1, 0);
+        if (handle != 0) nativeShow(handle, null, 0, 0, 1, 0, false);
+        onto = null;
     }
 
     @Override public synchronized void refresh(float hz) {
         if (handle != 0) nativeRefresh(handle, hz);
     }
 
+    /** {@code this} 를 쥐지 않는다: 그동안 창이 없어지면 {@link #hide} 가 바로 떼어야 한다. {@link #close} 와 같은 스레드라 handle 은 그대로다 */
+    @Override public void resize(int w, int h, float hz) throws IOException {
+        long h0;
+        synchronized (this) { h0 = handle; }
+        byte[] why;
+        synchronized (switching) { why = nativeResize(h0, w, h, hz); }
+        if (why != null) throw new IOException(text(why));
+    }
+
     @Override public synchronized void second(int w, int h) throws IOException {
         if (!running || handle == 0) return;
-        byte[] why = nativeSecond(handle, w, h);
+        byte[] why;
+        synchronized (switching) { why = nativeSecond(handle, w, h); }
         if (why != null) throw new IOException(text(why));
     }
 
@@ -226,7 +242,8 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
 
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
     private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, String driver, int socket, boolean[] outLate, boolean[] outOwn);
-    private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
+    private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz, boolean same);
+    private static native byte[] nativeResize(long handle, int w, int h, float hz);
     private static native byte[] nativeSecond(long handle, int w, int h);
     private static native void nativeShowSecond(long handle, Surface surface, int w, int h);
     private static native byte[] nativeSecondStats(long handle);

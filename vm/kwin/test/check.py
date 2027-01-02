@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""blurtest 가 남긴 그림(ppm)을 본다. usage: check.py one|two|swap|measure|command <폴더> <BLURTEST 줄이 든 파일>"""
+"""blurtest 가 남긴 그림(ppm)을 본다. usage: check.py one|two|swap|measure|command|crash <폴더> <BLURTEST 줄이 든 파일>"""
 import re
 import sys
 
@@ -162,5 +162,19 @@ def command():
     check("KWin 이 죽었다" not in open(log).read(), "KWin 이 살아 있다")
 
 
-{"one": one, "two": two, "swap": swap, "measure": measure, "command": command}[what]()
+def crash():
+    """효과가 KWin 을 죽이면 두 번째에 그만둔다"""
+    said, died = {}, {}
+    for line in open(log):
+        word, _, rest = line.strip().partition(" ")
+        name, _, text = rest.partition(" ")
+        if word in ("SAID", "DIED"):
+            (said if word == "SAID" else died)[name] = text
+    print("  " + repr((said, died)))
+    for name, want in {"on": "on", "stopped": "stopped", "stopped-on": "stopped", "stopped-measure": "stopped", "off": "off", "after": "off", "now": "refused", "now-stopped": "stopped"}.items():
+        check(said.get(name) == want, f"{name}: {want}")
+    check(died == {"later": "2", "still": "2", "now": "5"}, f"실린 뒤 죽으면 두 번에, 싣다 죽으면 켠 것까지 세 번에 그친다 {died}")
+
+
+{"one": one, "two": two, "swap": swap, "measure": measure, "command": command, "crash": crash}[what]()
 sys.exit(bad != 0)

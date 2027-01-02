@@ -52,6 +52,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopClip clip;
     private final DesktopMarks marks;
     private final DesktopSetting layout, cursorBlur;
+    private final MonitorScale scale;
     private final SecondScreen<Surface> second;
     private final LayoutFeed screens;
     /** 꽂아 둔 둘째 화면의 {너비, 높이}. 없으면 둘 다 0 */
@@ -83,6 +84,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         });
         layout = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-keyboard-layout", "--live");
         cursorBlur = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-cursor-blur");
+        scale = new MonitorScale(machine);
         order = new InputOrder((code, a, b) -> {
             RendererLink l = link;
             if (l != null) l.touched();
@@ -119,8 +121,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     // ================= 메인이 보내는 것 =================
-    @Override void surface(Surface s, int w, int h, OutputRefresh hz) {
-        if (s != null && s.isValid()) screen.surface(s, w, h, hz);
+    @Override void surface(Surface s, int w, int h, OutputRefresh hz, int dpi) {
+        if (s != null && s.isValid()) screen.surface(s, w, h, hz, dpi);
     }
 
     @Override void refresh(float activeHz) { screen.refresh(activeHz); }
@@ -211,6 +213,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         marks.up(up);
         layout.up(up);
         cursorBlur.up(up);
+        scale.up(up);
         if (!up) {
             second.on(false);   // 메인도 끈다 (PhoneOutputLife.changed). 다음 데스크탑에 잠깐 꽂혔다 빠지지 않게
             oneScreen();
@@ -223,6 +226,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         Log.i(DesktopCodes.TAG, "게스트의 화면 " + fit);
         input.fit(fit);
     }
+
+    @Override public void monitor(int w, int h, int dpi) { scale.monitor(w, h, dpi); }
 
     // ================= 둘째 화면 =================
     /** 뺄 때도 KWin 이 정말 거둘 때까지는 듣는다: 그때까지 마우스는 두 화면의 셈으로 가야 한다 */
