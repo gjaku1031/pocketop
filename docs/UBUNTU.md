@@ -20,7 +20,7 @@ Pocketop 은 데스크탑, 알림, 폰 화면만 맡는다 ([ADR-0069](adr/0069-
 
 ## 영상 해독
 
-우분투의 프로그램은 영상을 CPU 로 푼다. 설정 › 우분투 › '우분투 영상 하드웨어 해독' 을 켜면 폰의 해독 칩으로 풀 수 있다 ([ADR-0087](adr/0087-vm-video-decode.md)). 기본은 꺼져 있고, 하드웨어 해독기가 있는 폰이면 켤 수 있다. 데스크톱을 다시 열 때부터 듣는다. 명령으로는 `pocketop settings set videoDecode on`, 지금 상태는 `pocketop video-decode status`.
+VA-API 를 쓰는 우분투의 프로그램은 영상을 폰의 해독 칩으로 푼다 ([ADR-0087](adr/0087-vm-video-decode.md)). 기본으로 켜져 있고, 하드웨어 해독기가 없는 폰에서는 CPU 로 푼다. 끄는 것은 `pocketop settings set videoDecode off` 이고 데스크톱을 다시 열 때부터 듣는다. 지금 상태는 `pocketop video-decode status`.
 
 Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해독 칩을 쓰고, 색은 드라이버가 맞춘다 ([F-183](FINDINGS.md#f-183)).
 
@@ -33,7 +33,7 @@ Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해
 
   적는 자리는 실행 항목의 `Exec=` 줄마다다. 패키지의 항목(`/usr/share/applications/`)을 `~/.local/share/applications/` 에 베껴 고치면 홈의 것이 이긴다. 이미 `--disable-features=` 가 있으면 쉼표로 이어 하나로 적는다 (둘이면 뒤의 것만 듣는다). 앞으로의 Chrome 에서는 둘째 옵션이 없어진다.
 - 브라우저를 Vulkan 으로 그리게 하는 옵션(`--use-angle=vulkan` 등)을 직접 넣었으면 BT.709 영상(보통의 HD 영상)의 색이 틀리게 나올 수 있다. 그 옵션을 빼거나 아래처럼 해독 칩을 끈다.
-- 해독 칩을 쓰지 않으려면 스위치를 끄거나, 브라우저의 실행 줄에 `--disable-accelerated-video-decode` 를 넣는다.
+- 해독 칩을 쓰지 않으려면 위의 명령으로 끄거나, 브라우저의 실행 줄에 `--disable-accelerated-video-decode` 를 넣는다.
 - 확인: 영상을 틀고 개발자 도구의 Media 칸에 `VaapiVideoDecoder` 가 보이면 하드웨어, `FFmpegVideoDecoder`·`VpxVideoDecoder`·`Dav1dVideoDecoder` 면 CPU 다.
 - H.264·HEVC·VP9·AV1 의 4K(4096x2304)까지 푼다. 잰 값은 [ADR-0087](adr/0087-vm-video-decode.md).
 - 하드웨어가 안 되면 CPU 로 이어진다. 재생 중에 그렇게 되면 1~5초 멈췄다 이어지고, H.264 는 그 영상이 끝날 때까지 일부 장면이 되풀이될 수 있다. 해독 데몬이 죽어 있는 동안은 그림이 멈춘 채 재생 시간만 가고, 30초 안에 돌아오지 않으면 영상이 오류로 끝난다: 새로고침하면 CPU 로 나온다.

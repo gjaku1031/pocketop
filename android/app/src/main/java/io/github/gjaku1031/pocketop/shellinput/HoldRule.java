@@ -61,6 +61,15 @@ final class HoldRule {
     /** 지금 쥘 종류 */
     int kinds() { return open && typing.isEmpty() ? wanted : 0; }
 
+    /**
+     * 셸 길을 쓰려 해도 되나. 기본이 켬이므로 무선 디버깅을 허락하지 않은 폰에서는 꺼 둔 것과 같아야 한다: 띄워 보지도 알리지도 않는다.
+     * @param on       설정이 켜져 있다
+     * @param use      무선 디버깅을 쓰기로 했다
+     * @param paired   페어링되어 있다
+     * @param launched 띄운 상주가 남아 있을 수 있다: 페어링이 풀린 뒤에도 그것에는 붙는다
+     */
+    static boolean ready(boolean on, boolean use, boolean paired, boolean launched) { return on && use && (paired || launched); }
+
     Where where(boolean on, boolean connected) {
         if (!on || wanted == 0) return Where.NONE;
         if (!connected) return Where.FOREGROUND;

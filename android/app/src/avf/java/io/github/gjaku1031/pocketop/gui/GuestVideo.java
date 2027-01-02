@@ -52,7 +52,7 @@ final class GuestVideo {
     @SuppressWarnings("deprecation")
     static List<String> wanted(Context c) {
         SharedPreferences p = c.getSharedPreferences("pocketop", Context.MODE_MULTI_PROCESS);
-        boolean on = "on".equals(p.getString(PocketopSettings.VIDEO_DECODE, "off"));
+        boolean on = PocketopSettings.videoDecode(p);
         return on && new File(c.getApplicationInfo().nativeLibraryDir, "libpocketopvideo.so").exists() ? VideoChip.codecs() : List.of();
     }
 

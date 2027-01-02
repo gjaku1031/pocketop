@@ -9,7 +9,7 @@ import java.util.Set;
  * {@link CommandLocked}("명령으로 바뀌지 않는 열쇠")보다 한 칸 느슨하다: 끄는 것과 폰 화면에서 사람이 켜는 것은 그대로 된다.
  * 열쇠마다 "끈 값" 하나를 두고, 그 밖의 모든 값(값 없음이면 기본값)을 켜짐으로 본다 (카메라·마이크는 켜짐 값이 여럿이고 기본값이 켜짐이다).
  * <ul>
- * <li>입력 상주({@link PocketopSettings#SHELL_INPUT}, 끈 값 off·기본 끔): 켜면 셸 uid 상주가 폰 전체의 바깥 키보드·마우스를 읽어 앱에 넘긴다 (다른 앱에 친 글까지).
+ * <li>입력 상주({@link PocketopSettings#SHELL_INPUT}, 끈 값 off·기본 on): 켜면 셸 uid 상주가 폰 전체의 바깥 키보드·마우스를 읽어 앱에 넘긴다 (다른 앱에 친 글까지).
  *     켜는 명령은 {@code settings set shellInput on} (폰 허용).</li>
  * <li>카메라({@link PocketopSettings#CAMERA_FACING}, 끈 값 off·기본 front)·마이크({@link PocketopSettings#MIC_DEVICE}, 끈 값 mute·기본 builtin):
  *     켜 두면 우분투의 어떤 프로그램이든 열어 찍고 녹음한다. 켜는 명령은 {@code camera on}·{@code mic on} (폰 허용, 서버에서 안 됨)이고, {@code settings set} 으로는 켜지 않는다.</li>
@@ -38,7 +38,7 @@ public final class AskToTurnOn {
 
     /** 저장소 {@code pocketop} 의 열쇠와 규칙. 더하면 허용 창의 경고 글({@code R.string.set_ask_turn_on}, 입력 상주의 뜻)도 열쇠에 맞게 고친다 */
     public static final Map<String, Rule> RULES = Map.of(
-            PocketopSettings.SHELL_INPUT, new Rule("off", "off", null),
+            PocketopSettings.SHELL_INPUT, new Rule("off", "on", null),
             PocketopSettings.CAMERA_FACING, new Rule("off", "front", "pocketop camera on"),
             PocketopSettings.MIC_DEVICE, new Rule("mute", "builtin", "pocketop mic on"),
             PocketopSettings.PHONE_FILES, new Rule("off", "off", "pocketop phone-files on"));

@@ -59,7 +59,7 @@ final class AndroidSetupPhone implements AvfSetup.Phone {
     @Override public String videoUnable() { return Capabilities.of(app).unsupported(Capability.VIDEO_DECODE); }
 
     @Override public boolean videoWanted() {
-        return "on".equals(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(PocketopSettings.VIDEO_DECODE, "off"));
+        return PocketopSettings.videoDecode(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE));
     }
 
     @Override public String video() { return video.get(); }

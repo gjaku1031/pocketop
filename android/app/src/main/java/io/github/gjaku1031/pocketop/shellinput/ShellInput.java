@@ -22,6 +22,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
+import io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
@@ -45,8 +46,9 @@ import java.util.concurrent.Executors;
  * Activity 가 내는 것은 모니터 화면에 딸린 둘뿐이다 ({@link Receiver}): 키와 마우스의 입구, 잡고 있는 종류. 모니터 화면(Presentation)이
  * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
- * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link PocketopSettings#SHELL_INPUT})로 켜고, 디버그 명령
- * {@code debug shellinput on|off|status|stats|stats reset} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
+ * <b>기본은 켬이다.</b> 설정 {@link PocketopSettings#SHELL_INPUT} 은 화면에 줄이 없고 명령 {@code settings set shellInput off} 로 끈다. 디버그 명령
+ * {@code debug shellinput on|off|status|stats|stats reset} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 무선 디버깅을 쓰지 않거나 페어링한 적이 없으면
+ * 꺼 둔 것과 같다 ({@link #ready}): 띄우지도, 붙어 보지도, 알리지도 않는다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
  * 한 번까지). 붙어 있는 동안 메인 스레드의 시계가 1초마다 살아 있다고 말한다: 메인이 멈추면 그 말도 멈춰 상주가 장치를 놓는다.
@@ -194,11 +196,14 @@ public final class ShellInput {
     }
 
     /**
-     * 설정 '셸 입력' 을 켜 두었는지 (기본 끔). 아무 스레드에서.
+     * 설정 '다른 앱을 열어도 모니터로' 를 켜 두었는지 (기본 켬). 아무 스레드에서.
      *
      * @return 켜 두었으면 참
      */
     public boolean on() { return PocketopSettings.shellInput(app); }
+
+    /** 켜 두었고 상주를 띄울 길도 있다 ({@link HoldRule#ready}). 아무 스레드에서 */
+    private boolean ready() { return HoldRule.ready(on(), PocketopSettings.wirelessUse(app), AndroidWirelessReturn.paired(app), launched()); }
 
     /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
     private boolean launched() { return prefs.contains(LAUNCHED) || prefs.contains(LEGACY_TOKEN); }
@@ -235,9 +240,9 @@ public final class ShellInput {
     /**
      * 켜 두었으면 입력 상주에 붙어 있는가 (아무 스레드). 무선 디버깅 스스로 끄기가 끄기 전에 본다.
      *
-     * @return 붙어 있다 (꺼 두었으면 쓸 상주가 없어 참)
+     * @return 붙어 있다 (꺼 두었거나 띄울 길이 없으면 쓸 상주가 없어 참)
      */
-    public boolean residentAnswers() { return !on() || client.connected(); }
+    public boolean residentAnswers() { return !ready() || client.connected(); }
 
     private void failed(String why) {
         if (java.util.Objects.equals(why, failure)) return;
@@ -252,7 +257,7 @@ public final class ShellInput {
         started = true;
         WirelessDebugging.watch(app, wirelessWatch);
         // 페어링 전에 켜 두었으면 셸에 닿지 못했다
-        MonitorPacesetter.of(app).onPaired(() -> launch("페어링함", true));
+        MonitorPacesetter.of(app).onPaired(() -> { tell(); launch("페어링함", true); });
         IntentFilter phone = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         phone.addAction(Intent.ACTION_SCREEN_ON);
         phone.addAction(Intent.ACTION_USER_PRESENT);
@@ -317,7 +322,7 @@ public final class ShellInput {
      */
     public void shellBack(String why) { if (!residentAnswers()) launch(why, true); }
 
-    /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·명령·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
+    /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (명령·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
     public void switched() {
         tell();
         if (on()) {
@@ -337,6 +342,7 @@ public final class ShellInput {
      */
     public void useChanged() {
         if (!on()) return;
+        tell();
         failed(null);
         if (PocketopSettings.wirelessUse(app)) launch("무선 디버깅 쓰기", true);
         else stopRelay("무선 디버깅 쓰지 않음", true);
@@ -456,7 +462,7 @@ public final class ShellInput {
 
     /** 가는 곳이 바뀌었으면 알림 글을 고치고, 사용자가 바로 알아야 할 바뀜이면 짧은 토스트도 ({@link HoldRule#toast}) */
     private void tell() {
-        HoldRule.Where now = rule.where(on() && !quitting, client.connected()), was = where;
+        HoldRule.Where now = rule.where(ready() && !quitting, client.connected()), was = where;
         if (now == was) return;
         where = now;
         if (HoldRule.toast(was, now, chording)) Toast.makeText(app, notice(), Toast.LENGTH_SHORT).show();
@@ -466,7 +472,7 @@ public final class ShellInput {
     // ================= 상주 띄우기 =================
     /** 켜 두었으면 상주가 떠 있게 하고 붙는다. force 가 아니면 {@value #LAUNCH_GAP_MS}ms 에 한 번까지. 결과는 로그와 status 로 */
     private void launch(String why, boolean force) {
-        if (!on() || quitting) return;
+        if (!ready() || quitting) return;
         long now = SystemClock.uptimeMillis();
         if (!force && now - lastLaunchMs < LAUNCH_GAP_MS) return;
         lastLaunchMs = now;
@@ -522,8 +528,8 @@ public final class ShellInput {
     // ================= 연결 =================
     private void connect() {
         main.removeCallbacks(retry);
-        // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
-        if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
+        // 무선 디버깅을 쓰지 않기로 했거나 페어링한 적이 없으면 상주가 없다: 붙어 보지 않는다. 쓰거나 페어링하면 띄운 뒤 붙는다 (useChanged, onPaired)
+        if (!ready() || quitting || link != null) return;
         link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), io.github.gjaku1031.pocketop.door.DoorKeys.appSide(signer, InputDoor.PORT_FILE), main::post, events, ShellInput::raiseReader);
         link.start();
     }
@@ -680,7 +686,7 @@ public final class ShellInput {
         }
     }
 
-    /** 설정 화면의 스위치와 같은 값, 같은 길 ({@link #switched}) */
+    /** 명령 {@code settings set} 과 같은 값, 같은 길 ({@link #switched}) */
     private void choose(String value) {
         new PocketopSettings(app).setString(PocketopSettings.SHELL_INPUT, value);
         SettingEffects.of(app).changed(PocketopSettings.SHELL_INPUT);
