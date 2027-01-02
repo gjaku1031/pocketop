@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `help [topic]` | 늘 | 됨 |  | 명령 목록 |
 | `status` | 늘 | 됨 |  | Pocketop 상태 |
-| `notify <title> [text] [--group <group>]` | 늘 | 됨 |  | 폰 알림 보내기 |
+| `notify <title> [text] [--group <group>] [--icon <icon>] [--tap <tap>]` | 늘 | 됨 |  | 폰 알림 보내기 |
 | `settings list` | 늘 | 됨 |  | 설정 목록 |
 | `settings get <key>` | 늘 | 됨 |  | 설정 보기 |
 | `settings set <key> <value>` | 개발자 옵션 | 됨 |  | 설정 바꾸기 |

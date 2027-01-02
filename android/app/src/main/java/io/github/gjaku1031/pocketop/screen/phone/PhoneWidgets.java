@@ -8,12 +8,14 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notify.AndroidPhoneNotify;
 import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -197,7 +199,7 @@ final class PhoneWidgets {
         return list;
     }
 
-    /** 한 줄: 보낸 쪽: 제목 / 글 · 몇 분 전. 누르면 줄이 빠진다 */
+    /** 한 줄: 보낸 쪽: 제목 / 글 · 몇 분 전. 그림이 있으면 그림이 보낸 쪽을 말하므로 그림 · 제목 / 글 · 몇 분 전. 누르면 줄이 빠지고, 명령이 달렸으면 돌린다 */
     private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
         SideAlerts.Alert a = r.alert();
         LinearLayout row = new LinearLayout(act);
@@ -207,15 +209,23 @@ final class PhoneWidgets {
         bg.setColor(TileGrid.TILE);
         bg.setCornerRadius(18);
         row.setBackground(bg);
+        if (a.icon() != null) {
+            ImageView icon = new ImageView(act);
+            icon.setScaleType(ImageView.ScaleType.CENTER);   // 이미 그릴 크기다: 다시 늘이거나 줄이지 않는다
+            icon.setImageBitmap(AndroidPhoneNotify.bitmap(a.icon()));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(SideAlerts.ICON, SideAlerts.ICON);
+            lp.setMarginEnd(14);
+            row.addView(icon, lp);
+        }
         LinearLayout text = new LinearLayout(act);
         text.setOrientation(LinearLayout.VERTICAL);
-        String head = a.title().isEmpty() ? a.from() : a.from() + ": " + a.title();
+        String head = a.title().isEmpty() ? a.from() : a.icon() != null ? a.title() : a.from() + ": " + a.title();
         text.addView(PhoneScreen.label(act, head, 15, TileGrid.TEXT, true));
         text.addView(PhoneScreen.label(act, a.text().replace('\n', ' ') + " · " + ago(SideAlerts.minutes(r.at(), now)), 12, TileGrid.SUB, false));
         row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setFocusable(false);
         row.setOnClickListener(v -> {
-            all.take(r.key());
+            if (all.take(r.key()) != null && a.tap() != null) AndroidPhoneNotify.tapped(act, a);
             act.recapture();
         });
         return row;

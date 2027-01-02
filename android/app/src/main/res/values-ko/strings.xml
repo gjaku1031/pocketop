@@ -1400,8 +1400,15 @@
     <string name="notify_arg_title">제목</string>
     <string name="notify_arg_text">글</string>
     <string name="notify_arg_group">묶음 이름 (%1$d자까지, 같은 이름의 알림을 폰이 한데 묶음)</string>
+    <string name="notify_arg_icon">알림에 붙일 그림 (PNG, %1$dKB·%2$dx%2$d 점까지). pocketop 명령이 읽어 그 내용을 보낸다</string>
+    <string name="notify_arg_tap">알림이나 폰 화면의 그 줄을 누르면 Pocketop을 여는 대신 우분투에서 내 계정으로 돌릴 셸 명령 (%1$d자까지)</string>
     <string name="notify_title_empty">제목이 비어 있습니다</string>
     <string name="notify_bad_group">묶음 이름은 %1$d자까지입니다</string>
+    <string name="notify_bad_icon">그림은 깨지지 않은 PNG 여야 하고 %1$dKB, %2$dx%2$d 점까지입니다</string>
+    <string name="notify_bad_tap">누르면 돌릴 명령은 비울 수 없고 %1$d자까지입니다</string>
+    <string name="notify_tap_not_from_server">서버에서는 tap 인자를 쓸 수 없습니다. 서버는 폰의 우분투에서 명령을 돌릴 수 없습니다</string>
+    <string name="notify_tap_failed">알림의 명령: %1$s</string>
+    <string name="notify_tap_off">Pocketop이 꺼져 있음. 다시 연 뒤 누를 것</string>
     <string name="notify_channel">명령줄 알림</string>
     <string name="notify_from">명령줄 알림</string>
     <string name="notify_folded">명령줄 알림 %1$d개 더</string>

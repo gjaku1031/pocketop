@@ -3,6 +3,7 @@
 보는 것: 첫 줄 토큰과 요청의 꼴, 끝 코드를 그대로 넘기기, --json, 진행은 표준 오류, 앱에 닿지 못하면 5, 토큰이 틀린 답.
 usage: tools/rootfs/pocketop-cli-test.py
 """
+import base64
 import json
 import os
 import pathlib
@@ -96,6 +97,29 @@ class Cli(unittest.TestCase):
         a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "notify", "text": "shown"}])
         self.assertEqual(0, self.run_cli("notify", "빌드 끝", "--group", "ci").returncode)
         self.assertEqual({"argv": ["notify", "빌드 끝", "--group", "ci"]}, a.got[1])
+
+    def test_알림의_그림은_읽어서_내용으로_넘긴다(self):
+        a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "notify", "text": "shown"}])
+        icon = self.dir / "a b.png"
+        icon.write_bytes(os.urandom(64 << 10))   # 한도까지: PNG 인지는 앱이 본다
+        b64 = base64.b64encode(icon.read_bytes()).decode()
+        for given, sent in ((["--icon", str(icon)], ["--icon", b64]), (["--icon=%s" % icon], ["--icon=" + b64]), (["icon=%s" % icon], ["icon=" + b64])):
+            self.assertEqual(0, self.run_cli("notify", "빌드", *given, "--group", "ci").returncode)
+            self.assertEqual({"argv": ["notify", "빌드", *sent, "--group", "ci"]}, a.got[-1])
+        self.assertEqual(0, self.run_cli("settings", "get", "--icon", "x").returncode)
+        self.assertEqual({"argv": ["settings", "get", "--icon", "x"]}, a.got[-1], "notify 가 아니면 그대로")
+
+    def test_읽지_못하거나_큰_그림이면_앱에_보내지_않고_2(self):
+        a = self.app(lambda argv: [])
+        big = self.dir / "big.png"
+        big.write_bytes(bytes((64 << 10) + 1))
+        for path, why in ((self.dir / "none.png", "No such file"), (self.dir, "directory"), (big, "up to 64 KB")):
+            r = self.run_cli("notify", "빌드", "--icon", str(path))
+            self.assertEqual((2, ""), (r.returncode, r.stdout))
+            self.assertIn(why, r.stderr)
+            self.assertIn(str(path), r.stderr)
+        self.assertEqual(2, json.loads(self.run_cli("notify", "빌드", "--icon", str(big), "--json").stdout)["exit"])
+        self.assertEqual([], a.got)
 
     def test_인자가_없거나_help_옵션이면_help(self):
         a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "help", "text": "list"}])

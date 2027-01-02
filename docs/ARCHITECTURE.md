@@ -246,7 +246,9 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 - 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 화면을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
 - 백업에는 그림 폴더(`BackupEntries.APP_KEEP`)와 짝(설정)이 같이 든다. 설정 파일로는 옮기지 않는다 (`SettingsFile.DEVICE_ONLY`).
 
-**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
+**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111). 보낸 쪽이 준 그림(`--icon`)은 줄에 그릴 크기로 줄여 쥔다.
+- 누르면 돌 명령(`--tap`)은 즐겨찾기의 명령 타일과 같은 길(`AndroidFavouritePort.command`)로 우분투의 사용자가 돌린다. 줄과 폰 알림은 알림 번호로 이어져 한쪽을 누르면 함께 없어진다.
+- 줄의 명령은 메모리의 목록에, 폰 알림의 명령은 그 알림의 PendingIntent 에 있다. 앱이 다시 뜨면 줄은 사라지고, 남은 폰 알림은 그대로 듣는다. 종료 타일로 꺼 두었으면 돌리지 않고 그렇게 말한다.
 
 **폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 배경 사진과 테마는 없다 (결정 130).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.

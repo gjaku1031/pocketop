@@ -2,7 +2,8 @@
 """Pocketop 명령줄 (ADR-0070). 원본: 저장소 guest/assets/linux/pocketop — 가상 머신을 켤 때마다 새로 놓으니 여기서 고치지 않는다.
 
 폰 안 우분투에서 앱의 기능을 부른다: pocketop <명령> [인자…] [--json]. 명령 목록은 pocketop help (앱이 선언에서 만든다, docs/COMMANDS.md).
-하는 일은 낱말을 앱에 넘기고 답을 찍는 것뿐이다. 명령의 뜻·인자·등급(개발자 옵션, 폰 허용)은 앱이 본다.
+하는 일은 낱말을 앱에 넘기고 답을 찍는 것이다. 하나만 다르다: notify 의 --icon 은 여기서 PNG 파일을 읽어 그 내용(base64)으로 바꿔 넘긴다.
+앱은 경로를 받지 않으므로, 서버에서 부르면 서버의 파일이 갈 뿐 폰의 파일은 열리지 않는다 (docs/REMOTE.md). 명령의 뜻·인자·등급(개발자 옵션, 폰 허용)은 앱이 본다.
 앱과는 /run/pocketop/pocketop.sock 으로 줄 단위 JSON:
   → pocketop 1 <토큰>          (토큰은 소켓 옆의 pocketop.token, 앱이 켤 때마다 바꾼다)
   ← ok
@@ -15,6 +16,7 @@
 원격 통로(pocketop remote open, docs/REMOTE.md)가 이 파일을 REMOTE = True 로 바꿔 서버의 ~/.pocketop/pocketop 에 놓는다.
 그때는 옆의 ~/.pocketop/remote (통로 소켓 이름과 통로 토큰: 통로가 열려 있는 동안만 있다) 를 읽고 첫 줄을 pocketop-remote 1 <토큰> 으로 보낸다.
 """
+import base64
 import itertools
 import json
 import os
@@ -45,6 +47,8 @@ def read_token():
         return os.path.join(HERE, words[0]), words[1]
     return SOCKET, (words or [""])[0]
 UNREACHABLE = 5
+USAGE = 2
+ICON_BYTES = 64 << 10   # 앱의 notify/Picture.MAX_BYTES 와 같다
 
 
 
@@ -55,6 +59,26 @@ def t(ko, en):
 
 def say(text):
     print("pocketop: " + text, file=sys.stderr, flush=True)
+
+
+def with_icon(words):
+    """notify 의 --icon <파일>·--icon=<파일>·icon=<파일> 을 그 내용으로 바꾼다. PNG 인지와 가로·세로는 앱이 본다.
+    읽지 못하면 OSError, 크면 ValueError"""
+    out = list(words)
+    for i, w in enumerate(words):
+        if w.startswith(("--icon=", "icon=")):
+            head, path = w.split("=", 1)
+            head += "="
+        elif i and words[i - 1] == "--icon":
+            head, path = "", w
+        else:
+            continue
+        with open(path, "rb") as f:
+            data = f.read(ICON_BYTES + 1)
+        if len(data) > ICON_BYTES:
+            raise ValueError("%s: the icon can be up to %d KB" % (path, ICON_BYTES >> 10))
+        out[i] = head + base64.b64encode(data).decode("ascii")
+    return out
 
 
 def connect(path, deadline):
@@ -94,6 +118,17 @@ def main(argv):
     words = [w for w in argv if w != "--json"]
     if not words or words[0] in ("-h", "--help"):
         words = ["help"] + words[1:]
+
+    if words[0] == "notify":
+        try:
+            words = with_icon(words)
+        except (OSError, ValueError) as e:
+            text = "%s: %s" % (e.filename, e.strerror) if isinstance(e, OSError) else str(e)
+            if as_json:
+                print(json.dumps({"ok": False, "exit": USAGE, "command": "notify", "text": text}, ensure_ascii=False))
+            else:
+                say(text)
+            return USAGE
 
     def unreachable(why):
         text = t("Pocketop 에 연결하지 못함 (%s). 폰의 Pocketop 이 켜져 있는지 확인 필요", "Couldn’t reach Pocketop (%s): check that Pocketop is running on the phone") % why

@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.notify;
 
+import io.github.gjaku1031.pocketop.favourite.Favourite;
+
 import java.util.function.LongSupplier;
 
 /**
@@ -20,12 +22,21 @@ public final class Notifier {
          */
         boolean enabled();
         /**
+         * 그림을 푼다. 바이트와 가로·세로는 이미 보았다 ({@link Picture#png}).
+         * @param png PNG 바이트
+         * @return 푼 그림. 깨져서 풀지 못하면 null
+         */
+        Picture decode(byte[] png);
+        /**
          * 알림 한 줄을 띄운다.
          * @param title 다듬은 제목 (비지 않음)
          * @param text  다듬은 글 (빈 글이면 제목만)
          * @param group 묶음 이름. 없으면 null
+         * @param icon  보낸 쪽이 붙인 그림. 없으면 null
+         * @param tap   누르면 앱을 여는 대신 우분투에서 돌릴 명령. 없으면 null
+         * @return 이 알림의 번호 (1 이상). 거둘 때 쓴다
          */
-        void show(String title, String text, String group);
+        int show(String title, String text, String group, Picture icon, String tap);
         /**
          * 묶음 줄 하나를 고쳐 쓴다: 쏟아지는 동안 소리 없이.
          * @param count 이 창에서 묶인 수 (1 이상)
@@ -54,9 +65,9 @@ public final class Notifier {
      */
     public record Result(Outcome outcome, int count) { }
 
-    /** 받을 수 없는 인자 (빈 제목, 긴 묶음 이름). 글은 부른 쪽이 고쳐야 할 것 */
+    /** 받을 수 없는 인자 (빈 제목, 긴 묶음 이름, 쓸 수 없는 그림, 빈 명령이나 긴 명령). 글은 부른 쪽이 고쳐야 할 것 */
     public static final class BadInput extends IllegalArgumentException {
-        /** 무엇이 틀렸는지: "title"·"group" */
+        /** 무엇이 틀렸는지: "title"·"group"·"icon"·"tap" */
         public final String field;
         BadInput(String field) { super(field); this.field = field; }
     }
@@ -97,32 +108,38 @@ public final class Notifier {
      * @param title 제목 (꼭 줌)
      * @param text  글. 없으면 null
      * @param group 묶음 이름. 없으면 null
+     * @param icon  붙일 그림: PNG 내용의 base64 ({@link Picture#png} 의 한도까지). 없으면 null
+     * @param tap   누르면 우분투에서 돌릴 셸 명령 ({@link Favourite#command} 의 한도까지). 없으면 null. 글은 로그에 남기지 않는다
      * @return 결과. 꺼 둔 폰도 쏟아짐 셈에 든다 (오른쪽 칸에는 쌓이므로)
-     * @throws BadInput 제목이 비었거나 묶음 이름이 {@link #GROUP} 자를 넘음
+     * @throws BadInput 제목이 비었거나 묶음 이름이 {@link #GROUP} 자를 넘거나 그림·명령을 쓸 수 없음 (그것만 빼고 알리지 않는다)
      */
-    public Result post(String title, String text, String group) {
+    public Result post(String title, String text, String group, String icon, String tap) {
         String t = clean(title, TITLE, false);
         if (t.isEmpty()) throw new BadInput("title");
         String g = group == null ? "" : clean(group, Integer.MAX_VALUE, false);
         if (g.codePointCount(0, g.length()) > GROUP) throw new BadInput("group");
         String body = text == null ? "" : clean(text, TEXT, true);
+        byte[] png = icon == null ? null : Picture.png(icon);
+        Picture picture = png == null ? null : phone.decode(png);
+        if (icon != null && picture == null) throw new BadInput("icon");
+        String run = tap == null ? null : Favourite.command(tap);
+        if (tap != null && run == null) throw new BadInput("tap");
         // 쏟아짐 막기는 폰 알림과 오른쪽 칸이 함께 탄다. 오른쪽 칸은 앱 안의 목록이라 폰의 알림 채널을 꺼 두어도 쌓인다 (리뷰 권고)
         NotifyFlood.Decision d = flood.next();
         if (d == NotifyFlood.Decision.REFUSE) return new Result(Outcome.TOO_OFTEN, flood.waitSeconds());
-        toSide(t, body, g);
-        if (!phone.enabled()) return new Result(Outcome.OFF, 0);
-        if (d == NotifyFlood.Decision.SHOW) {
-            phone.show(t, body, g.isEmpty() ? null : g);
-            return new Result(Outcome.SHOWN, 0);
-        }
+        boolean on = phone.enabled();
+        int shown = on && d == NotifyFlood.Decision.SHOW ? phone.show(t, body, g.isEmpty() ? null : g, picture, run) : 0;
+        toSide(t, body, g, picture, run, shown);
+        if (!on) return new Result(Outcome.OFF, 0);
+        if (shown != 0) return new Result(Outcome.SHOWN, 0);
         int n = flood.folded();
         phone.fold(n, t);
         return new Result(Outcome.FOLDED, n);
     }
 
-    /** 오른쪽 칸에 한 줄. 같은 묶음은 한 줄로 덮인다 ({@link SideAlerts#add}) */
-    private void toSide(String title, String text, String group) {
-        if (side != null) side.add(new SideAlerts.Alert(FROM, group.isEmpty() ? null : group, title, text), wall.getAsLong());
+    /** 오른쪽 칸에 한 줄. 같은 묶음은 한 줄로 덮인다 ({@link SideAlerts#add}). 그림은 그릴 크기로 줄여 준다: 목록은 메모리에 남는다 */
+    private void toSide(String title, String text, String group, Picture icon, String tap, int shown) {
+        if (side != null) side.add(new SideAlerts.Alert(FROM, group.isEmpty() ? null : group, title, text, icon == null ? null : icon.fit(SideAlerts.ICON), tap, shown), wall.getAsLong());
     }
 
     /**
