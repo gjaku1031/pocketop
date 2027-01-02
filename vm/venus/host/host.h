@@ -157,7 +157,8 @@ void pv_ctx_never_started(struct pv_host *host, uint32_t id);
 void pv_ctx_destroyed(struct pv_host *host, uint32_t id);
 struct pv_job *pv_job_new(enum pv_job_type type, uint32_t cmd_size);
 void pv_ctx_retire(struct pv_ctx *ctx, uint32_t ring, uint64_t fence);
-uint64_t pv_ctx_fence_done_ns(struct pv_ctx *ctx, uint64_t fence); /* 잊었거나 안 끝났으면 0 */
+/* 그 울타리의 요청을 읽은 때와 GPU 가 끝낸 때. 잊었거나 안 끝났으면 0 */
+void pv_ctx_fence_times(struct pv_ctx *ctx, uint64_t fence, uint64_t *read_ns, uint64_t *done_ns);
 
 /*
  * display.c: 화면. create 는 인사 전에(버퍼를 못 들이면 시작하지 않는다), start 는 인사 뒤에.
@@ -168,7 +169,7 @@ bool pv_display_start(struct pv_display *d);
 void pv_display_stop(struct pv_display *d);
 void pv_display_destroy(struct pv_display *d);
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			    uint64_t render_ns);
+			    uint64_t submit_ns, uint64_t render_ns);
 void pv_display_forget(struct pv_display *d, struct pv_res *res);
 /* 바로 그리는 길: 이 크기의 자원에 앞세울 버퍼의 번호. 없으면 -1. dma-buf 는 화면의 것이다. */
 int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd);

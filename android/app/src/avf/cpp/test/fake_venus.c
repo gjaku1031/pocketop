@@ -21,7 +21,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 {
 	struct pocketop_venus *v;
 
-	c->log(c->user, "드라이버");
+	c->log(c->user, "VK|장치 지어낸 것");
 	if (*(char *)c->window == 1) {
 		c->log(c->user, "들이지 못함");
 		errno = ECONNREFUSED;
@@ -78,6 +78,22 @@ uint32_t pocketop_venus_get_threads(struct pocketop_venus *v, int32_t *tids, uin
 	tids[0] = 7;
 	tids[1] = (int32_t)max;
 	return 2;
+}
+
+uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *v, struct pocketop_venus_display_frame *out, uint32_t max)
+{
+	(void)v;
+	(void)max;
+	out[0] = (struct pocketop_venus_display_frame){ .frame = 7, .copy_us = 5 };
+	return 1;
+}
+
+uint32_t pocketop_venus_take_frames(struct pocketop_venus *v, struct pocketop_venus_frame *out, uint32_t max)
+{
+	(void)v;
+	(void)max;
+	out[0] = (struct pocketop_venus_frame){ .gpu_us = 5 };
+	return 1;
 }
 
 void pocketop_venus_set_spare(struct pocketop_venus *v, uint64_t bytes) { note(v, "spare", bytes, 0); }

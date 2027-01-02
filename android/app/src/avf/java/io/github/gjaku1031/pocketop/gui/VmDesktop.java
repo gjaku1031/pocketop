@@ -68,7 +68,11 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         });
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
         layout = new DesktopLayout(machine);
-        order = new InputOrder(input::input, () -> new ImeLine(machine, input));
+        order = new InputOrder((code, a, b) -> {
+            RendererLink l = link;
+            if (l != null) l.touched();
+            input.input(code, a, b);
+        }, () -> new ImeLine(machine, input));
         screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()), ScreenOwner.AGAIN_MS);
         screenThread = new Thread(screen, "pocketop-screen");
         speaker = new PhoneSpeaker(c);
