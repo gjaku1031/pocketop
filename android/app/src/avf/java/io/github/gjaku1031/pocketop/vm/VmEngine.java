@@ -710,7 +710,7 @@ final class VmEngine {
         long missing = need - available - shares.countedMb();
         if (missing > 0) {
             log.say("not started: " + shares.english());
-            throw VmWhy.of(VmWhy.Kind.MEMORY, available, need, missing).refused();
+            throw VmWhy.of(VmWhy.Kind.MEMORY, available, missing).refused();
         }
         if (!over) {   // 켜지 못한 것은 앞 기록의 끝에 적는다: 몇 번 눌러 보는 사이 꺼진 까닭이 밀려나지 않게
             log.begin();

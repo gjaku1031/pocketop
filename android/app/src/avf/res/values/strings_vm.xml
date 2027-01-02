@@ -53,7 +53,7 @@
     <string name="vm_why_broken">Unusable file: %1$s</string>
     <string name="vm_why_size">%1$s MB of memory isn’t allowed: %2$s to %3$s MB on this phone</string>
     <string name="vm_why_storage">Not enough storage: %1$s MB free, %2$s MB needed</string>
-    <string name="vm_why_memory">Not enough free memory: %1$s MB free, %3$s MB more needed</string>
+    <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB more needed</string>
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
     <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
     <string name="vm_why_disk_new">Couldn’t create the disk for Ubuntu. Check the phone’s storage</string>
