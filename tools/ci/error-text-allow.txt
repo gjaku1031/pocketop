@@ -5,8 +5,6 @@
 android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugCommands.java: try { l.run(rest.trim(), answer); } catch (RuntimeException ex) { answer.accept("실패: " + ex); }
 android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugCommands.java: return "실패: " + ex;
 android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
-# pocketop "debug mouse lag" 의 답 (MouseLagProbe 는 그 명령으로만 돈다)
-android/app/src/main/java/io/github/gjaku1031/pocketop/input/MouseLagProbe.java: line = r.summary() + " | 기록 파일을 쓰지 못함: " + e;
 # 디버그 moon frames 의 답
 android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: return line + " | 프레임마다의 기록을 쓰지 못함: " + e;
 

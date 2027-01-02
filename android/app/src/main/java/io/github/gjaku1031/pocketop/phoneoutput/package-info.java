@@ -12,7 +12,7 @@
  * 넷 다 안드로이드 없이 시험한다. 폰 화면을 덮는 일은 화면 층에 있다:
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.screen.phone.PhoneOutput}: 켜고 끄기 (타일·단축키·명령이 부른다)</li>
- * <li>{@link io.github.gjaku1031.pocketop.screen.phone.PhoneOutputView}: 폰 화면에 보이는 것 (Surface·터치·커서)</li>
+ * <li>{@link io.github.gjaku1031.pocketop.screen.phone.PhoneOutputView}: 폰 화면에 보이는 것 (Surface·터치)</li>
  * </ul>
  */
 package io.github.gjaku1031.pocketop.phoneoutput;

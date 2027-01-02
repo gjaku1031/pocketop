@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,9 +59,7 @@ class DebugCommandsTest {
         debug.attach("mouse", DebugWords.mouse(new DebugWords.MouseMeasure() {
             @Override public boolean circle(io.github.gjaku1031.pocketop.input.MouseCircle c) { circling = true; did.add("circle " + c.describe()); return captureOn; }
             @Override public boolean stop() { boolean was = circling; circling = false; did.add("stop"); return was; }
-            @Override public String lag(int seconds, int waitSeconds) { did.add("lag " + seconds + " " + waitSeconds); return "가짜 재기"; }
             @Override public String unbuffered(boolean on) { did.add("unbuffered " + on); return "가짜 받기"; }
-            @Override public String probe(String way) { did.add("probe " + way); return "가짜 탐침"; }
         }));
         debug.attach("usage", c -> { did.add("usage " + c); return "가짜 사용량"; });
         debug.attach("headline", DebugWords.headline(w -> { did.add("headline " + w); return "가짜 머리줄"; }));
@@ -325,31 +322,14 @@ class DebugCommandsTest {
     }
 
     /** gui mouse 의 쓰는 법 (tools/debug 가 읽는 글 그대로) */
-    static final String MOUSE_USAGE = "쓰는 법: mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse lag [초] [기다림초]"
-            + " | mouse unbuffered on|off | mouse probe stats|sparse|swap";
+    static final String MOUSE_USAGE = "쓰는 법: mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse unbuffered on|off";
 
     @Test
     void mouse_circle_의_틀린_값은_시작하지_않는다() {
         assertEquals("gui mouse → " + MOUSE_USAGE, run("gui", "mouse circle abc"));
         assertTrue(run("gui", "mouse circle 0").startsWith("gui mouse → 모르는 값: 초는"));
-        assertTrue(run("gui", "mouse circle 0").endsWith(" (mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse lag [초] [기다림초]"
-                + " | mouse unbuffered on|off | mouse probe stats|sparse|swap)"));
+        assertTrue(run("gui", "mouse circle 0").endsWith(" (mouse circle [초] [반지름px] [초당 바퀴] | mouse stop | mouse unbuffered on|off)"));
         assertEquals("gui mouse → " + MOUSE_USAGE, run("gui", "mouse"));
-        assertTrue(did.isEmpty());
-    }
-
-    @Test
-    void mouse_lag_은_초를_넘기고_범위_밖이면_재지_않는다() {
-        // #233: 마우스 지연 재기
-        assertEquals("gui mouse → 가짜 재기", run("gui", "mouse lag"));
-        assertEquals("gui mouse → 가짜 재기", run("gui", "mouse lag 30 8"));
-        assertEquals(List.of("lag " + DebugWords.LAG_SECONDS + " 0", "lag 30 8"), did);
-        did.clear();
-
-        assertTrue(run("gui", "mouse lag 0").startsWith("gui mouse → 모르는 값: 0초 — 1~120 (mouse circle"));
-        assertTrue(run("gui", "mouse lag 121").startsWith("gui mouse → 모르는 값: 121초"));
-        assertTrue(run("gui", "mouse lag 10 61").startsWith("gui mouse → 모르는 값: 기다림 61초 — 0~60 (mouse circle"));
-        assertEquals("gui mouse → " + MOUSE_USAGE, run("gui", "mouse lag abc"));
         assertTrue(did.isEmpty());
     }
 
@@ -371,18 +351,6 @@ class DebugCommandsTest {
         assertTrue(run("gui", "mouse predict off").startsWith("gui mouse → 쓰는 법: mouse circle"));
         assertFalse(run("gui", "mouse").contains("predict"));
         assertTrue(did.isEmpty());
-    }
-
-    @Test
-    void mouse_probe_는_표시_시각을_받는_길을_고른다() {
-        // #256: 트랜잭션 완료 소식(stats 자리마다 · sparse 8.4ms 에 하나, 안드로이드 15)과 커서 레이어 버퍼 갈아 끼우기(swap, #233 의 길)
-        assertEquals("gui mouse → 가짜 탐침", run("gui", "mouse probe swap"));
-        assertEquals("gui mouse → 가짜 탐침", run("gui", "mouse probe stats"));
-        assertEquals("gui mouse → 가짜 탐침", run("gui", "mouse probe sparse"));
-        assertEquals(List.of("probe swap", "probe stats", "probe sparse"), did);
-        assertTrue(run("gui", "mouse probe").startsWith("gui mouse → 쓰는 법: mouse circle"));
-        assertTrue(run("gui", "mouse probe dense").startsWith("gui mouse → 쓰는 법: mouse circle"));
-        assertTrue(run("gui", "mouse").contains("mouse probe stats|sparse|swap"));
     }
 
     @Test

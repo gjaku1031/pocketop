@@ -27,8 +27,8 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 브라우저도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
  * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.screen.notice.MonitorModal}): 평소에는 없는 것과 같다.
- * 그 위에 Pocketop 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정하고,
- * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다.
+ * 그 위에 안내와 모달을 가리키는 화살표 ({@link OverlayView}). 언제 보일지는 Pocketop 커서 module({@link PocketopCursor})이 정하고, 이 화면은
+ * 상태(데스크탑이 보이는지, 배치)만 알린다.
  */
 public class MonitorPresentation extends Presentation {
     /** 모니터 화면의 로그 태그 (만듦은 {@code PocketopActivity.showOnExternal}) */
@@ -45,7 +45,7 @@ public class MonitorPresentation extends Presentation {
     public io.github.gjaku1031.pocketop.screen.notice.MonitorModal modal;
     private FrameLayout root;
     /** Pocketop 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
-    private final PocketopCursor<android.view.SurfaceView> cursor;
+    private final PocketopCursor cursor;
 
     /**
      * 모니터 화면을 만든다. 띄우는 것은 부르는 쪽({@code show})이다.
@@ -126,7 +126,7 @@ public class MonitorPresentation extends Presentation {
                 new io.github.gjaku1031.pocketop.screen.notice.MonitorModal.Host() {
                     @Override public void shown(boolean up) {
                         act.capture.monitorModal(up);
-                        sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다
+                        sendScreen();   // 모달의 버튼을 가리킬 화살표
                     }
                     @Override public boolean focused() { return act.hasWindowFocus(); }
                     @Override public boolean phoneTerminal() { return act.phoneTerminal.isOpen(); }
@@ -292,14 +292,6 @@ public class MonitorPresentation extends Presentation {
         if (!ok) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.notice_browser_failed));
     }
 
-    /** 컴포지터에 넘긴 출력 너비 (게스트 커서 그림의 배율을 정한다). 0 = 아직 */
-    private int guestOutputW;
-
-    /** 데스크탑 화면 픽셀 대 게스트 출력 픽셀: 게스트 커서 그림을 이만큼 키워 그린다. 지금은 화면 크기 그대로 넘겨 1 */
-    private float guestScale() {
-        return io.github.gjaku1031.pocketop.gui.GuestCursor.scale(guiView == null ? 0 : guiView.getWidth(), guestOutputW);
-    }
-
     /** 우분투 GUI 를 받는 SurfaceView (Surface 를 컴포지터에 넘긴다) */
     private android.view.SurfaceView newGuiView() {
         android.view.SurfaceView v = new android.view.SurfaceView(getContext());
@@ -316,11 +308,8 @@ public class MonitorPresentation extends Presentation {
                             .setFrameRate(sc, hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT).apply();
                 } catch (Throwable e) { android.util.Log.w("PocketopPresentation", "setFrameRate", e); }
                 act.gui.setSurface(h.getSurface(), w, hh, hz, actualRefresh());
-                guestOutputW = w;
-                cursor.surfaceReady(v, guestScale());
             }
             @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {
-                cursor.surfaceGone(v);
                 act.gui.clearSurface();
             }
         });
@@ -343,10 +332,8 @@ public class MonitorPresentation extends Presentation {
                 // 어느 모니터인지도 함께 (모니터마다 잰 주사율을 따로 간직한다). 모니터가 실제로 도는 주사율은 스트림이 도는 주사율
                 // module 에서 읽는다
                 session.moonlight().surfaceReady(h.getSurface(), monitorWho(d, m), m == null ? w : m.getPhysicalWidth(), m == null ? hh : m.getPhysicalHeight());
-                cursor.surfaceReady(v, 1f);   // 문라이트에는 밖에서 받은 커서 그림이 없다 (영상 속 PC 커서)
             }
             @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {
-                cursor.surfaceGone(v);
                 session.moonlight().surfaceGone(h.getSurface());
             }
         });
@@ -446,20 +433,17 @@ public class MonitorPresentation extends Presentation {
      */
     private boolean closed;
 
-    /** 커서 module 에 앞 화면과 덮임을 알린다. 모니터 앱·상태 글 화면이 바뀔 때 */
+    /** 커서 module 에 데스크탑이 보이는지를 알린다. 모니터 앱·상태 글 화면·모달이 바뀔 때 */
     private void sendScreen() {
         if (closed) return;
-        // 모니터 모달이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
-        cursor.screen(shownScreen(), idle.getVisibility() == View.VISIBLE || modal.up(), session.monitorApp() != MonitorApp.MOONLIGHT);
+        cursor.desktop(session.monitorApp() != MonitorApp.MOONLIGHT && idle.getVisibility() != View.VISIBLE && !modal.up());
         sendLayout();
     }
 
-    /** 커서 module 에 오버레이의 크기와 보이는 화면의 왼쪽 위(오버레이 좌표)를 알린다 */
+    /** 커서 module 에 오버레이의 크기를 알린다 */
     private void sendLayout() {
         if (closed) return;
-        android.view.SurfaceView v = shownScreen();
-        int[] o = v == null ? new int[2] : offset(v);
-        cursor.layout(overlay.getWidth(), overlay.getHeight(), o[0], o[1]);
+        cursor.layout(overlay.getWidth(), overlay.getHeight());
     }
 
     private final int[] tmpA = new int[2], tmpB = new int[2];

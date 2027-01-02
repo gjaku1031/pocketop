@@ -210,8 +210,6 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         }
         second.desktop(up ? link : null);
         reports.desktop(!up && state != DesktopCodes.DESKTOP_STARTING && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
-        // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
-        reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
     }
 
     @Override public void fit(ScreenFit fit) {

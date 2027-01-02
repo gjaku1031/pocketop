@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.DesktopCodes;
-import io.github.gjaku1031.pocketop.gui.GuestCursor;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputTurn;
@@ -151,12 +150,6 @@ public final class PhoneOutput {
         host.gui().phoneOutput = null;
     }
 
-    /** 마우스가 움직였다: 폰 화면의 커서를 맞춘다. 게스트가 숨겼거나 제 그림 안에 그리는 판이면 겹쳐 그리지 않는다 */
-    public void cursorMoved() {
-        GuestCursor guest = host.gui().cursor();
-        if (view != null) view.cursor(pointer.onPhone() && (guest == null || !guest.hidden), pointer.phoneX(), pointer.phoneY());
-    }
-
     // ================= 폰 화면 덮기 =================
     private void cover() {
         Activity act = host.activity();
@@ -177,7 +170,6 @@ public final class PhoneOutput {
                 pointer.touch(x, y);
                 host.gui().phoneTouch(action, Math.round(x), Math.round(y));
                 host.cursorChanged();
-                cursorMoved();
             }
         });
         host.covered(true);
@@ -265,6 +257,5 @@ public final class PhoneOutput {
     private void applyLayout() {
         pointer.layout(visible ? host.gui().phoneLayout() : null);
         host.cursorChanged();
-        cursorMoved();
     }
 }
