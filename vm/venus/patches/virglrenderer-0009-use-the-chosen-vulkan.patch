@@ -2,6 +2,7 @@
 
 상류는 늘 libvulkan 을 연다. 폰의 드라이버 대신 앱에 담은 것을 쓰려면 그 첫 함수를 받아야 한다 (pocketop_venus_config.vulkan_driver).
 NULL 이면 상류와 같다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-53.
 
 --- a/src/venus/vkr_library.h
 +++ b/src/venus/vkr_library.h

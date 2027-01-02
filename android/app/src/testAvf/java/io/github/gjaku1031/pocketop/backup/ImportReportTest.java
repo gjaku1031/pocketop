@@ -41,7 +41,7 @@ class ImportReportTest {
         String moved = String.join("\n", all.get(0).lines()), not = String.join("\n", all.get(1).lines()), todo = String.join("\n", all.get(2).lines());
         assertTrue(moved.contains("~/recovered-home") && moved.contains("~/from-old-ubuntu에") && moved.contains("/etc/my.conf"), moved);
         assertTrue(not.contains("https://c.example.com/z") && not.contains("pocketop/x"), not);
-        assertTrue(todo.contains("0.7.2") && todo.contains("sudo apt install ffmpeg") && todo.contains("git") && todo.contains("Windows"), todo);
+        assertTrue(todo.contains("새 우분투에서 직접 설치") && !todo.contains("0.7.2") && todo.contains("sudo apt install ffmpeg") && todo.contains("git") && todo.contains("Windows"), todo);
         assertEquals(r.text(true), new ImportReport(new JSONObject(r.json())).text(true), "앱이 다시 뜬 뒤에도 같다");
     }
 

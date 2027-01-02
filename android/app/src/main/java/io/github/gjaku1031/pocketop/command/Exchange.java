@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * <p>
  * 줄 단위 JSON 의 꼴 (docs/COMMANDS.md "답의 꼴"):
  * <pre>
- * 요청   {"argv": ["settings", "get", "phoneTextSize"]}
+ * 요청   {"argv": ["settings", "get", "mouseSpeed"]}
  * 진행   {"progress": "폰에서 '허용' 대기 중"}            (0줄 이상)
  * 끝     {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
  * </pre>

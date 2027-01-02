@@ -157,7 +157,7 @@ public final class GhosttyVt implements AutoCloseable {
     public byte[] encodePaste(String text) { return nEncodePaste(h, text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
 
     /**
-     * 색 테마: {글자, 바탕, 커서(-1 = 글자색), 팔레트 256칸(없으면 내장)} 0xRRGGBB ({@code settings.TermTheme#toNative})
+     * 색: {글자, 바탕, 커서(-1 = 글자색), 팔레트 256칸(없으면 내장)} 0xRRGGBB
      *
      * @param rgb 0xRRGGBB 배열
      */

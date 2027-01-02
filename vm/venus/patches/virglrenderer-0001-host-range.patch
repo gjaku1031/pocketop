@@ -1,3 +1,6 @@
+부르는 쪽이 준 메모리의 조각을 자원으로 받아 VK_EXT_external_memory_host 로 드라이버에 들인다. 창에서 온 명령은 베낀 뒤 해석한다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-39.
+
 diff --git a/src/venus/vkr_context.c b/src/venus/vkr_context.c
 index 6eb2e6e..0d837e6 100644
 --- a/src/venus/vkr_context.c

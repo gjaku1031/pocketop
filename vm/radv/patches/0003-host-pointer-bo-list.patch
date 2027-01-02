@@ -4,6 +4,7 @@
 게스트의 그래픽 메모리를 모두 userptr 로 들이고, RADV 는 잡은 메모리를 그 일에 쓰지 않아도 목록에 넣는다(radv_alloc_memory 의
 buffer_make_resident). 그래서 제출마다 CPU 가 들인 메모리 전체만큼 일하고 GPU 는 논다. S26 에서 64MB 에 1.4ms 였다.
 빼도 되는 까닭은 vm/radv/README.md 에 있다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-52.
 
 diff --git a/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c b/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
 --- a/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c

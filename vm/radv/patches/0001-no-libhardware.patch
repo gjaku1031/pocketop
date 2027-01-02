@@ -2,6 +2,7 @@
 
 앱의 이름 공간에는 공개된 라이브러리만 있고 libhardware.so 는 없다. 쓰는 것은 hw_get_module 하나이고, 삼성의 버퍼는 핸들을 직접 읽어
 해석하므로 (u_gralloc_fallback.c) 모듈이 없다고 답해도 된다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-50.
 
 diff --git a/src/android_stub/hardware_stub.cpp b/src/android_stub/hardware_stub.cpp
 index 4cb973f..b53cda3 100644

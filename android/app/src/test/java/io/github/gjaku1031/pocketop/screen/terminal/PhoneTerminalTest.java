@@ -32,7 +32,7 @@ class PhoneTerminalTest {
     }
 
     @Test
-    void 글자_크기는_2px_씩_범위_안에서_Ctrl_0_은_모니터_크기() {
+    void 글자_크기는_2px_씩_범위_안에서_Ctrl_0_은_기본_크기() {
         assertEquals(26, PhoneTerminal.resized(24, 2, 30, 12, 96));
         assertEquals(22, PhoneTerminal.resized(24, -2, 30, 12, 96));
         assertEquals(30, PhoneTerminal.resized(18, KeyRoute.TEXT_RESET, 30, 12, 96));

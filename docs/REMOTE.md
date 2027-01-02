@@ -60,7 +60,7 @@ pocketop remote close
 | `only status`·`only list`·`only on`·`only off`·`only keep`·`only unkeep` | 폰에 깔린 앱의 이름을 내보내고, 폰의 다른 앱을 끈다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
-| `ubuntu refresh`·`ubuntu desktop install`·`wine finish`·`wine later` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
+| `ubuntu refresh`·`ubuntu desktop install` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
 | `video-decode status` | 켜고 끄는 설정(`videoDecode`)이 서버에서 안 된다: 폰 앞의 사람이 본다 |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |

@@ -2,6 +2,7 @@
 
 상류는 CACHED 한 종류만 답한다. 그러면 게스트의 CPU 가 볼 수 없는 자원(vm/venus/PROTOCOL.md 의 "창 밖의 자원")도 HOST_VISIBLE 로만 들일 수
 있어, 그것을 받은 게스트의 프로그램이 CPU 로 보려다 실패한다 (vm/venus/patches/virglrenderer-0008 이 그 종류를 빼고 답한다).
+없앨 조건과 시험은 docs/UPSTREAM.md U-51.
 
 diff --git a/src/amd/vulkan/radv_device.c b/src/amd/vulkan/radv_device.c
 index 6b2dbf2..2c3942d 100644

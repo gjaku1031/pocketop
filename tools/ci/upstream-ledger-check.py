@@ -4,18 +4,28 @@
 목록은 "상류가 바뀌면 무엇을 지우는가"를 적은 것이라, 코드에만 있고 목록에 없는 고침이 생기면 쓸모가 없다.
   1. 표의 줄이 가리키는 파일(자리, 시험)은 있어야 한다.
   2. 자리의 파일에는 그 줄의 id 가 `UPSTREAM.md U-번호` 로 적혀 있어야 한다 (코드에서 목록으로 가는 길).
-  3. id 는 겹치지 않고, 칸은 비지 않고, "지켜볼 것"은 말:·꾸러미: 꼴이다 (상류의 이슈에서 찾을 낱말, 우분투에서 판을 볼 꾸러미).
+  3. id 는 겹치지 않고, 칸은 비지 않고, "지켜볼 것"은 말:·이슈:·꾸러미:·폰: 꼴이다 (뜻은 그 문서의 '우리 고침').
+  4. 저장소의 .patch 는 모두 어느 줄의 자리에 있어야 한다 (목록에 없는 고침이 생기지 않게).
 
 usage: tools/ci/upstream-ledger-check.py [저장소 폴더]
        tools/ci/upstream-ledger-check.py --selftest
 """
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "upstream"))
 import ledger  # noqa: E402
+
+
+def patches(root):
+    """저장소에 든 .patch 의 경로들. git 이 아닌 폴더(자체 시험)면 폴더를 훑는다"""
+    if os.path.exists(os.path.join(root, ".git")):
+        out = subprocess.run(["git", "-C", root, "ls-files", "*.patch"], capture_output=True, text=True, check=True).stdout.splitlines()
+        return [p for p in out if os.path.isfile(os.path.join(root, p))]
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, files in os.walk(root) for f in files if f.endswith(".patch"))
 
 
 def check(root):
@@ -39,7 +49,7 @@ def check(root):
         if not r["files"]:
             bad.append(f"{at}: 자리에 파일이 없음 (`경로` 로 적는다)")
         for t in r["bad_watch"]:
-            bad.append(f"{at}: 지켜볼 것 `{t}` 가 말:·꾸러미: 꼴이 아님")
+            bad.append(f"{at}: 지켜볼 것 `{t}` 가 말:·이슈:·꾸러미:·폰: 꼴이 아님")
         if not r["watch"]:
             bad.append(f"{at}: 지켜볼 것이 없음")
         for f in r["files"]:
@@ -54,6 +64,8 @@ def check(root):
         for t in r["tests"]:
             if not os.path.isfile(os.path.join(root, t)):
                 bad.append(f"{at}: 시험 파일이 없음: {t}")
+    listed = {f for r in rows for f in r["files"]}
+    bad += [f"{p}: 패치인데 {ledger.DOC} 의 표에 줄이 없음 (없앨 조건을 적는다)" for p in patches(root) if p not in listed]
     return bad
 
 
@@ -86,6 +98,7 @@ def selftest():
         ("없앨 조건이 빔", good_row.replace("상류가 하면", ""), good_files, "'없앨 조건' 칸이 비어"),
         ("지켜볼 것의 꼴", good_row.replace("`말:a`", "`a`"), good_files, "꼴이 아님"),
         ("겹친 id", good_row + good_row, good_files, "id 가 겹침"),
+        ("표에 없는 패치", good_row, {**good_files, "vm/patches/b.patch": ""}, "표에 줄이 없음"),
         ("칸 수", good_row.replace("| 왜 |", "| 왜 | 더 |"), good_files, "칸이"),
     ]
     failed = 0
@@ -109,7 +122,7 @@ def main(argv):
     for b in bad:
         print(b)
     if bad:
-        print(f"upstream-ledger-check: 어긋난 것 {len(bad)}건 ({ledger.DOC} 의 '쓰는 법' 5)")
+        print(f"upstream-ledger-check: 어긋난 것 {len(bad)}건 ({ledger.DOC} 의 '쓰는 법')")
         return 1
     print("upstream-ledger-check: 표와 코드가 맞음")
     return 0
