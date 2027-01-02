@@ -34,7 +34,7 @@ index a657ba5..6f8e34c 100644
   *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
   *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
 diff --git a/daemon/termux-va.c b/daemon/termux-va.c
-index 29db143..03ce884 100644
+index 29db143..d1031a7 100644
 --- a/daemon/termux-va.c
 +++ b/daemon/termux-va.c
 @@ -138,6 +138,8 @@
@@ -156,10 +156,10 @@ index 29db143..03ce884 100644
 -/* Pocketop: the last decoders, for the app to show (tva_status). */
 +/* ---- Pocketop: an encoder for a guest whose pictures are resources (XFER_TARGET) ---- */
 +
-+/* Nobody told the encoder what the colors are, yet Exynos writes "BT.709" into its SPS.  A browser's camera and
-+ * canvas pictures are BT.601, its own encoder claims nothing, and the peer believes the SPS: the colors would be
-+ * off.  So claim nothing either.  Works on the first SPS of an Annex B buffer, in place; whatever is not plain
-+ * is left as it came. */
++/* Nobody told the encoder what the colors are, yet Exynos writes "BT.709, limited" into its SPS.  We do not know
++ * either: a browser sends its camera as BT.601 and a canvas as BT.709, and its own encoder claims nothing for the
++ * camera (Chrome 159).  So claim nothing.  Works on the first SPS of an Annex B buffer, in place; whatever is not
++ * plain is left as it came. */
 +struct sps_bits { const uint8_t *d; size_t n, at; };      /* at, n: in bits */
 +static unsigned sps_u(struct sps_bits *b, int count)
 +{
