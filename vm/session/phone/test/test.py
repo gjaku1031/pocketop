@@ -2,16 +2,19 @@
 """pocketop-screens 의 시험: 가짜 KWin 에 붙여 나오는 줄을, 가짜 kscreen-doctor 로 배율을 본다. 의존 없음, 몇 초.
 usage: python3 vm/session/phone/test/test.py
 진짜 KWin 으로는 desktop.py (QEMU)."""
+import fcntl
 import json
 import os
 import pathlib
 import queue
+import signal
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 SCREENS = pathlib.Path(__file__).parent.parent / "payload/bin/pocketop-screens"
@@ -111,10 +114,14 @@ class Screens(unittest.TestCase):
         env.pop("WAYLAND_DISPLAY", None)
         return env
 
-    def monitor(self, width, height, dpi, scale):
-        """데스크탑이 이 크기이고 배율이 scale 일 때 모니터를 알린다. 바꾸라고 한 배율. 그대로면 None"""
+    def desktop(self, width, height, scale):
+        """kscreen-doctor 가 답할 데스크탑"""
         modes = [{"id": "1", "size": {"width": 640, "height": 480}}, {"id": "2", "size": {"width": width, "height": height}}]
         (self.home / "outputs").write_text(json.dumps({"outputs": [{"name": "Virtual-2", "scale": 9}, {"name": "Virtual-1", "scale": scale, "currentModeId": "2", "modes": modes}]}))
+
+    def monitor(self, width, height, dpi, scale):
+        """데스크탑이 이 크기이고 배율이 scale 일 때 모니터를 알린다. 바꾸라고 한 배율. 그대로면 None"""
+        self.desktop(width, height, scale)
         (self.home / "asked").unlink(missing_ok=True)
         subprocess.run([sys.executable, str(SCREENS), "monitor", str(width), str(height), str(dpi)], env=self.env(), check=True, stdout=subprocess.DEVNULL)
         asked = (self.home / "asked").read_text() if (self.home / "asked").exists() else ""
@@ -206,6 +213,32 @@ class Screens(unittest.TestCase):
         self.assertIsNone(self.monitor(1920, 1080, 0, 1.5), "인치를 모르면 그대로 둔다")
         self.assertEqual(self.monitor(3840, 2160, 57, 1.5), 1.85, "큰 텔레비전")
         self.assertEqual(self.monitor(1920, 1080, 92, 1.85), 1.0)
+
+    def test_gives_up_a_monitor_that_has_gone(self):
+        self.monitor(2560, 1440, 109, 1.0)
+        # 1920x1200 에 맞추기 전에 2560x1600 으로 또 바뀌었다
+        self.desktop(2560, 1600, 1.0)
+        old = subprocess.Popen([sys.executable, str(SCREENS), "monitor", "1920", "1200", "168"], env=self.env(), stdout=subprocess.PIPE, text=True)
+        self.addCleanup(old.stdout.close)
+        self.addCleanup(old.wait)
+        self.addCleanup(old.kill)
+        time.sleep(1.5)
+        self.assertIsNone(old.poll(), "그 크기가 되기를 기다려야 한다")
+        with open(self.home / "pocketop-screens.lock", "w") as lock:
+            end = time.monotonic() + 2
+            while True:    # 볼 때마다 잠깐은 쥔다
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    self.assertLess(time.monotonic(), end, "기다리는 동안 차례를 쥐고 있다")
+                    time.sleep(0.01)
+        old.send_signal(signal.SIGTERM)
+        self.assertEqual(old.wait(3), 1)
+        self.assertIn("another monitor came", old.stdout.read())
+        self.assertEqual(self.monitor(2560, 1600, 168, 1.0), 1.75)
+        known = json.loads((self.home / ".config/pocketop/monitor-scales").read_text())
+        self.assertEqual(known, {"last": "2560x1600@168", "scales": {"2560x1440@109": 1.0, "2560x1600@168": 1.75}})
 
     def test_says_why_without_a_desktop(self):
         os.unlink(self.home / "wayland-0")

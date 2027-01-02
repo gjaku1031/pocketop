@@ -151,6 +151,17 @@ def main():
     got = scale(1680, 1050, 96)
     check("잇달아 바꾸면 마지막 모니터에 맞는다", got == "1.25 -> 1" and until(lambda: size() == [1680, 1050], 60), (got, size()))
 
+    # 1600x900 에 맞추는 사이 또 바뀌었다: 앱이 앞의 것에 SIGTERM 을 보낸다 (gui/MonitorScale)
+    vm.sh(ENV + "systemd-run --user --quiet --unit=late-monitor /run/pocketop/bin/pocketop-screens monitor 1600 900 168", user="ubuntu")
+    time.sleep(3 * SLOW)
+    waiting = vm.sh(ENV + "systemctl --user is-active late-monitor", user="ubuntu")[1]
+    began = time.monotonic()
+    vm.sh(ENV + "systemctl --user kill --signal=TERM late-monitor", user="ubuntu")
+    got = scale(1680, 1050, 96)
+    check("지나간 모니터를 기다리던 것은 바로 그만둔다", waiting == "active" and got == "1 -> 1" and time.monotonic() - began < 10 * SLOW
+          and vm.sh(ENV + "systemctl --user is-active late-monitor; true", user="ubuntu")[1] != "active", (waiting, got, time.monotonic() - began))
+    check("지나간 모니터는 기억하지 않는다", "1600x900" not in (got := vm.sh("cat /home/ubuntu/.config/pocketop/monitor-scales")[1]), got)
+
     screens = Screens(vm)
     second("1440x720@60")
     check("폰의 화면을 꽂는다", until(lambda: screens.now() == ["0 0 1680 1050 360 1052 960 480 1"], 60), screens.said)

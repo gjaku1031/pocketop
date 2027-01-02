@@ -10,12 +10,14 @@
 
 "pocketop-screens monitor <너비> <높이> <dpi>" 는 한 번 돌고 끝난다: 데스크탑이 그 크기가 되기를 기다려 배율을 그 모니터에 맞추고, 배율을 찍는다. 우리
 드라이버의 모니터는 다른 것으로 바뀌어도 KWin 에게는 같은 모니터라 배율이 그대로 남는다. 그래서 모니터마다 마지막 배율을 여기서 기억한다.
+기다리는 사이 모니터가 또 바뀌면 앱이 SIGTERM 을 보낸다: 그 크기는 오지 않으니 그만둔다.
 """
 import contextlib
 import fcntl
 import json
 import os
 import pathlib
+import signal
 import socket
 import struct
 import subprocess
@@ -259,16 +261,23 @@ def natural(width, height, dpi):
 
 def monitor_changed(width, height, dpi):
     """배율을 이 모니터에 맞춘다"""
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])    # 기다릴 때만 받는다: 배율을 바꾸고 적는 사이에 끝나면 기억이 어긋난다
     end = time.monotonic() + 30
+    while not (done := fit_scale(width, height, dpi)):
+        if time.monotonic() > end:
+            raise OSError("the desktop is not %dx%d yet" % (width, height))
+        if signal.sigtimedwait([signal.SIGTERM], 0.3):
+            raise OSError("another monitor came before the desktop was %dx%d" % (width, height))
+    print("%g -> %g" % done, flush=True)
+
+
+def fit_scale(width, height, dpi):
+    """데스크탑이 이 크기면 배율을 맞추고 (앞의 배율, 맞춘 배율). 아직 아니면 None. 기다리는 동안 남을 막지 않게 차례는 한 번 볼 때만 쥔다"""
     with turn():
-        while True:
-            output = next((o for o in json.loads(doctor("-j"))["outputs"] if o["name"] == MONITOR), None)
-            mode = output and next((m["size"] for m in output["modes"] if m["id"] == output["currentModeId"]), None)
-            if mode and (mode["width"], mode["height"]) == (width, height):
-                break
-            if time.monotonic() > end:
-                raise OSError("the desktop is not %dx%d yet: %s" % (width, height, mode))
-            time.sleep(0.3)
+        output = next((o for o in json.loads(doctor("-j"))["outputs"] if o["name"] == MONITOR), None)
+        mode = output and next((m["size"] for m in output["modes"] if m["id"] == output["currentModeId"]), None)
+        if not mode or (mode["width"], mode["height"]) != (width, height):
+            return None
         scale = round(output["scale"], 2)
         this, known = "%dx%d@%d" % (width, height, dpi), load(SCALES)
         last, scales = known.get("last"), known.get("scales", {})
@@ -277,7 +286,7 @@ def monitor_changed(width, height, dpi):
         if want != scale:
             doctor("output.%s.scale.%g" % (MONITOR, want))
         save(SCALES, {"last": this, "scales": {**scales, this: want}})
-    print("%g -> %g" % (scale, want), flush=True)
+    return scale, want
 
 
 def main():
