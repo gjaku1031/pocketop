@@ -1,43 +1,9 @@
 # 게스트에 남겨 두는 한국어 (#12, tools/ci/guest-hangul-check.py). 줄기만 한다: 새 글은 t 로 두 언어를 준다. 꼴: 파일<TAB>글
 # --- 옮기지 않는 것: 앱 답과 견주는 값, 한국어로 친 대답, 언어를 이미 가른 자리
 guest/assets/linux/pocketop-open	Pocketop 에 보냄
-# Windows 의 글꼴 이름 (레지스트리에서 나눔고딕으로 바꿀 이름)
-guest/rootfs/usr/local/lib/pocketop/wine/wine	굴림
-guest/rootfs/usr/local/lib/pocketop/wine/wine	맑은 고딕
 # --- 로그: 사람에게 보이는 자리에 나가지 않는다
-guest/rootfs/usr/local/lib/pocketop/wine/tray.py	tray: 창을 앞으로 부르지 못함: 
-guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: %s %.1f초
-guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: KWin 에 창 알림을 부탁하지 못함: 
-guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: 알리지 못함: %s
-guest/rootfs/usr/local/lib/pocketop/wine/tray.py	tray: 프로그램 %d 이 끝내라는 말에 끝나지 않아 끝냄
-guest/assets/linux/pocketop-clip-bridge.py	): 다리 안 놓음
-guest/assets/linux/pocketop-clip-bridge.py	: data-control 기기가 끝남
-guest/assets/linux/pocketop-clip-bridge.py	: wl_seat·data-control 없음
-guest/assets/linux/pocketop-clip-bridge.py	: 글 읽기 시간 넘김
-guest/assets/linux/pocketop-clip-bridge.py	: 프로토콜 오류 
-guest/assets/linux/pocketop-clip-bridge.py	다시 붙음: 
-guest/assets/linux/pocketop-clip-bridge.py	Klipper 가 되살린 옛 글: 들고 있던 글을 도로 넣음
-guest/assets/linux/pocketop-clip-bridge.py	바깥 글을 안으로
-guest/assets/linux/pocketop-clip-bridge.py	안쪽 새 글을 바깥으로
-guest/assets/linux/pocketop-clip-bridge.py	옮길 것 없음
-guest/assets/linux/pocketop-clip-bridge.py	다리 끝: 
-guest/assets/linux/pocketop-clip-bridge.py	다리 놓음 (
-guest/assets/linux/pocketop-clip-bridge.py	다리 안 놓음: 
-guest/assets/linux/pocketop-clip-bridge.py	바이트
-guest/assets/linux/pocketop-clip-bridge.py	바이트 넘어 건너뜀
-guest/assets/linux/pocketop-clip-bridge.py	소켓 없음 (
-guest/assets/linux/pocketop-clip-bridge.py	이미 도는 중
 guest/assets/linux/pocketop-ime	KWin 연결 끊김
 guest/assets/linux/pocketop-ime	시작
-guest/assets/linux/pocketop-plasmashell-keeper.sh	[pocketop] 클립보드 다리 다시 띄움
-guest/assets/linux/pocketop-plasmashell-keeper.sh	[pocketop] plasmashell 다시 띄움
-guest/assets/linux/pocketop-kwin.sh	[pocketop] KWin 이 끝나 데스크탑을 끝냄
-guest/assets/linux/pocketop-kwin.sh	[pocketop] KWin 이 GPU 를 얻지 못해 데스크탑을 다시 띄움
-guest/assets/linux/pocketop-kwin.sh	[pocketop] KWin 이 이번에도 GPU 를 얻지 못함: 그대로 둠
-guest/assets/linux/pocketop-kwin.sh	[pocketop] 앞 데스크탑의 KWin 이 GPU 를 얻지 못해 다시 띄운 것
-# 앱 0.5.0 까지가 KDE 설정에 적은 단축키의 설명을 찾아 지운다 (#188). 보이는 글이 아니다
-guest/assets/linux/pocketop-desktop.sh	/^PocketopDesktopTerm\(Front\)\{0,1\}=.*바탕 터미널/d
-guest/assets/linux/pocketop-desktop.sh	^PocketopDesktopTerm.*바탕 터미널
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty·앱 토글). 확장으로 옮길 때 두 언어로
 guest/assets/linux/pocketop-toggle.sh	// front: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
 guest/assets/linux/pocketop-toggle.sh	pocketop-toggle: $1 창이 뜨지 않음
