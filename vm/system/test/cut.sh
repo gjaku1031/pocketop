@@ -34,7 +34,7 @@ dpkg --audit
 apt-get check 2>&1 | grep '^E:'
 dpkg-query -W -f='${db:Status-Status} ${Package}\n' | grep -v '^installed ' | grep -v '^config-files '
 for p in $(sed 's/#.*//' /run/pocketop/packages/$1.list); do dpkg-query -W -f='${db:Status-Status}' $p | grep -qx installed || echo "missing $p"; done
-dpkg --verify | awk '$2 != "c"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$'
+dpkg --verify | awk '$2 != "c"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|qt6/translations|vulkan/icd\.d)/|/libvulkan_[^/]*$'
 true
 EOF
 mkdir "$work/packages"

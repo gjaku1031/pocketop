@@ -6,6 +6,7 @@
 vm/system/build.sh      # out/initrd, out/system.json. 몇 초
 vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 vm/system/test/cut.sh   # 깔다 끊긴 우분투를 이어 까는 것만, 도커에서 빠르게
+vm/system/test/parts.sh # 이미 깐 우분투가 갱신 뒤 목록에 더한 것을 얻고, 그것으로 되는지. 도커
 vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸러미. 쓰는 법은 파일 머리에
 ```
 
@@ -13,7 +14,7 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 |---|---|
 | `init` | initrd 의 첫 프로그램: 디스크를 살피고, 없으면 우분투를 받아 풀고, systemd 로 넘어간다 |
 | `SOURCE` | 처음 받는 우분투의 판과 해시, 받을 양 |
-| `packages/` | 까는 꾸러미. `system.list` 는 뼈대, `desktop.list` 는 데스크탑 |
+| `packages/` | 까는 꾸러미. `system.list` 는 뼈대, `desktop.list` 는 데스크탑. 권장 꾸러미는 깔지 않으므로, 일부러 뺀 것을 `recommends-skipped.txt` 에 까닭과 함께 적는다. 어디에도 없는 이름은 `tools/ci/recommends-check.py` 가 알린다 |
 | `payload/` | 켤 때마다 `/run/pocketop` 이 된다. 모듈, Venus 드라이버, 영상 해독의 드라이버(gzip), relay 도 여기로 간다 |
 | `units/` `user-units/` `network/` `udev/` `conf/` | 켤 때마다 `/run/systemd` 와 `/run/udev` 에 놓는다 |
 | `disk/` | 디스크에 놓는 설정. 사람이 고친 것은 우리 것이 바뀔 때까지 그대로 둔다 |

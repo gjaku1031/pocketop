@@ -423,7 +423,7 @@ public class MonitorPresentation extends Presentation {
                 root.postDelayed(recheckNotice, Math.max(1000, MonitorNotice.STARTING_LIMIT_MS - act.gui.desktopStartingMs() + 500));
         }
         idle.apply();
-        sendScreen();   // 상태 글 화면이 덮였다 걷혔다 하면 커서를 맡는 쪽이 바뀐다
+        sendScreen();   // 상태 글 화면이 덮으면 화살표가 나오고 걷히면 사라진다
     }
 
     /** 지금 보이는 모니터 앱의 화면 (데스크탑 화면·문라이트 영상, 없으면 null) */

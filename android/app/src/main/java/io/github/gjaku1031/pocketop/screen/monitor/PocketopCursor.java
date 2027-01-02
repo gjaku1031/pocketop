@@ -2,14 +2,12 @@ package io.github.gjaku1031.pocketop.screen.monitor;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
-import java.util.function.DoubleSupplier;
-
 /**
  * Pocketop 커서 module: 앱이 모니터에 그리는 화살표의 자리와 보임을 정한다. 데스크탑의 커서는 KWin 이 제 그림 안에 그리고 문라이트의
  * 커서는 PC 의 영상 안에 있다. 그래서 화살표는 모니터 안내, 문라이트의 상태 글, 모니터 모달이 덮은 동안만 있다: 모달의 버튼은 마우스로 누른다.
  * <p>
  * 바깥은 상태만 알린다: 모니터 화면이 생기고 닫힘({@link #bind}·{@link #unbind}), 데스크탑이 보임({@link #desktop}), 오버레이 배치
- * ({@link #layout}), 커서가 바뀌었을 수 있음({@link #update}: 마우스 이동·잡기·설정). 오버레이는 받은 화살표만 그리고({@link #arrow}),
+ * ({@link #layout}), 커서가 바뀌었을 수 있음({@link #update}: 마우스 이동·잡기). 오버레이는 받은 화살표만 그리고({@link #arrow}),
  * 그릴 것이 바뀔 때만 다시 그린다: 데스크탑이 보이는 동안은 마우스가 움직여도 모니터 창을 다시 그리지 않는다 (F-23).
  * 안드로이드 클래스는 로그만 쓴다 (단위 시험). Activity 에 하나, 메인 스레드 전용.
  */
@@ -60,18 +58,15 @@ public final class PocketopCursor {
     /**
      * 오버레이가 그릴 화살표.
      *
-     * @param x     가리키는 자리 (오버레이 좌표)
-     * @param y     가리키는 자리의 y
-     * @param scale 배율
+     * @param x 가리키는 자리 (오버레이 좌표)
+     * @param y 가리키는 자리의 y
      */
-    record Arrow(float x, float y, float scale) {
+    record Arrow(float x, float y) {
         @NotShown("로그")
-        @Override public String toString() { return "화살표 " + x + "," + y + " ×" + scale; }
+        @Override public String toString() { return "화살표 " + x + "," + y; }
     }
 
     private final Pointer pointer;
-    /** 커서 배율 (설정 {@code CURSOR_SCALE}) */
-    private final DoubleSupplier scale;
     /** 모니터 창의 오버레이. 모니터 화면이 없으면 null */
     private Overlay overlay;
     /** 데스크탑이 덮이지 않고 보인다 */
@@ -84,11 +79,9 @@ public final class PocketopCursor {
      * Pocketop 커서를 만든다. 메인 스레드에서 쓴다.
      *
      * @param pointer 마우스 쪽
-     * @param scale   커서 배율 (설정)
      */
-    public PocketopCursor(Pointer pointer, DoubleSupplier scale) {
+    public PocketopCursor(Pointer pointer) {
         this.pointer = pointer;
-        this.scale = scale;
     }
 
     /** 모니터 화면이 생겼다: 그 오버레이에 지금 커서를 알린다 */
@@ -124,10 +117,10 @@ public final class PocketopCursor {
         update();
     }
 
-    /** 커서의 자리·보임·배율이 바뀌었을 수 있다: 오버레이에 맞춘다. 바뀐 것이 없으면 아무 일도 없다 */
+    /** 커서의 자리나 보임이 바뀌었을 수 있다: 오버레이에 맞춘다. 바뀐 것이 없으면 아무 일도 없다 */
     public void update() {
         if (overlay == null) return;
-        Arrow a = pointer.visible() && !desktop ? new Arrow(pointer.x(), pointer.y(), (float) scale.getAsDouble()) : null;
+        Arrow a = pointer.visible() && !desktop ? new Arrow(pointer.x(), pointer.y()) : null;
         boolean cover = a != null;
         if (!told || cover != covering) {
             covering = cover;

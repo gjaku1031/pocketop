@@ -50,6 +50,6 @@ public class OverlayView extends View implements PocketopCursor.Overlay {
     protected void onDraw(Canvas c) {
         // 막지 않은 채 화살표가 왔으면 module 이 알리고 바로잡는다 (cover)
         PocketopCursor.Arrow a = cursor.arrow(covers);
-        if (a != null) brush.draw(c, a.x(), a.y(), a.scale());
+        if (a != null) brush.draw(c, a.x(), a.y());
     }
 }
