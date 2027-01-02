@@ -10,7 +10,7 @@
 | `net/` | 우분투의 주소로 바로 들어오는 연결을 막는 방화벽, 폰의 네트워크가 바뀐 뒤 살피기 ([README](net/README.md)) | `net/` |
 | `phone/` | 폰의 화면을 둘째 모니터로 쓰는 동안 KWin 이 두 화면을 어떻게 놓았는지 알리는 `pocketop-screens`. 데몬이 아니다: 앱이 그동안만 돌린다. 모니터가 바뀌면 배율도 맞춘다 | `gui/LayoutFeed`, `gui/MonitorScale` |
 | `video/` | 영상을 폰의 칩으로 풀지 정하는 `pocketop-video`: 앱이 데스크탑을 켜기 직전에 부른다. 드라이버는 [`vm/video/`](../video/README.md) 가 짓는다 | `gui/GuestVideo` |
-| `cursor/` | 커서의 모션 블러를 켜고 끄고 재는 `pocketop-cursor-blur`. 효과는 [`vm/kwin/`](../kwin/README.md) 가 짓는다 | `gui/DesktopSetting`, `guest/CursorBlur` |
+| `cursor/` | 커서의 모션 블러를 켜고 끄고 재는 `pocketop-cursor-blur`. KWin 만 다시 뜨면 다시 싣고, 잇달아 죽으면 그만둔다. 효과는 [`vm/kwin/`](../kwin/README.md) 가 짓는다 | `gui/DesktopSetting`, `guest/CursorBlur` |
 | `import/` | 홈을 들여오고 내보내는 `pocketop-home`: 백업에서 옮겨 오기, 이 판의 백업, 꾸러미 깔기 | `backup/HomeTool` |
 
 앱과 주고받는 바이트는 [PROTOCOL.md](../../docs/avf/PROTOCOL.md) 의 "세션의 데몬".

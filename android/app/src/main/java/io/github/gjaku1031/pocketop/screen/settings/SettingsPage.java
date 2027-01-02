@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.CursorBlur;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
@@ -254,7 +255,9 @@ public final class SettingsPage {
     /** 커서 모션 블러: 쉬는 중이어도 켜고 끌 수 있다. 앱을 갱신하면 저절로 돌아온다 */
     private static Row cursorBlur(Values v) {
         Row r = toggle(PocketopSettings.CURSOR_BLUR, v);
-        return new Row(r.id, r.kind, r.label, null, r.on && v.ubuntu.blurOutdated() ? Texts.get(R.string.cursor_blur_outdated) : null, r.on)
+        String resting = v.ubuntu.blur() == CursorBlur.State.OUTDATED ? Texts.get(R.string.cursor_blur_outdated)
+                : v.ubuntu.blur() == CursorBlur.State.STOPPED ? Texts.get(R.string.cursor_blur_stopped) : null;
+        return new Row(r.id, r.kind, r.label, null, r.on ? resting : null, r.on)
                 .explain(Texts.get(R.string.settings_cursor_blur_sub));
     }
 

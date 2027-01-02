@@ -1007,6 +1007,10 @@ def stage_desktop():
         check("desktop/cursor-blur", said == ["off", "on", "on"], (said, vm.sh("dpkg-query -W libkwin6; ls /run/pocketop/kwin/kwin/effects/plugins")[1]))
         code, out = vm.sh("old=$(pgrep -x kwin_wayland); kill -KILL $old; for i in $(seq 120); do sleep 5; [ \"$(pgrep -x kwin_wayland)\" != $old ] && [ \"$(/run/pocketop/bin/pocketop-cursor-blur status)\" = on ] && break; done; /run/pocketop/bin/pocketop-cursor-blur status", user="ubuntu", timeout=900)
         check("desktop/cursor-blur-after-kwin-restarts", out == "on", out)
+        # 다시 실은 지 2분 안에 또 죽으면 그만둔다. 껐다가 켜면 다시 해 본다
+        code, out = vm.sh("pkill -KILL -x kwin_wayland; for i in $(seq 120); do sleep 5; s=$(/run/pocketop/bin/pocketop-cursor-blur status); [ \"$s\" = stopped ] && break; done; echo $s; /run/pocketop/bin/pocketop-cursor-blur on", user="ubuntu", timeout=900)
+        said = [blur(do) for do in ("off", "on", "status")]
+        check("desktop/cursor-blur-stops", out.split() == ["stopped", "stopped"] and said == ["off", "on", "on"], (out, said))
         said = [blur(do) for do in ("off", "status")]
         check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("pgrep -f 'cursor-blur kee[p]'")[1], said)
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다

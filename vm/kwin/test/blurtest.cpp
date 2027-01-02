@@ -77,6 +77,9 @@ public:
             fprintf(stderr, "BLURTEST %s none\n", qPrintable(m_name));
             next();
         });
+        m_settle.setSingleShot(true);
+        m_settle.setInterval(300);
+        connect(&m_settle, &QTimer::timeout, this, &BlurTestEffect::next);
         QTimer::singleShot(1500, this, []() {
             fprintf(stderr, "BLURTEST ready\n");
         });
@@ -173,6 +176,7 @@ private:
             save(m_screen);
         }
         if (m_second) {
+            m_settle.start();
             return;
         }
         if (!m_name.isEmpty()) {
@@ -184,9 +188,9 @@ private:
             QTimer::singleShot(0, this, &BlurTestEffect::next);
             return;
         }
-        // 화면이 둘이면 둘째의 장도 나오고 나서
+        // 화면이 둘이면 둘째의 장과 번짐을 지우는 장까지 나오고 나서. 둘째에는 장이 없을 수도 있으니, 장이 그친 것을 본다
         m_second = true;
-        QTimer::singleShot(40, this, &BlurTestEffect::next);
+        m_settle.start();
     }
 
     /** 그 화면에 지금 보이는 것 */
@@ -205,6 +209,7 @@ private:
     void next()
     {
         m_silent.stop();
+        m_settle.stop();
         m_waiting = m_second = false;
         for (const QString &screen : m_shown.keys()) {
             if (!m_saved.contains(screen)) {
@@ -297,7 +302,7 @@ private:
     double m_scale = 1;
     int64_t m_area = 0;
     std::chrono::microseconds m_time{1'000'000};
-    QTimer m_silent;
+    QTimer m_silent, m_settle;
     TestMouse m_mouse;
     QRasterWindow m_window;
 };

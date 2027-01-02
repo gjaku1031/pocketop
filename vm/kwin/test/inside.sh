@@ -15,7 +15,7 @@ export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run QT_PLUGIN_PATH=/run/pocketop/kwin
 mkdir -p $HOME/.config
 mkdir -m 700 $XDG_RUNTIME_DIR
 # 흔드는 커서를 키우는 효과는 움직임을 흔듦으로 본다
-printf '[Plugins]\n%sEnabled=%s\npocketop_blur_testEnabled=true\nshakecursorEnabled=false\n' "$EFFECT" "$([ "$1" = command ] && echo false || echo true)" > $HOME/.config/kwinrc
+printf '[Plugins]\n%sEnabled=%s\npocketop_blur_testEnabled=true\nshakecursorEnabled=false\n' "$EFFECT" "$([[ $1 = c* ]] && echo false || echo true)" > $HOME/.config/kwinrc
 export WHAT=$1 SIZE="--width $2 --height $3 --output-count $4"
 
 kwin() { LD_PRELOAD=/tmp/card.so exec /tmp/bin/kwin_wayland --virtual $SIZE --no-lockscreen > /tmp/log 2>&1; }
@@ -45,13 +45,43 @@ commands() {
     $cmd keep > /dev/null & local keeper=$!
     sleep 1; kill $kwin; wait $kwin || true
     blur closed $cmd status
+    # 뜬 뒤로 한참 답하지 않아도
     (kwin) & kwin=$!
+    sleep 0.3; kill -STOP $kwin; sleep 14; kill -CONT $kwin
     logged ready; sleep 3
     blur again $cmd status
     kill $keeper
 }
 
+# 효과가 KWin 을 죽인다. KDE 의 래퍼처럼 다시 띄운다
+crashes() {
+    local cmd=/run/pocketop/bin/pocketop-cursor-blur mark=$XDG_RUNTIME_DIR/pocketop-cursor-blur.stopped
+    given_up() { for _ in $(seq 120); do [ -e "$mark" ] && break; sleep 0.5; done; sleep 4; echo "DIED $1 $(wc -l < /tmp/died)"; }
+    blur on $cmd on
+    timeout 90 $cmd keep &
+    given_up later
+    blur stopped $cmd status
+    blur stopped-on $cmd on
+    blur stopped-measure $cmd measure 4
+    given_up still
+    blur off $cmd off
+    blur after $cmd status
+    # 싣는 자리에서 죽는 것
+    touch /tmp/crash-now
+    blur now $cmd on
+    timeout 90 $cmd keep &
+    given_up now
+    blur now-stopped $cmd status
+}
+
 play() {
+    if [ "$WHAT" = crash ]; then
+        : > /tmp/died
+        while :; do (kwin) || true; echo died >> /tmp/died; done & local wrapper=$!
+        logged ready; crashes
+        kill $wrapper; pkill -x kwin_wayland; cat /tmp/log
+        return
+    fi
     (kwin) & kwin=$!
     logged ready
     if [ "$WHAT" = command ]; then commands; else
@@ -65,5 +95,5 @@ play() {
     kill $kwin; wait $kwin || true
     cat /tmp/log
 }
-export -f kwin ask logged blur commands play
+export -f kwin ask logged blur commands crashes play
 exec dbus-run-session -- bash -c play
