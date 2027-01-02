@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notify.Notifier;
+import io.github.gjaku1031.pocketop.notify.Picture;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
@@ -23,13 +24,15 @@ public final class NotifyCommands {
                 .str("title", Texts.get(R.string.notify_arg_title))
                 .optStr("text", Texts.get(R.string.notify_arg_text))
                 .optNamed("group", Texts.get(R.string.notify_arg_group, Notifier.GROUP))
+                .optNamed("icon", Texts.get(R.string.notify_arg_icon, Picture.MAX_BYTES >> 10, Picture.MAX_SIDE))
                 .body(call -> {
                     Notifier.Result r;
                     // 서버에서 온 알림은 Pocketop 의 알림처럼 보이지 않게 앞에 서버 이름을 붙인다 (리뷰 R4). 빈 제목은 그대로 거절되게 둔다
                     String title = call.server() == null || call.str("title").isEmpty() ? call.str("title") : Texts.onPhone(() -> Texts.get(R.string.remote_notify_from, call.server(), call.str("title")));
                     try {
-                        r = notifier.post(title, call.has("text") ? call.str("text") : null, call.has("group") ? call.str("group") : null);
+                        r = notifier.post(title, call.has("text") ? call.str("text") : null, call.has("group") ? call.str("group") : null, call.has("icon") ? call.str("icon") : null);
                     } catch (Notifier.BadInput e) {
+                        if (e.field.equals("icon")) throw new Call.BadArgs(Texts.get(R.string.notify_bad_icon, Picture.MAX_BYTES >> 10, Picture.MAX_SIDE));
                         throw new Call.BadArgs(Texts.get(e.field.equals("group") ? R.string.notify_bad_group : R.string.notify_title_empty, Notifier.GROUP));
                     }
                     switch (r.outcome()) {

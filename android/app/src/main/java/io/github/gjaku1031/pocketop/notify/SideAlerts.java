@@ -18,6 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class SideAlerts {
     /** 보일 줄의 수 (예전 Pocketop 의 AgentBoard.MAX_ROWS) */
     public static final int MAX = 8;
+    /** 줄의 그림이 드는 네모의 한 변 (점). 글 두 줄의 높이쯤이고, 줄은 이 크기 그대로 그린다 */
+    public static final int ICON = 96;
 
     /** 프로세스에 하나인 목록 ({@link #get}) */
     private static SideAlerts instance;
@@ -39,8 +41,9 @@ public final class SideAlerts {
      * @param tag   묶음. 적지 않았으면 null 이고, 그런 알림은 저마다 한 줄이다
      * @param title 적지 않았으면 빈 글
      * @param text  글
+     * @param icon  보낸 쪽이 붙인 그림, {@link #ICON} 안으로 맞춘 것. 없으면 null
      */
-    public record Alert(String from, String tag, String title, String text) { }
+    public record Alert(String from, String tag, String title, String text, Picture icon) { }
 
     /**
      * 줄 하나.

@@ -5,11 +5,15 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -50,10 +54,37 @@ public final class AndroidPhoneNotify implements Notifier.Phone {
         return nm.areNotificationsEnabled() && c != null && c.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
-    @Override public synchronized void show(String title, String text, String group) {
+    @Override public Picture decode(byte[] png) {
+        try {
+            // BitmapFactory 는 뒤가 잘린 PNG 를 반만 그려 준다. ImageDecoder 는 그런 그림에서 던진다
+            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(png)), (d, info, src) -> d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE));
+            int w = b.getWidth(), h = b.getHeight();
+            int[] argb = new int[w * h];
+            b.getPixels(argb, 0, w, 0, 0, w, h);
+            return new Picture(w, h, argb);
+        } catch (IOException e) {
+            Log.w(LOG, "알림의 그림을 풀지 못함", e);
+            return null;
+        }
+    }
+
+    /**
+     * 그림을 안드로이드의 비트맵으로. 화면의 밀도에 따라 다시 늘이거나 줄이지 않게 한다.
+     *
+     * @param p 그릴 크기로 맞춘 그림 ({@link Picture#fit})
+     * @return 비트맵
+     */
+    public static Bitmap bitmap(Picture p) {
+        Bitmap b = Bitmap.createBitmap(p.argb(), p.width(), p.height(), Bitmap.Config.ARGB_8888);
+        b.setDensity(Bitmap.DENSITY_NONE);
+        return b;
+    }
+
+    @Override public synchronized void show(String title, String text, String group, Picture icon) {
         Notification.Builder b = builder().setContentTitle(title);
         if (!text.isEmpty()) b.setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text));
         if (group != null) b.setGroup(group);
+        if (icon != null) b.setLargeIcon(bitmap(icon.fit(app.getResources().getDimensionPixelSize(android.R.dimen.notification_large_icon_width))));
         int id = next++;
         post(id, b.build());
         shown.addLast(id);

@@ -83,6 +83,12 @@ class RemoteCommandsTest {
         assertTrue(t.shown.get(1).startsWith("그냥|"), t.shown.toString());
     }
 
+    @Test void 서버는_알림의_그림을_내용으로만_보내고_경로는_열리지_않는다() {
+        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "notify", "빌드 끝", "--icon", io.github.gjaku1031.pocketop.notify.PictureTest.png(64, 64)).reply().exit);
+        assertEquals(Exit.USAGE, t.run(Entrance.REMOTE, "notify", "빌드 끝", "--icon", "/etc/hostname").reply().exit);
+        assertEquals(1, t.shown.size(), t.shown.toString());
+    }
+
     @Test void 옵션처럼_보이는_이름과_넘는_시간은_묻기_전에_거절한다() {
         t.developer = true;
         t.phone.allow = true;

@@ -67,6 +67,16 @@ class ExchangeTest {
         assertEquals("제목만||ci", t.shown.get(1));
     }
 
+    @Test void 알림의_그림은_내용으로만_받고_아니면_끝_2_로_알리지_않는다() throws Exception {
+        String png = io.github.gjaku1031.pocketop.notify.PictureTest.png(64, 64);
+        assertEquals(0, argv("notify", "빌드", "--icon", png).getInt("exit"));
+        assertEquals(List.of("빌드||null|그림"), t.shown);
+        JSONObject no = argv("notify", "빌드", "--icon", "/srv/a.png");
+        assertEquals(2, no.getInt("exit"));
+        assertTrue(no.getString("text").contains("PNG") && no.getString("text").contains("64 KB"), no.toString());
+        assertEquals(1, t.shown.size());
+    }
+
     @Test void 도움말은_등급마다_선언에서_나온다() throws Exception {
         String help = argv("help").getString("text");
         // 터미널 글은 영어만 (결정 128): 폰의 언어가 한국어여도 도움말은 영어 벌

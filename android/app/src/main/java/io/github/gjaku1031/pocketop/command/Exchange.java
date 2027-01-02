@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notify.Picture;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONArray;
@@ -37,8 +38,8 @@ public final class Exchange {
         void line(String json) throws IOException;
     }
 
-    /** 낱말 하나·전체 낱말 수의 상한: 명령줄 인자는 짧다. 큰 것은 게스트 경로로 받는다 */
-    static final int MAX_WORDS = 64, MAX_WORD = 8192;
+    /** 낱말 하나·전체 낱말 수의 상한: 가장 긴 낱말은 알림에 붙이는 그림의 내용이다 ({@code notify --icon}). 더 큰 것은 게스트 경로로 받는다 */
+    static final int MAX_WORDS = 64, MAX_WORD = Picture.MAX_TEXT;
 
     private final Commands commands;
     private final Phone phone;

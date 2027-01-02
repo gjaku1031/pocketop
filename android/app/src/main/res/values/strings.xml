@@ -1388,8 +1388,10 @@
     <string name="notify_arg_title">Title</string>
     <string name="notify_arg_text">Text</string>
     <string name="notify_arg_group">Group name (up to %1$d characters; the phone bundles notifications with the same name)</string>
+    <string name="notify_arg_icon">Picture shown with the notification: a PNG of up to %1$d KB and %2$dx%2$d pixels. The pocketop command reads it and sends its contents</string>
     <string name="notify_title_empty">The title is empty</string>
     <string name="notify_bad_group">The group name can be up to %1$d characters</string>
+    <string name="notify_bad_icon">The icon must be an intact PNG of up to %1$d KB and %2$dx%2$d pixels</string>
     <string name="notify_channel">Command line notifications</string>
     <string name="notify_from">Command line notification</string>
     <string name="notify_folded">%1$d more command line notifications</string>

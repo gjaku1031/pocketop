@@ -13,7 +13,7 @@ class SideAlertsTest {
 
     SideAlertsTest() { list.addObserver(() -> changed++); }
 
-    private static SideAlerts.Alert alert(String tag, String text) { return new SideAlerts.Alert("build", tag, "", text); }
+    private static SideAlerts.Alert alert(String tag, String text) { return new SideAlerts.Alert("build", tag, "", text, null); }
 
     private List<String> texts() { return list.rows().stream().map(r -> r.alert().text()).toList(); }
 
@@ -27,7 +27,7 @@ class SideAlertsTest {
         list.add(alert("b", "2"), 2);
         list.add(alert("a", "3"), 3);
         assertEquals(List.of("3", "2"), texts());
-        list.add(new SideAlerts.Alert("backup", "a", "", "4"), 4);
+        list.add(new SideAlerts.Alert("backup", "a", "", "4", null), 4);
         assertEquals(List.of("4", "3", "2"), texts(), "묶음은 보낸 쪽마다 따로");
     }
 
