@@ -1,5 +1,8 @@
 # Pocketop: 우분투 base 의 excludes 다음에 읽힌다. 고른 언어의 것은 pocketop-install 이 pocketop-lang 에 더한다
 path-include=/usr/share/locale/ko/LC_MESSAGES/*.mo
+# Qt 의 번역은 모든 언어가 꾸러미 하나(16MB)에 들었다
+path-exclude=/usr/share/qt6/translations/*.qm
+path-include=/usr/share/qt6/translations/*_ko.qm
 path-exclude=/usr/share/info/*
 path-exclude=/usr/share/lintian/*
 # Vulkan 드라이버는 앱에 든 것 하나만 쓴다 (/usr/share/vulkan/icd.d/pocketop_icd.json). 다른 것이 보이면 KWin 이 CPU 로 그리는

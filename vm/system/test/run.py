@@ -443,7 +443,7 @@ def whole(vm, stage):
     code, out = vm.sh(f"for p in {' '.join(names)}; do dpkg-query -W -f='${{db:Status-Status}}' $p | grep -qx installed || echo $p; done")
     check(f"{stage}/all-listed-packages", out == "", out[:500])
     # 깔린 모든 파일의 md5. 일부러 뺀 자리와 설정 파일 말고는 하나도 달라서는 안 된다
-    code, out = vm.sh("dpkg --verify | awk '$2 != \"c\"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|vulkan/icd\\.d)/|/libvulkan_[^/]*$'", timeout=3600)
+    code, out = vm.sh("dpkg --verify | awk '$2 != \"c\"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|qt6/translations|vulkan/icd\\.d)/|/libvulkan_[^/]*$'", timeout=3600)
     check(f"{stage}/files-match-the-packages", out == "", out[:500])
     code, out = vm.sh("find /etc /usr /var/lib/dpkg -xdev -type f -size 0 -newer /etc/hostname -printf '%p\\n' | head -40")
     info(f"{stage}/empty-files", out.replace("\n", " "))
