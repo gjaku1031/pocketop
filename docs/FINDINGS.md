@@ -198,8 +198,8 @@
 - 증상: `:gpu` 는 곧 다시 뜨고 이음도 되는데 `dumpsys` 에 `뜸` 이 붙지 않는다. 우분투와 KWin 은 살아 있다 (01-02 S26, 90초 안에 돌아오지 않음). 폰의 GPU 드라이버와 상관없다.
 - 원인: 게스트의 GPU 장치는 렌더러 하나에 묶여 있어 새 렌더러에서는 쓰지 못한다. 그것을 KWin 에 알리는 것이 없다. 커널 모듈은 화면의 크기가 그대로면 꽂힘을 알리지 않고, 앱이 부르는 `systemctl start` 는 떠 있는 세션에는 아무 일도 하지 않는다. KWin 은 다음에 그릴 때에야 안다. 그런데 그릴 일을 만들 Plasma 도 같은 장치를 잃어 그리지 못한다.
 - 서버에서 본 것 (QEMU, lavapipe, 진짜 Plasma): 가만히 두면 300초 동안 한 장도 나오지 않았고, 그동안 KWin 은 D-Bus 에 답했다. 그래서 [F-203](#f-203) 의 감시도 나서지 않았다. 그릴 일이 생기면 KWin 이 멎고, 그때부터 그 감시가 30~60초를 더 기다린다.
-- 대처: `pocketop-desktop watch` 가 커널 모듈의 `stats` 에서 렌더러가 몇 번째인지(`gen`) 5초마다 본다. 바뀌었으면 KWin 을 바로 다시 띄운다. 새 KWin 에 Plasma 와 Xwayland 가 다시 붙는다. 바탕 화면이 그려지기 전에 죽어도 같다. 렌더러 하나에 한 번뿐이라 헛돌지 않고, 렌더러가 잇달아 죽으면 앱이 그만둔다 (`LinkEnds`).
-- 시험: `vm/system/test.sh desktop` 의 `new-renderer-gets-a-picture`.
+- 대처: `pocketop-desktop watch` 가 커널 모듈의 `stats` 에서 렌더러가 몇 번째인지(`gen`) 5초마다 본다. 바뀌었으면 KWin 을 바로 다시 띄운다. 새 KWin 에 Plasma 와 Xwayland 가 다시 붙는다. 바탕 화면이 그려지기 전에 죽어도 같다. KWin 이 막 뜬 뒤에 바뀐 것도 놓치지 않게, 번호는 KWin 이 뜨기 전에 읽어 둔다. 렌더러 하나에 한 번뿐이라 헛돌지 않고, 렌더러가 잇달아 죽으면 앱이 그만둔다 (`LinkEnds`).
+- 시험: `vm/system/test/watch.sh`(흉내로 차례마다, 25초), `vm/system/test.sh desktop` 의 `new-renderer-gets-a-picture`(진짜 Plasma).
 
 <a id="f-202"></a>
 ### F-202. 가상 머신에서 창을 닫거나 숨기면 Qt 프로그램이 통째로 죽는다: 드라이버가 없어진 창에 그림을 낸다

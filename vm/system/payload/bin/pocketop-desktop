@@ -16,8 +16,21 @@ WALLET='S1dBTExFVAoNAA0KAAEDAgAAAABgAkLNnPZK6PF2YkzIRw5r89goAtzrl77rcV840nlq2Abt
 WALLET_SALT='MHWxemtQCxcqgwjkCquzf54fbhVKEejGOqC1ajAZ1PKupINnkFpW7SZklVPdu0XvdIRGOg2DdS0='
 tell() { echo "desktop $*"; echo "$1" > $last; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
 flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
-# 지금 이어진 렌더러가 몇 번째인가. 이어져 있지 않으면 비어 있다
-renderer() { sed -n 's/^link=1 gen=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null; }
+# "<이어져 있으면 1> <마지막 렌더러가 몇 번째인가>"
+renderer() { sed -n 's/^link=\([01]\) gen=\([0-9]*\).*/\1 \2/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null; }
+# watch 의 것: 5초 뒤의 KWin 을 pid 에 적는다. KWin 이 없거나 방금 죽였으면(killed) 5초까지 0.2초마다 보고, 뜨는 대로 돌아온다.
+# 못 보던 KWin 이면 그것이 쓸 렌더러의 번호를 on 에 적는다. 뜨기 전에 읽어 둔 것이라야 한다: 보고 나서 읽으면 그 사이에 바뀐 것을 모른다.
+# 이어져 있지 않을 때 뜨는 KWin 은 기다렸다가 다음 것을 쓴다
+look() {
+    local old=$pid step=5 left=1 up gen
+    [ -n "$pid" ] && [ -z "${1:-}" ] || step=0.2 left=25
+    while [ $((left--)) -gt 0 ]; do
+        read -r up gen <<< "$(renderer)"
+        nap $step
+        pid=$(pgrep -o -u $user -x kwin_wayland)
+        [ -z "$pid" ] || [ "$pid" = "$old" ] || { on=$((${gen:-0} + (${up:-1} == 0))); return; }
+    done
+}
 as_user() { setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; }
 # plasmashell 이 바탕 화면을 불러왔는가. 버스에 이름만 올린 때는 화면이 아직 검다
 shell_up() {
@@ -110,23 +123,16 @@ case ${1:-} in
         #    죽지도 않으므로 아무도 다시 띄우지 않는다.
         #    여섯 번 잇달아 답이 없을 때만 죽인다 (5초 쉬고 5초까지 기다리므로 30~60초). 폰이 통째로 멎었다 깨면 한 번만 놓친다.
         #    바탕 화면이 그려지기 전에는 보지 않는다: 뜨는 동안의 KWin 은 느리다
-        main=$(systemctl show -P MainPID pocketop-desktop.service) missed=0 kills='' seen='' drew_on=''
+        main=$(systemctl show -P MainPID pocketop-desktop.service) missed=0 kills='' pid='' on=0
         tries=$((${POCKETOP_DESKTOP_WAIT:-60} / 10))
         while :; do
-            nap 5
-            pid=$(pgrep -o -u $user -x kwin_wayland) now=$(renderer)
-            [ "$pid" = "$seen" ] || seen=$pid drew_on=''
-            : "${drew_on:=$now}"   # 렌더러가 없는 사이에 뜬 KWin 은 다음 것을 기다렸다가 쓴다
-            if [ -n "$pid" ] && [ -n "$now" ] && [ "$now" != "$drew_on" ]; then
-                echo "the app's renderer was replaced ($drew_on -> $now): restarting KWin ($pid)"
+            look
+            read -r up now <<< "$(renderer)"
+            if [ -n "$pid" ] && [ "${up:-0}" = 1 ] && [ "$now" -gt "$on" ]; then
+                echo "the app's renderer was replaced ($on -> $now): restarting KWin ($pid)"
                 kill -KILL "$pid"
-                # 새 KWin 이 뜨는 대로 적어 둔다: 쉬는 사이에 렌더러가 또 바뀌어도 안다
-                for _ in $(seq 25); do
-                    nap 0.2
-                    seen=$(pgrep -o -u $user -x kwin_wayland)
-                    [ -z "$seen" ] || [ "$seen" = "$pid" ] || break
-                done
-                drew_on=$(renderer) missed=0
+                look killed
+                missed=0
                 continue
             fi
             [ "$main" = "$(cat $shown 2> /dev/null)" ] || continue
