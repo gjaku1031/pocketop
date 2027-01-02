@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
 import android.view.ViewGroup;
@@ -12,6 +14,7 @@ import io.github.gjaku1031.pocketop.gui.DesktopCodes;
 import io.github.gjaku1031.pocketop.gui.GuestCursor;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputTurn;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 
@@ -52,6 +55,10 @@ public final class PhoneOutput {
 
     private final Host host;
     private final PhoneOutputPointer pointer = new PhoneOutputPointer();
+    private final PhoneOutputTurn turn = new PhoneOutputTurn();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** 아직 돌아가는 중일 수 있는 폰 화면을 그대로 쓰기 ({@link PhoneOutputTurn#wait}) */
+    private Runnable asItIs = () -> { };
     private PhoneOutputView view;
     /** 덮기 전의 화면 방향 */
     private int orientation;
@@ -155,10 +162,15 @@ public final class PhoneOutput {
         Activity act = host.activity();
         view = new PhoneOutputView(act, new PhoneOutputView.Listener() {
             @Override public void surface(Surface s, int w, int h) {
-                visible = s != null;
-                if (visible) size(w, h);   // 크기가 먼저: 새 Surface 에 옛 비율로 올리지 않게
-                host.gui().phoneSurface(s, w, h);
-                applyLayout();
+                main.removeCallbacks(asItIs);
+                if (s == null) {
+                    gone();
+                    return;
+                }
+                int ms = turn.wait(w, h);
+                asItIs = () -> show(s, w, h);
+                if (ms == 0) show(s, w, h);
+                else main.postDelayed(asItIs, ms);
             }
 
             @Override public void touch(int action, float x, float y) {
@@ -171,13 +183,32 @@ public final class PhoneOutput {
         host.covered(true);
         act.addContentView(view, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         orientation = act.getRequestedOrientation();
-        // 폰을 돌린 대로 가로·세로 (폰 터미널과 같다). 돌리면 Surface 의 크기가 바뀌고 새 크기가 간다
         act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         say();
         Log.i(TAG, "켬");
     }
 
+    /** 폰 화면이 생겼거나 크기가 바뀌었다 */
+    private void show(Surface s, int w, int h) {
+        // 폰을 돌린 대로 가로·세로 (폰 터미널과 같다). 돌리면 Surface 의 크기가 바뀌고 새 크기가 간다
+        if (turn.shown(w, h)) host.activity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+        visible = true;
+        size(w, h);   // 크기가 먼저: 새 Surface 에 옛 비율로 올리지 않게
+        host.gui().phoneSurface(s, w, h);
+        applyLayout();
+    }
+
+    /** 폰 화면이 없어졌다. 켜 둔 채면(홈으로 나감, 화면을 끔) 둘째 모니터는 꽂혀 있고, 돌아올 때 같은 방향이게 붙들어 둔다 */
+    private void gone() {
+        visible = false;
+        host.gui().phoneSurface(null, 0, 0);
+        applyLayout();
+        if (shown() && turn.left()) host.activity().setRequestedOrientation(turn.wide() ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+    }
+
     private void uncover() {
+        main.removeCallbacks(asItIs);
+        turn.forget();
         host.gui().phoneSurface(null, 0, 0);
         size(0, 0);   // 잊는다: 다음에 켤 때 폰을 돌려 쥐었으면 옛 크기로 꽂았다가 바꾸게 된다
         Activity act = host.activity();

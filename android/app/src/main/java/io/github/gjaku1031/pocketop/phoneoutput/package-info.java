@@ -7,8 +7,9 @@
  * <li>{@link io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout}: 두 출력의 배치 (게스트가 적은 한 줄)</li>
  * <li>{@link io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer}: 두 출력에 걸친 마우스 자리</li>
  * <li>{@link io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife}: 언제 켜지고 꺼지는지</li>
+ * <li>{@link io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputTurn}: 폰 화면이 없어졌다 돌아올 때의 방향</li>
  * </ul>
- * 셋 다 안드로이드 없이 시험한다. 폰 화면을 덮는 일은 화면 층에 있다:
+ * 넷 다 안드로이드 없이 시험한다. 폰 화면을 덮는 일은 화면 층에 있다:
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.screen.phone.PhoneOutput}: 켜고 끄기 (타일·단축키·명령이 부른다)</li>
  * <li>{@link io.github.gjaku1031.pocketop.screen.phone.PhoneOutputView}: 폰 화면에 보이는 것 (Surface·터치·커서)</li>
