@@ -9,6 +9,8 @@ import io.github.gjaku1031.pocketop.backup.GuestBackup;
 import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
 import io.github.gjaku1031.pocketop.backup.ImportResults;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
+import io.github.gjaku1031.pocketop.cpulimit.CpuChoice;
+import io.github.gjaku1031.pocketop.cpumode.AndroidCpu;
 import io.github.gjaku1031.pocketop.command.PortCommands;
 import io.github.gjaku1031.pocketop.command.OnlyCommands;
 import io.github.gjaku1031.pocketop.command.ImportCommands;
@@ -46,6 +48,9 @@ final class EngineParts {
     private static final long LIMITER_MS = 20_000;
     /** 데스크탑 전용 모드 */
     private static OnlyPort only;
+    /** CPU 성능. 삼성 폰이 아니면 null */
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
+    private static AndroidCpu cpu;
     /** 가상 머신이 도는 동안 폰에 남아 있어야 하는 메모리 */
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneSpare spare;
@@ -71,6 +76,8 @@ final class EngineParts {
         only = OnlyPort.of(app);
         OnlyCommands.use(only);
         DesktopOnly.use(only);
+        cpu = AndroidCpu.supported() ? new AndroidCpu(app) : null;
+        CpuChoice.use(cpu);
         VmDisks disks = VmService.disks(app);
         Updater.only(Channel.AVF, disks::olderThan);
         Updater.hold(new UpdateHold(vm, () -> {
@@ -94,6 +101,7 @@ final class EngineParts {
     static void serviceStarted(Context app) {
         PortCommands.use(AndroidPorts.start(app));
         only.start();
+        if (cpu != null) cpu.start();
         if (spare != null) return;   // 서비스만 다시 떴다
         spare = new PhoneSpare(app);
         MemoryKeeper.use(new MemoryHost() {

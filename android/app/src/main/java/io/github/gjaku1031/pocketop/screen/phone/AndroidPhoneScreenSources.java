@@ -186,6 +186,8 @@ final class AndroidPhoneScreenSources {
                     UbuntuInfo.of(act).addObserver(c);
                     io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
                     if (only != null) only.addObserver(c);
+                    io.github.gjaku1031.pocketop.cpulimit.CpuChoice cpu = io.github.gjaku1031.pocketop.cpulimit.CpuChoice.get();
+                    if (cpu != null) cpu.addObserver(c);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = slow(h, () -> {
                         // 가상 머신 판의 진행은 설정 페이지에만 글로 보인다. 홈의 걸음은 위의 우분투 원천이 알린다: 받는 동안 내내 폰 화면을 다시 그리지 않게
@@ -203,6 +205,7 @@ final class AndroidPhoneScreenSources {
                         updates.removeObserver(c);
                         UbuntuInfo.of(act).removeObserver(c);
                         if (only != null) only.removeObserver(c);
+                        if (cpu != null) cpu.removeObserver(c);
                         install.removeListener(l);
                     };
                 }));

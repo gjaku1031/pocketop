@@ -6,7 +6,10 @@ import android.content.Intent;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
+import io.github.gjaku1031.pocketop.cpulimit.CpuChoice;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 앱 업데이트(MY_PACKAGE_REPLACED)·폰 재부팅(BOOT_COMPLETED) 뒤 PocketopService 를 다시 띄운다.
@@ -23,7 +26,7 @@ public class AutoStartReceiver extends BroadcastReceiver {
         if (!Watchdog.startOnBroadcast(a, auto, off)) {
             if (Watchdog.BOOT.equals(a) || Watchdog.UPDATE.equals(a)) {
                 Log.i(PocketopService.TAG, "자동 시작 안 함 (" + (off ? "종료 타일로 꺼 둠" : "자동 시작 꺼짐") + "): " + a);
-                giveAppsBack();
+                giveBack();
             }
             return;
         }
@@ -35,11 +38,14 @@ public class AutoStartReceiver extends BroadcastReceiver {
         if (Watchdog.recheckAfter(a)) WatchdogJob.scheduleRecheck(c);
     }
 
-    /** 데스크탑 전용 모드가 막아 둔 앱은 Pocketop 을 띄우지 않기로 했어도 되돌리거나 알린다: 두면 그 앱의 알림이 계속 오지 않는다 */
-    private void giveAppsBack() {
-        DesktopOnly only = DesktopOnly.get();
-        if (only == null) return;
+    /** 데스크탑 전용 모드가 막아 둔 앱과 켜 둔 절전 모드는 Pocketop 을 띄우지 않기로 했어도 되돌리거나 알린다: 두면 그 앱의 알림이 계속 오지 않고, 폰이 느린 채로 남는다 */
+    private void giveBack() {
         PendingResult wait = goAsync();
-        if (!only.giveBack(wait::finish)) wait.finish();
+        AtomicInteger left = new AtomicInteger(2);
+        Runnable one = () -> { if (left.decrementAndGet() == 0) wait.finish(); };
+        DesktopOnly only = DesktopOnly.get();
+        CpuChoice cpu = CpuChoice.get();
+        if (only == null || !only.giveBack(one)) one.run();
+        if (cpu == null || !cpu.giveBack(one)) one.run();
     }
 }

@@ -152,11 +152,13 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         }
     }
 
-    /** 알림을 지운다. 되돌리지 못해 막힌 채 남은 앱의 알림은 남긴다: 끝낸 뒤에는 말해 줄 쪽이 없다 */
+    /** 알림을 지운다. 되돌리지 못해 막힌 채 남은 앱과 켜진 채 남은 절전 모드의 알림은 남긴다: 끝낸 뒤에는 말해 줄 쪽이 없다 */
     private void clearNotices() {
         app.getSystemService(android.app.NotificationManager.class).cancelAll();
         io.github.gjaku1031.pocketop.appstop.DesktopOnly only = io.github.gjaku1031.pocketop.appstop.DesktopOnly.get();
         if (only != null) only.remind();
+        io.github.gjaku1031.pocketop.cpulimit.CpuChoice cpu = io.github.gjaku1031.pocketop.cpulimit.CpuChoice.get();
+        if (cpu != null) cpu.remind();
     }
 
     /**

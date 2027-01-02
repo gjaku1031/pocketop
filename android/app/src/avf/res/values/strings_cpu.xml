@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cpu_is">CPU performance: %1$s</string>
+    <string name="cpu_waiting">Power saving mode while the desktop is in use</string>
+    <string name="cpu_limited">Lowered with power saving mode</string>
+    <string name="cpu_yours">Power saving mode was already on</string>
+    <string name="cpu_let_go">Off: power saving mode was turned off</string>
+    <string name="cpu_no_shell">Couldn’t reach wireless debugging</string>
+    <string name="cpu_refused">Couldn’t turn on power saving mode</string>
+    <string name="cpu_stuck">Couldn’t restore power saving settings</string>
+    <string name="cpu_stuck_notice">Open Pocketop and turn on wireless debugging. If power saving mode is still on, turn it off in the phone’s settings.</string>
+    <string name="cpu_saver_on">Power saving mode: on</string>
+    <string name="cpu_saver_off">Power saving mode: off</string>
+    <string name="cpu_clocks">CPU clock limits in MHz, which the phone also lowers when hot: %1$s</string>
+    <string name="cpu_clocks_before">Before lowering: %1$s</string>
+    <string name="cpu_clocks_unknown">CPU clock limits: unknown</string>
+    <string name="cpu_set_cool">Power saving mode will be on while the desktop is in use</string>
+    <string name="cpu_set_normal">CPU performance set to normal</string>
+    <string name="cmd_cpu_none">CPU performance can’t be changed on this phone</string>
+    <string name="cmd_cpu_status_title">CPU performance status</string>
+    <string name="cmd_cpu_status_desc">The CPU performance setting, whether it is lowering the CPU now and why not, whether power saving mode is on, and the CPU clock limits.</string>
+    <string name="cmd_cpu_set_desc">Choose the CPU performance while the desktop is on the monitor. cool turns on the phone’s power saving mode to reduce heat, and the phone goes back to how it was when the desktop closes. Samsung phones only.</string>
+    <string name="cmd_cpu_mode_arg">normal, or cool to reduce heat with power saving mode</string>
+    <string name="cmd_cpu_bad">Use normal or cool, not %1$s</string>
+</resources>

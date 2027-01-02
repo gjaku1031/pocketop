@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
 import io.github.gjaku1031.pocketop.appstop.StopDesk;
+import io.github.gjaku1031.pocketop.cpulimit.CpuDesk;
 import io.github.gjaku1031.pocketop.panel.PanelDesk;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -71,6 +72,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private final Runnable quit;
     private final PanelDesk panel;
     private final StopDesk apps;
+    private final CpuDesk cpu;
 
     /**
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
@@ -80,8 +82,9 @@ final class WorkerJobs implements WorkerDoor.Jobs {
      * @param quit   {@link WorkerVerb#QUIT}: 답을 보낸 뒤 끝내는 일
      * @param panel  {@link WorkerVerb#PANEL_OFF}·{@link WorkerVerb#PANEL_ON}: 폰 패널을 끄고 켜는 자리
      * @param apps   {@link WorkerVerb#APPS_STOP} 들: 다른 앱을 끄고 되돌리는 자리. 이 판에 없으면 null
+     * @param cpu    {@link WorkerVerb#CPU_LIMIT} 들: CPU 를 낮추고 되돌리는 자리
      */
-    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel, StopDesk apps) {
+    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel, StopDesk apps, CpuDesk cpu) {
         this.phone = phone;
         this.apk = apk;
         this.pkg = pkg;
@@ -90,6 +93,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         this.quit = quit;
         this.panel = panel;
         this.apps = apps;
+        this.cpu = cpu;
     }
 
     @Override public WorkerDoor.Done run(WorkerRequest r) {
@@ -103,6 +107,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case USAGE: return usage();
             case QUIT:
                 if (apps != null) apps.restore(List.of());   // 끄던 상주가 없어지면 되돌릴 쪽도 없다
+                cpu.release();
                 quit.run();
                 return new WorkerDoor.Done(0, "");
             case GRANT_SECURE: return phone.exec(WorkerOutputs.grantSecure(pkg));
@@ -120,6 +125,9 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case APPS_STOP:
             case APPS_STATE:
             case APPS_RESTORE: return apps(r);
+            case CPU_LIMIT: return cpu(cpu.limit());
+            case CPU_STATE: return cpu(cpu.state());
+            case CPU_RELEASE: return cpu(cpu.release());
             default: return new WorkerDoor.Done(2, "unknown");
         }
     }
@@ -139,6 +147,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         };
         return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text());
     }
+    private static WorkerDoor.Done cpu(CpuDesk.Answer a) { return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text()); }
     private static WorkerDoor.Done panel(PanelDesk.Answer a) { return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text()); }
 
     /** 셸 길의 {@code a; b; c} 처럼 차례대로 돌려 출력을 잇는다. 종료 값은 마지막 것 */

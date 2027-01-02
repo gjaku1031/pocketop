@@ -118,10 +118,25 @@ class SettingsUbuntuTest {
         assertNull(row("desktop_only", full(true, null, null, null)), "지금 판에는 없다");
     }
 
+    @Test void CPU_성능은_둘_가운데_고르고_절전_모드라고_말한다() {
+        for (boolean cool : new boolean[]{false, true}) {
+            Ubuntu u = new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true, null, null, new io.github.gjaku1031.pocketop.cpulimit.CpuChoice.Look(cool, null));
+            Row r = row("cpu_set", u);
+            assertEquals(cool ? "발열 줄이기" : "보통", r.value());
+            assertTrue(r.info().contains("절전 모드"));
+            assertEquals(Press.What.OPTIONS, SettingsPage.press(r).what());
+            assertEquals(List.of(new SettingsPage.Option("normal", "보통", !cool), new SettingsPage.Option("cool", "발열 줄이기 (절전 모드)", cool)), SettingsUbuntu.options("cpu_set", u));
+        }
+        Press p = SettingsPage.choose("cpu_set", "cool");
+        assertEquals("cpu_set", p.command());
+        assertEquals(Map.of("mode", "cool"), p.args());
+        assertNull(row("cpu_set", full(true, null, null, null)), "삼성이 아닌 폰과 지금 판에는 없다");
+    }
+
     @Test void 다시_설치는_홈만_남기기와_전부_지우기를_고른다() {
         assertEquals(Press.What.OPTIONS, SettingsPage.press(row("ubuntu_replace", full(true, null, null, null))).what());
-        assertEquals(List.of("홈만 남기기", "전부 지우기"), SettingsUbuntu.options().stream().map(SettingsPage.Option::label).toList());
-        assertEquals(Map.of("keep_home", "false"), SettingsUbuntu.choose("false").args());
+        assertEquals(List.of("홈만 남기기", "전부 지우기"), SettingsUbuntu.options("ubuntu_replace", Ubuntu.NONE).stream().map(SettingsPage.Option::label).toList());
+        assertEquals(Map.of("keep_home", "false"), SettingsPage.choose("ubuntu_replace", "false").args());
     }
 
     @Test void 종료할_때_하기로_한_것이_줄에_보인다() {
@@ -135,6 +150,6 @@ class SettingsUbuntuTest {
                 new Ubuntu(true, "26.04", 1, true, true, true, true, "x", true, null, SIZE, "today", "ubuntu_refresh")))
             for (Row r : SettingsUbuntu.rows(u))
                 for (String s : new String[]{r.label(), r.sub(), r.value()}) assertFalse(s != null && s.matches("(?s).*[가-힣].*"), s);
-        for (SettingsPage.Option o : SettingsUbuntu.options()) assertFalse(o.label().matches(".*[가-힣].*"), o.label());
+        for (SettingsPage.Option o : SettingsUbuntu.options("ubuntu_replace", Ubuntu.NONE)) assertFalse(o.label().matches(".*[가-힣].*"), o.label());
     }
 }

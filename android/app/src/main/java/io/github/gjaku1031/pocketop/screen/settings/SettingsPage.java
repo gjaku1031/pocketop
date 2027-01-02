@@ -358,7 +358,8 @@ public final class SettingsPage {
      * @return 고를 것들
      */
     public static List<Option> options(String id, Values v) {
-        if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
+        List<Option> ubuntu = SettingsUbuntu.options(id, v.ubuntu);
+        if (ubuntu != null) return ubuntu;
         List<Option> out = new ArrayList<>();
         if (id.equals(PocketopSettings.TERM_THEME)) {
             for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
@@ -489,7 +490,8 @@ public final class SettingsPage {
      * @return 할 일
      */
     public static Press choose(String id, String value) {
-        return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value));
+        Press ubuntu = SettingsUbuntu.choose(id, value);
+        return ubuntu != null ? ubuntu : Press.command(SET, set(id, value));
     }
 
     /**

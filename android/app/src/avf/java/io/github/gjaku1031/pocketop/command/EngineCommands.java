@@ -15,6 +15,7 @@ final class EngineCommands {
         GuestCommands.videoDecode(cs, port);
         PortCommands.add(cs);
         OnlyCommands.add(cs);
+        CpuCommands.add(cs);
         ImportCommands.add(cs);
     }
 }

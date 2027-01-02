@@ -53,18 +53,29 @@ public enum WorkerVerb {
     /** 다른 앱 끄기가 어디까지 됐나 */
     APPS_STATE(60),
     /** 그만 끄고 되돌린다. 이름들은 앱이 따로 적어 둔 막은 앱 */
-    APPS_RESTORE(20);
+    APPS_RESTORE(20),
+    /** 폰의 절전 모드로 CPU 를 낮춘다 ({@code cpulimit.CpuDesk}, ADR-0088). 삼성 폰의 avf 판만 쓴다 */
+    CPU_LIMIT(10),
+    /** CPU 를 낮추고 있나, 절전 모드와 클럭 한도 */
+    CPU_STATE(30),
+    /** 낮춘 것을 처음 값으로 되돌린다 */
+    CPU_RELEASE(20);
 
     /** 시간 창({@link WorkerLimits#WINDOW_MS}) 안에 받는 횟수 */
     final int perWindow;
 
     WorkerVerb(int perWindow) { this.perWindow = perWindow; }
 
-    /** @return 하는 동안 다른 부탁을 받는다 ({@link DoorTurns}). 패널과 다른 앱 끄기는 제 자리({@code panel.PanelDesk}, {@code appstop.StopDesk})가 차례를 지킨다 */
+    /** @return 하는 동안 다른 부탁을 받는다 ({@link DoorTurns}). 패널, 다른 앱 끄기, CPU 낮추기는 제 자리({@code panel.PanelDesk}, {@code appstop.StopDesk}, {@code cpulimit.CpuDesk})가 차례를 지킨다 */
     boolean yields() { return this == DISPLAY_LOG || slow() && this != TRIM; }
 
     /** @return 답이 몇 초 걸리는 일이다 (앱이 더 오래 기다린다) */
-    boolean slow() { return this == TRIM || this == PANEL_OFF || this == PANEL_ON || this == APPS_LIST || this == APPS_STOP || this == APPS_RESTORE; }
+    boolean slow() {
+        return switch (this) {
+            case TRIM, PANEL_OFF, PANEL_ON, APPS_LIST, APPS_STOP, APPS_RESTORE, CPU_LIMIT, CPU_STATE, CPU_RELEASE -> true;
+            default -> false;
+        };
+    }
 
     /** @return 패키지 이름들을 받는다 */
     boolean named() { return this == APPS_LIST || this == APPS_STOP || this == APPS_RESTORE; }
