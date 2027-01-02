@@ -25,6 +25,7 @@ import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.report.AndroidCrash;
 import io.github.gjaku1031.pocketop.screen.monitor.PhoneSide;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
@@ -59,6 +60,7 @@ final class EngineParts {
      * @param app 앱
      */
     static void plug(Context app) {
+        VmService.onCaught(e -> AndroidCrash.caught(app, e));
         Guest.use(new AvfGuest(app));
         VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다
         UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app), () -> VideoNow.shown(app));

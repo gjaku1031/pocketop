@@ -62,6 +62,8 @@ record VmWhy(Kind kind, String... args) {
         SWAP_LOST(R.string.vm_why_swap_lost, true),
         /** 가상 머신이 붙잡은 메모리가 폰이 견디는 데까지 갔다 (MB) */
         PINNED(R.string.vm_why_pinned, true),
+        /** 폰의 메모리를 지키는 검사가 잇달아 안 됐다: 보지 못한 채 돌면 폰이 멎을 수 있다 */
+        BLIND(R.string.vm_why_blind, true),
         /** 까는 동안 허락받지 않은 모바일 데이터로 바뀌었다 */
         METERED(R.string.setup_metered),
         /** 끄라고 했으나 답이 없어 바로 껐다 (초) */

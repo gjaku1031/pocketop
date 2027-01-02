@@ -127,6 +127,8 @@ final class AndroidVmPhone implements VmPhone {
         return found == 2 ? pages * Os.sysconf(OsConstants._SC_PAGESIZE) >> 20 : -1;
     }
 
+    @Override public void caught(Throwable e) { VmService.caught(e); }
+
     @Override public Net net() { return Net.now(app); }
 
     @Override public int limitMb() { return limitMb; }

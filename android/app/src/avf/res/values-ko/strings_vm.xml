@@ -69,6 +69,7 @@
     <string name="vm_why_low_memory">폰 메모리 부족 (%1$sMB 남음)</string>
     <string name="vm_why_swap_lost">폰 메모리에 둔 우분투의 스왑을 잃음</string>
     <string name="vm_why_pinned">가상 머신을 켠 뒤 폰이 고정한 메모리가 %1$sMB 늘어남: 더 늘면 폰이 멈출 수 있음</string>
+    <string name="vm_why_blind">앱이 폰의 메모리를 계속 확인할 수 없어 우분투를 끔</string>
     <string name="vm_why_forced">%1$s초 안에 종료되지 않아 강제로 끔</string>
     <string name="vm_why_stuck">멈춘 것을 확인하지 못함. 아직 돌고 있을 수 있음</string>
     <string name="vm_why_guest_off">우분투에서 종료함</string>
