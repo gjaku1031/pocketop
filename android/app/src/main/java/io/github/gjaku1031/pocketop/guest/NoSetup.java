@@ -19,7 +19,6 @@ public class NoSetup implements UbuntuSetup {
     @Override public String error() { return null; }
     @Override public boolean finishedOk() { return false; }
     @Override public boolean replaces() { return false; }
-    @Override public String keptHome() { return null; }
 
     @Override public void addListener(Listener l) { }
     @Override public void removeListener(Listener l) { }
@@ -43,14 +42,5 @@ public class NoSetup implements UbuntuSetup {
     @NotShown("디버그 답")
     @Override public String debug(String command) { return "우분투 없음"; }
 
-    @Override public boolean beforeDesktop() { return false; }
-    @Override public void videoDecodeChanged() { }
-    @Override public Note videoDecodeNote() { return null; }
     @Override public String videoDecode() { return Texts.get(R.string.video_decode_no_desktop); }
-    @Override public Wine wine() { return Wine.OFF; }
-    @Override public String wineFinishRetry() { return Texts.get(R.string.install_need_ubuntu); }
-    @Override public boolean wineFinishLater() { return false; }
-    @Override public boolean wineFinishHolding() { return false; }
-    @Override public boolean wineFinishing() { return false; }
-    @Override public boolean wineFinishNeeded() { return false; }
 }

@@ -4,9 +4,9 @@
 import os
 import re
 
-# 두 판이 쓰는 것과 한쪽 판의 것 (docs/avf/DESIGN.md). SRC 는 검사의 자체 시험이 예시를 놓는 자리로도 쓴다
+# SRC 는 검사의 자체 시험이 예시를 놓는 자리로도 쓴다
 SRC = "android/app/src/main/java"
-SOURCES = (SRC, "android/app/src/hook/java", "android/app/src/avf/java")
+SOURCES = (SRC, "android/app/src/avf/java")
 
 
 def strip(src):

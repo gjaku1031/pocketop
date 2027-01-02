@@ -96,7 +96,7 @@ public final class UbuntuInfo {
                 g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command(),
-                Gpu.videoDecode(), gi.videoDecodeNote(), gi.inVm(), only == null ? null : only.look(), gi.cut());
+                Gpu.videoDecode(), gi.inVm(), only == null ? null : only.look(), gi.cut());
     }
 
     /** this 잠금 안에서 */

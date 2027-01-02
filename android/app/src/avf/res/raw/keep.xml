@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 두 판이 쓰는 화면 글(src/main/res) 가운데 지금 판만 쓰는 것이 있다. 안 쓰는 글은 지금 판의 lint 가 잡으므로 avf 판의 lint 는 보지 않는다.
-     strings 를 판마다 나누지 않는 까닭: 지금 판의 고침을 avf 브랜치로 머지할 때마다 옮겨야 한다 -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/*,@drawable/*,@plurals/*" />

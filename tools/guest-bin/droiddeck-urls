@@ -1,3 +1,0 @@
-# DroidDeck 저장소의 주소. 위의 것부터 해 본다 (fetch-droiddeck.sh, tools/upstream/watch.py 는 첫째만). 어디서 받든 고정한 commit 의 해시가 내용을 지킨다.
-# 12-28 에 GitHub 의 Droid-Deck 조직이 없어지고 GitLab 으로 옮겼다. 우리가 둔 사본이 생기면 아래에 더한다
-https://gitlab.com/droiddeck/DroidDeck.git

@@ -229,8 +229,6 @@ public final class PocketopCommands {
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = UbuntuSetup.get(app).resume();
         if (cut != null) announceLater(cut);
-        String home = UbuntuSetup.get(app).keptHome();
-        if (home != null) announceLater(cut == null ? home : cut + "\n" + home);
         UbuntuSetup.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
     }
 
@@ -598,12 +596,7 @@ public final class PocketopCommands {
         @Override public GuestRun startRefresh(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.REFRESH, agreed); }
         @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.DESKTOP, agreed); }
         @Override public GuestRun startDesktopRemove() { return start(UbuntuSetup.Job.DESKTOP_REMOVE); }
-        @Override public GuestRun startWineFinish() {
-            String why = gi().wineFinishRetry();
-            return why == null ? gi().lastRun(UbuntuSetup.Job.WINE_FINISH) : GuestRun.refused(() -> why);
-        }
         @Override public String videoDecode() { return gi().videoDecode(); }
-        @Override public boolean wineLater() { return gi().wineFinishLater(); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {
