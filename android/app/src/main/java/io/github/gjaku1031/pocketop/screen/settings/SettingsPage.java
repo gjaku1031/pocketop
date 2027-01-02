@@ -218,14 +218,22 @@ public final class SettingsPage {
         Known usb = v.connection.usbNow;
         out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, usb == Known.ON ? null
                 : Texts.get(usb == Known.OFF ? R.string.settings_phone_screen_usb_off : R.string.settings_phone_screen_usb_unknown), v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
-        // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
-        boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
-        Row pacer = toggle(PocketopSettings.PACESETTER, v);
-        if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, null, pacer.on).explain(Texts.get(R.string.settings_pacesetter_sub)));
-        if (use && pacer.on && c.pairing == Pairing.PAIRED)
-            out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
-        else if (!use || pacer.on)
-            out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
+        // 무선 디버깅을 쓰지 않으면 기준 화면을 켜고 끌 것이 없다. 그때도 지금 상태와 할 일은 보인다
+        if (toggle(PocketopSettings.WIRELESS_USE, v).on) out.add(pacer(v));
+        else out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
+    }
+
+    /**
+     * '모니터를 기준 화면으로' 한 줄: 스위치, 지금 상태(거는 중과 결과도), '다시 걸기' 단추. 끈 것은 스위치가 말하니 상태를 적지 않는다.
+     * 페어링 전에는 다시 걸어도 걸리지 않아 단추가 없다
+     */
+    private static Row pacer(Values v) {
+        Connection c = v.connection;
+        Row use = toggle(PocketopSettings.PACESETTER, v);
+        String info = Texts.get(R.string.settings_pacesetter_sub);
+        if (!use.on) return use.explain(info);
+        Row again = c.pairing == Pairing.PAIRED ? new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), null, null, false) : null;
+        return new Row(use.id, use.kind, use.label, null, Texts.get(R.string.pace_line, c.pacesetter.sub()), true, info + "\n\n" + c.pacesetter.message(), again, null);
     }
 
     private static void connection(List<Row> out, Values v) {

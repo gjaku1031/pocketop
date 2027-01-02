@@ -899,7 +899,7 @@
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
     <string name="settings_pacesetter_sub">모니터의 끊김·지연 감소. 모니터 연결 시 전환, 뽑으면 폰으로. 무선 디버깅 필요</string>
-    <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
+    <string name="settings_pacesetter_again">다시 걸기</string>
     <string name="settings_auto_start_sub">폰을 다시 시작하거나 업데이트하면 자동 실행. 끄면 앱을 열 때만</string>
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
     <string name="settings_change">변경 ▾</string>
