@@ -2,7 +2,7 @@
 /*
  * 시험용: QEMU 게스트의 RAM 파일에서 창을 열고, 앱 대신 렌더러를 돌린다.
  *   venus-host <RAM 파일> <창의 파일 안 자리> <창의 크기> <게스트 CID> [화면 [PNG 폴더]]
- * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). 앞에 check: 를 붙이면 보이는 장마다 test/kmstest.c 의 무늬인지 본다.
+ * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). SIGHUP 이면 <PNG 폴더>/second 를 읽어 둘째 화면을 그 꼴로 다시 꽂거나, off 면 뺀다.
  * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
  * PV_OUTSIDE_MB 는 outside_max 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
  * (앱의 :gpu 가 :video 에 하는 일): 자원 번호 4바이트를 받아 [상태 4바이트][0 4바이트][크기 8바이트] 와 파일 하나를 준다.
@@ -93,7 +93,8 @@ static void print_stats(struct pocketop_venus *venus)
 	       s.stuck_contexts, s.resources, (unsigned long long)s.resource_bytes,
 	       (unsigned long long)s.outside_bytes);
 	print_process();
-	fake_screen_print();
+	fake_screen_print(&fake_main);
+	fake_screen_print(&fake_second);
 	pocketop_venus_describe(venus, text, sizeof(text));
 	printf("%s\n", text);
 	fflush(stdout);
@@ -195,6 +196,26 @@ static bool share_start(struct pocketop_venus *venus, const char *name)
 	       !pthread_create(&t, NULL, share_accept, (void *)(intptr_t)s);
 }
 
+/* 둘째 화면을 <dir>/second 에 적힌 대로 */
+static void change_second(struct pocketop_venus *venus, const char *dir)
+{
+	char path[512], text[128] = "";
+	FILE *f;
+
+	snprintf(path, sizeof(path), "%s/second", dir);
+	f = fopen(path, "r");
+	if (!f || !fgets(text, sizeof(text), f))
+		perror(path);
+	if (f)
+		fclose(f);
+	text[strcspn(text, "\n")] = 0;
+	fake_screen_stop(&fake_second);
+	if (!strcmp(text, "off") || (fake_screen_parse(&fake_second, text, dir) && fake_screen_start(&fake_second, venus)))
+		fprintf(stderr, "[venus-host] 둘째 화면 %s\n", text);
+	else
+		fprintf(stderr, "[venus-host] 둘째 화면을 켜지 못함: %s\n", text);
+}
+
 int main(int argc, char **argv)
 {
 	struct pocketop_venus_config config = { .log = on_log, .stopped = on_stopped };
@@ -202,13 +223,12 @@ int main(int argc, char **argv)
 	sigset_t set;
 	int ram, sig;
 
-	const bool check = argc > 5 && !strncmp(argv[5], "check:", 6);
-	if (argc < 5 || (argc > 5 && !fake_screen_parse(argv[5] + (check ? 6 : 0), argc > 6 ? argv[6] : NULL, check))) {
+	if (argc < 5 || (argc > 5 && !fake_screen_parse(&fake_main, argv[5], argc > 6 ? argv[6] : NULL))) {
 		fprintf(stderr, "usage: %s <ram-file> <window-offset> <window-size> <guest-cid> [[check:][direct:]WxH@Hz[:buffers[:lag-ms]] [png-dir]]\n",
 			argv[0]);
 		return 2;
 	}
-	config.display = fake_screen_config();
+	config.display = fake_screen_config(&fake_main);
 	config.spin_us = env_number("PV_SPIN_US");
 	config.ring_idle_us = env_number("PV_RING_IDLE_US");
 	config.vblank_lead_us = env_number("PV_LEAD_US");
@@ -220,6 +240,7 @@ int main(int argc, char **argv)
 	sigaddset(&set, SIGINT);
 	sigaddset(&set, SIGUSR1);
 	sigaddset(&set, SIGUSR2);
+	sigaddset(&set, SIGHUP);
 	pthread_sigmask(SIG_BLOCK, &set, NULL);
 
 	config.window_size = strtoull(argv[3], NULL, 0);
@@ -239,7 +260,7 @@ int main(int argc, char **argv)
 	close(config.fd);
 	if (!venus)
 		return 1;
-	fake_screen_start(venus);
+	fake_screen_start(&fake_main, venus);
 	if (getenv("PV_SHARE") && !share_start(venus, getenv("PV_SHARE"))) {
 		perror("PV_SHARE");
 		return 1;
@@ -251,12 +272,18 @@ int main(int argc, char **argv)
 		const struct timespec period = { .tv_sec = 5 };
 
 		sig = sigtimedwait(&set, NULL, &period);
-		if (sig == SIGUSR2)
-			fake_screen_shoot();
-		else
+		if (sig == SIGUSR2) {
+			fake_screen_shoot(&fake_main);
+			fake_screen_shoot(&fake_second);
+		} else if (sig == SIGHUP) {
+			if (argc > 6)
+				change_second(venus, argv[6]);
+		} else {
 			print_stats(venus);
-	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2);
-	fake_screen_stop();
+		}
+	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2 || sig == SIGHUP);
+	fake_screen_stop(&fake_second);
+	fake_screen_stop(&fake_main);
 	/* 앱은 여기서 프로세스를 끝낸다. 시험에서는 실패다. */
 	if (!pocketop_venus_stop(venus))
 		_exit(3);

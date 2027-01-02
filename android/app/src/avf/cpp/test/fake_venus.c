@@ -38,7 +38,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	v->notes = (char *)c->window + 1;
 	note(v, "start", c->fd, v->display.buffer_count);
 	/* 돌아가기 전에도 장이 올 수 있다 */
-	v->display.present(c->user, 2, -1, 1, 1000);
+	v->display.present(v->display.user, 2, -1, 1, 1000);
 	return v;
 }
 
@@ -55,6 +55,20 @@ bool pocketop_venus_stop(struct pocketop_venus *v)
 void pocketop_venus_released(struct pocketop_venus *v, uint32_t buffer, int fd) { note(v, "released", buffer, fd); }
 void pocketop_venus_latched(struct pocketop_venus *v, uint64_t frame, uint64_t ns) { note(v, "latched", frame, (long long)ns); }
 void pocketop_venus_vsync(struct pocketop_venus *v, uint64_t ns, uint64_t period) { note(v, "vsync", ns, (long long)period); }
+
+/* 너비가 13 이면 만들지 못한다. 돌아가기 전에도 장이 올 수 있다 */
+bool pocketop_venus_set_second(struct pocketop_venus *v, const struct pocketop_venus_display *d)
+{
+	note(v, "second", d ? d->width : 0, d ? d->refresh_mhz : 0);
+	if (d && d->width == 13)
+		return false;
+	if (d)
+		d->present(d->user, 1, -1, 1, 2000);
+	return true;
+}
+void pocketop_venus_second_released(struct pocketop_venus *v, uint32_t buffer, int fd) { note(v, "released2", buffer, fd); }
+void pocketop_venus_second_latched(struct pocketop_venus *v, uint64_t frame, uint64_t ns) { note(v, "latched2", frame, (long long)ns); }
+void pocketop_venus_second_vsync(struct pocketop_venus *v, uint64_t ns, uint64_t period) { note(v, "vsync2", ns, (long long)period); }
 
 /* 물으면 스스로 멈춘 척도 한다 */
 void pocketop_venus_get_stats(struct pocketop_venus *v, struct pocketop_venus_stats *s)

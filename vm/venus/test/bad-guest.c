@@ -154,6 +154,8 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
+static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
+
 /* 시작해 본다. 0 이거나 errno */
 static int start(void)
 {
@@ -165,7 +167,7 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -730,6 +732,101 @@ static void no_room(void)
 	others_live("스레드와 메모리가 모자람");
 }
 
+/* ---- 둘째 화면 ---- */
+
+static atomic_uint shown[2];
+static atomic_bool switching;
+static uint32_t switches;
+
+static void show_main(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+{
+	(void)user;
+	(void)flip_ns;
+	atomic_fetch_add(&shown[0], 1);
+	pocketop_venus_latched(venus, frame, 0);
+	pocketop_venus_released(venus, buffer, fd);
+}
+
+static void show_second(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+{
+	(void)user;
+	(void)flip_ns;
+	atomic_fetch_add(&shown[1], 1);
+	pocketop_venus_second_latched(venus, frame, 0);
+	pocketop_venus_second_released(venus, buffer, fd);
+}
+
+/* 앱: 켜고, 크기를 바꾸고, 끈다 */
+static void *switch_second(void *arg)
+{
+	struct pocketop_venus_display display = { .height = 64, .refresh_mhz = 60000, .buffer_count = 3, .present = show_second };
+
+	for (; atomic_load(&switching); switches++) {
+		display.width = switches % 3 ? 64 : 32;
+		if (!pocketop_venus_set_second(venus, switches % 3 == 2 ? NULL : &display))
+			result(false, "%u번째에 둘째 화면을 바꾸지 못함", switches);
+		usleep(switches * 7919 % 20000);
+	}
+	return arg;
+}
+
+/*
+ * 앱이 둘째 화면을 켜고 끄고 크기를 바꾸는 동안 게스트가 아무 크기로나 내고 그 자원을 없앤다. 낸 장은 늘 곧 가져가야 하고, 첫째
+ * 화면은 그대로여야 한다.
+ */
+static void second(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 3, .present = show_main,
+	};
+	const struct pv_disp *disp[2];
+	const double until = now() + 10;
+	pthread_t app;
+	uint64_t frame = 0;
+	double took, slowest = 0;
+
+	screen = &main_screen;
+	begin();
+	disp[0] = (struct pv_disp *)(win + PV_OFF_DISP);
+	disp[1] = (struct pv_disp *)(win + PV_OFF_DISP2);
+	context_create(1);
+	atomic_store(&switching, true);
+	pthread_create(&app, NULL, switch_second, NULL);
+	while (now() < until) {
+		const double sent = now();
+
+		frame++;
+		resource_create(1, 0, 1 << 16);
+		for (uint32_t i = 0; i < 2; i++) {
+			const uint32_t width = i && frame % 2 ? 32 : 64;
+			const struct pv_flip flip = { .width = width, .height = 64, .stride = width * 4, .guest_ns = 1 };
+
+			request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = frame, .arg1 = i, .body_len = sizeof(flip) }, &flip);
+		}
+		for (uint32_t i = 0; i < 2; i++)
+			while (__atomic_load_n(&disp[i]->taken, __ATOMIC_ACQUIRE) < frame) {
+				if (now() - sent > 2)
+					result(false, "%s 화면이 장 %llu 을 2초 동안 가져가지 않음", i ? "둘째" : "첫째", (unsigned long long)frame);
+				usleep(100);
+			}
+		slowest = now() - sent > slowest ? now() - sent : slowest;
+		request((struct pv_req){ .type = PV_REQ_RES_DESTROY, .res_id = 1 }, NULL);
+		while (__atomic_load_n(&ctrl->freed_tail, __ATOMIC_ACQUIRE) != (uint32_t)frame) {
+			if (now() - sent > 4)
+				result(false, "장 %llu 의 자원이 놓이지 않음", (unsigned long long)frame);
+			usleep(100);
+		}
+	}
+	atomic_store(&switching, false);
+	pthread_join(app, NULL);
+	if (atomic_load(&shown[0]) < frame * 9 / 10 || !atomic_load(&shown[1]))
+		result(false, "낸 장 %llu, 첫째가 보인 장 %u, 둘째 %u", (unsigned long long)frame, atomic_load(&shown[0]), atomic_load(&shown[1]));
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	result(true, "둘째 화면을 %u번 바꾸는 동안 낸 장 %llu, 첫째가 보인 장 %u, 둘째 %u, 가장 늦게 가져간 것 %.0fms", switches,
+	       (unsigned long long)frame, atomic_load(&shown[0]), atomic_load(&shown[1]), slowest * 1000);
+}
+
 static const struct {
 	const char *name;
 	void (*run)(void);
@@ -747,6 +844,7 @@ static const struct {
 	{ "no-room", no_room },
 	{ "outside", outside },
 	{ "lent", lent },
+	{ "second", second },
 };
 
 int main(int argc, char **argv)

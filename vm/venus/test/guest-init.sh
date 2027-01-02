@@ -265,6 +265,15 @@ stage_kms() {
     check_empty kms-clean
 }
 
+# 둘째 화면을 꽂고 크기를 바꾸고 뺀다
+stage_second() {
+    say second ASK "mark second"; sleep 1.2
+    run second 120 /pt/kmstest second
+    say second ASK "mark second-end"; sleep 1.2
+    stat_line second
+    check_empty second-clean
+}
+
 # 화면을 끄고 켠다. 끝에서 보는 커널 경고도 이 단계의 판정이다: 남은 알림은 커널의 참조 수를 깨뜨린다
 stage_kms-off() {
     run kms-off 200 /pt/kmstest off
