@@ -63,6 +63,8 @@ public:
     std::vector<pocketop_venus_frame> jobs();
     // 폰의 드라이버. 렌더러가 시작하며 적은 줄 그대로
     std::string driver();
+    // 바로 그리는 길을 청했는데 복사 길로 도는 까닭. 아니면 빈 글
+    std::string notDirect();
 
 private:
     Venus() = default;
@@ -73,7 +75,7 @@ private:
     pocketop_venus* venus_ = nullptr;
     // 시작하는 동안의 글: 안 되면 까닭이 여기에 있다
     std::mutex mutex_;
-    std::string lines_, driver_;
+    std::string lines_, driver_, notDirect_;
 };
 
 }  // namespace pocketop

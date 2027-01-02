@@ -22,6 +22,8 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	struct pocketop_venus *v;
 
 	c->log(c->user, "VK|장치 지어낸 것");
+	if (c->display->direct)
+		c->log(c->user, "화면: 바로 그리는 길 끔: 지어낸 까닭");
 	if (*(char *)c->window == 1) {
 		c->log(c->user, "들이지 못함");
 		errno = ECONNREFUSED;
