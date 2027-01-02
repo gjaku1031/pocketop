@@ -3,45 +3,47 @@
 - 번호는 이전 비공개 저장소의 것을 그대로 쓴다. 코드 주석과 기획서가 그 번호를 가리킨다. 빠진 번호는 옮기지 않은 것이다.
 - 제품 결정은 [기획서](../PRD.md)가 앞선다. "결정 N" 은 그 안의 번호다.
 - 본문의 "문라이트" 는 게임 스트리밍(Moonlight 호환) 기능의 코드 이름이다.
-- 상태가 "대체됨" 인 것은 파일을 지웠다. 원문은 태그 `v0.6.0` 의 [`docs/history/adr/`](https://github.com/gjaku1031/pocketop/tree/v0.6.0/docs/history/adr) 에서 번호로 찾는다 (`git ls-tree --name-only v0.6.0 docs/history/adr/`). 그 가운데 지금 코드가 아직 따르는 것은 [맨 아래](#대체됐지만-코드가-아직-따르는-것)에 있다. "일부 대체" 는 여기 남는다.
+- 상태가 "옛 판" 인 것은 우분투를 앱의 프로세스로 돌리던 판(0.7.x 까지)의 결정이라 파일을 지웠다. 원문은 태그 `v0.7.1` 의 [`docs/adr/`](https://github.com/gjaku1031/pocketop/tree/v0.7.1/docs/adr) 에서 번호로 찾는다.
+- 상태가 "대체됨" 인 것도 파일을 지웠다. 원문은 태그 `v0.6.0` 의 [`docs/history/adr/`](https://github.com/gjaku1031/pocketop/tree/v0.6.0/docs/history/adr) 에서 번호로 찾는다 (`git ls-tree --name-only v0.6.0 docs/history/adr/`). 그 가운데 지금 코드가 아직 따르는 것은 [맨 아래](#대체됐지만-코드가-아직-따르는-것)에 있다. "일부 대체" 는 여기 남는다.
+- **우분투는 이제 가상 머신에서 돈다.** 남은 글이 "게스트는 앱과 같은 uid" 라고 하는 것은 옛 판의 일이다. 지금의 게스트는 앱의 파일과 프로세스에 닿지 못한다. 그래도 그 결정들은 그대로 둔다: 폰의 다른 앱과 adb 를 막는 몫은 같고, 우분투의 프로그램이 사람 대신 허용을 누르지 못하게 하는 규칙도 그대로 필요하다.
 - "합침" 인 것은 옮긴 문서에 결정이 있다. 원문은 태그 `v0.7.1` 의 `docs/adr/` 에 있다.
 
 | 번호 | 무엇 | 상태 |
 |---|---|---|
 | [0001](0001-presentation-not-dex.md) | 모니터 출력은 DeX 가 아니라 Presentation | 채택 |
 | [0002](0002-phone-as-stream-deck.md) | 폰 화면은 스트림덱 타일 | 채택 |
-| [0003](0003-proot-free-guest.md) | 우분투를 proot 없이 앱 안에서 | 채택 |
-| [0004](0004-glibc-patch-on-apt.md) | apt 뒤 glibc 다시 패치 | 채택 |
-| 0005 | DroidDeck 컴포지터를 별도 프로세스에서 | [구조](../ARCHITECTURE.md#화면) 에 합침 |
-| [0006](0006-guest-gpu-path.md) | 게스트 GPU: zink → Turnip | 채택 |
-| [0007](0007-audio-pipe.md) | 소리와 마이크 파이프 | 채택 |
+| 0003 | 우분투를 proot 없이 앱 안에서 | 옛 판. 지금은 [가상 머신의 설계](../avf/DESIGN.md) |
+| 0004 | apt 뒤 glibc 다시 패치 | 옛 판. 가상 머신에서는 패치하지 않는다 |
+| 0005 | DroidDeck 컴포지터를 별도 프로세스에서 | 옛 판. 지금은 [가상 머신의 설계](../avf/DESIGN.md#화면과-입력) |
+| 0006 | 게스트 GPU: zink → Turnip | 옛 판. 지금은 Venus ([vm/venus](../../vm/venus/PROTOCOL.md)) |
+| [0007](0007-audio-pipe.md) | 소리와 마이크 | 채택 |
 | [0008](0008-desktop-hangul-ime.md) | 데스크탑 한글 | 채택 |
-| [0009](0009-frames-to-monitor.md) | 모니터로 프레임 내기 (0009·0010·0019) | 채택 |
-| 0010, 0019 | 프레임 내기의 뒤 결정 둘 | [0009](0009-frames-to-monitor.md) 에 합침 |
+| 0009 | 모니터로 프레임 내기 (0009·0010·0019) | 옛 판. 지금은 [가상 머신의 설계](../avf/DESIGN.md#화면과-입력) |
+| 0010, 0019 | 프레임 내기의 뒤 결정 둘 | 옛 판. 0009 에 합쳤던 것 |
 | [0012](0012-quality-gates.md) | 품질 관문 | 채택 |
 | 0013 | 비공개 동안의 업데이트 토큰 | 끝남 (결정 132). [0039](0039-two-channels-release-builds.md) 에 합침 |
 | [0016](0016-moonlight-embedded-artemis-apollo.md) | 게임 스트리밍과 자체 페이서 | 채택 |
 | 0017 | 앱 안의 Tailscale | 옮기지 않음: 앱에서 뺐고, 집 밖의 통로는 공식 Tailscale 앱이 맡는다 |
 | 0022 | 배포·서명·CI | [0039](0039-two-channels-release-builds.md) 에 합침 |
 | [0023](0023-pocketop-backup-encrypted.md) | 암호화한 백업 하나 | 채택 |
-| [0024](0024-official-base-patched-on-phone.md) | 공식 Ubuntu base 를 폰에서 패치 | 일부 대체 |
+| 0024 | 공식 Ubuntu base 를 폰에서 패치 | 옛 판. 지금은 [가상 머신의 설계](../avf/DESIGN.md#처음-깔-때) |
 | [0025](0025-monitor-pacesetter-guest-adb.md) | 기준 화면을 모니터로 | 일부 대체 |
 | 0026 | 설정은 MCP 로 | 대체됨 |
 | 0027 | 앱 안의 MCP 서버 | 대체됨 (ADR-0070) |
 | 0029 | 모니터 터미널 | 대체됨 |
 | [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
 | [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 일부 대체 (결정 112: 앱이 브라우저를 깔지 않음) |
-| 0033 | 게스트 바이너리를 빌드하는 우분투 판 | [구조](../ARCHITECTURE.md#게스트-우분투) 에 합침 |
+| 0033 | 게스트 바이너리를 빌드하는 우분투 판 | 옛 판 |
 | [0034](0034-pocketop-notices-phone-modal.md) | Pocketop 알림: 사람의 답은 폰 모달에서만 | 채택 |
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 명령줄과 같은 명령을 부른다 | 일부 대체 (ADR-0070: MCP 대신 명령줄) |
 | 0036 | 확장 엔진의 기록과 apt 패키지 가르기 | 대체됨 (ADR-0069) |
 | [0037](0037-input-read-in-shell.md) | 입력을 셸에서 읽기 | 채택 |
 | [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |
-| [0039](0039-two-channels-release-builds.md) | 배포: 두 채널, release 종류, 서명 키 (0013·0022·0039) | 채택 |
+| [0039](0039-two-channels-release-builds.md) | 배포: release 종류, 서명 키, 채널 (0013·0022·0039) | 일부 대체 (채널은 하나: [가상 머신의 설계](../avf/DESIGN.md#내보내기)) |
 | [0040](0040-keyboard-layout-from-glyphs-kwin-only.md) | 키보드 배열: 글자를 읽어 알아내고 데스크탑의 KWin 에만 | 채택 |
 | 0041 | 확장 모델: 가두지 않고, 사람의 허용 하나를 지나야 깔린다 | 대체됨 (ADR-0069) |
 | 0042 | 확장 목록: 원본은 main, 앱이 받는 것은 서명한 브랜치 | 대체됨 (ADR-0069) |
-| [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때, 무선 디버깅 (0043·0044) | 채택 |
+| [0043](0043-setup-guide-chains-existing-parts.md) | 설치 가이드: 누구에게 뜨는지, 알림을 묻는 때, 무선 디버깅 (0043·0044) | 일부 대체 (차례와 한도의 문턱: [가상 머신의 설계](../avf/DESIGN.md#처음-깔-때)) |
 | 0044 | 설치 가이드: 데스크탑 앞의 무선 디버깅, 자동 켜기 | [0043](0043-setup-guide-chains-existing-parts.md) 에 합침 |
 | [0045](0045-widgets-engine-parts-and-layout.md) | 위젯: 선언 하나, 시간 규칙은 엔진 하나, 머리줄의 경고는 위젯이 아님 | 일부 대체 (ADR-0069: 오른쪽 칸은 정해진 구성, 머리줄 경고는 그대로) |
 | 0046 | 확장의 업데이트와 서비스: "됐다" 는 파일 하나로, 띄울 것은 기록에서 | 대체됨 (ADR-0069) |
@@ -62,27 +64,27 @@
 | 0062 | 위젯 묶음은 깔 때 한 번 배치를 바꾸고, 바탕 위 위젯은 막대와 같은 길로 그린다 | 대체됨 (ADR-0069) |
 | 0063 | 알림의 대상: 확장이 적고, 사람이 시킨 에이전트가 끈다 | 대체됨 (ADR-0069) |
 | 0064 | 우분투의 Claude 가 만든 확장: 새 출처 `made`, id 는 `my.*`, 폴더는 한 번 떠서 그 사본만 본다 | 대체됨 (ADR-0069) |
-| [0065](0065-retired-guest-files-by-hash.md) | 물러난 게스트 파일: 낸 적 있는 내용의 해시로 우리 것인지 가리고, 앱이 지운다 | 채택 |
+| 0065 | 물러난 게스트 파일: 낸 적 있는 내용의 해시로 우리 것인지 가리고, 앱이 지운다 | 옛 판. 가상 머신에서는 우리 파일이 켤 때마다 새로 놓인다 |
 | 0066 | 서버의 에이전트도 MCP 를 쓴다: 개발자 옵션 하나, 앱이 여는 ssh 통로 (0.5.6 개정) | 대체됨 (ADR-0070) |
 | 0067 | 공식 확장을 '스타터' 하나로, 옛 확장은 엔진이 이어받는다 (`replaces` 여럿 → 하나), 파일로 깐 확장도 MCP 를 받는다 | 대체됨 (ADR-0069) |
 | [0068](0068-old-name-removed.md) | 이전 이름을 걷어낸다: 별칭 없이 바꾸고, 쓰던 폰은 앱이 한 번 옮긴다 | 일부 대체 (결정 120: 옛 백업을 읽지 않음) |
-| [0069](0069-app-features-and-ubuntu-features.md) | 앱의 기능과 우분투의 기능: 마켓과 확장 엔진을 없앤다 | 채택 |
+| [0069](0069-app-features-and-ubuntu-features.md) | 앱의 기능과 우분투의 기능: 마켓과 확장 엔진을 없앤다 | 채택 (Wine 은 지금 없다) |
 | [0070](0070-command-line-and-grades.md) | MCP 대신 명령줄 `pocketop` 하나, 등급 넷, 모든 기능은 명령으로 | 채택 |
-| [0071](0071-wine-one-prefix-and-wrapper.md) | Wine 은 앱 기능: `wine` 감싸개 하나, 윈도우 폴더는 `~/.wine` 하나 | 채택 |
+| 0071 | Wine 은 앱 기능: `wine` 감싸개 하나, 윈도우 폴더는 `~/.wine` 하나 | 옛 판. 가상 머신에는 Wine 이 없다 |
 | [0072](0072-screen-command-feature-and-comments.md) | 화면 → 명령 → 기능의 한 방향, 기능별 패키지, 공부하는 사람이 읽는 주석 | 채택 (결정 2 하지 않음) |
 | [0073](0073-shell-worker-resident.md) | 일꾼 상주: 꽂힌 동안의 셸 일(메모리 정리·기준 화면·폰 사용량)을 셸 uid 의 상주에게 정해 둔 일로만 | 채택 |
 | [0074](0074-resident-doors-keystore-signature.md) | 상주 셋의 문: 토큰 대신 Android Keystore 서명으로 앱만 닿게 좁힌다 | 채택 |
 | [0075](0075-back-off-unstable-refresh-rate.md) | 못 버티는 고주사율에서 스스로 물러나기: 이어서 두 번이면 절반이나 선호 모드로, 모니터마다 기억 | 채택 |
 | [0076](0076-debug-settings-may-be-hidden.md) | 디버깅 설정값이 앱에 가려질 수 있다: 0 을 "꺼짐" 이 아니라 "모름" 으로 읽고, 상주에게 묻거나 물러나며 붙어 본다 | 채택 |
-| [0077](0077-appimage-unpacked-once.md) | AppImage 는 실행기를 돌리지 않고 한 번 풀어 두고 연다 | 채택 |
-| [0078](0078-phone-files-in-ubuntu.md) | 우분투에서 폰 파일 쓰기: 늘 가리고, 켰을 때 사용자가 쓰는 프로그램에만 보인다 | 채택 |
+| 0077 | AppImage 는 실행기를 돌리지 않고 한 번 풀어 두고 연다 | 옛 판. 가상 머신에는 아직 없다 |
+| [0078](0078-phone-files-in-ubuntu.md) | 우분투에서 폰 파일 쓰기: 스위치 하나, 끄면 권한까지 내려놓는다 | 채택 |
 | [0079](0079-clipboard-watch-while-behind.md) | 폰에서 다른 앱을 쓰는 동안 복사한 글은 셸의 상주가 읽어 준다 | 채택 |
 | [0080](0080-phone-screen-off.md) | 폰 화면만 끄기: 패널은 셸이 끄고, 되살리기는 지킴이 프로세스·일꾼 상주·앱의 세 겹 | 채택 |
-| [0081](0081-phone-as-second-output.md) | 폰 화면은 KWin 의 둘째 출력으로: 켠 적 있는 폰에서만 출력 둘, 배치는 KDE, 마우스 넘김은 앱 | 채택 |
-| [0084](0084-fixed-kwin-package.md) | KWin 의 버퍼 누수: 상류의 고침 하나를 얹은 `libkwin6` 를 우리가 지어, 아는 판일 때만 바꾼다 | 채택 |
-| [0085](0085-guest-video-decode.md) | 우분투 영상의 하드웨어 해독 | 채택 |
-| [0086](0086-adb-inside-the-app.md) | avf 판의 adb 는 앱 안에 담는다 | 채택 |
-| [0087](0087-vm-video-decode.md) | 가상 머신의 우분투 영상을 폰의 칩으로 | 채택 |
+| 0081 | 폰 화면은 KWin 의 둘째 출력으로 | 옛 판. 가상 머신에는 아직 없다 |
+| 0084 | KWin 의 버퍼 누수를 고친 `libkwin6` 를 우리가 지어 바꾼다 | 옛 판. 가상 머신은 우분투의 KWin 을 그대로 쓴다 |
+| 0085 | 우분투 영상의 하드웨어 해독 | [0087](0087-vm-video-decode.md) 에 합침 |
+| [0086](0086-adb-inside-the-app.md) | adb 는 앱 안에 담는다 | 채택 |
+| [0087](0087-vm-video-decode.md) | 우분투의 영상을 폰의 칩으로 푼다 (0085·0087) | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.
 
@@ -93,4 +95,4 @@
 - **0055**: 폰 확인창은 한 번만 뜬다. 스스로 묻는 명령을 위한 예외(`Command.asksItself`)는 쓰는 명령이 없어져 0.7.0 에서 없앴다.
 - **0056**: 죽는 순간에는 스택만 담은 파일 하나를 쓴다. 0.6.0 부터 보내지 않고 문제 보고에만 담는다 ([0047](0047-problem-report-allowlist-and-preview.md)).
 - **0063 결정 3**: 알림 목록에 낼 글은 메모리에만 둔다. 남이 쓴 글이라 파일과 로그에 남기지 않는다 (`notify/SideAlerts`).
-- **0064 결정 6**: 본인 확인이 없는 '허용'(`ALLOW`)도 폰에서만 끝난다. 모니터의 입력은 같은 uid 의 게스트가 흉내 낼 수 있다 ([0038](0038-monitor-modal-same-queue.md)).
+- **0064 결정 6**: 본인 확인이 없는 '허용'(`ALLOW`)도 폰에서만 끝난다. 모니터의 입력은 게스트나 `adb input` 이 흉내 낼 수 있다 ([0038](0038-monitor-modal-same-queue.md)).

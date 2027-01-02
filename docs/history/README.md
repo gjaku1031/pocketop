@@ -2,7 +2,7 @@
 
 기획서에서 통째로 물러난 결정의 번호와 한 줄이다. 코드 주석과 커밋 글의 "결정 N" 이 [기획서 16장](../PRD.md#16-결정-목록-전체) 에 없으면 여기서 찾는다. 번호는 다시 쓰지 않는다.
 
-원문은 저장소의 태그 `v0.6.0` 에 있다. 마켓·확장·MCP 를 왜 없앴는지는 [ADR-0069](../adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](../adr/0070-command-line-and-grades.md) 이 말한다.
+원문은 저장소의 태그 `v0.6.0` 에 있다 (141 이 물린 것은 태그 `v0.7.1`). 마켓·확장·MCP 를 왜 없앴는지는 [ADR-0069](../adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](../adr/0070-command-line-and-grades.md) 이 말한다.
 
 | 원문 | 보는 법 |
 |---|---|
@@ -40,6 +40,7 @@
 | 62 | 바탕 터미널은 스타터와 따로 | 109 |
 | 63 | Alt+키로 앱 열기는 런처 확장 | 109 |
 | 65 | 앱의 MCP 서버만 코어, 에이전트 도구는 개인 확장 | 110 |
+| 69 | 데스크탑에는 무선 디버깅이 필수 (자식 프로세스 한도를 풀려고) | 125·141 |
 | 72 | 목록 밖 확장은 태그만 따라 업데이트 | 109 |
 | 77 | 런처: ⌘Space 검색창과 앱 단축키 | 109 |
 | 79 | 배경화면 확장: 데스크탑과 폰을 한 번에 | 114 |
@@ -55,20 +56,29 @@
 | 102 | 서버의 에이전트도 MCP 를 씀 (개발자 옵션 스위치) | 110 |
 | 103 | 공식 확장은 스타터 하나로 | 109 |
 | 106 | Firefox 를 빼고 브라우저는 스타터가 까는 Chrome | 112 |
+| 107 | Wine 은 확장이 아니라 앱 기능, Hangover 를 공식 Release 에서 | 141 |
+| 116 | 윈도우 폴더는 `~/.wine` 하나 | 141 |
+| 118 | 호환 고침 넷(`ghostty-pool`, `crash.c`, `pidfd`, `rawsys`)은 상류가 고칠 때까지 | 141 |
+| 126 | 가이드에서 "자식 프로세스 제한 사용 중지" 를 첫째 길로 | 141 |
+| 127 | Wine 의 FEX 는 공식 PPA 에서만 | 141 |
+| 129 | Wine 은 데스크탑의 일부, 스위치 없음 | 141 |
+| 137 | AppImage 를 두 번 눌러 연다 | 141 |
 
 32 와 80 은 처음부터 빈 번호다.
 
 ## 물러난 문서와 실측
 
-0.7.2 에서 지웠다. 원문은 태그 `v0.7.1` 에 있다 (`git show v0.7.1:<경로>`). 지금도 쓰는 사실은 괄호 안의 문서로 옮겼다.
+0.7.2 부터 지운 것이다. 원문은 태그 `v0.7.1` 에 있다 (`git show v0.7.1:<경로>`). 지금도 쓰는 사실은 괄호 안의 문서로 옮겼다.
 
 | 문서 | 무엇 |
 |---|---|
 | `docs/research/cursor-smoothness-2026-12.md` | 마우스가 모니터보다 느릴 때의 커서. OS 견주기와 사이 채우기의 계산 ([F-29](../FINDINGS.md#f-29)) |
 | `docs/research/moonlight-latency-2026-12.md` | 게임 스트리밍 지연의 구간별 실측 ([F-32](../FINDINGS.md#f-32)) |
-| `docs/research/droiddeck-upstream-2026-11.md` | DroidDeck 과 다른 점 ([UPSTREAM](../UPSTREAM.md#컴포지터와-데스크탑-쪽-코드를-가져올-때)) |
+| `docs/research/droiddeck-upstream-2026-11.md` | DroidDeck 과 다른 점 |
+| `docs/research/hook-direct-syscall-2026-12.md` | libc 를 거치지 않는 시스템 콜을 훅으로 받는 법: 고른 방법과 버린 방법 |
 | `android/app/src/main/cpp/waylandcomp/ZERO_COPY_SPIKE.md` | DroidDeck 이 zero-copy 를 만들기 전에 쓴 조사 (영어) |
 | `docs/releases/0.5.1.md` ~ `0.5.5.md` | 비공개 때의 출시 글 |
+| `docs/releases/0.7.2.md` | 내지 않은 판의 출시 글. 옛 판의 0.7.2 는 시험판 rc4 에서 멈췄다. `v0.7.1` 에는 없고 [가지 `072`](https://github.com/gjaku1031/pocketop/blob/072/docs/releases/0.7.2.md) 에 있다 |
 
 실측(F-번호)은 [v0.7.1 의 FINDINGS](https://github.com/gjaku1031/pocketop/blob/v0.7.1/docs/FINDINGS.md) 에서 그 번호로 찾는다.
 
@@ -77,8 +87,43 @@
 | F-48 | KDE 막대에 시스템 트레이가 없으면 알림 서버도 없어 `notify-send` 가 25초 막힌다 |
 | F-100 | 확장이 연 터미널의 Claude Code 가 MCP 에 붙지 못함 |
 | F-140 | GitHub 태그의 번호가 커밋이 아닐 수 있고, 토큰 없는 요청은 한 시간에 60번 |
-| F-144 | 서버의 herdr 에 붙는 데 3~4초. 폰에서는 ssh 연결을 나눠 쓰지 못한다 (소켓의 `link`: [F-165](../FINDINGS.md#f-165)) |
+| F-144 | 서버의 herdr 에 붙는 데 3~4초. 옛 판에서는 ssh 연결을 나눠 쓰지 못한다 (소켓의 `link`, F-165) |
 | F-152 | 떠 있는 데스크탑의 색과 배경화면을 밖에서 바꾸는 법 |
 | F-157 | 막대 위젯의 파일을 지운 뒤 깨진 그림이 남음 |
 | F-160 | KDE 가 켜질 때 스스로 고치는 설정 파일, Aurorae 창틀의 제목줄이 사라짐 |
 | F-163 | 색을 파일로 되돌린 뒤 창 제목줄까지 다시 그리게 하는 법 |
+
+아래는 우분투를 앱의 프로세스로 돌리던 옛 판의 것이다. v0.7.1 뒤에 더 적은 것은 [가지 `072` 의 FINDINGS](https://github.com/gjaku1031/pocketop/blob/072/docs/FINDINGS.md) 에 있다.
+
+| 번호 | 무엇 |
+|---|---|
+| F-03 | KWin 이 GPU 버퍼를 끝없이 만들다 메모리가 바닥남 (DroidDeck 컴포지터를 켜는 순서) |
+| F-04 | plasmashell·Chrome 이 말없이 죽음 (실시간 스케줄링 한도) |
+| F-05 | `/etc/machine-id` 가 비어 KDE 프로그램이 abort |
+| F-06 | 중첩 KWin 은 입력기에 키를 넘기지 않는다 (가상 머신은 [F-193](../FINDINGS.md#f-193)) |
+| F-07 | 컴포지터의 주사율 요청이 복사 경로에서 듣지 않음 |
+| F-08 ~ F-11 | 안드로이드 앱 샌드박스가 막는 시스템 콜, 이름 찾기, 그 때문에 죽던 dpkg·ld.so·tar |
+| F-12 | 훅을 빌드할 때의 GCC 15 와 glibc 2.43 |
+| F-16 | 컴포지터만 다시 뜨면 죽은 레이어가 화면을 가림 |
+| F-17 | 우분투 Chrome 이 영상을 CPU 로 풂 (지금은 [ADR-0087](../adr/0087-vm-video-decode.md)) |
+| F-21 | 셸 맨 위의 `Failed to create stream fd` |
+| F-37 | 훅이 못 받는 시스템 콜을 직접 부르는 프로그램 (Claude Code) |
+| F-44 | 데스크탑을 다시 설치하면 소리가 안 남 |
+| F-45 | 게스트 Chrome 이 가짜 카메라와 마이크 소스를 못 찾음 |
+| F-51 | 바탕 터미널의 빨간 "Command failed" 띠 |
+| F-58 | Firefox 의 탭이 모두 죽음 (memfd 다시 열기를 SELinux 가 막음) |
+| F-60 | 커서 버퍼가 새어 몇 분 만에 데스크탑이 죽음 |
+| F-110 · F-111 | 앞 데스크탑의 프로그램이 남음, 옛 커널에서 Dolphin 이 2분쯤 멈춤 |
+| F-115 | 한국어 폰인데 새로 깐 데스크탑의 글이 영어 |
+| F-154 | KWin 이 GPU 를 못 얻어 검은 화면 |
+| F-155 | ghostty 1.3 이 색 답이 밀릴 때 세그폴트 (ghostty 의 버그. 1.4 에서 고침) |
+| F-165 | 긴 유닉스 소켓 이름: LibreOffice 가 다시 열리지 않음 |
+| F-167 | 데스크탑 없는 우분투에서 dbus 를 쓰는 패키지가 설치되지 않음 (훅의 `systemd-sysusers`) |
+| F-168 | 프롬프트의 현재 폴더가 폰의 긴 경로로 나옴 |
+| F-174 · F-186 · F-187 | 막힌 netlink: 망 장치 목록, Passkey 창, WebRTC |
+| F-175 | SVE 없는 커널에서 llvmpipe 가 `Illegal instruction` 으로 죽음 |
+| F-176 · F-177 | Wine: mimalloc-redirect, Qt 6.9 의 vblank 스레드 |
+| F-178 | 빈 `/etc/hosts` 로 제 호스트 이름을 풀지 못함 |
+| F-181 | 중첩 KWin 6.6 이 전체 화면 프로그램의 버퍼를 돌려주지 않음 |
+| F-188 | 오른쪽 Ctrl 이 켜는 중첩 KWin 의 포인터 잠금 |
+| F-190 | 화면 공유에 쓸 PipeWire 서버가 없음 |
