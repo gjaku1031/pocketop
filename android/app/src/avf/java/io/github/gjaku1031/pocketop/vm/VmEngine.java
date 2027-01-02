@@ -545,7 +545,31 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), Math.max(1, Math.min(DEFAULT_CPUS, phone.cores() - PHONE_CPUS)), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, SwapPlan.swapMb(limit, files.swap(), phone.pageBytes()), cpus(phone.wantedCpus(), phone.cores()), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
+    }
+
+    /**
+     * 우분투에 줄 코어의 수. 견주려고 고른 수가 있으면 그것을, 없으면 {@link #DEFAULT_CPUS} 를 준다. 어느 쪽이든 폰의 몫
+     * ({@link #PHONE_CPUS})은 남긴다.
+     *
+     * @param wanted 고른 수. 고르지 않았으면 0
+     * @param cores 폰의 코어 수
+     * @return 줄 코어의 수. 적어도 1
+     */
+    static int cpus(int wanted, int cores) {
+        if (wanted > 0) Log.i(TAG, "시험: 코어를 " + wanted + "개로 고름 (" + AndroidVmPhone.CPUS + ")");
+        return Math.max(1, Math.min(wanted > 0 ? wanted : DEFAULT_CPUS, cores - PHONE_CPUS));
+    }
+
+    /**
+     * 속성의 글을 코어의 수로 읽는다.
+     *
+     * @param text 속성의 값. 없으면 null
+     * @return 1 이상의 수. 비었거나 수가 아니면 0
+     */
+    static int wantedCpus(String text) {
+        if (text == null || !text.trim().matches("[1-9][0-9]?")) return 0;
+        return Integer.parseInt(text.trim());
     }
 
     /**
