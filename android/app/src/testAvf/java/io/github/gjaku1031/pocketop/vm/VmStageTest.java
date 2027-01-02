@@ -31,7 +31,7 @@ class VmStageTest {
     }, Runnable::run, () -> clock);
 
     private void say(State s, VmWhy why, Disk disk) {
-        to.status(new VmStatus(s, why, 2048, 4, true, true, 2048, runs, ubuntu, null, 0, disk, VmStatus.Swap.NONE));
+        to.status(new VmStatus(s, why, 2048, 4, true, true, 2048, runs, ubuntu, null, 0, disk, VmStatus.Swap.NONE, VmStatus.Ended.NONE));
     }
 
     @Test void 아직_듣지_못했으면_아무_말도_하지_않는다() {
@@ -98,7 +98,7 @@ class VmStageTest {
 
     @Test void 우분투의_메모리는_준_것과_담은_스왑이고_꺼지면_없다() {
         assertEquals(-1, stage.ubuntuKb());
-        to.status(new VmStatus(State.UP, null, 2048, 4, true, true, 2048, 1, ubuntu, null, 0, Disk.FINE, new VmStatus.Swap(VmStatus.Swap.Now.ON, 4096, 1000)));
+        to.status(new VmStatus(State.UP, null, 2048, 4, true, true, 2048, 1, ubuntu, null, 0, Disk.FINE, new VmStatus.Swap(VmStatus.Swap.Now.ON, 4096, 1000), VmStatus.Ended.NONE));
         assertEquals(3048 * 1024, stage.ubuntuKb());
         say(State.OFF, null, Disk.FINE);
         assertEquals(0, stage.ubuntuKb());

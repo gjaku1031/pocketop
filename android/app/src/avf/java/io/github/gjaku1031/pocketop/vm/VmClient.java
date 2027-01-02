@@ -157,7 +157,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             }
             Log.w(TAG, "가상 머신을 쥔 프로세스가 죽음");
             if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT,
-                    was.before(), was.lessMb(), VmStatus.Disk.FINE, VmStatus.Swap.NONE));
+                    was.before(), was.lessMb(), VmStatus.Disk.FINE, VmStatus.Swap.NONE, VmStatus.Ended.NONE));
         }
     };
 

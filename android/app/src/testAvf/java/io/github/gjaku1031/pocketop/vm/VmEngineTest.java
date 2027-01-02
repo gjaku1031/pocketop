@@ -208,6 +208,20 @@ class VmEngineTest {
         assertTrue(log().contains("started: 2048 MB, 8 cores, network on"), log());
     }
 
+    @Test void 메모리가_모자라_끝난_프로그램은_상태와_기록에_남는다() throws Exception {
+        VmDesk desk = desk();
+        on();
+        assertFalse(desk.status().contains("메모리가 부족하여"), desk.status());
+        vm.now.tell("{\"event\":\"oom\",\"killed\":2,\"last\":\"cc1plus\"}");
+        await("끝남", () -> engine.status().ended().count() == 2);
+        assertTrue(desk.status().contains("\n메모리가 부족하여 우분투가 종료한 프로그램: 2개 (마지막: cc1plus)"), desk.status());
+        String log = String.join("\n", new VmLog(dir).tail(false, 100));
+        assertTrue(log.contains("ended a program: cc1plus (2 since it started)"), log);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(VmStatus.Ended.NONE, engine.status().ended());
+    }
+
     @Test void 켤_때마다_지금_고른_언어를_우분투에_준다() throws Exception {
         for (String lang : List.of("ko_KR.UTF-8", "en_US.UTF-8")) {   // 설치 가이드에서 바꾸면 이 프로세스는 그대로 떠 있다
             phone.lang = lang;

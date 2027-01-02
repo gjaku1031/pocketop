@@ -18,7 +18,7 @@ package io.github.gjaku1031.pocketop.vm;
  * @param swap     폰의 램을 스왑으로 쓰는 것
  */
 record VmStatus(VmClient.State state, VmWhy why, int memMb, int cpus, boolean network, boolean answers, int limitMb, long run,
-        VmClient.Ubuntu ubuntu, VmWhy before, int lessMb, Disk disk, Swap swap) {
+        VmClient.Ubuntu ubuntu, VmWhy before, int lessMb, Disk disk, Swap swap, Ended ended) {
     /** 우분투가 켜지며 디스크를 살핀 결과 (vm/system/README.md 의 {@code boot}) */
     enum Disk {
         /** 멀쩡하거나 아직 말이 없다 */
@@ -29,6 +29,16 @@ record VmStatus(VmClient.State state, VmWhy why, int memMb, int cpus, boolean ne
         REPAIRED,
         /** 읽거나 고치지 못해 우분투를 켜지 않았다 */
         BROKEN
+    }
+
+    /**
+     * 메모리가 모자라 우분투의 커널이 끝낸 프로그램 (docs/avf/PROTOCOL.md 의 {@code oom}).
+     *
+     * @param count 켜진 뒤 모두 몇 개
+     * @param last  마지막 것의 이름. 없으면 빈 글
+     */
+    record Ended(int count, String last) {
+        static final Ended NONE = new Ended(0, "");
     }
 
     /**

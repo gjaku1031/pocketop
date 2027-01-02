@@ -35,6 +35,7 @@
     <string name="vm_gpu_next">Set to %1$s. Takes effect the next time the desktop connects</string>
     <string name="vm_before">Last time it stopped: %1$s</string>
     <string name="vm_disk_checking">Checking the Ubuntu disk</string>
+    <string name="vm_ended">Programs Ubuntu ended because it ran out of memory: %1$d (last: %2$s)</string>
     <string name="vm_disk_repaired">The Ubuntu disk was checked and repaired</string>
     <string name="vm_disk_broken">Ubuntu didn’t start because its disk couldn’t be read or repaired. Details: pocketop vm log</string>
     <string name="vm_no_reply">The virtual machine service didn’t respond</string>

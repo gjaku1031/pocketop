@@ -69,6 +69,8 @@ final class VmWire {
         p.writeString(s.swap().now().name());
         p.writeInt(s.swap().mb());
         p.writeInt(s.swap().heldMb());
+        p.writeInt(s.ended().count());
+        p.writeString(s.ended().last());
     }
 
     private static void write(Parcel p, VmWhy why) {
@@ -85,6 +87,7 @@ final class VmWire {
     static VmStatus read(Parcel p) {
         return new VmStatus(VmClient.State.valueOf(p.readString()), why(p), p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong(),
                 VmClient.Ubuntu.valueOf(p.readString()), why(p), p.readInt(), VmStatus.Disk.valueOf(p.readString()),
-                new VmStatus.Swap(VmStatus.Swap.Now.valueOf(p.readString()), p.readInt(), p.readInt()));
+                new VmStatus.Swap(VmStatus.Swap.Now.valueOf(p.readString()), p.readInt(), p.readInt()),
+                new VmStatus.Ended(p.readInt(), p.readString()));
     }
 }

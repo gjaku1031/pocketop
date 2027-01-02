@@ -163,6 +163,9 @@ func main() {
 	}
 	r := newRelay(*runDir, *user)
 	r.out.guard()
+	if os.Geteuid() == 0 {
+		go r.watchOOM("/dev/kmsg", oomKills)
+	}
 	if err := r.start(listenOn); err != nil {
 		log.Fatal(err)
 	}

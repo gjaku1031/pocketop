@@ -35,6 +35,7 @@
     <string name="vm_gpu_next">%1$s로 설정함. 데스크톱을 다음에 연결할 때 적용됨</string>
     <string name="vm_before">지난번 종료: %1$s</string>
     <string name="vm_disk_checking">우분투의 디스크 확인 중</string>
+    <string name="vm_ended">메모리가 부족하여 우분투가 종료한 프로그램: %1$d개 (마지막: %2$s)</string>
     <string name="vm_disk_repaired">우분투의 디스크를 확인하고 고침</string>
     <string name="vm_disk_broken">우분투의 디스크를 읽거나 고칠 수 없어 우분투를 켜지 않음. 자세한 것은 pocketop vm log</string>
     <string name="vm_no_reply">가상 머신 서비스 응답 없음</string>

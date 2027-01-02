@@ -57,7 +57,7 @@ final class VmEngine {
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것", {@code ports} 는 docs/avf/PROTOCOL.md */
-    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap");
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop", "ports", "swap", "oom");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
     /** 붙잡힌 메모리가 이만큼 더 늘 때마다 기록에 적는다 (MB) */
@@ -306,6 +306,7 @@ final class VmEngine {
                 synchronized (VmEngine.this) {
                     if (event.toString().equals(run.events.put(name, event.toString()))) return;
                     if (name.equals("boot")) sayDisk(event);
+                    if (name.equals("oom")) log.say("Ubuntu ran out of memory and ended a program: " + event.optString("last") + " (" + event.optInt("killed") + " since it started)");
                     if (name.equals("swap")) log.say("swap on the phone's memory: " + event);
                     changed.run();
                 }
@@ -331,7 +332,7 @@ final class VmEngine {
     synchronized VmStatus status() {
         VmSpec s = run == null ? null : run.spec;
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
-                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk(), swap());
+                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk(), swap(), ended());
     }
 
     private VmStatus.Swap swap() {
@@ -388,6 +389,17 @@ final class VmEngine {
             };
         } catch (JSONException e) {
             return VmStatus.Disk.FINE;
+        }
+    }
+
+    private VmStatus.Ended ended() {
+        String oom = run == null ? null : run.events.get("oom");
+        if (oom == null) return VmStatus.Ended.NONE;
+        try {
+            JSONObject o = new JSONObject(oom);
+            return new VmStatus.Ended(o.optInt("killed"), o.optString("last"));
+        } catch (JSONException e) {
+            return VmStatus.Ended.NONE;
         }
     }
 
