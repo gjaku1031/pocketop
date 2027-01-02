@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * 게스트 웹캠의 앱 쪽: 게스트의 {@code /run/pocketop/camera.sock} 에 붙은 연결을 맡는다.
  * <p>
- * 지금 판에서는 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다. 규약은 그 파일 머리말:
+ * 기존 방식에서는 게스트 훅의 가짜 V4L2 장치(태그 v0.7.1 의 tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다. 규약은 그 파일 머리말:
  * <ul>
  * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code PocketopSettings.CAMERA_ORIENTATION} 의 크기 하나.</li>
  * <li>{@code on} → {@code ok} 뒤 프레임(머리 16바이트 + I420). 카메라는 여기서만 켠다.

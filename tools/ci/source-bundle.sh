@@ -1,7 +1,7 @@
 #!/bin/bash
-# GPL-3.0 이 요구하는 대응 소스를 한 파일로 묶는다 (#9). Release 의 APK 옆에 붙는다 (build.yml 의 publish 잡, avf 판은 avf-release.yml).
-# usage: tools/ci/source-bundle.sh [--avf] <commit> <출력.tar.gz>   그 커밋의 저장소와 source-bundle.txt 의 남의 소스
-#          --avf   avf 판의 것: 훅 쪽의 소스를 빼고 source-bundle-avf.txt 와, 가상 머신에 드는 것의 소스(vm/dl)를 더한다. docker 가 있는 arm64 리눅스에서
+# GPL-3.0 이 요구하는 대응 소스를 한 파일로 묶는다 (#9). Release 의 APK 옆에 붙는다 (avf-release.yml).
+# usage: tools/ci/source-bundle.sh <commit> <출력.tar.gz>   그 커밋의 저장소와, source-bundle.txt 와 source-bundle-avf.txt 의 남의 소스와,
+#                                                             가상 머신에 드는 것의 소스(vm/dl). docker 가 있는 arm64 리눅스에서
 #        tools/ci/source-bundle.sh --check                   받지 않고 되는 것만 (PR 마다): 목록이 build.gradle 과 맞는지, 지금 커밋이 검사를 지나가는지
 #
 # 저장소는 git archive 로만 꺼낸다: 커밋에 든 파일뿐이라, 작업 폴더에 있는 서명 키·local.properties·빌드 산출물은 들어갈 길이 없다.
@@ -10,7 +10,6 @@ set -euo pipefail
 die() { echo "source-bundle.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 ssl=android/moonlight/src/main/jni/moonlight-core/openssl
-avf=''; if [ "${1:-}" = --avf ]; then avf=1; shift; fi
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
 # 저장소를 꺼내 검사한다. 목록과 고정값도 작업 폴더가 아니라 꺼낸 것(= 그 커밋)에서 읽는다
@@ -23,7 +22,7 @@ take_repo() {   # <commit> → $sha $name $top
   list=$top/tools/ci/source-bundle.txt avf_list=$top/tools/ci/source-bundle-avf.txt
 }
 
-# build.gradle 에 바로 적힌 의존성(시험용 빼고)과 avf 판의 adb 를 짓는 데 받는 것은 모두 목록에 있어야 한다
+# build.gradle 에 바로 적힌 의존성(시험용 빼고)과 adb 를 짓는 데 받는 것은 모두 목록에 있어야 한다
 check_list() {
   local dep artifact version missing=0
   while read -r dep; do
@@ -48,13 +47,11 @@ get_file() {   # <sha256> <url> <놓을 폴더>
   [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$1" ] || die "sha256 이 다름: $2"
 }
 
-last_bundle() {   # 가장 새 안정판의 소스 묶음을 $old 에. avf 판은 가장 새 avf 판의 것이고 아직 없으면 안정판의 것
+last_bundle() {   # 가장 새 avf 판의 소스 묶음을 $old 에. 아직 없으면 안정판의 것
   local tag=''
   old=$work/last-source.tar.gz
   [ ! -s "$old" ] || return 0
-  if [ -n "$avf" ]; then
-    tag=$(cd "$root" && gh release list --limit 100 --json tagName -q '[.[].tagName | select(test("^avf-[0-9]+$"))] | sort_by(ltrimstr("avf-") | tonumber) | last // ""') || return 1
-  fi
+  tag=$(cd "$root" && gh release list --limit 100 --json tagName -q '[.[].tagName | select(test("^avf-[0-9]+$"))] | sort_by(ltrimstr("avf-") | tonumber) | last // ""') || return 1
   (cd "$root" && timeout 600 gh release download ${tag:+"$tag"} -p 'pocketop-*-source.tar.gz' -O "$old" --clobber)
 }
 
@@ -66,14 +63,13 @@ from_last_release() {   # <파일 이름> <놓을 파일>: 앞 소스 묶음에 
   tar -xzOf "$old" "$inside" > "$2"
 }
 
-get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]. 저장소가 droiddeck 이면 주소는 fetch-droiddeck.sh 가 안다
+get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]
   local dir=${1%%:*} sub='' url=$2 base=$3 c g=$work/git
   local -a subs=()
   case $1 in *:*) sub=${1#*:}; IFS=, read -ra subs <<< "$sub" ;; esac
   shift 3
   rm -rf "$g"
-  if [ "$url" = droiddeck ]; then "$top/tools/guest-bin/fetch-droiddeck.sh" "$g" "$base"
-  else git init -q "$g"; git -C "$g" fetch -q --depth 1 "$url" "$base"; fi
+  git init -q "$g"; git -C "$g" fetch -q --depth 1 "$url" "$base"
   git -C "$g" checkout -q FETCH_HEAD
   for c in "$@"; do
     git -C "$g" fetch -q --depth 2 "$url" "$c"   # 부모까지 있어야 얹는다
@@ -120,12 +116,11 @@ bundle() {   # <commit> <출력>
     case $kind in
       ''|'#'*) ;;
       file) get_file "$a" "$b" "$third" ;;
-      hook-file) [ -n "$avf" ] || get_file "$a" "$b" "$third" ;;
       git) get_git "$a" "$b" $rest ;;
       *) die "source-bundle.txt 의 모르는 줄: $kind $a" ;;
     esac
-  done < <(cat "$list"; [ -z "$avf" ] || cat "$avf_list")
-  if [ -n "$avf" ]; then avf_rest; else hook_rest; fi
+  done < <(cat "$list" "$avf_list")
+  vm_part
   # 같은 커밋이면 같은 파일이 나오게
   tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git -C "$root" show -s --format=%ct "$sha")" -cf - "$name" \
     | gzip -9n > "$out.tmp"
@@ -133,27 +128,7 @@ bundle() {   # <commit> <출력>
   echo "소스 묶음: $name, $(stat -c %s "$out") 바이트, sha256 $(sha256sum "$out" | cut -d' ' -f1)"
 }
 
-hook_rest() {
-  # 훅의 net.c·posix_shm.c 가 부르는 guest_dns.h·named_semaphores.h 도 (tools/hook-build/build-hook.sh)
-  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h,tools/linuxfs/preload/named_semaphores.h droiddeck "$(cat "$top/tools/guest-bin/droiddeck-commit")"
-  cat > "$top/SOURCES.md" <<EOF
-# Pocketop 소스 묶음
-
-같은 Release 에 있는 APK 를 만든 소스다. 커밋 $sha
-
-This archive is the corresponding source for the APK in the same release.
-
-- 빌드하는 법: CONTRIBUTING.md
-- OpenSSL: $ssl/ 의 tar.gz 와 build.sh (있으면 다시 받지 않는다)
-- 게스트 훅: \`tools/hook-build/build-hook.sh third_party_sources/DroidDeck <출력.so>\`
-- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md
-- Opus, Wayland, libffi, Mesa(Turnip), Java 라이브러리: third_party_sources/
-- 화면 효과의 셰이더: android/app/src/main/cpp/shaders/ 의 .frag·.vert
-- 출처를 아직 다 확인하지 못한 것: docs/third-party.md 의 "확인 필요"
-EOF
-}
-
-avf_rest() {
+vm_part() {
   echo "$sha" > "$top/COMMIT"   # relay 의 버전에 들어간다 (vm/relay/build.sh)
   get_vm
   cat > "$top/SOURCES.md" <<EOF
@@ -182,7 +157,7 @@ EOF
 }
 
 case "${1:-}" in
-  --check) [ -z "$avf" ] || die "--check 는 두 판을 함께 본다"; take_repo HEAD; check_list; echo "source-bundle.sh: 목록과 저장소 검사 통과" ;;
-  -*|'') die "usage: source-bundle.sh [--avf] <commit> <출력.tar.gz> | --check" ;;
-  *) [ $# -eq 2 ] || die "usage: source-bundle.sh [--avf] <commit> <출력.tar.gz>"; bundle "$1" "$2" ;;
+  --check) take_repo HEAD; check_list; echo "source-bundle.sh: 목록과 저장소 검사 통과" ;;
+  -*|'') die "usage: source-bundle.sh <commit> <출력.tar.gz> | --check" ;;
+  *) [ $# -eq 2 ] || die "usage: source-bundle.sh <commit> <출력.tar.gz>"; bundle "$1" "$2" ;;
 esac

@@ -15,13 +15,13 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /** 가져오기의 첫 번째 읽기: 무엇을 옮기고 모으고 버리는지, 어떤 백업을 거절하는지 */
 class ImportReaderTest {
@@ -121,14 +121,13 @@ class ImportReaderTest {
         }
     }
 
-    /** 앱이 우분투에 놓는 파일이 하나라도 "사람의 것" 으로 모이면 안 된다: 새 파일을 더하고 규칙을 잊으면 여기서 걸린다 */
-    @Test void 저장소가_우분투에_놓는_파일은_모두_우리_것으로_안다() throws Exception {
-        Path root = Path.of("").toAbsolutePath();
-        while (!Files.isDirectory(root.resolve("guest/rootfs"))) root = root.getParent();
-        Path rootfs = root.resolve("guest/rootfs");
-        try (Stream<Path> all = Files.walk(rootfs)) {
-            assertEquals(List.of(), all.filter(f -> !Files.isDirectory(f)).map(f -> "/" + rootfs.relativize(f)).filter(OldUbuntu::mayKeep).collect(Collectors.toList()));
-        }
+    /** 기존 방식의 앱이 우분투에 놓은 파일이 하나라도 "사람의 것" 으로 모이면 안 된다 */
+    @Test void 옛_앱이_우분투에_놓은_파일은_모두_우리_것으로_안다() throws Exception {
+        String list;
+        try (var in = getClass().getResourceAsStream("/backup/old-ubuntu-files.txt")) { list = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
+        List<String> files = list.lines().filter(f -> !f.startsWith("#")).collect(Collectors.toList());
+        assertTrue(files.contains("/usr/local/bin/sudo"), files.toString());
+        assertEquals(List.of(), files.stream().filter(OldUbuntu::mayKeep).collect(Collectors.toList()));
     }
 
     @Test void 이름의_해시_모음() {

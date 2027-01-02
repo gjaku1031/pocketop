@@ -125,8 +125,6 @@ class ReinstallAsksTest {
         @Override public GuestRun startRefresh(Plan p) { return setup.begin(Job.REFRESH, false, p); }
         @Override public GuestRun startDesktop(Plan p) { return setup.begin(Job.DESKTOP, false, p); }
         @Override public GuestRun startDesktopRemove() { throw new AssertionError(); }
-        @Override public GuestRun startWineFinish() { throw new AssertionError(); }
-        @Override public boolean wineLater() { throw new AssertionError(); }
         @Override public void closeDesktop() { }
         @Override public void reopenDesktop() { }
         @Override public String videoDecode() { return ""; }

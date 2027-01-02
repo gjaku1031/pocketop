@@ -179,8 +179,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
         String r = withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
         if (r == null) r = monitorProblem();
-        // Windows 프로그램 준비 동안은 데스크톱을 앞에 두되 끝나야 열린다 (모니터에는 'Windows 프로그램 준비 중' 안내)
-        return r == null && UbuntuSetup.get(app).wineFinishing() ? Texts.get(R.string.wine_finish_opens_after) : r;
+        return r;
     }
 
     @Override public String closeDesktop() { return withScreen(a -> { a.quitDesktop(); return null; }); }
@@ -503,11 +502,9 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String wine() {
         GuestState g = GuestState.read();
         String busy = GuestWork.PROCESS.now();
-        UbuntuSetup.Wine wine = UbuntuSetup.get(app).wine();
-        return Texts.get(wine == UbuntuSetup.Wine.ON ? R.string.cmd_wine_on : wine == UbuntuSetup.Wine.REMOVED ? R.string.cmd_wine_removed : R.string.cmd_wine_off)
+        return Texts.get(R.string.cmd_wine_off)
                 + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
-                + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy))
-                + (UbuntuSetup.get(app).wineFinishNeeded() ? " · " + Texts.get(R.string.wine_finish_failed) : "");
+                + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy));
     }
 
     // ================= 화면 찍기 =================

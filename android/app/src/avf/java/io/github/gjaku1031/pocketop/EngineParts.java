@@ -39,7 +39,7 @@ import io.github.gjaku1031.pocketop.vm.VmHints;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
-/** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
+/** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다 */
 final class EngineParts {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static VmHints hints;
@@ -79,13 +79,6 @@ final class EngineParts {
             return s == null ? null : s.apps();
         }, new Handler(Looper.getMainLooper())::post));
     }
-
-    /**
-     * 우분투의 일이 데스크탑을 붙잡는 길을 단다. 메인 프로세스에서 한 번.
-     *
-     * @param gate 데스크탑의 문
-     */
-    static void desktopGate(UbuntuSetup.DesktopGate gate) { }
 
     /**
      * 앱의 서비스가 떴다. 메인 스레드.

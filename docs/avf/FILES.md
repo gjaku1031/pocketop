@@ -1,6 +1,6 @@
 # 폰의 파일
 
-폰의 저장소가 우분투의 `/mnt/phone` 에 보인다. 네트워크를 지나지 않는다: 앱이 9P 서버고, 우분투의 커널이 vsock 연결 하나로 그것을 폴더로 붙인다. 켜고 끄는 스위치와 권한은 지금 판과 같다([ADR-0078](../adr/0078-phone-files-in-ubuntu.md)). `/sdcard` 링크와 파일 관리자의 자리는 `vm/system` 이 만든다.
+폰의 저장소가 우분투의 `/mnt/phone` 에 보인다. 네트워크를 지나지 않는다: 앱이 9P 서버고, 우분투의 커널이 vsock 연결 하나로 그것을 폴더로 붙인다. 켜고 끄는 스위치와 권한은 따로 적었다([ADR-0078](../adr/0078-phone-files-in-ubuntu.md)). `/sdcard` 링크와 파일 관리자의 자리는 `vm/system` 이 만든다.
 
 ## 어디서 무엇이
 
@@ -9,7 +9,7 @@
 | `ninep/` | 9P 서버(9P2000.L). 규약과 한도만 안다. 무엇을 보일지는 `Tree` 가 정한다 |
 | `phonefiles/PhoneDisk` | 폰의 폴더를 여는 `Tree`. 폴더 밖으로 나가지 않는 것을 여기서 지킨다 |
 | `phonefiles/PhoneFolder` | 스위치. 켜져 있으면 폰의 폴더, 아니면 무엇을 물어도 오류 |
-| `phonefiles/FilesService` | 위를 돌리는 프로세스 `:files`. 가른 까닭은 [DESIGN.md](DESIGN.md#프로세스-넷) |
+| `phonefiles/FilesService` | 위를 돌리는 프로세스 `:files`. 가른 까닭은 [DESIGN.md](DESIGN.md#프로세스) |
 | `phonefiles/PhoneMount` | `:vm` 안에서 연결을 걸어 fd 를 `:files` 에 넘기고, 우분투에 붙이라고 한다 |
 | `vm/relay/ninep.go` | 연결을 우분투의 커널에 넘긴다 ([규약](PROTOCOL.md#폰-파일-7005)) |
 

@@ -52,13 +52,6 @@ class PaceSettingTest {
     }
 
     @Test
-    void 저장한_값이_없거나_깨졌으면_기본_commit_이다() {
-        same(PaceSetting.COMMIT, 0, PaceSetting.restore(null));
-        same(PaceSetting.COMMIT, 0, PaceSetting.restore("ON 3"));
-        same(PaceSetting.ON, 3000, PaceSetting.restore("on 3000"));
-    }
-
-    @Test
     void raw_는_박자_설정이_아니라_원시_기록_명령이다() {
         assertNull(PaceSetting.parse("raw"));
         assertNull(PaceSetting.parse("raw 30"));
@@ -90,7 +83,7 @@ class PaceSettingTest {
 
     @Test
     void 모드_값은_네이티브와_같다() {
-        // cpp/pocketoppace/monitor_pace.h 의 enum monitor_pace_mode
+        // 설정과 명령 debug pace 에 적히는 수다
         assertEquals(0, PaceSetting.OFF);
         assertEquals(1, PaceSetting.ON);
         assertEquals(2, PaceSetting.COMMIT);

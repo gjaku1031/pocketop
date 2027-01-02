@@ -3,8 +3,8 @@
 
 1) 이슈 번호 없는 할 일 표시 — 실패 (CI). Pocketop 의 코드에서 주석의 TODO·FIXME·HACK·XXX 는 같은 줄에 이슈 번호(`#N`)가
    있어야 한다: `// TODO(#156): …`. 임시방편을 남기고 머지하려면 까닭 + 이슈가 있어야 한다는 머지 조건의 기계 쪽이다.
-   보는 곳: android/app/src (com.droiddeck 포함), guest (상류 사본 guest/desktop 은 뺌), tools, .github.
-   상류 코드는 보지 않는다: android/moonlight (Artemis), android/app/src/main/cpp/adrenotools.
+   보는 곳: android/app/src , guest (상류 사본 guest/desktop 은 뺌), tools, .github.
+   상류 코드는 보지 않는다: android/moonlight (Artemis).
 2) --diff <기준>: 기준(예: origin/main)과 merge-base 이후 더한 줄에서 임시방편 후보를 경고한다 (종료 코드는 1) 의 것만).
    리뷰어가 '임시방편 표'를 채울 때 출발점으로 쓴다 — 후보일 뿐, 정당한 경계 처리도 걸린다.
      기다림   sleep·Thread.sleep·SystemClock.sleep·usleep·postDelayed·…Delayed·setTimeout·timeout 숫자 (재시도·지연으로 때우기)
@@ -12,7 +12,7 @@
      예외 덧댐 조건에 `&& !` 를 덧붙인 줄 (일반 규칙에 끼운 예외)
      플래그   새 boolean 필드·변수 (상태를 기억해 증상을 막는 플래그)
    할 일 표시(1) 는 diff 에서도 실패로 센다. 시험 파일(이름에 test, src/test, testdata)과 파이썬 docstring 은 할 일 표시만 본다.
-   확장자 없는 파일은 셸·파이썬 shebang 이면 코드로 본다 (guest/rootfs/usr/local/sbin/*, tools/git-hooks/*).
+   확장자 없는 파일은 셸·파이썬 shebang 이면 코드로 본다 (tools/git-hooks/*).
 
 usage: tools/ci/stopgap-check.py [저장소 폴더]          1) 만, 위반이면 1
        tools/ci/stopgap-check.py --diff <기준> [폴더]   1) + 2), 1) 이 있으면 1
@@ -26,7 +26,7 @@ import sys
 import tempfile
 
 ROOTS = ["android/app/src", "guest", "tools", ".github"]
-SKIP = ["android/moonlight/", "android/app/src/main/cpp/adrenotools/", "guest/desktop/", "tools/ci/stopgap-check.py"]
+SKIP = ["android/moonlight/", "guest/desktop/", "tools/ci/stopgap-check.py"]
 EXT = (".java", ".kt", ".c", ".cc", ".cpp", ".h", ".hpp", ".inc", ".sh", ".py", ".yml", ".yaml", ".ps1", ".kts", ".gradle")
 MARK = re.compile(r"(?://|#(?!\d)|/\*|^\s*\*)\s.*?\b(TODO|FIXME|HACK|XXX)\b(?!\.md)|(?://|#(?!\d)|/\*)(TODO|FIXME|HACK|XXX)\b(?!\.md)")
 ISSUE = re.compile(r"#\d+")
@@ -47,7 +47,7 @@ SHEBANG = re.compile(rb"^#!\S*(?:/|\s)(?:ba|da|z)?sh\b|^#!\S*(?:/|env\s+)python"
 
 def owned(path, root=None):
     """Pocketop 코드인가: 보는 폴더 안, 상류가 아님, 확장자가 코드이거나 확장자 없이 셸·파이썬 shebang (root 가 있을 때 첫 줄을 본다:
-    guest/rootfs/usr/local/sbin/*, tools/git-hooks/*)"""
+    tools/git-hooks/*)"""
     path = path.replace(os.sep, "/")
     if not any(path.startswith(r + "/") or path == r for r in ROOTS) or any(path.startswith(s) for s in SKIP):
         return False
@@ -188,9 +188,9 @@ def selftest():
     check("주석이 아닌 글의 TODO 는 안 봄", todo_bad('    String s = "TODO 목록";'), False)
     check("파일 이름 TODO.md 는 할 일 표시가 아님", todo_bad("# 안내는 TODO.md"), False)
     check("앞에 이슈만 있는 줄도 표시 뒤에 번호가 있어야", todo_bad("// #12 TODO 고침"), True)
-    check("상류 코드는 안 봄", (owned("android/moonlight/src/main/java/A.java"), owned("android/app/src/main/cpp/adrenotools/x.c"),
+    check("상류 코드는 안 봄", (owned("android/moonlight/src/main/java/A.java"),
                                owned("guest/desktop/x.sh"), owned("android/app/src/main/java/io/github/gjaku1031/pocketop/A.java"), owned("README.md")),
-          (False, False, False, True, False))
+          (False, False, True, False))
     rows = [("android/app/src/main/java/io/github/gjaku1031/pocketop/A.java", 1, l) for l in (
         "        Thread.sleep(300);",
         "        handler.postDelayed(this::retry, 1500);",

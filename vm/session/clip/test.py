@@ -3,8 +3,6 @@
 usage: python3 vm/session/clip/test.py
 진짜 KWin 과 Klipper 로는 vm/session/test/run.py (QEMU)."""
 import hashlib
-import importlib.machinery
-import importlib.util
 import os
 import socket
 import sqlite3
@@ -15,13 +13,10 @@ import threading
 import time
 import unittest
 
+import fake_kwin as B
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIP = os.path.join(HERE, "payload/bin/pocketop-clip")
-# 가짜 합성기는 지금 판의 다리 시험이 쓰는 것이다
-loader = importlib.machinery.SourceFileLoader("bridge_test", os.path.join(HERE, "../../../tools/dev/clip-bridge-test.py"))
-B = importlib.util.module_from_spec(importlib.util.spec_from_loader("bridge_test", loader))
-loader.exec_module(B)
-
 MARK, SECRET, REFILL = "application/x-pocketop-clip", "x-kde-passwordManagerHint", "application/x-kde-onlyReplaceEmpty"
 LONG = "긴 글 ".encode() * 40_000    # 파이프와 소켓의 버퍼보다 크다
 NOTHING = ("none", b"")

@@ -34,15 +34,5 @@ public final class GuestLanguage {
      */
     public static String lang() { return name(Texts.locale()) + ".UTF-8"; }
 
-    /**
-     * {@code LANGUAGE} (gettext·KDE 번역 차례).
-     *
-     * @return 한국어면 "ko:en" (번역이 없는 글은 영어), 영어면 "en_US"
-     */
-    public static String language() {
-        Locale l = Texts.locale();
-        return l.getLanguage().equals("en") ? name(l) : l.getLanguage() + ":en";
-    }
-
     private static String name(Locale l) { return l.getLanguage() + "_" + l.getCountry(); }
 }

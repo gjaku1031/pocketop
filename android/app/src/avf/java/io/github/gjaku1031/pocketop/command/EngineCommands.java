@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
-/** avf 판에만 있는 명령. 카드마다 제 파일에 선언하고 여기서 한 줄로 부른다. 지금 판의 짝은 {@code src/hook} 에 있다 */
+/** avf 판에만 있는 명령. 카드마다 제 파일에 선언하고 여기서 한 줄로 부른다. */
 final class EngineCommands {
     private EngineCommands() { }
 

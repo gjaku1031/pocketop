@@ -15,25 +15,8 @@ open questions, is in docs/third-party.md. License texts are next to the files
 or in licenses/.
 
 DroidDeck (https://gitlab.com/droiddeck/DroidDeck) - GPL-3.0, modified
-  The Wayland compositor, its Java bridge, the GPU helper for the guest, the
-  child-process limit commands, the guest name service and some guest files. The guest hook built from
-  DroidDeck's tools/nativeguest is under the Apache License 2.0 (licenses/Apache-2.0.txt); it also compiles
-  a modified copy of DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0) and its named_semaphores.h (GPL-3.0),
-  so the built library as a whole is GPL-3.0.
-  The hook's handling of system calls that programs make directly (tools/hook-build/pocketop/rawsys.c)
-  is adapted from Cortex (https://github.com/ssfuisu/cortex) 1.30.8, app/src/main/cpp/hook/bun_syscalls.c,
-  Apache License 2.0 (licenses/Apache-2.0.txt), modified. DroidDeck's hook itself derives from Cortex's.
-  The hook's placement of the code for static Go programs (tools/hook-build/patches/pocketop-gosys-upstream.patch)
-  follows Cortex 1.30.12 (app/src/main/cpp/hook/go_programs.c), and its test
-  stand-in tools/hook-build/test/go-far/far.S and far.ld come from Cortex's tests/go/far, Apache License 2.0, modified.
-  Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
-  Scaling and Qualcomm Snapdragon GSR: see
-  android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt. They reached
-  DroidDeck through Bannerlator (https://github.com/The412Banner/Bannerlator).
-  The FXAA, CRT, color, toon and NTSC shaders come from Winlator and its
-  coffincolors fork, MIT, Copyright (c) 2023 BrunoSX (licenses/winlator.txt).
-  The HDR shader follows FakeHDR from SweetFX, MIT, Copyright (c) 2014
-  CeeJayDK (licenses/sweetfx.txt).
+  The child-process limit commands (childlimit/ChildProcessLimit.java) and the
+  structure of the input method daemon (guest/assets/linux/pocketop-ime).
 
 Artemis (https://github.com/ClassicOldSong/moonlight-android) and
 moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
@@ -57,15 +40,6 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   (https://github.com/moonlight-stream/moonlight-qt, GPL-3.0), commit c0f62ad6.
   Stopping during decoder recovery follows Moonlight V+
   (https://github.com/qiin2333/moonlight-vplus, GPL-3.0), commit 476a6a37.
-
-libadrenotools and linkernsbypass - BSD-2-Clause
-  Copyright (c) 2021, Billy Laws
-
-libwayland-server 1.26.0 and Wayland protocols - MIT (licenses/wayland.txt; the
-  protocol files carry their own notices)
-libffi - MIT (licenses/libffi.txt)
-Mesa Turnip Vulkan driver, built by K11MCH1 (AdrenoToolsDrivers v25.0.0_r8)
-  - MIT (licenses/mesa-MIT.txt)
 
 libghostty-vt 1.1.0 from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
   Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
@@ -91,13 +65,13 @@ Android Open Source Project (https://source.android.com) - Apache-2.0
 adb (Android Open Source Project) 37.0.1 - Apache-2.0, modified
   Copyright (c) 2006-2009, The Android Open Source Project
   (licenses/Apache-2.0.txt)
-  Built by tools/adb-build from the nmeum/android-tools source package and
-  packed only in the avf edition of the app. It contains BoringSSL
+  Built by tools/adb-build from the nmeum/android-tools source package. It
+  contains BoringSSL
   (Apache-2.0), one BSD-licensed AOSP file (libcutils/sockets.cpp), and
   Protocol Buffers, Brotli, LZ4 with xxHash, Zstandard and {fmt}
   (BSD and MIT licenses, texts in licenses/adb.txt).
 
-Packed only in the avf edition of the app, for its virtual machine (vm/)
+For the virtual machine (vm/)
   Linux kernel 6.12.124, GPL-2.0-only WITH Linux-syscall-note, modified
                       Copyright (C) Linus Torvalds and the Linux kernel authors
                       (licenses/GPL-2.0.txt). The changes are in
@@ -172,30 +146,14 @@ Java libraries packed in the app
                       Apache-2.0 (licenses/Apache-2.0.txt)
   Bouncy Castle       MIT-style (licenses/bouncycastle.txt)
   JCodec              BSD-2-Clause (licenses/jcodec.txt)
-  AndroidHiddenApiBypass (AVF edition only)
+  AndroidHiddenApiBypass
                       LSPosed, Apache-2.0 (licenses/Apache-2.0.txt)
 
-Linked into pocketop-relay, the daemon the AVF edition runs in Ubuntu (vm/relay)
+Linked into pocketop-relay, the daemon the app runs in Ubuntu (vm/relay)
   Go runtime and standard library
                       Copyright 2009 The Go Authors, BSD-3-Clause
                       (licenses/go.txt)
 
 Downloaded by the phone during setup, not part of this repository or the app
-  Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
-  Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
-  keeps its own license under /usr/share/doc/*/copyright in the guest.
-  libkwin6 6.6.7-0ubuntu0.1+droiddeck1+pocketop1 (KWin, GPL-2.0-or-later) is
-  built by the Pocketop project from the Ubuntu source package, the DroidDeck
-  patches and one KDE commit. Its complete corresponding source is published
-  with the binary in the kwin-6.6.7-1 release of this repository, and
-  tools/kwin-build has the build script.
-  The optional video decode parts (video-decode-3) are built by the Pocketop
-  project, with its changes, from Mesa (MIT and others) as published in
-  n2ray/mesa-for-android-container, the Mesa patches of n2ray/xdesk (GPL-3.0)
-  and termux-va (GPL-3.0-or-later, Copyright (C) 2026 lfdevs). The complete
-  corresponding source is published with the binary in the video-decode-3
-  release of this repository, and tools/video-decode-build has the build
-  script and the changes.
-  Installing the Ubuntu desktop also downloads Hangover (Wine,
-  LGPL-2.1-or-later; Box64, MIT) from its GitHub releases and FEX (MIT)
-  from the FEX-Emu project's official Launchpad PPA.
+  Ubuntu base and Ubuntu packages, KDE Plasma among them (Canonical). Each
+  package keeps its own license under /usr/share/doc/*/copyright in Ubuntu.

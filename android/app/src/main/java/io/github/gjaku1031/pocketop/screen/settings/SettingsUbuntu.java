@@ -31,29 +31,28 @@ public final class SettingsUbuntu {
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      * @param videoDecode 이 폰에서 영상 하드웨어 해독을 확인했다: 아니면 스위치 대신 그렇다는 줄만
-     * @param videoNote   켰지만 아직 쓰지 못하는 이유나 진행 (없으면 null)
      * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
      * @param only        데스크톱 전용 모드. 이 판에 없으면 null
      * @param cut         멈춰 있는 설치. 없으면 null
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
+                  boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null, false);
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, false);
         }
 
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-               boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, videoNote, inVm, null);
+               boolean videoDecode, boolean inVm) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, null);
         }
 
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-               boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, videoNote, inVm, only, null);
+               boolean videoDecode, boolean inVm, DesktopOnly.Look only) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, only, null);
         }
 
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);

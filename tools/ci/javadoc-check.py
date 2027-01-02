@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Javadoc 검사: 공부하며 읽는 코드. 기준은 CODING_STANDARDS.md "주석".
 
-1) 빠진 Javadoc — 실패. android/app/src/{main,hook,avf}/java 의 .java 에서 public·protected (인터페이스 안의 것은 적지 않아도 public) 인
+1) 빠진 Javadoc — 실패. android/app/src/{main,avf}/java 의 .java 에서 public·protected (인터페이스 안의 것은 적지 않아도 public) 인
    메서드·생성자·클래스·인터페이스·enum·record 에 Javadoc(/** */)이 있어야 한다. 메서드·생성자의 Javadoc 에는
    설명 한 줄, 인자마다 같은 이름의 @param (모자라도 남아도 실패), void 가 아니면 @return (void 에 @return 이 있어도 실패).
    지나가는 것:
@@ -15,7 +15,7 @@
    (`DroidDeck #4013`, `Nightjar PR #291`, `owner/repo#12`), 어셈블리 즉값 (`#0x2a`, `mov x8,#99`, `lsl #16`).
 
 허용 목록 tools/ci/javadoc-allow.txt: 상류에서 가져온 파일의 경로만 (android/app/src/ 아래, 한 줄에 하나, # 은 주석).
-상류 파일은 상류 모양을 지키려 고치지 않는다 (docs/third-party.md). com/droiddeck/ 아래도 상류다.
+상류 파일은 상류 모양을 지키려 고치지 않는다 (docs/third-party.md).
 
 usage: tools/ci/javadoc-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/javadoc-check.py --count [저장소 폴더]          패키지별 빠진 수만 (종료 코드 0)
@@ -28,9 +28,8 @@ import tempfile
 from collections import Counter
 
 MAIN = "android/app/src/main/java"
-SOURCES = (MAIN, "android/app/src/hook/java", "android/app/src/avf/java")   # 두 판이 쓰는 것과 한쪽 판의 것
+SOURCES = (MAIN, "android/app/src/avf/java")
 ALLOW = "tools/ci/javadoc-allow.txt"
-UPSTREAM_DIRS = ("android/app/src/hook/java/com/droiddeck/",)
 
 TYPE_WORDS = {"class", "interface", "enum", "record"}
 MODIFIERS = {"public", "protected", "private", "static", "final", "abstract", "synchronized", "native", "transient",
@@ -435,11 +434,8 @@ def scan(root):
     allow = load_allow(root)
     missing, issues = [], []
 
-    def upstream(rel):
-        return rel in allow or rel.startswith(UPSTREAM_DIRS)
-
     for rel in (f for base in SOURCES for f in java_files(root, base)):
-        if upstream(rel):
+        if rel in allow:
             continue
         with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as f:
             src = f.read()
@@ -624,18 +620,15 @@ def selftest():
           [(1, "#7", "// Nightjar #291, Nightjar PR #3, foo/bar#12, (#7)")])
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, MAIN, "x"))
-        os.makedirs(os.path.join(d, SOURCES[1], "com/droiddeck"))
         os.makedirs(os.path.join(d, "tools/ci"))
         with open(os.path.join(d, MAIN, "x/A.java"), "w") as f:
             f.write("package x;\npublic class A { public void f() { } }\n")
         with open(os.path.join(d, MAIN, "x/Up.java"), "w") as f:
             f.write("package x;\npublic class Up { public void f() { } } // #5\n")
-        with open(os.path.join(d, SOURCES[1], "com/droiddeck/W.java"), "w") as f:
-            f.write("package com.droiddeck;\npublic class W { public void f() { } }\n")
         with open(os.path.join(d, ALLOW), "w") as f:
             f.write("# 상류\n%s/x/Up.java\n%s/x/Gone.java\n" % (MAIN, MAIN))
         missing, issues, gone = scan(d)
-        check("저장소: 허용 목록·com/droiddeck 은 안 보고, 없는 파일은 알림",
+        check("저장소: 허용 목록은 안 보고, 없는 파일은 알림",
               (sorted((os.path.basename(p), n) for p, _, n, _ in missing), issues, gone),
               ([("A.java", "A"), ("A.java", "f")], [], [MAIN + "/x/Gone.java"]))
     return 0 if ok else 1

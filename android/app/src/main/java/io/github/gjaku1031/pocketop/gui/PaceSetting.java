@@ -14,8 +14,6 @@ final class PaceSetting {
     static final int COMMIT = 2;
     /** 박자를 모니터 vsync 에서 옮길 수 있는 한도: 60Hz 한 주기(16.7ms) 안 */
     static final int MAX_OFFSET_US = 16000;
-    /** 기본은 commit: 폰 60Hz 실측에서 모니터 기준 끊김이 off 의 절반 (ADR-0019) */
-    static final PaceSetting DEFAULT = new PaceSetting(COMMIT, 0);
 
     /** 네이티브 enum monitor_pace_mode 와 같은 값 */
     final int mode;
@@ -44,12 +42,6 @@ final class PaceSetting {
             if (offset < -MAX_OFFSET_US || offset > MAX_OFFSET_US) return null;
         }
         return new PaceSetting(mode, offset);
-    }
-
-    /** 저장한 글자에서. 없거나 깨졌으면 기본(commit) */
-    static PaceSetting restore(String stored) {
-        PaceSetting p = parse(stored);
-        return p == null ? DEFAULT : p;
     }
 
     /** parse 가 다시 읽을 수 있는 글자 (저장·로그) */

@@ -32,23 +32,18 @@ class SettingsPageTest {
     }
 
     /** 데스크톱이 깔렸고 영상 하드웨어 해독을 확인한 폰 */
-    private static final SettingsUbuntu.Ubuntu VIDEO = video(true, null);
+    private static final SettingsUbuntu.Ubuntu VIDEO = video(true);
 
-    private static SettingsUbuntu.Ubuntu video(boolean can, String note) {
-        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note == null ? null : new io.github.gjaku1031.pocketop.guest.UbuntuSetup.Note(note, note.equals("확인")), false);
+    private static SettingsUbuntu.Ubuntu video(boolean can) {
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, false);
     }
 
-    @Test void 영상_해독은_확인한_폰에서만_스위치이고_못_쓰는_동안_그렇다고_보인다() {
+    @Test void 영상_해독은_확인한_폰에서만_스위치이다() {
         SettingsPage.Connection c = SettingsPage.Connection.NONE;
         Row off = row("videoDecode", values(Map.of(), false, false, c, VIDEO));
         assertFalse(off.on(), "기본은 끔");
         assertEquals(SettingsPage.set("videoDecode", "on"), SettingsPage.press(off).args());
-        Row on = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "받는 중")));
-        assertEquals("지금은 영상을 CPU로 해독", on.sub());
-        assertTrue(on.info().startsWith("받는 중\n\n"), on.info());
-        Row checking = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "확인")));
-        assertEquals("확인 중…", checking.sub(), "아직 모르는데 된다고도 안 된다고도 하지 않는다");
-        Values other = values(Map.of("videoDecode", "on"), false, false, c, video(false, null));
+        Values other = values(Map.of("videoDecode", "on"), false, false, c, video(false));
         assertEquals(null, row("videoDecode", other));
         assertEquals(SettingsPage.Kind.INFO, row("video_decode_unable", other).kind());
         assertEquals(null, row("video_decode_unable", values(Map.of(), false, false)), "데스크톱이 없으면 줄이 없다");
@@ -63,7 +58,7 @@ class SettingsPageTest {
     }
 
     private static SettingsUbuntu.Ubuntu inVm(boolean chip) {
-        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, chip, null, true);
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, chip, true);
     }
 
     private static Row row(String id, Values v) {

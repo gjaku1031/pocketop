@@ -4,7 +4,7 @@
 # 프로세스째 abort 한다 (F-30, 11-30 백업 내보내기·시험 풀기). java.nio 의 Files.list·Files.walk 는 abort 하지 않지만
 # Path → File 로 바꾸면 그 이름을 잃는다. 우분투 트리는 셸(guest/Trees)·게스트 tar(backup/GuestTar)로 다룬다.
 #
-# 보는 파일: android/app/src/{main,hook,avf} 의 .java·.kt 가운데 guest·backup 패키지(io/github/gjaku1031/pocketop/guest/, backup/)에 있거나 글에 linuxfs·stage 가 있는 것.
+# 보는 파일: android/app/src/{main,avf} 의 .java·.kt 가운데 guest·backup 패키지(io/github/gjaku1031/pocketop/guest/, backup/)에 있거나 글에 linuxfs·stage 가 있는 것.
 # 그 안의 나열 호출(.list( .listFiles( Files.walk( Files.list()은 허용 목록 tools/ci/f30-allow.txt 에 있어야 한다:
 #   우분투 트리가 아닌 폴더(/sys, shared_prefs, 앱이 이름을 지은 폴더)만. 주석 줄(*, //, /*로 시작)은 보지 않는다.
 # usage: tools/ci/f30-check.sh [저장소 폴더 (기본 이 저장소)]   위반이면 1
@@ -12,7 +12,7 @@
 set -euo pipefail
 RE='\.list(Files)?[[:space:]]*\(|Files\.(walk|list)[[:space:]]*\('
 SRC=android/app/src/main
-SOURCES=("$SRC" android/app/src/hook android/app/src/avf)   # 두 판이 쓰는 것과 한쪽 판의 것
+SOURCES=("$SRC" android/app/src/avf)
 ALLOW=tools/ci/f30-allow.txt
 
 trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
