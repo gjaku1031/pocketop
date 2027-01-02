@@ -40,11 +40,11 @@ f943aea9a830a8bd938e5124b579efaece24a3225ff4c3d27611a80ce1260c27 https://snapsho
 # ubuntu-keyring 2023.11.28.1build1
 eb90085feabf493676a7d42900581691ab179f048c746b38e940dd6f0f27b29b https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1build1.dsc
 8b65bbb2a7aeb35c7fa6db11bf814ae42873cc6ee6f28e468885c0f8596ad6fb https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1build1.tar.xz
-# util-linux 2.41.3-3ubuntu2.2
-e8f366168a1483616c1baf06420e341789340dcd2a98b9d8423f076d6cffa043 https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3-3ubuntu2.2.debian.tar.xz
-b9eacaa3492855d3260d45cabbc82aa8313718bf60ec86f12cd2c74095c2de2b https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3-3ubuntu2.2.dsc
-3330d873f0fceb5560b89a7dc14e4f3288bbd880e96903ed9b50ec2b5799e58b https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3.orig.tar.xz
+# util-linux 2.41.3-3ubuntu2.4
+85606f98428895e466305bd5a8711dc5efb02eb0e1dcf28974877567377068b9 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/util-linux/util-linux_2.41.3-3ubuntu2.4.debian.tar.xz
+673c8d420a41163b418980ccfb267de59cdbaa145089b195ff2daf2448ba6a07 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/util-linux/util-linux_2.41.3-3ubuntu2.4.dsc
+3330d873f0fceb5560b89a7dc14e4f3288bbd880e96903ed9b50ec2b5799e58b https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/util-linux/util-linux_2.41.3.orig.tar.xz
 # zlib 1:1.3.dfsg+really1.3.1-1ubuntu3.2
-e7012a36c8353c8699caccde7e7dcd9fd6524cb572ecd075b1065e867f681213 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1-1ubuntu3.2.dsc
 df40cd680516e9c2fd77f944b76fba57df120dfe48e00c01dc6c088fb561b2b3 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1-1ubuntu3.2.debian.tar.xz
+e7012a36c8353c8699caccde7e7dcd9fd6524cb572ecd075b1065e867f681213 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1-1ubuntu3.2.dsc
 60dd315c07f616887caa029408308a018ace66e3d142726a97db164b3b8f69fb https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1.orig.tar.gz
