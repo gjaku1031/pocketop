@@ -451,6 +451,12 @@ static void test_host(struct gpu *g)
 	const uint32_t types = host_types(g, win);
 
 	result("types", types != 0, "0x%x", types);
+	/* 게스트의 CPU 가 못 보는 자원은 이런 종류로만 들인다 (virglrenderer 패치 0008) */
+	uint32_t hidden = 0;
+	for (uint32_t t = 0; t < g->mem.memoryTypeCount; t++)
+		if (types & 1u << t && !(g->mem.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+			hidden |= 1u << t;
+	result("hidden-types", hidden != 0, "0x%x", hidden);
 	for (uint32_t t = 0; t < g->mem.memoryTypeCount; t++) {
 		if (!(types & 1u << t))
 			continue;

@@ -1,4 +1,4 @@
-앱의 메모리를 들일 수 있는 종류를 모두 답한다.
+앱의 메모리를 들일 수 있는 종류를 여럿 답한다.
 
 상류는 CACHED 한 종류만 답한다. 그러면 게스트의 CPU 가 볼 수 없는 자원(vm/venus/PROTOCOL.md 의 "창 밖의 자원")도 HOST_VISIBLE 로만 들일 수
 있어, 그것을 받은 게스트의 프로그램이 CPU 로 보려다 실패한다 (vm/venus/patches/virglrenderer-0008 이 그 종류를 빼고 답한다).
@@ -16,19 +16,23 @@ index 6b2dbf2..2c3942d 100644
   */
  
  #include <errno.h>
-@@ -72,6 +74,16 @@ radv_GetMemoryHostPointerPropertiesEXT(VkDevice _device, VkExternalMemoryHandleT
+@@ -72,6 +74,20 @@ radv_GetMemoryHostPointerPropertiesEXT(VkDevice _device, VkExternalMemoryHandleT
              break;
           }
        }
-+      /* Pocketop: 메모리가 하나뿐인 기기에서는 들인 것의 종류가 아무 일도 하지 않는다 (radv_bo_from_ptr 은 종류를 보지 않는다).
-+       * 삼성의 드라이버처럼 모두 된다고 답한다: 게스트의 CPU 가 못 보는 자원을 HOST_VISIBLE 이 아닌 종류로 들일 수 있어야 한다.
++      /* Pocketop: 메모리가 GTT 하나뿐인 기기에서는 들인 것의 종류가 아무 일도 하지 않는다 (radv_bo_from_ptr 은 종류를 보지 않는다).
++       * 삼성의 드라이버처럼 여럿 된다고 답한다: 게스트의 CPU 가 못 보는 자원을 HOST_VISIBLE 이 아닌 종류로 들일 수 있어야 한다.
++       * has_dedicated_vram 은 보지 않는다: 삼성의 커널이 FUSION 표시를 주지 않아 Xclipse 에서도 참이다. 종류가 지키지 못할 약속을
++       * 하는 것(32비트 자리, 보호, 캐시 안 함)과, 크기를 나눠 보이는 둘째 힙은 뺀다.
 +       */
-+      if (!pdev->info.has_dedicated_vram) {
-+         for (int i = 0; i < pdev->memory_properties.memoryTypeCount; i++) {
-+            if (pdev->memory_domains[i] == RADEON_DOMAIN_GTT &&
-+                !(pdev->memory_flags[i] & (RADEON_FLAG_32BIT | RADEON_FLAG_ENCRYPTED)))
-+               memoryTypeBits |= 1u << i;
-+         }
++      const int types = pdev->memory_properties.memoryTypeCount;
++      bool only_gtt = true;
++      for (int i = 0; i < types; i++)
++         only_gtt &= pdev->memory_domains[i] == RADEON_DOMAIN_GTT;
++      for (int i = 0; only_gtt && i < types; i++) {
++         if (!(pdev->memory_flags[i] & (RADEON_FLAG_32BIT | RADEON_FLAG_ENCRYPTED | RADEON_FLAG_GL2_BYPASS)) &&
++             (int)pdev->memory_properties.memoryTypes[i].heapIndex != pdev->xclipse_pal_heap_index)
++            memoryTypeBits |= 1u << i;
 +      }
        pMemoryHostPointerProperties->memoryTypeBits = memoryTypeBits;
        return VK_SUCCESS;
