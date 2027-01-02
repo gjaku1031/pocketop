@@ -2,6 +2,7 @@
 
 게스트의 CPU 가 볼 일이 없는 버퍼는 함께 보는 창에 자리를 잡지 않는다 (PROTOCOL.md 의 PV_REQ_F_OUTSIDE). 그것을 받은 프로그램이
 HOST_VISIBLE 종류를 고르면 vkMapMemory 가 실패하므로, 종류를 물을 때 빼고 답한다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-46.
 
 --- a/src/venus/vkr_device_memory.c
 +++ b/src/venus/vkr_device_memory.c

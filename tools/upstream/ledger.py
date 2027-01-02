@@ -6,7 +6,7 @@ DOC = "docs/UPSTREAM.md"
 COLUMNS = ["id", "자리", "무엇을", "왜", "상류 상태", "없앨 조건", "지울 때 돌릴 시험", "지켜볼 것"]
 ROW = re.compile(r"^\|\s*(U-\d+)\s*\|")
 TICK = re.compile(r"`([^`]+)`")
-WATCH = re.compile(r"^(말|꾸러미|이슈):(.+)$")
+WATCH = re.compile(r"^(말|이슈|꾸러미|폰):(.+)$")
 
 
 def rows(root):

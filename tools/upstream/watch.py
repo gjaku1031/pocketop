@@ -5,7 +5,7 @@
   - 새 판이나 새 커밋이 있는지,
   - 그 사이에 우리 패치가 만지는 파일이나 우리가 옮겨 둔 파일이 바뀌었는지, 패치가 새 판에 그대로 얹히는지,
   - 보안 고침이 있는지 (커밋 제목의 낱말과, 공개된 취약점 목록 OSV),
-우리 고침마다 (docs/UPSTREAM.md 의 표) "지켜볼 것" 의 낱말·이슈·꾸러미가 움직였는지를 적는다.
+우리 고침마다 (docs/UPSTREAM.md 의 표) "지켜볼 것" 이 움직였는지를 적는다.
 
 표시는 셋이다. `볼 것` 은 사람이 읽고 정할 것이 있다, `알림` 은 새 것이 있지만 급한 까닭은 찾지 못했다, `그대로` 는 바뀐 것이 없다.
 보안 고침을 낱말로 찾으므로 빠뜨릴 수 있다. 새 판이 있으면 그 판의 글도 읽는다.
@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import ledger  # noqa: E402
-from upstreams import UPSTREAMS  # noqa: E402
+from upstreams import JNI, UPSTREAMS  # noqa: E402
 
 LOOK, NOTE, SAME = "볼 것", "알림", "그대로"
 SECURITY = re.compile(r"CVE-\d{4}-\d+|\bsecurity\b|vulnerab|overflow|underflow|out[- ]of[- ]bounds?|\boob\b|use[- ]after[- ]free|\buaf\b|double[- ]free"
@@ -283,7 +283,7 @@ def look_git(up, pin, report, run):
     scope, patches = up.get("scope", []), patches_of(up, run.files)
     log = repo.log(a, b, scope)
     every = repo.log(a, b) if scope else log
-    run.words[up["key"]] = repo.log(a, tip, scope) + (log if new else [])
+    run.words[up["key"]] = list(dict.fromkeys(repo.log(a, tip, scope) + (log if new else [])))
     if not tag and every:
         report.say(NOTE, f"새 커밋 {len(every)}개" + (f", 우리가 쓰는 폴더에는 {len(log)}개" if scope else "") + f" ({a[:8]} → {b[:8]})", log)
     # 태그가 그대로면 아직 내지 않은 가지의 것이다: 미리 알리기만 한다
@@ -465,10 +465,20 @@ def issue_closed(url):
     return json.loads(fetch(f"https://api.github.com/repos/{m[1]}/issues/{m[2]}"))["state"] == "closed"
 
 
+def owners(paths, files):
+    """이 파일들이 고친 상류의 key 들: 얹는 패치이거나, 옮겨 둔 폴더 가운데 가장 안쪽의 것"""
+    out = []
+    for path in paths:
+        out += [up["key"] for up in UPSTREAMS if path in patches_of(up, files)]
+        inside = [(len(ours), up["key"]) for up in UPSTREAMS for ours, _ in up.get("copies", []) if path.startswith(ours)]
+        out += [key for size, key in inside if size == max(inside)[0]]
+    return list(dict.fromkeys(out))
+
+
 def look_row(row, run):
-    """표의 한 줄. 낱말은 그 패치의 상류에서만, 패치가 없는 줄이면 모두에서 찾는다"""
+    """표의 한 줄. 낱말은 그 고침의 상류에서만, 상류의 파일을 고친 것이 아니면 모두에서 찾는다"""
     report = Report(f"{row['id']} {row['무엇을']}"[:150])
-    mine = [up["key"] for up in UPSTREAMS if set(patches_of(up, run.files)) & set(row["files"])]
+    mine = owners(row["files"], run.files)
     for kind, value in row["watch"]:
         if kind == "말":
             for key in mine or run.words:
@@ -477,7 +487,9 @@ def look_row(row, run):
                     report.say(LOOK, f"{key} 의 새 커밋에 '{value}'", found)
         elif kind == "이슈":
             if issue_closed(value):
-                report.say(LOOK, f"이슈가 닫힘: {value}")
+                report.say(LOOK, f"닫힘: {value}")
+        elif kind == "폰":
+            report.say(SAME, f"폰의 펌웨어가 바뀌었으면 손으로 본다: {value}")
         else:
             moved = run.ubuntu().moved(value)
             if moved:
@@ -517,7 +529,7 @@ def watch(cache, online, only, starts):
     run, marks, failed = Run(cache, online, rows), [], 0
     picked = [r for r in rows if not only or r["id"] in only]
     # 고침 하나만 볼 때도 그 패치의 상류에서 낱말을 찾아야 한다
-    needed = {u["key"] for u in UPSTREAMS for r in picked if only and set(patches_of(u, run.files)) & set(r["files"])}
+    needed = {key for r in picked if only for key in owners(r["files"], run.files)}
     for up in UPSTREAMS:
         if only and up["key"] not in only and up["key"] not in needed:
             continue
@@ -566,6 +578,7 @@ def selftest():
         same(f"보안 낱말: {title}", bool(SECURITY.search(title)), hit)
 
     files = our_files()
+    same("옮겨 둔 파일의 상류", owners([JNI + "moonlight-common-c/src/RtpAudioQueue.c"], files), ["moonlight-common-c"])
     keys = [u["key"] for u in UPSTREAMS]
     same("겹친 key", sorted(set(keys)), sorted(keys))
     for up in UPSTREAMS:
@@ -582,9 +595,9 @@ def selftest():
             if not any(f.startswith(ours) for f in files):
                 bad.append(f"{up['key']}: 옮겨 둔 폴더가 없음: {ours}")
     for p in (f for f in files if f.endswith(".patch")):
-        owners = [u["key"] for u in UPSTREAMS if p in patches_of(u, files)]
-        if len(owners) != 1:
-            bad.append(f"{p}: 어느 상류의 패치인지 upstreams.py 에 하나로 정해져 있지 않음 {owners}")
+        holders = [u["key"] for u in UPSTREAMS if p in patches_of(u, files)]
+        if len(holders) != 1:
+            bad.append(f"{p}: 어느 상류의 패치인지 upstreams.py 에 하나로 정해져 있지 않음 {holders}")
     for b in bad:
         print(f"selftest 실패: {b}")
     print(f"watch selftest: 상류 {len(UPSTREAMS)}개, " + ("어긋난 것 " + str(len(bad)) + "개" if bad else "맞음"))

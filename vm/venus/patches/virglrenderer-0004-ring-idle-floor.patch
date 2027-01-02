@@ -1,3 +1,6 @@
+링 스레드가 자기 전에 깨어 있는 가장 짧은 시간을 앱이 정하게 한다 (ring_idle_us).
+없앨 조건과 시험은 docs/UPSTREAM.md U-42.
+
 --- a/src/venus/vkr_ring.c
 +++ b/src/venus/vkr_ring.c
 @@ -114,6 +114,8 @@
