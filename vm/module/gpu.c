@@ -313,25 +313,79 @@ static void pv_link_down(struct pv_dev *pv)
 	wake_up_all(&pv->wq);
 }
 
-static void pv_link_run(struct pv_dev *pv, struct socket *sock)
+static void pv_link_ready(struct sock *sk)
+{
+	struct pv_dev *pv = sk->sk_user_data;
+
+	WRITE_ONCE(pv->link_kicked, true);
+	wake_up(&pv->link_wq);
+}
+
+static void pv_link_changed(struct sock *sk)
+{
+	struct pv_dev *pv = sk->sk_user_data;
+
+	WRITE_ONCE(pv->link_changed, true);
+	pv_link_ready(sk);
+}
+
+/* 앱이 보낸 바이트를 비운다. 끊겼으면 거짓 */
+static bool pv_link_drain(struct socket *sock)
 {
 	u8 buf[64];
+	int ret;
 
-	pv_mode_check(pv, true);
-	while (!kthread_should_stop()) {
+	do {
 		struct msghdr msg = {};
 		struct kvec vec = { .iov_base = buf, .iov_len = sizeof(buf) };
 
+		ret = kernel_recvmsg(sock, &msg, &vec, 1, sizeof(buf), MSG_DONTWAIT);
+	} while (ret > 0);
+	return ret == -EAGAIN;
+}
+
+/*
+ * 깨우는 바이트는 바로 읽지 않고 온 것만 안다. 소켓에서 자면 앱이 우리 바이트를 받았다는 답에도 깨고, 읽을 때마다 우리도 그 답을 보낸다:
+ * 할 일 하나에 인터럽트와 깨움이 두세 번 든다. 모였을 때만 비운다.
+ */
+static void pv_link_run(struct pv_dev *pv, struct socket *sock)
+{
+	struct sock *sk = sock->sk;
+	void (*ready)(struct sock *) = sk->sk_data_ready;
+	void (*changed)(struct sock *) = sk->sk_state_change;
+	u32 kept = 0;
+
+	/* 바꾸기 전에 끊긴 것도 아래에서 안다 */
+	WRITE_ONCE(pv->link_changed, true);
+	WRITE_ONCE(pv->link_kicked, true);
+	lock_sock(sk);
+	sk->sk_user_data = pv;
+	sk->sk_data_ready = pv_link_ready;
+	sk->sk_state_change = pv_link_changed;
+	release_sock(sk);
+
+	pv_mode_check(pv, true);
+	while (!kthread_should_stop()) {
 		pv_mode_check(pv, false);
 		pv_scan(pv);
 		if (atomic_read(&pv->waiters) > 0) {
 			pv_arm(pv);
 			pv_scan(pv);
 		}
-		if (kernel_recvmsg(sock, &msg, &vec, 1, sizeof(buf), 0) <= 0)
-			break;
+		wait_event_interruptible(pv->link_wq, xchg(&pv->link_kicked, false) || kthread_should_stop());
+		if (xchg(&pv->link_changed, false) || ++kept >= PV_KICKS_KEPT) {
+			kept = 0;
+			if (!pv_link_drain(sock))
+				break;
+		}
 		atomic64_inc(&pv->stats.wakes);
 	}
+
+	lock_sock(sk);
+	sk->sk_data_ready = ready;
+	sk->sk_state_change = changed;
+	sk->sk_user_data = NULL;
+	release_sock(sk);
 }
 
 static int pv_link_thread(void *arg)
@@ -1422,6 +1476,7 @@ static int pv_probe(struct platform_device *pdev)
 	spin_lock_init(&pv->fence_lock);
 	INIT_LIST_HEAD(&pv->fences);
 	init_waitqueue_head(&pv->wq);
+	init_waitqueue_head(&pv->link_wq);
 	xa_init_flags(&pv->res, XA_FLAGS_ALLOC1);
 	drm_mm_init(&pv->mm, PV_OFF_DATA, pv->win_size - PV_OFF_DATA);
 	platform_set_drvdata(pdev, pv);

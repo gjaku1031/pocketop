@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
@@ -484,14 +485,30 @@ static void watch_closing(struct pv_host *host)
 	atomic_store(&host->stuck_ctx, stuck);
 }
 
-/* 새 요청이 올 때까지 잔다. 끊겼으면 까닭을 돌려준다. */
+/* 게스트가 보낸 바이트를 비운다. 끊겼으면 까닭을 돌려준다 */
+static const char *drain_kicks(struct pv_host *host)
+{
+	uint8_t buf[PV_KICKS_KEPT];
+	ssize_t n;
+
+	host->kicks_kept = 0;
+	while ((n = recv(host->fd, buf, sizeof(buf), MSG_DONTWAIT)) > 0)
+		;
+	if (n == 0)
+		return "게스트가 끊김";
+	return errno == EAGAIN || errno == EINTR ? NULL : strerror(errno);
+}
+
+/*
+ * 새 요청이 올 때까지 잔다. 끊겼으면 까닭을 돌려준다.
+ *
+ * 깨우는 바이트는 바로 읽지 않는다. 읽어서 비면 커널이 그때마다 "자리가 났다" 는 꾸러미를 게스트에 보내, 할 일이 없는 게스트에
+ * 인터럽트가 걸린다. 그래서 새로 온 것만 알려 주는 epoll(EPOLLET)로 깨고, 모였을 때만 비운다.
+ */
 static const char *sleep_until_kicked(struct pv_host *host)
 {
-	struct pollfd fds[2] = {
-		{ .fd = host->fd, .events = POLLIN },
-		{ .fd = host->stop_fd, .events = POLLIN },
-	};
-	uint8_t buf[64];
+	struct epoll_event events[2];
+	int n;
 
 	if (host->closing)
 		watch_closing(host);
@@ -502,17 +519,17 @@ static const char *sleep_until_kicked(struct pv_host *host)
 		return NULL;
 	}
 	atomic_fetch_add(&host->sleeps, 1);
-	if (poll(fds, 2, host->closing ? 500 : -1) < 0 && errno != EINTR)
+	n = epoll_wait(host->epoll_fd, events, 2, host->closing ? 500 : -1);
+	if (n < 0 && errno != EINTR)
 		return strerror(errno);
-	if (fds[0].revents) {
-		const ssize_t n = recv(host->fd, buf, sizeof(buf), MSG_DONTWAIT);
-
-		if (n == 0)
-			return "게스트가 끊김";
-		if (n < 0 && errno != EAGAIN && errno != EINTR)
-			return strerror(errno);
-		if (n > 0)
-			atomic_fetch_add(&host->wakes_received, (uint64_t)n);
+	for (int i = 0; i < n; i++) {
+		if (events[i].data.fd != host->fd)
+			continue;
+		if (events[i].events & ~(uint32_t)EPOLLIN)
+			return drain_kicks(host);
+		atomic_fetch_add(&host->wakes_received, 1);
+		if (++host->kicks_kept >= PV_KICKS_KEPT)
+			return drain_kicks(host);
 	}
 	return NULL;
 }
@@ -659,6 +676,13 @@ static bool wait_fd(int fd, short events)
 	return ret > 0;
 }
 
+static bool watch_fd(struct pv_host *host, int fd, uint32_t events)
+{
+	struct epoll_event event = { .events = events, .data.fd = fd };
+
+	return !epoll_ctl(host->epoll_fd, EPOLL_CTL_ADD, fd, &event);
+}
+
 static bool transfer(int fd, void *buf, size_t len, bool out)
 {
 	uint8_t *at = buf;
@@ -730,6 +754,8 @@ static void free_host(struct pv_host *host)
 		close(host->fd);
 	if (host->stop_fd >= 0)
 		close(host->stop_fd);
+	if (host->epoll_fd >= 0)
+		close(host->epoll_fd);
 	for (uint32_t i = 0; i < PV_SCREENS; i++) {
 		pthread_mutex_destroy(&host->screens[i].end);
 		pthread_mutex_destroy(&host->screens[i].mutex);
@@ -791,10 +817,12 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	pthread_cond_init(&host->ended_cond, &monotonic);
 	pthread_condattr_destroy(&monotonic);
 	host->stop_fd = eventfd(0, EFD_CLOEXEC);
+	host->epoll_fd = epoll_create1(EPOLL_CLOEXEC);
 	host->fd = fcntl(config->fd, F_DUPFD_CLOEXEC, 0);
 	atomic_store(&g_log_host, host);
 
-	if (host->fd < 0 || host->stop_fd < 0) {
+	if (host->fd < 0 || host->stop_fd < 0 || host->epoll_fd < 0 || !watch_fd(host, host->fd, EPOLLIN | EPOLLRDHUP | EPOLLET) ||
+	    !watch_fd(host, host->stop_fd, EPOLLIN)) {
 		pv_log(host, "fd 를 복제하지 못함: %s", strerror(errno));
 		goto err_host;
 	}

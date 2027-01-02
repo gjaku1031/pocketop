@@ -118,6 +118,8 @@ struct pv_host {
 	struct pv_ctx_slot *slots;
 	int fd;
 	int stop_fd;
+	int epoll_fd;	     /* fd 와 stop_fd 를 함께 본다 */
+	uint32_t kicks_kept; /* 아직 읽지 않은 깨움 */
 	uint32_t align;
 	PFN_vkGetInstanceProcAddr vulkan; /* 쓰는 드라이버의 첫 함수. pv_probe_alignment 가 고른다 */
 	char device[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];
