@@ -191,6 +191,11 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 바로 그리는 길을 켰는데 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
 
+#### 가상 머신의 클럭 (시험용, 개발판만)
+
+`adb shell setprop debug.pocketop.vm.boost on` 뒤 **가상 머신을 껐다 켜면** AVF 의 `boostUclamp` 로 켠다: 가상 머신의 코어(`crosvm_vcpu…`)가 도는 동안 폰이 늘 높은 클럭을 준다. 비우고 다시 켜면 보통으로 돌아온다. 켜진 가상 머신은 바뀌지 않는다.
+걸렸는지는 `adb shell cat /proc/<vCPU 의 tid>/sched` 의 `effective uclamp.min` 이 1024 인지로 본다. 로그에는 `시험: boostUclamp 를 켬` 이 남는다.
+
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
 표시되기까지 한 박자를 더 기다린 장을 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).

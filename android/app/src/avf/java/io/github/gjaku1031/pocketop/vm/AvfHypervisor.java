@@ -11,6 +11,7 @@ import android.system.OsConstants;
 import android.system.StructPollfd;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.relay.FdLink;
 import io.github.gjaku1031.pocketop.relay.RelayLink;
 
@@ -58,6 +59,8 @@ final class AvfHypervisor implements Hypervisor {
     private static final int RUNNING = 1;
     /** 콘솔의 파이프는 쓰는 쪽이 이 프로세스에도 열려 있어 끝이 오지 않는다. 이만큼 조용하면 멈췄는지 본다 (ms) */
     private static final int CONSOLE_POLL_MS = 500;
+    /** {@link #boost} 를 켜는 속성 */
+    private static final String BOOST = "debug.pocketop.vm.boost";
 
     private final Context app;
     private boolean open;
@@ -279,7 +282,23 @@ final class AvfHypervisor implements Hypervisor {
             Object cpus = make(RAW + "CpuOptions");
             put(cpus, "cpuTopology", count);
             put(raw, "cpuOptions", cpus);
+            boost(raw);
         };
+    }
+
+    /**
+     * 시험용 (docs/DEBUGGING.md "가상 머신의 클럭"): 가상 머신의 코어가 도는 동안 폰이 늘 높은 클럭을 주게 한다. 개발판만 듣는다.
+     *
+     * @param raw 원래 설정
+     */
+    private static void boost(Object raw) {
+        if (!BuildConfig.DEBUG || !"on".equals(AndroidVmPhone.property(BOOST))) return;
+        try {
+            put(raw, "boostUclamp", true);
+            Log.i(TAG, "시험: boostUclamp 를 켬");
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "시험: 이 안드로이드에서는 boostUclamp 를 켜지 못함", e);   // 안드로이드 16 에는 자리가 다를 수 있다
+        }
     }
 
     // ================= 켜기 =================
