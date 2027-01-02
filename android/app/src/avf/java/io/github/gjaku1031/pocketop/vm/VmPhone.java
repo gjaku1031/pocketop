@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.vm;
 
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
+
 import java.io.File;
 
 /** 가상 머신을 켜기 전과 도는 동안 살피는 폰의 사정. 폰에서는 {@link AndroidVmPhone} */
@@ -12,6 +14,9 @@ interface VmPhone {
 
     /** @return 폰이 지금 쓰는 네트워크 */
     Net net();
+
+    /** @return 우분투를 깔 때 정할 언어 ({@code ko_KR.UTF-8}). 켤 때마다 묻는다: 설치 가이드에서 방금 바꿨을 수 있다 */
+    default String lang() { return GuestLanguage.lang(); }
 
     /** @return 폰의 코어 수 */
     int cores();
@@ -40,6 +45,13 @@ interface VmPhone {
 
     /** @return 폰이 움직이지 못하게 붙잡은 메모리 (MB): 가상 머신이 만진 것이 든다. 이 폰이 읽게 해 주지 않으면 -1 */
     default long pinnedMb() { return -1; }
+
+    /**
+     * 잡아서 넘긴 뜻밖의 예외를 문제 보고가 볼 곳에 남긴다.
+     *
+     * @param e 예외
+     */
+    default void caught(Throwable e) { }
 
     /** @return 데스크탑 전용 모드가 다른 앱을 껐다: 우분투에 정해진 크기보다 더 줄 수 있다 */
     default boolean cleared() { return false; }

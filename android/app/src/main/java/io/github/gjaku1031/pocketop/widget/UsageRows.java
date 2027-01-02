@@ -23,16 +23,16 @@ public final class UsageRows {
     private UsageRows() { }
 
     /**
-     * 막대 셋: CPU · GPU · 메모리. 채움은 폰 전체, 겹친 몫은 Pocketop(+우분투) (메모리는 우분투). 글은 CPU·GPU 는 폰 전체 % ('46%', Pocketop 몫은
+     * 막대 셋: CPU · GPU · 메모리. 폰 전체의 GPU 를 읽을 길이 없으면 그 막대는 뺀다. 채움은 폰 전체, 겹친 몫은 Pocketop(+우분투) (메모리는 우분투). 글은 CPU·GPU 는 폰 전체 % ('46%', Pocketop 몫은
      * 진한 색 구간으로만), 메모리는 전체 사용량 ('6.7G')
      *
      * @param s 마지막으로 모은 사용량
-     * @return 막대 셋 (모르는 값은 NaN 과 '—')
+     * @return 막대 둘이나 셋 (모르는 값은 NaN 과 '—')
      */
     public static List<Bar> meters(UsageSnapshot s) {
         List<Bar> out = new ArrayList<>();
         out.add(new Bar("CPU", frac(s.phoneCpu), frac(s.pocketopCpu), pct(s.phoneCpu), tone(s.phoneCpu)));
-        out.add(new Bar("GPU", frac(s.phoneGpu), frac(s.pocketopGpu), pct(s.phoneGpu), tone(s.phoneGpu)));
+        if (!Float.isNaN(s.phoneGpu)) out.add(new Bar("GPU", frac(s.phoneGpu), frac(s.pocketopGpu), pct(s.phoneGpu), tone(s.phoneGpu)));
         boolean mem = s.memTotalKb > 0 && s.memUsedKb >= 0;
         out.add(new Bar(Texts.get(R.string.usage_memory), mem ? (float) s.memUsedKb / s.memTotalKb : Float.NaN,
                 mem && s.ubuntuKb >= 0 ? Math.min(1f, (float) s.ubuntuKb / s.memTotalKb) : Float.NaN,

@@ -392,7 +392,7 @@ public class MonitorPresentation extends Presentation {
     }
 
     /** 마지막으로 보인 모니터 안내 (바뀔 때만 로그) */
-    private MonitorNotice.Kind lastNotice;
+    private MonitorNotice lastNotice;
     private final Runnable recheckNotice = this::applyIdle;
 
     /** 상태 글 화면(idle)을 보일지와 그 글. 모니터 앱이나 문라이트 스트림의 상태가 바뀌면 부른다 */
@@ -407,9 +407,9 @@ public class MonitorPresentation extends Presentation {
         } else {
             // 모니터 안내 (②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
             MonitorNotice n = session.apps().notice();
-            if (n.kind != lastNotice) {
+            if (!n.sameOnPhone(lastNotice)) {
                 android.util.Log.i("PocketopPresentation", "모니터 안내: " + n);
-                lastNotice = n.kind;
+                lastNotice = n;
                 if (n.phone != null) act.toast(PhoneHeadline.Toast.WARN, n.phone);
                 session.apps().noticeChanged();
             }
@@ -417,10 +417,9 @@ public class MonitorPresentation extends Presentation {
             idle.icon = n.kind == MonitorNotice.Kind.BROWSER ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
                     : PhoneScreenTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();
-            // '띄우는 중'은 90초가 지나면 '뜨지 않음' 으로 바뀐다: 그때 다시 정한다
+            // '띄우는 중'은 90초가 지나면 '오래 걸림' 으로 바뀐다: 그때 다시 정한다
             root.removeCallbacks(recheckNotice);
-            if (n.kind == MonitorNotice.Kind.STARTING)
-                root.postDelayed(recheckNotice, Math.max(1000, MonitorNotice.STARTING_LIMIT_MS - act.gui.desktopStartingMs() + 500));
+            if (n.recheckMs > 0) root.postDelayed(recheckNotice, n.recheckMs);
         }
         idle.apply();
         sendScreen();   // 상태 글 화면이 덮으면 화살표가 나오고 걷히면 사라진다

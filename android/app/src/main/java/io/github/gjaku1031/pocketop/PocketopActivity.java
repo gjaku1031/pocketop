@@ -121,13 +121,11 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
-            st.otherApp = gui.desktopOtherApp();
             st.ubuntuOff = gui.desktopUbuntuOff();
             st.failed = gui.desktopFailed();
-            st.shortMb = gui.desktopShortMb();
-            st.ranOut = gui.desktopRanOut();
             st.lost = gui.desktopLost();
             st.startingMs = gui.desktopStartingMs();
+            io.github.gjaku1031.pocketop.monitorapp.MonitorApps.boot().read(st);
             st.browserStarting = gui.browserStarting();
         }
     }, guiText);
@@ -301,6 +299,9 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         // 거절했으면 할 일은 막힘 까닭 글이 머리줄에 둔다 ('마이크 권한 없음 — 설정에서 허용'). 따로 잠깐 알림을 띄우지 않는다
     }
 
+    /** 우분투가 켜지는 단계나 켜지지 못한 까닭이 바뀜: 모니터 안내를 고친다 */
+    private final Runnable bootListener = () -> { if (presentation != null) presentation.applyIdle(); };
+
     /** 문라이트 스트림의 상태가 바뀜: 모니터의 상태 글을 고친다 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다) */
     private final Runnable streamListener = () -> {
         if (presentation != null) presentation.applyIdle();
@@ -358,6 +359,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         io.github.gjaku1031.pocketop.screen.ScreenFeatures.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로
         session.moonlight().setListener(streamListener);
+        io.github.gjaku1031.pocketop.monitorapp.MonitorApps.boot().watch(bootListener);
         clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
         clips.start();
         monitor = io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(this);
@@ -490,6 +492,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         phoneTerminal.destroy();   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다
         // 스트림 듣기를 먼저 뗀다: 아래 모니터 화면 닫기가 Surface 를 돌려주며 스트림이 알리는데, 사라지는 화면을 고칠 일이 없다
         session.moonlight().clearListener(streamListener);
+        io.github.gjaku1031.pocketop.monitorapp.MonitorApps.boot().unwatch(bootListener);
         shellInput.unwatchNotice(clipAway);
         clips.stop();
         releasePresentation();

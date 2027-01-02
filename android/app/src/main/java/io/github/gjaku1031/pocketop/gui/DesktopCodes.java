@@ -27,12 +27,8 @@ public final class DesktopCodes {
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
      */
     public static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
-    /** 지금 판의 Pocketop 이 이 폰에서 켜져 있어 띄우지 않았다 (avf 판만 보낸다) */
-    public static final int DESKTOP_OTHER_APP = 3;
-    /** 우분투가 꺼져 있다: 누가 껐고 죽은 것이 아니다 / 우분투를 켜지 못했거나 화면을 잇지 못했다: 되풀이해 죽은 것은 아니다 (둘 다 avf 판만 보낸다) */
-    public static final int DESKTOP_UBUNTU_OFF = 4, DESKTOP_FAILED = 5;
-    /** 폰의 메모리가 모자라 우분투를 켜지 못했다 / 돌다가 모자라 껐다 (둘 다 avf 판만 보낸다). 앞의 것은 모자란 양(MB)을 {@link #DESKTOP_MB_SHIFT} 만큼 밀어 함께 싣는다 */
-    public static final int DESKTOP_NO_ROOM = 6, DESKTOP_RAN_OUT = 7, DESKTOP_MB_SHIFT = 8;
+    /** 우분투가 꺼져 있다: 누가 껐고 죽은 것이 아니다 / 우분투를 켜지 못했거나 화면을 잇지 못했다: 되풀이해 죽은 것은 아니다. 우분투가 왜 없는지는 가상 머신이 메인에 바로 말한다 ({@code vm.VmStage}) */
+    public static final int DESKTOP_UBUNTU_OFF = 4, DESKTOP_FAILED = 5;   // 3 은 없앤 DESKTOP_OTHER_APP
 
     private DesktopCodes() { }
 }

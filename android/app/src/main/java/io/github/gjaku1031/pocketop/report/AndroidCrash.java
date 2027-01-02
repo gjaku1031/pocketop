@@ -10,7 +10,10 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
+import org.json.JSONException;
+
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,6 +43,20 @@ public final class AndroidCrash {
                 if (android != null) android.uncaughtException(thread, e);
             }
         });
+    }
+
+    /**
+     * 잡아서 프로세스가 죽지 않은 뜻밖의 예외를 같은 자리에 남긴다. 기록은 몇 개뿐이라 되풀이되는 것은 부르는 쪽이 한 번만 부른다.
+     *
+     * @param c 아무 Context
+     * @param e 예외
+     */
+    public static void caught(Context c, Throwable e) {
+        try {
+            new CrashBox(dir(c)).keep(new Crash(Crash.Kind.CAUGHT, System.currentTimeMillis(), process(c, Application.getProcessName()), Thread.currentThread().getName(), version(), CrashText.of(e)), Process.myPid());
+        } catch (IOException | JSONException failed) {
+            Log.w(AndroidReport.TAG, "잡은 예외를 적어 두지 못함", failed);
+        }
     }
 
     private static File dir(Context c) { return new File(c.getFilesDir(), "crash"); }

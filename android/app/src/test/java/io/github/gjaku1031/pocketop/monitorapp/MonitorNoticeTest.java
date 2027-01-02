@@ -80,15 +80,18 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 구십초를_넘거나_잇달아_죽으면_뜨지_않음() {
+    void 구십초를_넘으면_오래_걸린다고_하고_잇달아_죽으면_중지됐다고_한다() {
         MonitorNotice.State s = installed();
         s.startingMs = MonitorNotice.STARTING_LIMIT_MS;
         assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind);
         s.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
-        assertEquals(MonitorNotice.Kind.FAILED, MonitorNotice.of(s).kind);
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 띄운다");
+        assertEquals("데스크톱 시작이 오래 걸리는 중", n.title);
+        assertEquals(R.string.home_desktop_slow, n.tile);
         s = installed();
         s.gaveUp = true;
-        MonitorNotice n = MonitorNotice.of(s);
+        n = MonitorNotice.of(s);
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
         assertEquals("데스크톱이 반복 종료되어 중지됨", n.title);
         assertTrue(n.message.contains("타일로 다시 시작"), n.message);
@@ -124,29 +127,6 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 폰의_메모리가_모자라면_얼마가_모자라고_무엇을_할지_말한다() {
-        MonitorNotice.State s = installed();
-        s.gaveUp = true;
-        s.shortMb = 596;
-        MonitorNotice n = MonitorNotice.of(s);
-        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
-        assertEquals("폰 메모리가 부족하여 우분투를 켜지 못함", n.title);
-        assertEquals(true, n.message.startsWith("596MB가 더 필요함\n"));
-        assertEquals(true, n.phone.contains("596MB"));
-        assertEquals(R.string.home_desktop_no_room, n.tile);
-    }
-
-    @Test
-    void 돌다가_메모리가_모자라_껐으면_모니터와_폰에서_까닭을_말한다() {
-        MonitorNotice.State s = installed();
-        s.gaveUp = s.ranOut = s.lost = true;
-        MonitorNotice n = MonitorNotice.of(s);
-        assertEquals("폰 메모리가 부족하여 우분투를 껐습니다", n.title);
-        assertEquals(n.title, n.phone);
-        assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n폰의 우분투 데스크톱 타일로 다시 시작", n.message);
-    }
-
-    @Test
     void 우분투를_껐으면_죽었다고_하지_않고_켜는_법을_말한다() {
         MonitorNotice.State s = installed();
         s.gaveUp = s.ubuntuOff = true;
@@ -168,13 +148,97 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 다른_Pocketop_이_켜져_있으면_죽은_것이_아니라_그렇다고_말한다() {
+    void 켜지는_동안_어디까지_왔는지_말한다() {
         MonitorNotice.State s = installed();
-        s.gaveUp = s.otherApp = true;
+        s.startingMs = 10_000;
+        s.step = MonitorNotice.Step.UBUNTU;
+        assertEquals("우분투 켜는 중", MonitorNotice.of(s).message);
+        s.step = MonitorNotice.Step.DESKTOP;
+        assertEquals("데스크톱 여는 중", MonitorNotice.of(s).message);
+        s.lost = true;
+        assertTrue(MonitorNotice.of(s).message.endsWith("\n데스크톱 여는 중"), MonitorNotice.of(s).message);
+    }
+
+    @Test
+    void 우분투가_켜지거나_디스크를_살피는_동안은_오래_걸려도_다시_시작하라고_하지_않는다() {
+        for (MonitorNotice.Step step : new MonitorNotice.Step[]{MonitorNotice.Step.UBUNTU, MonitorNotice.Step.DISK}) {
+            MonitorNotice.State s = installed();
+            s.step = step;
+            s.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
+            MonitorNotice n = MonitorNotice.of(s);
+            assertEquals(MonitorNotice.Kind.STARTING, n.kind, "타일이 다시 띄우지 않는다");
+            assertEquals("데스크톱 시작이 오래 걸리는 중", n.title);
+            assertFalse(n.message.contains("타일"), n.message);
+            assertEquals(step == MonitorNotice.Step.DISK, n.recheckMs == 0, "디스크는 끝날 때까지 기다린다");
+        }
+    }
+
+    @Test
+    void 우분투가_끝내_켜지지_않으면_껐다_켜라고_한다() {
+        MonitorNotice.State s = installed();
+        s.step = MonitorNotice.Step.UBUNTU;
+        s.startingMs = MonitorNotice.UBUNTU_LIMIT_MS + 1;
         MonitorNotice n = MonitorNotice.of(s);
-        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 띄운다");
-        assertEquals("다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음", n.title);
-        assertTrue(n.message.contains("‘종료’"), n.message);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind);
+        assertEquals("우분투가 켜지지 않음", n.title);
+        assertTrue(n.message.startsWith("폰에서 Pocketop 종료 후 다시 열기"), n.message);
+        s.step = MonitorNotice.Step.DISK;
+        assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind);
+    }
+
+    @Test
+    void 구십초가_될_때_다시_정한다() {
+        MonitorNotice.State s = installed();
+        s.startingMs = 10_000;
+        assertEquals(MonitorNotice.STARTING_LIMIT_MS - 10_000 + 500, MonitorNotice.of(s).recheckMs);
+        s.startingMs = MonitorNotice.STARTING_LIMIT_MS;
+        assertEquals(1000, MonitorNotice.of(s).recheckMs);
+        s.startingMs++;
+        assertEquals(0, MonitorNotice.of(s).recheckMs);
+    }
+
+    @Test
+    void 켜지_못한_까닭을_알면_모니터와_폰과_타일이_말한다() {
+        MonitorNotice.State s = installed();
+        s.why = new MonitorNotice.Why(null, "저장 공간 부족\n비우기", "저장 공간 부족", R.string.home_desktop_no_storage);
+        assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind, "다시 켜기 시작했는데 앞의 까닭이 아직 남아 있다");
+        s.gaveUp = s.failed = s.lost = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
+        assertEquals("데스크톱이 시작되지 않음", n.title);
+        assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n저장 공간 부족\n비우기", n.message);
+        assertEquals("저장 공간 부족", n.phone);
+        assertEquals(R.string.home_desktop_no_storage, n.tile);
+        s.failed = s.lost = false;
+        s.ubuntuOff = true;
+        assertEquals("우분투 꺼짐", MonitorNotice.of(s).title);
+        s.why = new MonitorNotice.Why("메모리 부족", "앱 닫기", "부족", R.string.home_desktop_no_room);
+        s.lost = true;
+        n = MonitorNotice.of(s);
+        assertEquals("메모리 부족", n.title, "제목이 있는 까닭은 제 글만 보인다");
+        assertEquals("앱 닫기", n.message);
+    }
+
+    @Test
+    void 디스크가_상했으면_기다리라고_하지_않는다() {
+        MonitorNotice.State s = installed();
+        s.step = MonitorNotice.Step.UBUNTU;
+        s.diskBroken = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind);
+        assertEquals("우분투 디스크를 읽거나 고칠 수 없음", n.title);
+        assertEquals(R.string.home_desktop_disk, n.tile);
+    }
+
+    @Test
+    void 까닭이_늦게_오면_폰에도_다시_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = true;
+        MonitorNotice before = MonitorNotice.of(s);
+        assertTrue(before.sameOnPhone(MonitorNotice.of(s)));
+        assertFalse(before.sameOnPhone(null));
+        s.why = new MonitorNotice.Why(null, "켜지 못함", "켜지 못함", R.string.home_desktop_failed);
+        assertFalse(MonitorNotice.of(s).sameOnPhone(before));
     }
 
     @Test

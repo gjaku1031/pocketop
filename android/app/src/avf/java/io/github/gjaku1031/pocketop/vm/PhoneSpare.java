@@ -1,7 +1,5 @@
 package io.github.gjaku1031.pocketop.vm;
 
-import android.content.Context;
-
 import java.util.function.IntConsumer;
 
 /**
@@ -23,10 +21,10 @@ public final class PhoneSpare {
     /**
      * 상태를 듣기 시작한다. 이 프로세스가 사는 동안 듣고, 가상 머신을 켜지는 않는다.
      *
-     * @param c     아무 Context
-     * @param maker 가상 머신이 자리를 비워 달라고 하면 부를 것
+     * @param machine 가상 머신에 닿는 길. 닫지 않는다
+     * @param maker   가상 머신이 자리를 비워 달라고 하면 부를 것
      */
-    public PhoneSpare(Context c, Maker maker) { this(new VmClient(c), maker); }
+    public PhoneSpare(VmClient machine, Maker maker) { this((VmDesk.Remote) machine, maker); }
 
     PhoneSpare(VmDesk.Remote machine, Maker maker) {
         machine.watch(new VmClient.StatusListener() {

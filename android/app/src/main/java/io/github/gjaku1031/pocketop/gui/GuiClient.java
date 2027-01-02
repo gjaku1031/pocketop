@@ -256,15 +256,8 @@ public class GuiClient implements GuiCommands {
     /** @return 데스크탑이 떠서 받고 있나 (컴포지터가 알림) */
     public boolean desktopUp() { return desktop.up(); }
 
-    /** @return 컴포지터가 띄우기를 그만뒀나. 까닭은 아래의 셋이고, 셋 다 아니면 잇달아 끝난 것이다 */
+    /** @return 컴포지터가 띄우기를 그만뒀나. 까닭은 아래의 둘이고, 둘 다 아니면 잇달아 끝난 것이다 */
     public boolean desktopGaveUp() { return desktop.gaveUp(); }
-
-    /**
-     * 이 폰에서 켜져 있는 다른 Pocketop 때문에 데스크탑을 띄우지 않았는지.
-     *
-     * @return 그러면 true. 이때 {@link #desktopGaveUp} 도 true 다
-     */
-    public boolean desktopOtherApp() { return desktop.otherApp(); }
 
     /**
      * 누가 우분투를 꺼서 데스크탑이 없는지.
@@ -279,12 +272,6 @@ public class GuiClient implements GuiCommands {
      * @return 그러면 true. 이때 {@link #desktopGaveUp} 도 true 다
      */
     public boolean desktopFailed() { return desktop.failed(); }
-
-    /** @return 폰의 메모리가 모자라 우분투를 켜지 못했으면 모자란 양 (MB), 아니면 0. 0 이 아니면 {@link #desktopGaveUp} 도 true 다 */
-    public int desktopShortMb() { return desktop.shortMb(); }
-
-    /** @return 돌다가 폰의 메모리가 모자라 우분투를 껐나. 이때 {@link #desktopGaveUp} 도 true 다 */
-    public boolean desktopRanOut() { return desktop.ranOut(); }
 
     /** @return 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았나 */
     public boolean desktopLost() { return desktop.lost(); }
@@ -340,9 +327,8 @@ public class GuiClient implements GuiCommands {
     }
 
     private void desktopState(int st) {
-        Log.i(TAG, "데스크탑 상태 " + (st == DesktopCodes.DESKTOP_UP ? "뜸" : st == DesktopCodes.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : st == DesktopCodes.DESKTOP_OTHER_APP ? "띄우지 않음 (다른 Pocketop 이 켜져 있음)"
-                : st == DesktopCodes.DESKTOP_UBUNTU_OFF ? "없음 (우분투가 꺼짐)" : st == DesktopCodes.DESKTOP_RAN_OUT ? "없음 (폰의 메모리가 모자라 꺼짐)"
-                : st >> DesktopCodes.DESKTOP_MB_SHIFT != 0 ? "띄우지 못함 (폰의 메모리가 " + (st >> DesktopCodes.DESKTOP_MB_SHIFT) + "MB 모자람)" : st == DesktopCodes.DESKTOP_FAILED ? "띄우지 못함" : "띄우는 중"));
+        Log.i(TAG, "데스크탑 상태 " + (st == DesktopCodes.DESKTOP_UP ? "뜸" : st == DesktopCodes.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)"
+                : st == DesktopCodes.DESKTOP_UBUNTU_OFF ? "없음 (우분투가 꺼짐)" : st == DesktopCodes.DESKTOP_FAILED ? "띄우지 못함" : "띄우는 중"));
         if (st == DesktopCodes.DESKTOP_STARTING) { starting(); return; }
         if (st == DesktopCodes.DESKTOP_UP) desktop.cameUp(); else desktop.stopped(st);
         desktopChanged();

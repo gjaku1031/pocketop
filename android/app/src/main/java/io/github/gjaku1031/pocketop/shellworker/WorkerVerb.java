@@ -22,7 +22,7 @@ public enum WorkerVerb {
     FORCE(10),
     /** {@code sfdo reset-forced-pacesetter} */
     RESET(10),
-    /** 폰 사용량 한 묶음: {@code /proc/stat}·앱 uid 의 GPU 시간·HAL 온도 ({@code usage.ShellUsage} 가 읽는 줄) */
+    /** 폰 사용량 한 묶음: {@code /proc/stat}·엑시노스의 GPU 사용률·앱 uid 의 GPU 시간·HAL 온도 ({@code usage.ShellUsage} 가 읽는 줄) */
     USAGE(45),
     /** 상주를 끝낸다 (앱 종료·무선 디버깅 쓰기 끔) */
     QUIT(10),
@@ -54,6 +54,11 @@ public enum WorkerVerb {
     APPS_STATE(60),
     /** 그만 끄고 되돌린다. 이름들은 앱이 따로 적어 둔 막은 앱 */
     APPS_RESTORE(20);
+
+    /** 사용량의 {@code dumpsys} 둘은 이만큼 (초) 에 한 번만 돌린다: 돌릴 때마다 프로세스가 뜨고 시스템이 깬다 */
+    public static final int DUMP_EVERY_S = 10;
+    /** 폰 전체의 GPU 사용률 (삼성 엑시노스). 앱은 읽지 못하고 셸은 읽는다 */
+    public static final String GPU_BUSY = "/sys/kernel/gpu/gpu_busy";
 
     /** 시간 창({@link WorkerLimits#WINDOW_MS}) 안에 받는 횟수 */
     final int perWindow;

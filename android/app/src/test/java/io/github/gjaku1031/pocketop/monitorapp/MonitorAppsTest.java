@@ -318,7 +318,7 @@ class MonitorAppsTest {
         assertNotice(MonitorNotice.Kind.FAILED, "데스크톱이 반복 종료되어 중지됨", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
         compositor.gaveUp = false;
         compositor.startingMs = MonitorNotice.STARTING_LIMIT_MS + 1;
-        assertNotice(MonitorNotice.Kind.FAILED, "데스크톱이 시작되지 않음", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
+        assertNotice(MonitorNotice.Kind.FAILED, "데스크톱 시작이 오래 걸리는 중", Texts.get(MonitorNotice.FAILED_SLOW_HINT));
     }
 
     private void assertNotice(MonitorNotice.Kind kind, String title, String message) {

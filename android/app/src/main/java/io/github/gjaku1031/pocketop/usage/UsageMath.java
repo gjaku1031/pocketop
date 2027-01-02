@@ -68,23 +68,6 @@ public final class UsageMath {
         }
     }
 
-    /**
-     * /proc/&lt;pid&gt;/statm 의 둘째 값을 읽는다.
-     *
-     * @param statm statm 의 글
-     * @return 상주 메모리 쪽(page) 수 (resident). 못 읽으면 -1
-     */
-    public static long statmRssPages(String statm) {
-        if (statm == null) return -1;
-        String[] f = statm.trim().split("\\s+");
-        if (f.length < 2) return -1;
-        try {
-            return Long.parseLong(f[1]);
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
     // ================= 메모리 =================
     private static final Pattern MEM_TOTAL = Pattern.compile("(?m)^MemTotal:\\s+(\\d+) kB"),
             MEM_AVAILABLE = Pattern.compile("(?m)^MemAvailable:\\s+(\\d+) kB");
@@ -117,6 +100,21 @@ public final class UsageMath {
             long busy = Long.parseLong(f[0]), total = Long.parseLong(f[1]);
             if (total <= 0) return 0;
             return clampPct(busy * 100f / total);
+        } catch (NumberFormatException e) {
+            return Float.NaN;
+        }
+    }
+
+    /**
+     * 백분율 하나만 든 글 ({@code 37%}, {@code 37}).
+     *
+     * @param text 파일의 글
+     * @return % (0~100). 못 읽으면 NaN
+     */
+    public static float percent(String text) {
+        if (text == null) return Float.NaN;
+        try {
+            return clampPct(Integer.parseInt(text.replace("%", "").trim()));
         } catch (NumberFormatException e) {
             return Float.NaN;
         }

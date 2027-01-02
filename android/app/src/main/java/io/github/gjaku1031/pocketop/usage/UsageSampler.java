@@ -25,14 +25,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /**
  * 폰 사용량 패널의 폰 쪽 수를 {@link #PERIOD_MS} 마다 모은다. 루트 없이:
  * <ul>
- * <li>앱이 바로 읽는 것: Pocketop uid 의 프로세스(/proc/&lt;pid&gt;/stat·statm — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
+ * <li>앱이 바로 읽는 것: Pocketop uid 의 프로세스(/proc/&lt;pid&gt;/stat — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
  *   KGSL gpubusy, 삼성 AP 서미스터, PowerManager 열 상태.
  *   (데스크탑 컴포지터의 fps·끊김은 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다)</li>
- * <li>셸 권한으로만 읽히는 것 (/proc/stat, dumpsys gpu --gpuwork, dumpsys thermalservice): 일꾼 상주가 살아 있으면 표본마다 그에게 묻고
+ * <li>셸 권한으로만 읽히는 것 (/proc/stat, 엑시노스의 gpu_busy, dumpsys gpu --gpuwork, dumpsys thermalservice): 일꾼 상주가 살아 있으면 표본마다 그에게 묻고
  *   (ADR-0073), 아니면 {@link PhoneShell} 이 폰에서 셸 고리({@link ShellUsage#script})를 돌려 같은 주기로 받는다. 둘 다 없으면 그 칸은 '—'.</li>
  * </ul>
  * 모으기는 뒷 스레드("pocketop-usage", 가장 낮은 우선순위)에서 하고, 표본은 메인 스레드의 {@link Listener} 로 넘긴다:
@@ -53,6 +54,15 @@ public final class UsageSampler {
         void onUsage(UsageSnapshot s);
     }
 
+    private static volatile LongSupplier ubuntu = () -> -1;
+
+    /**
+     * 우분투가 쓰는 메모리를 아는 쪽을 꽂는다: 가상 머신의 프로세스는 uid 가 같아도 앱이 읽지 못한다.
+     *
+     * @param kb 우분투의 몫 (kB). 모르면 -1. 뒷 스레드에서 부른다
+     */
+    public static void ubuntu(LongSupplier kb) { ubuntu = kb; }
+
     private static HandlerThread thread;
 
     /** 사용량을 모으는 뒷 스레드 */
@@ -69,8 +79,7 @@ public final class UsageSampler {
     private final Handler bg = background(), main = new Handler(Looper.getMainLooper());
     private final PhoneShell shell;
     private final ShellUsage shellUsage = new ShellUsage(Process.myUid());
-    private final String pkg;
-    private final long clkTck, pageKb;
+    private final long clkTck;
     private final int cpus;
     private final Runnable tick = this::sample;
     /** 메인이 바꾸고 뒷 스레드가 읽는다 */
@@ -78,13 +87,14 @@ public final class UsageSampler {
 
     // 뒷 스레드만
     private final Map<Integer, Long> procTicks = new HashMap<>();
-    private final Map<Integer, Boolean> guestPid = new HashMap<>();
+    /** 퀄컴의 GPU 파일이 없다: 다시 열지 않는다 */
+    private boolean noKgsl;
     private long lastSampleNs;
     /** 이번에 보이는 동안 셸 고리로 간다 (일꾼 상주에 닿지 못했다) */
     private boolean shellStarted;
 
     // 셸 스레드가 쓰고 뒷 스레드가 읽는다
-    private float shCpu = Float.NaN, shGpu = Float.NaN, shAp = Float.NaN, shSkin = Float.NaN;
+    private float shCpu = Float.NaN, shPhoneGpu = Float.NaN, shGpu = Float.NaN, shAp = Float.NaN, shSkin = Float.NaN;
     private long shAtMs;
     private String shNote = Texts.get(R.string.shell_connecting);
 
@@ -98,9 +108,7 @@ public final class UsageSampler {
         app = c.getApplicationContext();
         this.listener = listener;
         shell = PhoneShell.of(app);
-        pkg = app.getPackageName();
         clkTck = Math.max(1, Os.sysconf(OsConstants._SC_CLK_TCK));
-        pageKb = Math.max(1, Os.sysconf(OsConstants._SC_PAGESIZE) / 1024);
         cpus = Math.max(1, Runtime.getRuntime().availableProcessors());
     }
 
@@ -129,6 +137,7 @@ public final class UsageSampler {
             if (!shellUsage.line(line)) return;
             synchronized (UsageSampler.this) {
                 shCpu = shellUsage.phoneCpu;
+                shPhoneGpu = shellUsage.phoneGpu;
                 shGpu = shellUsage.pocketopGpu;
                 shAp = shellUsage.apC;
                 shSkin = shellUsage.skinC;
@@ -146,7 +155,7 @@ public final class UsageSampler {
             shellUsage.reset();
             synchronized (UsageSampler.this) {
                 shNote = why;
-                shCpu = shGpu = shAp = shSkin = Float.NaN;
+                shCpu = shPhoneGpu = shGpu = shAp = shSkin = Float.NaN;
             }
         }
     };
@@ -184,13 +193,17 @@ public final class UsageSampler {
             readProcesses(s, t0);
             long[] mem = UsageMath.memInfo(read("/proc/meminfo"));
             if (mem != null) { s.memTotalKb = mem[0]; s.memUsedKb = mem[0] - mem[1]; }
-            s.phoneGpu = UsageMath.gpuBusyPct(read("/sys/class/kgsl/kgsl-3d0/gpubusy"));
+            String kgsl = noKgsl ? null : read("/sys/class/kgsl/kgsl-3d0/gpubusy");
+            noKgsl = kgsl == null;
+            s.phoneGpu = UsageMath.gpuBusyPct(kgsl);
+            s.ubuntuKb = ubuntu.getAsLong();
             PowerManager pm = app.getSystemService(PowerManager.class);
             if (pm != null) s.thermalStatus = pm.getCurrentThermalStatus();
             synchronized (this) {
                 // 셸 표본이 두 주기 넘게 끊겼으면 옛 값을 보이지 않는다
                 boolean fresh = SystemClock.elapsedRealtime() - shAtMs < 3 * PERIOD_MS;
                 s.phoneCpu = fresh ? shCpu : Float.NaN;
+                if (noKgsl && fresh) s.phoneGpu = shPhoneGpu;
                 s.pocketopGpu = fresh ? shGpu : Float.NaN;
                 s.apC = fresh ? shAp : Float.NaN;
                 s.skinC = fresh ? shSkin : Float.NaN;
@@ -207,13 +220,13 @@ public final class UsageSampler {
     }
 
     /**
-     * Pocketop uid 의 프로세스 모두: CPU 는 직전 표본 뒤로 쓴 틱의 합을 폰 전체 용량(코어 수 × 지난 시간)으로 나눈 것,
-     * 우분투 메모리는 앱 프로세스(이름이 패키지 이름으로 시작)가 아닌 것의 상주 합. 그 사이에 생긴 프로세스는 처음부터의 틱을 다 친다
+     * Pocketop uid 의 프로세스 모두: CPU 는 직전 표본 뒤로 쓴 틱의 합을 폰 전체 용량(코어 수 × 지난 시간)으로 나눈 것.
+     * 그 사이에 생긴 프로세스는 처음부터의 틱을 다 친다. 가상 머신이 쓴 것은 들지 않는다: 그 프로세스는 앱이 읽지 못한다
      */
     private void readProcesses(UsageSnapshot s, long nowNs) {
         String[] names = new File("/proc").list();
         if (names == null) return;
-        long ticks = 0, rssPages = 0;
+        long ticks = 0;
         Map<Integer, Long> seen = new HashMap<>();
         for (String n : names) {
             if (n.isEmpty() || !Character.isDigit(n.charAt(0))) continue;
@@ -224,25 +237,13 @@ public final class UsageSampler {
             Long before = procTicks.get(pid);
             ticks += before == null ? t : Math.max(0, t - before);
             seen.put(pid, t);
-            Boolean guest = guestPid.get(pid);
-            if (guest == null) {
-                String cmd = read("/proc/" + pid + "/cmdline");
-                guest = cmd == null || !cmd.startsWith(pkg);
-                guestPid.put(pid, guest);
-            }
-            if (guest) {
-                long rss = UsageMath.statmRssPages(read("/proc/" + pid + "/statm"));
-                if (rss > 0) rssPages += rss;
-            }
         }
         boolean first = lastSampleNs == 0 || procTicks.isEmpty();
         long dtNs = nowNs - lastSampleNs;
         procTicks.clear();
         procTicks.putAll(seen);
-        guestPid.keySet().retainAll(seen.keySet());
         lastSampleNs = nowNs;
         if (!first && dtNs > 0) s.pocketopCpu = UsageMath.clampPct(ticks * 1e9f / clkTck / dtNs / cpus * 100);
-        s.ubuntuKb = rssPages * pageKb;
     }
 
     // ================= 파일 =================

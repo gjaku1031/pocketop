@@ -14,6 +14,10 @@
     <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
     <string name="home_desktop_no_room">Phone is low on memory — tap to restart</string>
+    <string name="home_desktop_no_storage">Phone storage is full — tap to restart</string>
+    <string name="home_desktop_slow">Slow to start — tap to restart</string>
+    <string name="home_desktop_stuck">Ubuntu isn’t turning on — quit and reopen Pocketop</string>
+    <string name="home_desktop_disk">Disk error — quit and reopen Pocketop</string>
     <string name="home_desktop_limit_on">Program limit on — needs %1$s</string>
     <string name="home_desktop_limit_unknown">Program limit not confirmed — needs %1$s</string>
     <string name="home_desktop_way_wireless">wireless debugging</string>
@@ -649,6 +653,14 @@
     <string name="notice_failed">The desktop doesn’t start</string>
     <string name="notice_stopped">The desktop kept crashing and was stopped</string>
     <string name="notice_starting">Starting the desktop</string>
+    <string name="notice_step_ubuntu">Turning on Ubuntu</string>
+    <string name="notice_step_disk">Checking the Ubuntu disk. Turning it off now can damage files</string>
+    <string name="notice_step_desktop">Opening the desktop</string>
+    <string name="notice_slow">The desktop is taking a long time to start</string>
+    <string name="notice_slow_phone">The desktop is taking a long time to start. Tap the Ubuntu desktop tile to restart it</string>
+    <string name="notice_ubuntu_stuck">Ubuntu isn’t turning on</string>
+    <string name="notice_disk_broken">Ubuntu’s disk can’t be read or repaired</string>
+    <string name="notice_reopen_hint">Quit Pocketop on the phone, then open it again\nIf it keeps happening, use Export logs in Settings &gt; Updates and about</string>
     <string name="notice_restarting">The desktop closed. Restarting</string>
     <string name="notice_lost_hint">Open programs closed. Saved files are kept</string>
     <string name="notice_restarting_phone">The desktop closed and is restarting. Open programs closed</string>
@@ -667,7 +679,7 @@
     <string name="notice_ubuntu_hint">Install it in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
     <string name="notice_desktop_hint">Install the desktop in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
     <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
-    <string name="notice_slow_hint">90 seconds passed. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
+    <string name="notice_slow_hint">More than 90 seconds passed. Wait, or tap the Ubuntu desktop tile on the phone to restart it\nIf that doesn’t help, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>

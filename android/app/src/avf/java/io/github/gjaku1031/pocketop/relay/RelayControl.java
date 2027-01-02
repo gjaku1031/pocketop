@@ -182,7 +182,7 @@ public final class RelayControl implements Closeable {
                 }
                 if (answer != null) answer.complete(line);   // 없으면 기다리다 만 요청의 늦은 답
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {   // 듣는 쪽이 던져도 이 프로세스가 죽으면 가상 머신까지 꺼진다: 끊고 새로 붙게 한다
             synchronized (this) {
                 lost = true;
                 for (CompletableFuture<JSONObject> a : waiting.values()) a.completeExceptionally(e);

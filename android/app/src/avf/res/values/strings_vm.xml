@@ -35,6 +35,7 @@
     <string name="vm_gpu_next">Set to %1$s. Takes effect the next time the desktop connects</string>
     <string name="vm_before">Last time it stopped: %1$s</string>
     <string name="vm_disk_checking">Checking the Ubuntu disk</string>
+    <string name="vm_ended">Programs Ubuntu ended because it ran out of memory: %1$d (last: %2$s)</string>
     <string name="vm_disk_repaired">The Ubuntu disk was checked and repaired</string>
     <string name="vm_disk_broken">Ubuntu didn’t start because its disk couldn’t be read or repaired. Details: pocketop vm log</string>
     <string name="vm_no_reply">The virtual machine service didn’t respond</string>
@@ -69,6 +70,10 @@
     <string name="vm_why_low_memory">The phone was running out of memory (%1$s MB left)</string>
     <string name="vm_why_swap_lost">Ubuntu’s swap in the phone’s memory was lost</string>
     <string name="vm_why_pinned">The phone locked %1$s MB more memory while the virtual machine was on: it can freeze if that grows</string>
+    <string name="vm_todo_again">Start it again with the Ubuntu desktop tile on the phone\nIf it keeps happening, use Export logs in Settings &gt; Updates and about</string>
+    <string name="vm_todo_storage">Free up storage on the phone, then tap the Ubuntu desktop tile</string>
+    <string name="vm_todo_disk_busy">Wait a moment, then tap the Ubuntu desktop tile\nIf it keeps happening, restart the phone</string>
+    <string name="vm_why_blind">The app couldn’t keep checking the phone’s memory, so Ubuntu was turned off</string>
     <string name="vm_why_forced">Ubuntu didn’t shut down within %1$s seconds, so it was powered off</string>
     <string name="vm_why_stuck">Android hasn’t confirmed that it stopped, so it may still be running</string>
     <string name="vm_why_guest_off">Shut down from Ubuntu</string>
