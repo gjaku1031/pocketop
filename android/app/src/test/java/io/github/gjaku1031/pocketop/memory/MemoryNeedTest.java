@@ -78,23 +78,17 @@ class MemoryNeedTest {
         assertEquals(60, need.restMin(10 * MIN), "못 한 것은 횟수에 들지 않는다");
     }
 
-    private static MemoryHost host(long spare, boolean clearing) {
+    private static MemoryHost host(boolean clearing) {
         return new MemoryHost() {
-            @Override public long spareMb() { return spare; }
+            @Override public boolean elsewhere() { return false; }
             @Override public boolean clearing() { return clearing; }
         };
     }
 
-    @Test void 판이_더_남기라면_기준선이_올라가고_내리지는_못한다() {
-        assertEquals(LINE, MemoryNeed.lineMb(LINE, MemoryHost.NONE));
-        assertEquals(3_072, MemoryNeed.lineMb(LINE, host(3_072, false)));
-        assertEquals(LINE, MemoryNeed.lineMb(LINE, host(1_000, false)));
-    }
-
     @Test void 다른_기능이_끄고_있으면_정리하지_않고_끝나면_바로_한다() {
-        assertEquals(Look.ELSEWHERE, MemoryNeed.with(need.look(1_000, LINE, 0), host(0, true)));
-        assertEquals(Look.TRIM, MemoryNeed.with(need.look(1_000, LINE, MIN), host(0, false)), "쉬는 시간이 생기지 않았다");
-        assertEquals(Look.ENOUGH, MemoryNeed.with(need.look(4_000, LINE, 0), host(0, true)));
+        assertEquals(Look.ELSEWHERE, MemoryNeed.with(need.look(1_000, LINE, 0), host(true)));
+        assertEquals(Look.TRIM, MemoryNeed.with(need.look(1_000, LINE, MIN), host(false)), "쉬는 시간이 생기지 않았다");
+        assertEquals(Look.ENOUGH, MemoryNeed.with(need.look(4_000, LINE, 0), host(true)));
     }
 
     @Test void 로그_한_줄에_남은_양과_기준이_있다() {

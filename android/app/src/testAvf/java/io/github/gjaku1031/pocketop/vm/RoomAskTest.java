@@ -40,6 +40,30 @@ class RoomAskTest {
         assertTrue(ask.due(1600, now + 2 * MIN));
     }
 
+    @Test void 급하지_않을_때도_들지_않으면_2시간까지_늘린다() {
+        long now = 0;
+        for (long gap : new long[] {60 * MIN, 120 * MIN, 120 * MIN}) {
+            ask(now, RoomAsk.MEANT_MB - 1);
+            assertFalse(ask.due(RoomAsk.URGENT_MB, now + gap - 1));
+            assertTrue(ask.due(RoomAsk.URGENT_MB, now += gap));
+        }
+        assertFalse(ask.due(RoomAsk.SOON_MB + RoomAsk.MEANT_MB - 1, now), "언저리에서 오르내리는 것은 넉넉해진 것이 아니다");
+        ask(now, 0);
+        assertFalse(ask.due(RoomAsk.URGENT_MB, now + 119 * MIN));
+        ask.due(RoomAsk.SOON_MB + RoomAsk.MEANT_MB, now);
+        assertTrue(ask.due(RoomAsk.URGENT_MB, now + 30 * MIN), "넉넉해진 것을 봤으면 다시 30분이다");
+    }
+
+    @Test void 정리하지_못했으면_5분_뒤_다시_하고_사이는_늘리지_않는다() {
+        for (int undone : new int[] {-1, RoomAsk.NOT_YET}) {
+            ask(0, undone);
+            assertFalse(ask.due(RoomAsk.URGENT_MB, 5 * MIN - 1));
+            assertTrue(ask.due(RoomAsk.URGENT_MB, 5 * MIN));
+        }
+        ask(0, 0);
+        assertTrue(ask.due(RoomAsk.URGENT_MB, 60 * MIN));
+    }
+
     @Test void 방금_정리해_하지_않은_것은_헛일로_세지_않는다() {
         assertEquals(io.github.gjaku1031.pocketop.memory.MemoryKeeper.NOT_YET, RoomAsk.NOT_YET);
         ask(0, RoomAsk.NOT_YET);
