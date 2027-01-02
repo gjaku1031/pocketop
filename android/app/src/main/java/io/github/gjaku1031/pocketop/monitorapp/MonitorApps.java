@@ -92,6 +92,18 @@ public final class MonitorApps {
         void afterSwitch();
     }
 
+    private static volatile UbuntuBoot boot;
+
+    /**
+     * 우분투가 어디까지 켜졌는지를 대는 쪽을 꽂는다. 앱이 뜰 때 한 번.
+     *
+     * @param b 대는 쪽
+     */
+    public static void use(UbuntuBoot b) { boot = b; }
+
+    /** @return {@link #use} 로 꽂은 것 */
+    public static UbuntuBoot boot() { return boot; }
+
     /** 모니터 앱마다의 adapter. 컴포지터를 쓰는 데스크탑은 화면이 붙어 있을 때만 있다 ({@link #attach}) */
     private final java.util.Map<MonitorApp, Adapter> adapters = new java.util.EnumMap<>(MonitorApp.class);
     private DesktopApp desktop;

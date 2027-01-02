@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
 import io.github.gjaku1031.pocketop.backup.GuestBackup;
@@ -21,6 +22,9 @@ import io.github.gjaku1031.pocketop.gui.GpuDriver;
 import io.github.gjaku1031.pocketop.gui.VideoNow;
 import io.github.gjaku1031.pocketop.memory.MemoryHost;
 import io.github.gjaku1031.pocketop.memory.MemoryKeeper;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
+import io.github.gjaku1031.pocketop.monitorapp.UbuntuBoot;
 import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
@@ -34,11 +38,13 @@ import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.update.Channel;
 import io.github.gjaku1031.pocketop.update.Updater;
 import io.github.gjaku1031.pocketop.vm.PhoneSpare;
+import io.github.gjaku1031.pocketop.vm.VmClient;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 import io.github.gjaku1031.pocketop.vm.VmHints;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
+import io.github.gjaku1031.pocketop.vm.VmStage;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다 */
 final class EngineParts {
@@ -51,6 +57,10 @@ final class EngineParts {
     /** 가상 머신이 도는 동안 폰에 남아 있어야 하는 메모리 */
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneSpare spare;
+    /** 아래 둘이 함께 쓰는, 가상 머신의 상태를 듣는 길 */
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
+    private static VmClient machine;
+    private static VmStage stage;
 
     private EngineParts() { }
 
@@ -60,6 +70,7 @@ final class EngineParts {
      * @param app 앱
      */
     static void plug(Context app) {
+        MonitorApps.use(boot(app));
         VmService.onCaught(e -> AndroidCrash.caught(app, e));
         Guest.use(new AvfGuest(app));
         VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다
@@ -91,11 +102,38 @@ final class EngineParts {
         PortCommands.use(AndroidPorts.start(app));
         only.start();
         if (spare != null) return;   // 서비스만 다시 떴다
-        spare = new PhoneSpare(app, MemoryKeeper.of(app)::makeRoom);
+        spare = new PhoneSpare(machine(app), MemoryKeeper.of(app)::makeRoom);
         MemoryKeeper.use(new MemoryHost() {
             @Override public long spareMb() { return spare.mb(); }
             @Override public boolean clearing() { return only.clearing(); }
         });
+    }
+
+    /** 메인 스레드 */
+    private static VmClient machine(Context c) { return machine == null ? machine = new VmClient(c) : machine; }
+
+    /** 메인 스레드 */
+    private static VmStage stage(Context c) { return stage == null ? stage = new VmStage(machine(c)) : stage; }
+
+    /** @return 가상 머신이 어디까지 켜졌는지를 모니터 안내에 대는 쪽. 처음 부를 때 듣기 시작한다 */
+    private static UbuntuBoot boot(Context app) {
+        return new UbuntuBoot() {
+            @Override public void read(MonitorNotice.State st) {
+                VmStage.Now now = stage(app).now(SystemClock.elapsedRealtime());
+                st.step = now.step() == null ? null : switch (now.step()) {
+                    case UBUNTU -> MonitorNotice.Step.UBUNTU;
+                    case DISK -> MonitorNotice.Step.DISK;
+                    case DESKTOP -> MonitorNotice.Step.DESKTOP;
+                };
+                if (now.step() != null) st.startingMs = Math.min(st.startingMs, now.stepMs());
+                st.diskBroken = now.diskBroken();
+                st.why = now.why();
+                st.whyTodo = now.todo();
+                st.whyTile = now.tile();
+            }
+            @Override public void watch(Runnable r) { stage(app).add(r); }
+            @Override public void unwatch(Runnable r) { stage(app).remove(r); }
+        };
     }
 
     /**

@@ -14,6 +14,10 @@
     <string name="home_desktop_not_installed">데스크톱 없음 — 눌러서 설치</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
     <string name="home_desktop_no_room">폰 메모리 부족 — 눌러서 다시 시작</string>
+    <string name="home_desktop_no_storage">폰 저장 공간 부족 — 눌러서 다시 시작</string>
+    <string name="home_desktop_slow">시작이 오래 걸림 — 눌러서 다시 띄우기</string>
+    <string name="home_desktop_stuck">우분투가 켜지지 않음 — Pocketop 종료 후 다시 열기</string>
+    <string name="home_desktop_disk">디스크 오류 — Pocketop 종료 후 다시 열기</string>
     <string name="home_desktop_limit_on">프로그램 수 한도 켜짐 — %1$s 필요</string>
     <string name="home_desktop_limit_unknown">프로그램 수 한도 확인 안 됨 — %1$s 필요</string>
     <string name="home_desktop_way_wireless">무선 디버깅</string>
@@ -649,6 +653,14 @@
     <string name="notice_failed">데스크톱이 시작되지 않음</string>
     <string name="notice_stopped">데스크톱이 반복 종료되어 중지됨</string>
     <string name="notice_starting">데스크톱 시작 중</string>
+    <string name="notice_step_ubuntu">우분투 켜는 중</string>
+    <string name="notice_step_disk">우분투 디스크 확인 중. 도중에 끄면 파일이 손상될 수 있음</string>
+    <string name="notice_step_desktop">데스크톱 여는 중</string>
+    <string name="notice_slow">데스크톱 시작이 오래 걸리는 중</string>
+    <string name="notice_slow_phone">데스크톱 시작이 오래 걸리는 중. 우분투 데스크톱 타일로 다시 시작</string>
+    <string name="notice_ubuntu_stuck">우분투가 켜지지 않음</string>
+    <string name="notice_disk_broken">우분투 디스크를 읽거나 고칠 수 없음</string>
+    <string name="notice_reopen_hint">폰에서 Pocketop 종료 후 다시 열기\n반복되면 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_restarting">데스크톱이 종료되어 다시 시작 중</string>
     <string name="notice_lost_hint">열려 있던 프로그램은 닫힘. 저장한 파일은 그대로</string>
     <string name="notice_restarting_phone">데스크톱이 종료되어 다시 시작 중. 열려 있던 프로그램은 닫힘</string>
@@ -667,7 +679,7 @@
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>
     <string name="notice_desktop_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 데스크톱 설치</string>
     <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
-    <string name="notice_slow_hint">90초 지남. 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
+    <string name="notice_slow_hint">90초 넘게 걸림. 기다리거나 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
     <string name="notice_exporting">백업 내보내는 중</string>
     <string name="notice_importing">백업 가져오는 중</string>

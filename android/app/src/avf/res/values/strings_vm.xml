@@ -69,6 +69,9 @@
     <string name="vm_why_low_memory">The phone was running out of memory (%1$s MB left)</string>
     <string name="vm_why_swap_lost">Ubuntu’s swap in the phone’s memory was lost</string>
     <string name="vm_why_pinned">The phone locked %1$s MB more memory while the virtual machine was on: it can freeze if that grows</string>
+    <string name="vm_todo_again">Start it again with the Ubuntu desktop tile on the phone\nIf it keeps happening, use Export logs in Settings &gt; Updates and about</string>
+    <string name="vm_todo_storage">Free up storage on the phone, then tap the Ubuntu desktop tile</string>
+    <string name="vm_todo_disk_busy">Wait a moment, then tap the Ubuntu desktop tile\nIf it keeps happening, restart the phone</string>
     <string name="vm_why_blind">The app couldn’t keep checking the phone’s memory, so Ubuntu was turned off</string>
     <string name="vm_why_forced">Ubuntu didn’t shut down within %1$s seconds, so it was powered off</string>
     <string name="vm_why_stuck">Android hasn’t confirmed that it stopped, so it may still be running</string>

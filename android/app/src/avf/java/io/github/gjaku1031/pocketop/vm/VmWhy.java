@@ -123,6 +123,17 @@ record VmWhy(Kind kind, String... args) {
         return kind == Kind.MEMORY && args.length > 1 ? Math.max(1, Integer.parseInt(args[1])) : -1;
     }
 
+    /** @return 모니터 안내에서 까닭 아래에 적을 할 일의 글. 까닭의 글이 이미 말하거나 할 수 있는 일이 없으면 0 */
+    int todo() {
+        return switch (kind) {
+            case UNSUPPORTED, NO_API, PERMISSION, UNFINISHED, DISK_UNSURE, DISK_NEW, DISK_NEWER, DISK_OLDER, OTHER_APP, UPDATING, METERED -> 0;
+            case STORAGE -> R.string.vm_todo_storage;
+            case DISK_BUSY, STUCK -> R.string.vm_todo_disk_busy;
+            case CRASHING, RESTARTING, FORCED, PHONE_OFF, GUEST_OFF -> R.string.notice_quit_hint;
+            case MISSING, BROKEN, SIZE, MEMORY, START, NO_ANSWER, PANIC, LOW_MEMORY, SWAP_LOST, PINNED, BLIND, DIED, ABRUPT -> R.string.vm_todo_again;
+        };
+    }
+
     /** @return 사람이 읽을 글. 부른 스레드의 언어 ({@link Texts#inTerminal}) */
     String text() { return Texts.get(kind.text, (Object[]) args); }
 
