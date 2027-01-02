@@ -646,8 +646,8 @@
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
     <string name="notice_ubuntu_hint">Install it in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
-    <string name="notice_slow_hint">90 seconds passed. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
+    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, see why with Export logs in Settings &gt; Updates and about</string>
+    <string name="notice_slow_hint">90 seconds passed. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, see why with Export logs in Settings &gt; Updates and about</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>
@@ -1086,7 +1086,7 @@
     <string name="ubuntu_replace_stop_title">Stop reinstalling Ubuntu</string>
     <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu install and shut down the virtual machine. Continue it later with pocketop ubuntu desktop install.</string>
     <string name="ubuntu_replace_stopping">Stopping. The install can be continued later</string>
-    <string name="ubuntu_replace_no_stop">Can’t stop now. Ubuntu isn’t being reinstalled, or swapping has started</string>
+    <string name="ubuntu_replace_no_stop">No install to stop. Ubuntu isn’t being installed, or it is already stopping</string>
     <string name="later_now">Do it now</string>
     <string name="later_quit">Later (when quitting)</string>
     <string name="later_cancel">Cancel the job set for quitting</string>
@@ -1514,9 +1514,9 @@
     <string name="cmd_job_stream_pairing">Game streaming pairing</string>
     <string name="cmd_job_pacesetter">Reference display: %1$s</string>
     <string name="cmd_job_stop_title">Stop running jobs</string>
-    <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu reinstall (before the old Ubuntu is replaced) and game streaming pairing. Ubuntu refresh and desktop install don’t stop halfway (apt would stay locked).</string>
+    <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu install (continue it later with pocketop ubuntu desktop install) and game streaming pairing.</string>
     <string name="cmd_job_stopped">Stopped: %1$s</string>
-    <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
+    <string name="cmd_job_nothing_to_stop">Nothing to stop</string>
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>

@@ -646,8 +646,8 @@
     <string name="notice_quit">데스크톱 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>
-    <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
-    <string name="notice_slow_hint">90초 지남. 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
+    <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 이유 확인: 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
+    <string name="notice_slow_hint">90초 지남. 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 이유 확인: 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
     <string name="notice_exporting">백업 내보내는 중</string>
     <string name="notice_importing">백업 가져오는 중</string>
@@ -1086,7 +1086,7 @@
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
     <string name="ubuntu_replace_stop_desc">도는 우분투 설치를 멈추고 가상 머신을 끈다. 나중에 pocketop ubuntu desktop install로 잇는다.</string>
     <string name="ubuntu_replace_stopping">멈추는 중. 나중에 이어서 설치 가능</string>
-    <string name="ubuntu_replace_no_stop">지금은 멈출 수 없습니다. 다시 설치 중이 아니거나 이미 바꿔 넣기를 시작했습니다</string>
+    <string name="ubuntu_replace_no_stop">멈출 설치가 없습니다. 설치 중이 아니거나 이미 멈추는 중입니다</string>
     <string name="later_now">지금 하기</string>
     <string name="later_quit">나중에 (종료 때)</string>
     <string name="later_cancel">종료 때 할 작업 취소</string>
@@ -1514,9 +1514,9 @@
     <string name="cmd_job_stream_pairing">게임 스트리밍 페어링</string>
     <string name="cmd_job_pacesetter">기준 화면: %1$s</string>
     <string name="cmd_job_stop_title">진행 중인 작업 중지</string>
-    <string name="cmd_job_stop_desc">폰 화면에서 멈출 수 있는 작업을 멈춘다: 우분투 다시 설치(쓰던 우분투를 바꾸기 전), 게임 스트리밍 페어링. 우분투 갱신과 데스크톱 설치는 중간에 멈추지 않는다 (apt 잠금이 남는다).</string>
+    <string name="cmd_job_stop_desc">폰 화면에서 멈출 수 있는 작업을 멈춘다: 우분투 설치(나중에 pocketop ubuntu desktop install로 잇는다), 게임 스트리밍 페어링.</string>
     <string name="cmd_job_stopped">중지됨: %1$s</string>
-    <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다. 우분투 갱신과 데스크톱 설치는 끝까지 갑니다.</string>
+    <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다</string>
     <string name="cmd_shot_title">화면 찍기</string>
     <string name="cmd_shot_desc">모니터나 폰 화면을 폰 저장소에 PNG로 둔다. 셸 권한(무선 디버깅 페어링)이 있으면 화면 전체라 다른 앱이 담길 수 있고, 없으면 Pocketop 창만. 그때마다 폰에서 허용한다.</string>
     <string name="cmd_shot_screen">monitor, phone (기본 monitor)</string>
