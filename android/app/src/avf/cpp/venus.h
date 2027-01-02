@@ -52,6 +52,9 @@ public:
     // 크기와 길이 그대로이고 주사율만 다를 때
     void refresh(uint32_t refreshMhz);
 
+    // 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 다음 박자부터 듣는다 (pocketop_venus_set_lead)
+    void lead(int32_t leadUs);
+
     // 둘째 화면을 꽂거나(이미 있으면 새것으로 바꾼다) null 로 뺀다. 안 되면 거짓이고 빠진 채다. 앞선 화면의 present 가
     // 끝나기를 기다리므로 present 가 기다리는 잠금을 쥐고 부르지 않는다. 한 번에 한 스레드에서, stop 과 겹치지 않게. 돌아온 뒤에는 앞선 것이 불리지 않는다.
     bool second(const Display* display);

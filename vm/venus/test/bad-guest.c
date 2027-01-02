@@ -1226,6 +1226,49 @@ static void main_changes(void)
 	       (unsigned long long)stats.copied_frames, slowest * 1000);
 }
 
+/* ---- 도는 동안 앞당김 바꾸기 ---- */
+
+static void drop_frame(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+{
+	(void)user;
+	(void)frame;
+	(void)flip_ns;
+	pocketop_venus_released(venus, buffer, fd);
+}
+
+/* 게스트에 알린 vblank 가 바꾼 만큼 당겨지고, 0 이면 기본(1ms)으로 돌아간다. 알리는 것은 vblank 하나의 때라 박자만큼 달라도 같다 */
+static void lead_changes(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 10000, .buffer_count = 3, .vblank_lead_us = 2000, .present = drop_frame,
+	};
+	const uint64_t beat = 100000000;
+	const struct pv_flip flip = { .width = 64, .height = 64, .stride = 256, .guest_ns = 1 };
+	const struct pv_disp *disp;
+	uint64_t at[3] = { 0 };
+	double took;
+
+	screen = &main_screen;
+	begin();
+	disp = (struct pv_disp *)(win + PV_OFF_DISP);
+	resource_create(1, 0, 1 << 16);
+	request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = 1, .body_len = sizeof(flip) }, &flip);
+	for (uint32_t i = 0; i < 2000 && __atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) < 1; i++)
+		usleep(1000);
+	pocketop_venus_vsync(venus, (uint64_t)(now() * 1e9), beat);
+	pocketop_venus_latched(venus, 1, (uint64_t)(now() * 1e9));
+	at[0] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 3000);
+	at[1] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 0);
+	at[2] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	const uint64_t earlier = (at[0] + beat - at[1] % beat) % beat, later = (at[2] + beat - at[0] % beat) % beat;
+	result(at[0] && earlier == 1000000 && later == 1000000, "2ms 에서 3ms 로 바꾸니 %lluus 당겨지고, 기본으로 바꾸니 처음보다 %lluus 늦춰짐",
+	       (unsigned long long)earlier / 1000, (unsigned long long)later / 1000);
+}
+
 /* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
 
 static atomic_bool presenting;
@@ -1316,6 +1359,7 @@ static const struct {
 	{ "second-same", second_same },
 	{ "main-changes", main_changes },
 	{ "second-stop", second_stop },
+	{ "lead-changes", lead_changes },
 };
 
 int main(int argc, char **argv)
