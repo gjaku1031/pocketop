@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.vm.GpuRoom;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
@@ -34,6 +35,9 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private int lending;
     /** 네이티브가 다 만들어졌다 */
     private volatile boolean running;
+    /** 두 길을 견주려고 장마다의 때를 적을 폴더와, 지금 적고 있는지 */
+    private final File frames;
+    private volatile boolean recording;
 
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
@@ -54,6 +58,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         this.machine = machine;
         this.owner = owner;
         this.driver = driver;
+        frames = new File(c.getFilesDir(), "frames");
         byte[][] why = new byte[1][];
         try {
             System.loadLibrary("pocketopscreen");
@@ -91,6 +96,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         for (int what; (what = nativeNext(handle)) != LEFT; ) {
             if (what == IDLE) {
                 lend();
+                recording = nativeRecord(handle, frames.getPath());
                 continue;
             }
             if (what == PAINTED) {
@@ -146,6 +152,14 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         }
     }
 
+    /** 게스트에 입력을 보낸 때를 적는다. 적는 중이 아니면 아무 일도 없다 */
+    void touched() {
+        if (!recording) return;
+        synchronized (this) {
+            if (handle != 0) nativeInput(handle);
+        }
+    }
+
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
     synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
 
@@ -197,6 +211,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static native byte[] nativeStopped(long handle);
     private static native void nativeLeave(long handle);
     private static native byte[] nativeStats(long handle);
+    private static native boolean nativeRecord(long handle, String folder);
+    private static native void nativeInput(long handle);
     private static native boolean nativeStop(long handle);
     private static native void nativeFree(long handle);
 }

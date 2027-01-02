@@ -226,6 +226,7 @@ pocketop_venus_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t pe
 /* 화면에 낸 한 장의 시간. 때는 모두 CLOCK_MONOTONIC 의 ns. */
 struct pocketop_venus_display_frame {
 	uint64_t frame;	    /* present 의 frame */
+	uint64_t submit_ns; /* 게스트가 이 그림을 그리라고 한 것을 읽은 때. 그리기를 붙잡았으면 그 앞이다. 0 이면 모른다 */
 	uint64_t flip_ns;   /* 게스트의 요청을 읽은 때 */
 	uint64_t render_ns; /* 게스트의 그리기가 GPU 에서 끝난 때 */
 	uint64_t ready_ns;  /* 그 장이 버퍼에 다 들어간 때(복사하지 않는 길이면 render_ns 와 같다) */

@@ -84,14 +84,15 @@ static void record_frame(struct pv_ctx *ctx, uint64_t fence)
 	pthread_mutex_unlock(&host->frame_mutex);
 }
 
-uint64_t pv_ctx_fence_done_ns(struct pv_ctx *ctx, uint64_t fence)
+void pv_ctx_fence_times(struct pv_ctx *ctx, uint64_t fence, uint64_t *read_ns, uint64_t *done_ns)
 {
 	struct pv_fence_time time;
 
 	pthread_mutex_lock(&ctx->time_mutex);
 	time = ctx->times[fence % PV_TIMES];
 	pthread_mutex_unlock(&ctx->time_mutex);
-	return time.fence == fence ? time.done_ns : 0;
+	*read_ns = time.fence == fence ? time.read_ns : 0;
+	*done_ns = time.fence == fence ? time.done_ns : 0;
 }
 
 void pv_ctx_retire(struct pv_ctx *ctx, uint32_t ring, uint64_t fence)
