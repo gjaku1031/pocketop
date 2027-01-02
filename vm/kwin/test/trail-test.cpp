@@ -189,6 +189,16 @@ static void fewerPoints()
     CHECK(std::abs(length(path) - 200) < 0.01);
 }
 
+// 길을 거슬러 간 자리는 꺾인 길을 따라간다
+static void walksBack()
+{
+    const Path path{{0, 0}, {100, 0}, {100, 50}};
+    CHECK(near(along(path, 0), {100, 50}));
+    CHECK(near(along(path, 30), {100, 20}));
+    CHECK(near(along(path, 60), {90, 0}));
+    CHECK(near(along(path, 1000), {0, 0}));
+}
+
 // 다시 그리는 자리는 길의 모든 자리의 커서를 덮고, 비스듬한 길에서도 작다
 static void bandCovers()
 {
@@ -228,6 +238,7 @@ int main()
     edge();
     crossing();
     fewerPoints();
+    walksBack();
     bandCovers();
     printf(failed ? "커서의 길: %d개 실패\n" : "커서의 길: 통과\n", failed);
     return failed != 0;

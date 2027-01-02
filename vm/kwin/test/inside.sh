@@ -11,7 +11,7 @@ if [ "$(id -u)" = 0 ]; then
 fi
 shift 3
 export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run QT_PLUGIN_PATH=/run/pocketop/kwin LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=${COMPOSE:-O2} \
-    XCURSOR_THEME=breeze_cursors XCURSOR_SIZE=24 BLUR_SCRIPT=/test/$1.script BLUR_OUT=/pictures
+    XCURSOR_THEME=${CURSOR:-breeze_cursors} XCURSOR_SIZE=24 BLUR_SCRIPT=/test/$1.script BLUR_OUT=/pictures
 mkdir -p $HOME/.config
 mkdir -m 700 $XDG_RUNTIME_DIR
 # 흔드는 커서를 키우는 효과는 움직임을 흔듦으로 본다

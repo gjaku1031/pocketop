@@ -7,6 +7,7 @@
 #include "core/region.h"
 #include "effect/effect.h"
 #include "input_event_spy.h"
+#include "opengl/glframebuffer.h"
 
 #include <memory>
 #include <unordered_map>
@@ -59,13 +60,17 @@ private:
         std::unique_ptr<KWin::GLTexture> cursor;
         std::shared_ptr<KWin::ColorDescription> color;
         double scale = 0;
+        /** 번짐 아래의 바탕을 1/8 로 줄인 것 */
+        std::unique_ptr<KWin::GLTexture> ground;
+        std::unique_ptr<KWin::GLFramebuffer> groundBuffer;
         /** 커서의 자리에서 본 그림의 상자. 화면의 점 */
         Box box;
     };
 
     bool resting() const;
     bool drawCursor(View &view, KWin::RenderView *on);
-    void drawTrail(const View &view, const KWin::RenderViewport &viewport, const KWin::Region &deviceRegion);
+    bool copyGround(View &view, const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport);
+    void drawTrail(View &view, const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const KWin::Region &deviceRegion);
 
     std::unordered_map<KWin::RenderView *, View> m_views;
     /** 지금 그리고 있는 화면. 화면 찍기처럼 따로 그리는 때에는 없다 */

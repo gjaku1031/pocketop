@@ -133,6 +133,20 @@ inline double strength(const Path &path)
     return t * t * (3 - 2 * t);
 }
 
+/** 길의 끝에서 back 만큼 거슬러 간 자리 */
+inline Point along(const Path &path, double back)
+{
+    for (size_t i = path.size(); i-- > 1;) {
+        const double step = distance(path[i - 1], path[i]);
+        if (step >= back && step > 0) {
+            const double part = back / step;
+            return {path[i].x + (path[i - 1].x - path[i].x) * part, path[i].y + (path[i - 1].y - path[i].y) * part};
+        }
+        back -= step;
+    }
+    return path.front();
+}
+
 /** 점이 most 를 넘으면 모양이 가장 덜 바뀌는 점부터 뺀다. 양 끝은 남는다 */
 inline void simplify(Path &path, size_t most)
 {

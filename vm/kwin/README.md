@@ -6,7 +6,7 @@
 |---|---|
 | `SOURCE` | 지을 우분투의 KWin 들 |
 | `effect/trail.h` | 길의 셈: 받은 입력에서 한 박자 안의 길, 번짐의 세기, 다시 그릴 띠. KWin 을 모른다 |
-| `effect/cursorblur.cpp` | 효과. 머리에 지키는 것이 적혀 있다 |
+| `effect/cursorblur.cpp` | 효과. 길을 따라 커서의 모양을 번지게 하고, 바탕이 어두우면 희게 밝으면 검게 칠한다 |
 | `effect/meter.cpp` | 블러가 늘린 시간을 잰다 (`pocketop cursor-blur measure`) |
 | `test/` | 진짜 KWin 을 가상 화면에 띄워 커서를 움직이고 나온 장을 보는 시험 |
 

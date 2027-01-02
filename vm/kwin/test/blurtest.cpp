@@ -7,7 +7,7 @@
 //   save <이름>          다음 frame 의 장을 BLUR_OUT/<이름>.png 로
 //   grab                 창 하나를 띄워 끌기 시작한다
 //   scale 배율           화면을 모두 그 배율로 바꿔 나란히 놓는다
-//   background <split|white|black>
+//   background <split|white|black|#rrggbb|그림 파일>
 #include "compositor.h"
 #include "core/backendoutput.h"
 #include "core/inputdevice.h"
@@ -106,6 +106,10 @@ public:
         m_scale = viewport.scale();
         m_screen = screen->name();
         m_area = 0;
+        if (!m_ground.isNull()) {
+            paintGround(deviceRegion);
+            return;
+        }
         glEnable(GL_SCISSOR_TEST);
         const int half = m_target.width() / 2;
         for (const Rect &r : deviceRegion.rects()) {
@@ -117,6 +121,28 @@ public:
     }
 
 private:
+    /** 그림이나 색을 바탕으로 깐다 */
+    void paintGround(const Region &region)
+    {
+        GLint target = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &target);
+        GLuint texture = 0, from = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_ground.width(), m_ground.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, m_ground.constBits());
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glGenFramebuffers(1, &from);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, from);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        for (const Rect &r : region.rects()) {
+            m_area += int64_t(r.width()) * r.height();
+            glBlitFramebuffer(r.left(), r.top(), r.right(), r.bottom(), r.left(), r.top(), r.right(), r.bottom(), GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, target);
+        glDeleteFramebuffers(1, &from);
+        glDeleteTextures(1, &texture);
+    }
+
     void fill(const Rect &r, float gray)
     {
         if (r.isEmpty()) {
@@ -201,6 +227,13 @@ private:
                 m_name = words.value(1);
             } else if (what == QLatin1String("background")) {
                 m_background = words.value(1);
+                m_ground = QImage();
+                if (m_background.startsWith(QLatin1Char('#'))) {
+                    m_ground = QImage(m_target, QImage::Format_RGBA8888);
+                    m_ground.fill(QColor(m_background));
+                } else if (m_background.startsWith(QLatin1Char('/'))) {
+                    m_ground = QImage(m_background).convertToFormat(QImage::Format_RGBA8888);
+                }
                 effects->addRepaintFull();
             } else if (what == QLatin1String("shape")) {
                 effects->defineCursor(words.value(1) == QLatin1String("text") ? Qt::IBeamCursor : words.value(1) == QLatin1String("hand") ? Qt::PointingHandCursor : Qt::ArrowCursor);
@@ -248,6 +281,7 @@ private:
     QStringList m_saved;
     bool m_real = false;
     QSize m_target;
+    QImage m_ground;
     double m_scale = 1;
     int64_t m_area = 0;
     std::chrono::microseconds m_time{1'000'000};
