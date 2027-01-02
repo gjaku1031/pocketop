@@ -11,6 +11,7 @@ import android.os.RemoteException;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -23,12 +24,12 @@ import java.util.regex.Pattern;
  * 영상 해독 프로세스({@link VideoService})의 지금.
  *
  * @param codecs 이 데스크탑이 쓰는 코덱 (사이를 띄운 글)
- * @param recent 요즘의 해독기, 새것부터 줄마다 하나: {@code now|ended <꼴> <너비>x<높이> chip|cpu <해독기> <낸 장>}
+ * @param recent 요즘의 해독기와 인코더, 새것부터 줄마다 하나: {@code now|ended|making|made <꼴> <너비>x<높이> chip|cpu <이름> <낸 장>}. 뒤의 둘이 인코더다
  */
 public record VideoNow(String codecs, String recent) {
     /** 이만큼 답이 없으면 돌지 않는 것으로 본다 (ms) */
     private static final int WAIT_MS = 1000;
-    private static final Pattern LINE = Pattern.compile("(now|ended) (video/[\\w.-]+) (\\d{1,5}x\\d{1,5}) (chip|cpu) ([\\w.-]{1,64}) (\\d{1,10})");
+    private static final Pattern LINE = Pattern.compile("(now|ended|making|made) (video/[\\w.-]+) (\\d{1,5}x\\d{1,5}) (chip|cpu) ([\\w.-]{1,64}) (\\d{1,10})");
     private static final Map<String, String> NAMES = Map.of("h264", "H.264", "hevc", "HEVC", "vp9", "VP9", "av1", "AV1",
             "video/avc", "H.264", "video/hevc", "HEVC", "video/x-vnd.on2.vp9", "VP9", "video/av01", "AV1");
 
@@ -78,16 +79,23 @@ public record VideoNow(String codecs, String recent) {
         }
     }
 
-    /** 켠 코덱, 그다음 요즘 푼 영상이 줄마다 하나. 모르는 꼴의 줄은 옮기지 않는다 */
+    /** 켠 코덱, 그다음 요즘 풀거나 만든 영상이 줄마다 하나. 모르는 꼴의 줄은 옮기지 않는다 */
     String text() {
         StringBuilder names = new StringBuilder();
         for (String c : codecs.split(" ")) if (NAMES.containsKey(c)) names.append(names.length() == 0 ? "" : ", ").append(NAMES.get(c));
         StringBuilder out = new StringBuilder(Texts.get(R.string.video_decode_codecs, names));
+        if (List.of(codecs.split(" ")).contains(GuestVideo.ENCODE)) out.append('\n').append(Texts.get(R.string.video_encode_on));
         for (String l : recent.split("\n")) {
             Matcher m = LINE.matcher(l);
             if (!m.matches()) continue;
             String by = m.group(4).equals("cpu") ? Texts.get(R.string.video_decode_phone_cpu) : m.group(5);
-            out.append('\n').append(Texts.get(m.group(1).equals("now") ? R.string.video_decode_now : R.string.video_decode_last,
+            int line = switch (m.group(1)) {
+                case "now" -> R.string.video_decode_now;
+                case "ended" -> R.string.video_decode_last;
+                case "making" -> R.string.video_encode_now;
+                default -> R.string.video_encode_last;
+            };
+            out.append('\n').append(Texts.get(line,
                     NAMES.getOrDefault(m.group(2), m.group(2)), m.group(3), by, m.group(6)));
         }
         return out.toString();

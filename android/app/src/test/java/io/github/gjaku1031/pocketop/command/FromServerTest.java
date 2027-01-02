@@ -46,7 +46,7 @@ class FromServerTest {
         for (String k : SettingsCommands.keys()) (ServerLocked.locked(k) ? closed : open).add(k);
         assertEquals(new TreeSet<>(Set.of("phoneTextSize", "cursorScale", "mouseSpeed", "termFont", "hangulToggle", "keepAwake", "cameraOrientation", "phoneColor", "termTheme")), open);
         assertEquals(new TreeSet<>(Set.of("autoStart", "cameraFacing", "language", "micDevice", "monitorHz", "pacesetter", "phoneFiles", "phoneScreenOff",
-                "shellInput", "updateChannel", "videoDecode", "wirelessAutoOff", "wirelessDebugging")), closed);
+                "shellInput", "updateChannel", "videoDecode", "videoEncode", "wirelessAutoOff", "wirelessDebugging")), closed);
     }
 
     @Test void 서버는_영상_해독을_바꾸지도_되돌리지도_못한다() {

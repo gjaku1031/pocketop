@@ -1772,6 +1772,7 @@
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
     <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>
+    <string name="setting_video_encode">우분투에서 보내는 영상을 폰의 하드웨어로 인코딩</string>
     <string name="settings_video_decode_unable">이 폰에서 확인되지 않음</string>
     <string name="settings_video_decode_checking">확인 중…</string>
     <string name="settings_video_decode_waiting">지금은 영상을 CPU로 해독</string>

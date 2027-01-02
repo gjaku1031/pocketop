@@ -158,6 +158,7 @@ class SettingsPageTest {
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED), VIDEO).monitor(dell(120, 120));
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
+            if (i.key.equals(PocketopSettings.VIDEO_ENCODE)) continue;        // 견주는 중이라 명령으로만 (ADR-0087 결정 8)
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
         }
     }

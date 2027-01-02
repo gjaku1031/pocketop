@@ -73,7 +73,7 @@ static void once(void)
 
 #define JNI(type, name) JNIEXPORT type JNICALL POCKETOP_JNI(gui_VideoService_##name)
 
-JNI(void, nativeShare)(JNIEnv *env, jclass c, jint socket)
+JNI(void, nativeShare)(JNIEnv *env, jclass c, jint socket, jboolean encode)
 {
     static pthread_once_t started = PTHREAD_ONCE_INIT;
 
@@ -84,6 +84,7 @@ JNI(void, nativeShare)(JNIEnv *env, jclass c, jint socket)
         close(renderer);
     renderer = socket;
     pthread_mutex_unlock(&lock);
+    tva_encode_allow(encode == JNI_TRUE);
     pthread_once(&started, once);
 }
 
@@ -98,7 +99,7 @@ JNI(void, nativeServe)(JNIEnv *env, jclass c, jint socket)
         tva_session_run(own, __atomic_add_fetch(&ids, 1, __ATOMIC_RELAXED));
 }
 
-/* 요즘의 해독기들, 줄마다 하나 (tva_status). 아스키뿐이다 */
+/* 요즘의 해독기와 인코더들, 줄마다 하나 (tva_status). 아스키뿐이다 */
 JNI(jstring, nativeStatus)(JNIEnv *env, jclass c)
 {
     char text[1024];

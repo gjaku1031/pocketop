@@ -117,6 +117,7 @@
 | 데스크톱 삭제 | 데스크톱 패키지를 지운다 | 설정 › 우분투 › 데스크톱 삭제 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |
 | Wine 상태 | Windows 프로그램을 돌리는 Wine(Hangover)이 준비됐는지. Wine 은 데스크톱의 일부라 켜고 끄는 스위치가 없다 (결정 129). 지우려면 우분투에서 `apt remove hangover-wine`: 앱이 깐 뒤 사람이 지운 것은 다시 깔지도 권하지도 않고 `wine status` 가 ‘지워짐’ 으로 답한다(다시 준비는 `wine finish`) | (명령줄) | `wine status` | 늘 |
 | 영상 하드웨어 해독 | 우분투의 프로그램이 영상을 CPU 대신 폰의 해독 칩으로 풀게 한다 (기본 끔, 확인한 폰에서만). 켜면 부품을 받고 데스크톱을 다시 열 때부터 듣는다. 끄면 부품을 지운다. avf 판은 하드웨어 해독기가 있는 폰이면 되고 받는 것이 없으며, 상태에 켠 코덱과 요즘의 영상을 푼 해독기가 보인다. Chrome 계열도 실행 옵션 없이 쓴다. 색이 틀릴 수 있는 영상은 [UBUNTU.md](UBUNTU.md#영상-해독) | 설정 › 우분투 › 우분투 영상 하드웨어 해독 | `settings set` · `video-decode status` | 개발자 옵션 · 늘 |
+| 보내는 영상을 하드웨어로 인코딩 | avf 판만, 시험 중(기본 끔). 우분투에서 내보내는 회의·화면 공유의 영상(H.264)을 CPU 대신 폰의 인코더로 만든다. '우분투 영상 하드웨어 해독' 이 켜져 있어야 하고 데스크톱을 다시 열 때부터 듣는다. Chrome 은 실행 옵션이 든다 ([UBUNTU.md](UBUNTU.md#영상-인코딩)). 상태에 요즘 만든 영상이 보인다 | 없음: 화면 줄 없음 (견주는 중, 명령 `settings set videoEncode on`) | `settings set` · `video-decode status` | 개발자 옵션 · 늘 |
 | 화면 공유 | 우분투 브라우저의 웹 회의에서 전체 화면이나 창 하나를 보여 준다. 무엇을 보일지는 브라우저와 KDE 의 창이 묻는다 (늘 됨, 설정 없음. KWin 을 CPU 로 그리는 `desktop-no-gpu` 에서는 안 됨) | 데스크톱의 브라우저 | 없음: 화면에서만 뜻이 있음 — 무엇을 보일지 사람이 데스크톱의 창에서 고른다 | 명령 없음 |
 | Windows 프로그램 준비 | 데스크톱을 깔 때 Wine 을 함께 깔고(약 330 MB), 데스크톱이 있는데 Wine 이 없거나 모자란 폰(0.5.5 에서 올라온 폰 등)은 앱이 뜰 때 깐다. 모바일 데이터면 Hangover(약 310 MB, 판이 다른 것을 갈아 끼울 때도)를 저절로 받지 않는다. 도는 동안 데스크톱은 기다리고, '나중에'는 데스크톱을 먼저 연다(준비는 끝까지 이어짐). 안 되면 '다시 시도' | 상시 알림(진행·'나중에'·'다시 시도'), 홈의 데스크톱 타일 | `wine finish` · `wine later` · `job list` | 개발자 옵션 · 늘 |
 | AppImage 열기 | 내려받은 AppImage 를 실행할지 데스크톱의 창이 묻고(실행·메뉴에 넣고 실행·취소), 한 번 풀어 두고 연다. 파일 관리자와 `xdg-open` 도 같은 창. arm64 의 2형만 ([ADR-0077](adr/0077-appimage-unpacked-once.md)) | 데스크톱의 파일 관리자, (명령줄) | `appimage open` | 개발자 옵션 |
@@ -225,7 +226,7 @@
 | 통로 끊김 알림 | 연결이 끊겨 통로가 닫히면 밀어 지울 수 있는 알림 하나를 남긴다. 저절로 다시 열지 않는다 | 폰 알림 | 없음: 화면에서만 뜻이 있음 — 폰에 보이는 알림. 상태는 remote status 에 | 명령 없음 |
 | 통로 상태 | 열린 서버·남은 시간 | 폰 알림 | `remote status` | 늘 |
 
-서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율·무선 디버깅 스스로 끄기·폰 화면 저절로 끄기·영상 하드웨어 해독과 켜려면 허용이 필요한 열쇠를 거절한다.
+서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율·무선 디버깅 스스로 끄기·폰 화면 저절로 끄기·영상 하드웨어 해독·보내는 영상의 하드웨어 인코딩과 켜려면 허용이 필요한 열쇠를 거절한다.
 
 서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `second-screen off` · `second-screen status` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
 

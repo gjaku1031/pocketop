@@ -5,4 +5,7 @@
     <string name="video_decode_now">Now: %1$s %2$s, %3$s, %4$s frames</string>
     <string name="video_decode_last">Earlier: %1$s %2$s, %3$s, %4$s frames</string>
     <string name="video_decode_phone_cpu">on the phone’s CPU because the hardware decoder stopped</string>
+    <string name="video_encode_on">Hardware encoding of video you send: H.264</string>
+    <string name="video_encode_now">Encoding: %1$s %2$s, %3$s, %4$s frames</string>
+    <string name="video_encode_last">Encoded earlier: %1$s %2$s, %3$s, %4$s frames</string>
 </resources>

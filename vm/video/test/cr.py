@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """cr.py <결과 폴더> <이름> <초> <영상>…: Chrome 을 파이프로 몰아 영상마다 재생하고, 정한 자리에서 화면을 찍고, 어느 해독기였는지와 GPU 프로세스의 모습을 낸다.
-영상 대신 쓰는 것: multi:<영상>+<영상>…(함께), seek:<영상>(빠른 탐색), join:<mp4|webm>(MSE 로 이어 붙여 크기가 바뀜), hog:<영상>(보는 동안 창 밖의 메모리가 다 참).
+영상 대신 쓰는 것: rtc:<코덱>:<가로>x<세로>:<초당 장>:<kbps>[:camera|drawn|…-many](가짜 카메라를, drawn 이면 색을 아는 그림을 제게 보내는 회의. -many 는 세 크기를 함께, rtc.js), meet:<rtc 와 같음>(가만히 <초> 동안 보내며 CPU 를 잰다. 폰의 우분투에서도 쓴다), multi:<영상>+<영상>…(함께), seek:<영상>(빠른 탐색), join:<mp4|webm>(MSE 로 이어 붙여 크기가 바뀜), hog:<영상>(보는 동안 창 밖의 메모리가 다 참).
 환경 변수 ARGS 는 Chrome 의 인자에 더한다."""
 import base64, json, os, select, signal, subprocess, sys, time
 out, tag, secs, files = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4:]
@@ -66,7 +66,8 @@ def gpu_status():
                   "render-fds", sum("renderD" in f for f in fds), "va", sum("drv_video" in l for l in open(f"/proc/{pid}/maps")) if os.access(f"/proc/{pid}/maps", os.R_OK) else "?", ",".join(names)[:300], flush=True)
 def outside():
     """창 밖의 메모리: 쓰는 것/한도 (MB)"""
-    st = dict(l.split("=") for l in open("/sys/devices/platform/pocketop-gpu/stats").read().split())
+    try: st = dict(l.split("=") for l in open("/sys/devices/platform/pocketop-gpu/stats").read().split())
+    except OSError: return "모름"
     return f'{int(st["outside_bytes"]) >> 20}/{int(st["outside_max"]) >> 20}MB 거절 {st["outside_fails"]}'
 def loglines(): return sum(b.count(b"\n") for b in iter(lambda f=open(log.name, "rb"): f.read(1 << 20), b""))
 def shots(f, s):
@@ -85,7 +86,25 @@ def special(kind, what, s):
     """영상 하나를 트는 것이 아닌 시험. 한 줄씩 낸다"""
     def line(step, *more): print("case", tag, f"{kind}:{what}", step, *more, "창 밖", outside(), flush=True)
     players.clear(); b, t0, n0 = tree(), time.time(), loglines()
-    if kind == "multi":
+    if kind == "rtc":
+        codec, size, fps, kbps, *source = what.split(":"); w, h = size.split("x")
+        line("시작", js(f"rtc.start({json.dumps(codec)},{w},{h},{fps},{kbps},{json.dumps(source[0] if source else None)})", s)); pump(None, secs)
+        line("보내는 중", js("rtc.state()", s)); line("크기마다", js("rtc.layers()", s))
+        for step, code in ("비트레이트를 셋으로 나눔", f"rtc.rate({int(kbps) // 3})"), ("키프레임", "rtc.key()"), ("크기를 반으로", "rtc.scale(2)"), ("크기를 제대로", "rtc.scale(1)"):
+            js(code, s); pump(None, secs / 2); line(step, js("rtc.state()", s))
+        line("색", js("rtc.colors()", s))
+        x = call("Page.captureScreenshot", {"format": "png"}, s)
+        if "data" in x: open(f"{out}/{tag}-rtc-{codec}{len(source) or str()}.png", "wb").write(base64.b64decode(x["data"]))
+        line("멈춤", js("rtc.stop()", s))
+    elif kind == "meet":
+        codec, size, fps, kbps, *source = what.split(":"); w, h = size.split("x")
+        def all_cpu(): return [int(x) for x in open("/proc/stat").readline().split()[1:8]]
+        line("시작", js(f"rtc.start({json.dumps(codec)},{w},{h},{fps},{kbps},{json.dumps(source[0] if source else None)})", s)); pump(None, 10)
+        js("rtc.state()", s); print("MARK", flush=True); b, c0, t1 = tree(), all_cpu(), time.time(); pump(None, secs)
+        c1, t2 = all_cpu(), time.time(); line("보냄", js("rtc.state()", s)); d = [y - x for x, y in zip(c0, c1)]
+        line("우분투", f"{(sum(d) - d[3] - d[4]) / 100 / (t2 - t1):.2f}코어"); line("크기마다", js("rtc.layers()", s)); t0 = t1
+        js("rtc.stop()", s)
+    elif kind == "multi":
         js(f"multi({','.join(map(url, what.split('+')))})", s); pump(None, secs * 2)
         line("함께", json.dumps(js("all()", s), ensure_ascii=False)); line("해독기", " ".join(map(str, decoders())))
     elif kind == "seek":

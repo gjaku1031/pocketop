@@ -1,6 +1,7 @@
 #!/bin/bash
 # 다음 데스크탑의 프로그램이 영상을 폰의 영상 칩으로 풀지 정한다. 앱이 데스크탑을 켜기 직전에 root 로 부른다 (gui/GuestVideo).
-#   pocketop-video [h264] [hevc] [vp9] [av1]    폰의 칩이 푸는 코덱. 하나도 없으면 끈다: 놓았던 것을 모두 지운다
+#   pocketop-video [h264] [hevc] [vp9] [av1] [encode]    폰의 칩이 푸는 코덱. 하나도 없으면 끈다: 놓았던 것을 모두 지운다
+#     encode: 만드는 것(H.264)도 폰의 칩으로. 푸는 코덱이 하나라도 있을 때만이다
 # 답 한 줄: 이 데스크탑이 쓰는 코덱. 끔이면 빈 줄. 이미 떠 있는 데스크탑은 뜰 때 정한 그대로다
 # 프로그램은 환경 변수로 안다: pocketop-desktop.service 가 video.conf 를 읽고 Plasma 가 그 아래의 모두에게 물려준다
 set -eu
@@ -17,6 +18,7 @@ case $(systemctl show -P ActiveState pocketop-desktop.service 2> /dev/null) in
                 *) off="${off}TERMUX_VA_DISABLE_${c^^}=1"$'\n' ;;
             esac
         done
+        case "$use $* " in " "*) ;; *" encode "*) use="$use encode" off="${off}TERMUX_VA_ENCODE=1"$'\n' ;; esac
         rm -f "$conf"
         if [ -z "$use" ]; then
             rm -f "$dir/$driver"

@@ -2,15 +2,15 @@ package io.github.gjaku1031.pocketop.capability;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.gjaku1031.pocketop.capability.VideoChip.Decoder;
+import io.github.gjaku1031.pocketop.capability.VideoChip.Codec;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 class VideoChipTest {
-    private static Decoder chip(String name, String... types) { return new Decoder(name, true, List.of(types)); }
-    private static Decoder cpu(String name, String... types) { return new Decoder(name, false, List.of(types)); }
+    private static Codec chip(String name, String... types) { return new Codec(name, true, List.of(types)); }
+    private static Codec cpu(String name, String... types) { return new Codec(name, false, List.of(types)); }
 
     @Test void 칩의_해독기가_있는_코덱만_정한_차례로() {
         assertEquals(List.of("h264", "hevc", "vp9", "av1"), VideoChip.of(List.of(

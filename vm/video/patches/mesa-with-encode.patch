@@ -1,0 +1,837 @@
+Pocketop: 가상 머신의 프로그램이 폰의 칩으로 영상을 만들게 하는 드라이버 (docs/adr/0087, UPSTREAM.md U-23)
+mesa-window.patch 까지 얹은 나무에 얹는다. TERMUX_VA_ENCODE=1 이 없으면 만드는 것을 알리지 않는다.
+- tva_bridge.c: H.264 의 VAEntrypointEncSlice. vaEndPicture 는 보내기만 하고, 만들어진 것은 기다리는 쪽이 드라이버의 잠금 없이 받는다
+- tva_window.c: 프로그램의 CPU 가 만든 그림(vaPutImage)은 게스트에 두었다가 인코더로 바로 보낸다. 누가 표면을 들여다보면 그때 자원에 쓴다
+License: GPL-3.0-or-later
+
+diff --git a/src/gallium/frontends/va/tva_bridge.c b/src/gallium/frontends/va/tva_bridge.c
+index 2f3f7c2..e419c37 100644
+--- a/src/gallium/frontends/va/tva_bridge.c
++++ b/src/gallium/frontends/va/tva_bridge.c
+@@ -208,9 +208,7 @@ tva_encode_profile_supported(enum pipe_video_profile profile)
+     case PIPE_VIDEO_PROFILE_MPEG4_AVC_CONSTRAINED_BASELINE:
+     case PIPE_VIDEO_PROFILE_MPEG4_AVC_MAIN:
+     case PIPE_VIDEO_PROFILE_MPEG4_AVC_HIGH:
+-    case PIPE_VIDEO_PROFILE_HEVC_MAIN:
+-    case PIPE_VIDEO_PROFILE_VP9_PROFILE0:
+-        return false;   /* Pocketop: decoding only; our daemon opens no encoder */
++        return tva_window_encodes();   /* Pocketop: see "encoding" below */
+     default:
+         return false;
+     }
+@@ -518,6 +516,10 @@ struct tva_codec {
+     uint32_t encode_height;
+     uint8_t *encode_packet;
+     size_t encode_packet_cap;
++    /* Pocketop: the pictures the phone still has, oldest first (pend_mutex), and the one between
++     * encode_bitstream() and end_frame(). */
++    struct tva_encode_job *jobs, **jobs_end, *job;
++    bool encode_key;
+ 
+     struct pipe_context *pipe;    /* real context, for resource writes */
+ 
+@@ -881,6 +883,7 @@ tva_find_target(struct tva_codec *c, uint32_t unit, struct tva_target *target)
+     mtx_lock(&c->pend_mutex);
+     struct tva_pending *p = tva_pend_find_locked(c, unit);
+     if (p && tva_window_target(p->resources[0], p->resources[1], target)) {
++        tva_window_overwritten(p->resources[0]);
+         target->flags = p->as_601 ? TVA_TARGET_709_601 : 0;
+         found = true;
+     }
+@@ -921,9 +924,15 @@ tva_mark_broken_locked(struct tva_codec *c)
+     u_cnd_monotonic_broadcast(&c->pend_cond);
+ }
+ 
++/* When an encoder last failed.  None is opened for a while after it (TVA_CHIP_AVOID_NS): a call changes its picture
++ * size again and again, and each new size would try the one that has just failed, and lose pictures. */
++static uint64_t tva_encoder_failed_ns;                 /* atomic */
++
+ static void
+ tva_mark_broken(struct tva_codec *c)
+ {
++    if (c->encoder)
++        __atomic_store_n(&tva_encoder_failed_ns, os_time_get_nano(), __ATOMIC_RELEASE);
+     mtx_lock(&c->pend_mutex);
+     tva_mark_broken_locked(c);
+     mtx_unlock(&c->pend_mutex);
+@@ -2544,6 +2553,10 @@ tva_bridge_contiguous_copy(struct pipe_context *pipe,
+ 
+     if (!pipe || !src || !tva_bridge_active())
+         return NULL;
++    /* The guest's CPU cannot map the window's blobs, so the copy below would end in the same answer after making
++     * one blob for nothing - and a browser that encodes asks before every picture, then uses vaPutImage. */
++    if (tva_window_enabled())
++        return NULL;
+ 
+     /* A session whose GL is zink over the vendor Vulkan driver imports AHardwareBuffers and no dma-buf
+      * (zink-ahb-import.patch): it would refuse this copy's fd, and the client would fail in the middle of its EGL
+@@ -4619,82 +4632,6 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+                      struct pipe_fence_handle *fence_handle,
+                      uint64_t timeout);
+ 
+-static int
+-tva_encode_copy_source(struct tva_codec *c, struct pipe_video_buffer *source,
+-                       uint8_t **out, size_t *out_len)
+-{
+-    if (!c || !c->pipe || !source || !out || !out_len ||
+-        source->buffer_format != PIPE_FORMAT_NV12)
+-        return -1;
+-
+-    unsigned width = c->encode_width ? c->encode_width : source->width;
+-    unsigned height = c->encode_height ? c->encode_height : source->height;
+-    unsigned uv_height = (height + 1) / 2;
+-    if (!width || !height || width > source->width || height > source->height ||
+-        height > SIZE_MAX / width)
+-        return -1;
+-    size_t y_size = (size_t)width * height;
+-    size_t uv_size = (size_t)width * uv_height;
+-    if (y_size > SIZE_MAX - uv_size)
+-        return -1;
+-    size_t total = y_size + uv_size;
+-    uint8_t *packed = malloc(total);
+-    if (!packed)
+-        return -1;
+-
+-    struct pipe_resource *res[4] = {0};
+-    source->get_resources(source, res);
+-    if (!res[0] || !res[1]) {
+-        free(packed);
+-        return -1;
+-    }
+-
+-    struct pipe_box box;
+-    struct pipe_transfer *transfer = NULL;
+-    memset(&box, 0, sizeof(box));
+-    box.width = res[0]->width0;
+-    box.height = res[0]->height0;
+-    box.depth = 1;
+-    uint8_t *src = c->pipe->texture_map(c->pipe, res[0], 0,
+-                                        PIPE_MAP_READ, &box, &transfer);
+-    if (!src || !transfer) {
+-        free(packed);
+-        return -1;
+-    }
+-    unsigned y_row = width;
+-    if (transfer->stride < y_row) {
+-        c->pipe->texture_unmap(c->pipe, transfer);
+-        free(packed);
+-        return -1;
+-    }
+-    for (unsigned y = 0; y < height; y++)
+-        memcpy(packed + (size_t)y * y_row,
+-               src + (size_t)y * transfer->stride, y_row);
+-    c->pipe->texture_unmap(c->pipe, transfer);
+-
+-    memset(&box, 0, sizeof(box));
+-    box.width = res[1]->width0;
+-    box.height = res[1]->height0;
+-    box.depth = 1;
+-    transfer = NULL;
+-    src = c->pipe->texture_map(c->pipe, res[1], 0, PIPE_MAP_READ,
+-                               &box, &transfer);
+-    if (!src || !transfer || transfer->stride < width) {
+-        if (transfer)
+-            c->pipe->texture_unmap(c->pipe, transfer);
+-        free(packed);
+-        return -1;
+-    }
+-    for (unsigned y = 0; y < uv_height; y++)
+-        memcpy(packed + y_size + (size_t)y * width,
+-               src + (size_t)y * transfer->stride, width);
+-    c->pipe->texture_unmap(c->pipe, transfer);
+-
+-    *out = packed;
+-    *out_len = total;
+-    return 0;
+-}
+-
+ static uint32_t
+ tva_encode_picture_bitrate(const struct tva_codec *c,
+                            const struct pipe_picture_desc *picture)
+@@ -4801,6 +4738,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
+     cfg.fps_num = c->encode_fps_num;
+     cfg.fps_den = c->encode_fps_den;
+     cfg.want_shm = 0;
++    cfg.want_target = 1;
+     if (cfg.codec < 0)
+         return -1;
+ 
+@@ -4812,6 +4750,7 @@ tva_encoder_ensure_session(struct tva_codec *c, struct pipe_video_buffer *source
+                      err.msg[0] ? err.msg : "unknown error");
+         return -1;
+     }
++    c->cfg = cfg;
+     TVA_TRACE("encoder session ready codec=%d %ux%u bitrate=%u",
+               cfg.codec, cfg.width, cfg.height, cfg.bitrate);
+     return 0;
+@@ -4839,15 +4778,113 @@ tva_encode_write_destination(struct tva_codec *c, struct pipe_resource *dest,
+     return 0;
+ }
+ 
++/* ------------------------------------------------------------ encoding (Pocketop) */
++/*
++ * vaEndPicture() sends the picture and returns; the access unit is fetched when somebody waits for it.  Both happen
++ * on the program's threads: the wait without the VA driver's mutex, so that a browser goes on decoding meanwhile.
++ * Any failure ends the encoder (vaEndPicture and the sync calls say so) and the program takes its own.
++ */
++#define TVA_JOB_MAGIC 0x5456414au
++
++struct tva_encode_job {
++    uint32_t magic;               /* where a tva_fence has its own */
++    unsigned refs;                /* pend_mutex: the queue, the fence, the feedback */
++    struct tva_encode_job *next;
++    struct pipe_resource *dest;
++    bool key, done, failed;
++    uint8_t *data;
++    size_t len;
++};
++
++/* pend_mutex */
++static void
++tva_job_unref(struct tva_encode_job *job)
++{
++    if (--job->refs)
++        return;
++    pipe_resource_reference(&job->dest, NULL);
++    free(job->data);
++    FREE(job);
++}
++
++/* pend_mutex.  @job is the oldest of the queue. */
++static void
++tva_job_finish(struct tva_codec *c, struct tva_encode_job *job, uint8_t *data, size_t len)
++{
++    job->done = true;
++    job->failed = !data;
++    job->data = data;
++    job->len = len;
++    c->jobs = job->next;
++    if (!c->jobs)
++        c->jobs_end = &c->jobs;
++    tva_job_unref(job);
++}
++
++/* true: the access unit of @job is here.  Answers come in order, so the ones before it are fetched first. */
++static bool
++tva_job_wait(struct tva_codec *c, struct tva_encode_job *job, bool only_look)
++{
++    for (;;) {
++        mtx_lock(&c->pend_mutex);
++        const bool done = job->done, failed = job->failed;
++        mtx_unlock(&c->pend_mutex);
++        if (done)
++            return !failed;
++        if (only_look && !tva_session_readable(c->sess))
++            return false;
++
++        /* One reader at a time; whoever waited here finds its own done, perhaps. */
++        mtx_lock(&c->io_mutex);
++        mtx_lock(&c->pend_mutex);
++        struct tva_encode_job *oldest = job->done ? NULL : c->jobs;
++        mtx_unlock(&c->pend_mutex);
++        if (oldest) {
++            uint8_t *data = NULL;
++            size_t len = 0;
++            uint32_t flags = 0;
++            if (!c->encode_packet)
++                c->encode_packet = malloc(c->encode_packet_cap = TVA_MAX_UNIT_BYTES);
++            if (c->encode_packet && !tva_codec_is_broken(c) &&
++                tva_session_receive_packet(c->sess, c->encode_packet, c->encode_packet_cap, &len, &flags, NULL) == TVA_OK &&
++                (!oldest->key || flags & TVA_PACKET_KEY) && (data = malloc(len)))
++                memcpy(data, c->encode_packet, len);
++            if (!data)
++                tva_mark_broken(c);
++            mtx_lock(&c->pend_mutex);
++            tva_job_finish(c, oldest, data, len);
++            mtx_unlock(&c->pend_mutex);
++        }
++        mtx_unlock(&c->io_mutex);
++    }
++}
++
+ static void
+ tva_codec_get_feedback(struct pipe_video_codec *codec, void *feedback,
+                        unsigned *size,
+                        struct pipe_enc_feedback_metadata *metadata)
+ {
++    struct tva_codec *c = tva_codec(codec);
++    struct tva_encode_job *job = feedback;
++    size_t len = 0;
++
++    if (job) {
++        if (tva_job_wait(c, job, false) &&
++            tva_encode_write_destination(c, job->dest, job->data, job->len) == 0)
++            len = job->len;
++        mtx_lock(&c->pend_mutex);
++        tva_job_unref(job);
++        mtx_unlock(&c->pend_mutex);
++    }
+     if (size)
+-        *size = (unsigned)(uintptr_t)feedback;
+-    if (metadata)
++        *size = (unsigned)len;
++    if (metadata) {
+         memset(metadata, 0, sizeof(*metadata));
++        if (!len) {
++            metadata->present_metadata = PIPE_VIDEO_FEEDBACK_METADATA_TYPE_ENCODE_RESULT;
++            metadata->encode_result = PIPE_VIDEO_FEEDBACK_METADATA_ENCODE_FLAG_FAILED;
++        }
++    }
+ }
+ 
+ static void
+@@ -4857,39 +4894,64 @@ tva_codec_encode_bitstream(struct pipe_video_codec *codec,
+                            void **feedback)
+ {
+     struct tva_codec *c = tva_codec(codec);
+-    uint8_t *raw = NULL;
+-    size_t raw_len = 0, encoded_len = 0;
+-    uint32_t flags = 0, pts = 0;
++    struct pipe_resource *res[VL_NUM_COMPONENTS] = {0};
++    struct tva_encode_job *job = NULL;
+ 
+-    if (tva_encoder_ensure_session(c, source) < 0 ||
+-        tva_encode_copy_source(c, source, &raw, &raw_len) < 0)
+-        goto fail;
+-    if (tva_session_send_raw_frame(c->sess, raw, raw_len) != TVA_OK)
++    *feedback = NULL;
++    if (tva_codec_is_broken(c) || source->buffer_format != PIPE_FORMAT_NV12 ||
++        tva_encoder_ensure_session(c, source) < 0)
+         goto fail;
+-    if (!c->encode_packet) {
+-        c->encode_packet_cap = TVA_MAX_UNIT_BYTES;
+-        c->encode_packet = malloc(c->encode_packet_cap);
+-    }
+-    if (!c->encode_packet ||
+-        tva_session_receive_packet(c->sess, c->encode_packet,
+-                                   c->encode_packet_cap, &encoded_len,
+-                                   &flags, &pts) != TVA_OK)
++    source->get_resources(source, res);
++    struct tva_encode_picture pic = {
++        .width = c->cfg.width, .height = c->cfg.height, .key = c->encode_key,
++        .bitrate = c->encode_bitrate, .fps_num = c->encode_fps_num, .fps_den = c->encode_fps_den,
++    };
++    if (!res[0] || !res[1] || !tva_window_target(res[0], res[1], &pic.target) || !(job = CALLOC_STRUCT(tva_encode_job)))
+         goto fail;
+-    if (tva_encode_write_destination(c, destination, c->encode_packet,
+-                                     encoded_len) < 0)
++    pic.y_stride = pic.target.y_stride;
++    pic.uv_stride = pic.target.uv_stride;
++    if (!tva_window_pixels(res[0], res[1], &pic.y, &pic.uv))
++        pic.y = NULL;
++    if (tva_session_send_encode(c->sess, &pic) != TVA_OK) {
++        FREE(job);
+         goto fail;
+-    if (feedback)
+-        *feedback = (void *)(uintptr_t)encoded_len;
+-    free(raw);
++    }
++    job->magic = TVA_JOB_MAGIC;
++    job->key = c->encode_key;
++    job->refs = 3;
++    pipe_resource_reference(&job->dest, destination);
++    mtx_lock(&c->pend_mutex);
++    *c->jobs_end = job;
++    c->jobs_end = &job->next;
++    mtx_unlock(&c->pend_mutex);
++    c->job = job;
++    *feedback = job;
+     return;
+ 
+ fail:
+-    free(raw);
+-    if (feedback)
+-        *feedback = (void *)(uintptr_t)0;
+     tva_mark_broken(c);
+ }
+ 
++static int
++tva_encode_end_frame(struct tva_codec *c, struct pipe_picture_desc *picture)
++{
++    struct tva_encode_job *job = c->job;
++
++    c->job = NULL;
++    if (!job)
++        return -1;
++    if (picture->out_fence) {
++        if (*picture->out_fence)
++            c->base.destroy_fence(&c->base, *picture->out_fence);
++        *picture->out_fence = (struct pipe_fence_handle *)job;
++    } else {
++        mtx_lock(&c->pend_mutex);
++        tva_job_unref(job);
++        mtx_unlock(&c->pend_mutex);
++    }
++    return 0;
++}
++
+ static void
+ tva_codec_begin_frame(struct pipe_video_codec *codec,
+                       struct pipe_video_buffer *target,
+@@ -4931,6 +4993,19 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
+             c->encode_width = vp9->width;
+             c->encode_height = vp9->height;
+         }
++        if (u_reduce_video_profile(c->base.profile) == PIPE_VIDEO_FORMAT_MPEG4_AVC) {
++            const struct pipe_h264_enc_picture_desc *h264 =
++                (const struct pipe_h264_enc_picture_desc *)picture;
++            /* The context is whole macroblocks; the phone writes its own SPS and crops itself. */
++            uint32_t w = c->base.width, h = c->base.height;
++            if (h264->seq.enc_frame_cropping_flag) {
++                w -= MIN2(w, 2 * (h264->seq.enc_frame_crop_left_offset + h264->seq.enc_frame_crop_right_offset));
++                h -= MIN2(h, 2 * (h264->seq.enc_frame_crop_top_offset + h264->seq.enc_frame_crop_bottom_offset));
++            }
++            c->encode_width = MIN2(w, target->width) & ~1u;
++            c->encode_height = MIN2(h, target->height) & ~1u;
++            c->encode_key = h264->picture_type == PIPE_H2645_ENC_PICTURE_TYPE_IDR;
++        }
+         uint32_t bitrate = tva_encode_picture_bitrate(c, picture);
+         if (bitrate)
+             c->encode_bitrate = bitrate;
+@@ -4940,7 +5015,6 @@ tva_codec_begin_frame(struct pipe_video_codec *codec,
+ 
+     /* begin_frame is emitted once before the first slice data by the
+      * frontend; the bridge delimits pictures via end_frame instead. */
+-    (void)target;
+ }
+ 
+ static void
+@@ -5865,6 +5939,8 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+ {
+     struct tva_codec *c = tva_codec(codec);
+ 
++    if (c->encoder)
++        return tva_encode_end_frame(c, picture);
+     if (tva_codec_is_broken(c)) {
+         TVA_TRACE("end_frame on broken session");
+         return -1;
+@@ -6558,6 +6634,8 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+ 
+     if (!fence)
+         return 1;
++    if (c->encoder)
++        return tva_job_wait(c, (struct tva_encode_job *)fence_handle, timeout == 0);
+ 
+     struct tva_pending *p;
+ 
+@@ -6780,6 +6858,11 @@ tva_codec_destroy_fence(struct pipe_video_codec *codec,
+     if (!fence)
+         return;
+     mtx_lock(&c->pend_mutex);
++    if (c->encoder) {
++        tva_job_unref((struct tva_encode_job *)fence_handle);
++        mtx_unlock(&c->pend_mutex);
++        return;
++    }
+     /* Chromium destroys a surface fence immediately before reusing the VA
+      * surface for another picture.  Do not let a reordered daemon output
+      * arrive after that reuse: it would overwrite the newer picture and make
+@@ -6853,6 +6936,8 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+     mtx_lock(&c->pend_mutex);
+     while (c->pend_count)
+         tva_pend_pop_locked(c);
++    while (c->jobs)
++        tva_job_finish(c, c->jobs, NULL, 0);
+     mtx_unlock(&c->pend_mutex);
+     tva_av1_pending_clear(&c->av1_pending);
+     tva_av1_prefix_clear(c);
+@@ -7025,6 +7110,14 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+         return NULL;   /* no encode / unsupported profiles through the bridge */
+     }
+ 
++    if (encoder) {
++        const uint64_t failed = __atomic_load_n(&tva_encoder_failed_ns, __ATOMIC_ACQUIRE);
++        if (failed && os_time_get_nano() - failed < TVA_CHIP_AVOID_NS) {
++            fprintf(stderr, "tva: the phone's encoder failed %u s ago; leaving it to the program's own\n",
++                    (unsigned)((os_time_get_nano() - failed) / 1000000000ull));
++            return NULL;
++        }
++    }
+     int codec_id = encoder ? tva_encode_codec_id(templat->profile)
+                            : tva_codec_id(templat->profile);
+     if (codec_id < 0)
+@@ -7126,6 +7219,7 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+     c->base.height = templat->height;
+     c->base.max_references = templat->max_references;
+     c->encoder = encoder;
++    c->jobs_end = &c->jobs;
+     c->base.destroy = tva_codec_destroy;
+     c->base.begin_frame = tva_codec_begin_frame;
+     c->base.decode_macroblock = NULL;
+diff --git a/src/gallium/frontends/va/tva_client.c b/src/gallium/frontends/va/tva_client.c
+index 3c959cb..4f6ded2 100644
+--- a/src/gallium/frontends/va/tva_client.c
++++ b/src/gallium/frontends/va/tva_client.c
+@@ -901,23 +901,26 @@ static void read_hang_up(void)
+     reader.fd = -1;
+ }
+ 
+-static int read_once(const uint32_t words[5], void *dst, size_t len)
++/* Into @dst, or from @src. */
++static int read_once(const uint32_t words[5], void *dst, const void *src, size_t len)
+ {
+     uint32_t head[2];
+ 
+     int r = send_exact(&reader, words, 5 * sizeof(words[0]), reader.io_timeout_ms);
++    if (r == TVA_OK && src)
++        r = send_exact(&reader, src, len, reader.io_timeout_ms);
+     if (r == TVA_OK)
+         r = recv_exact(&reader, head, sizeof(head), reader.io_timeout_ms, reader.io_timeout_ms);
+     if (r == TVA_OK && head[0])
+         return TVA_ERR_REJECTED;      /* no such resource: the connection is still good */
+     if (r == TVA_OK && ntohl(head[1]) != len)
+         r = TVA_ERR_PROTOCOL;
+-    return r == TVA_OK ? recv_exact(&reader, dst, len, reader.io_timeout_ms, reader.io_timeout_ms) : r;
++    return r == TVA_OK && dst ? recv_exact(&reader, dst, len, reader.io_timeout_ms, reader.io_timeout_ms) : r;
+ }
+ 
+-int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, size_t len)
++static int move_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, const void *src, size_t len)
+ {
+-    const uint32_t words[5] = { htonl(READ_MAGIC), htonl(res_id), htonl(size), htonl(offset),
++    const uint32_t words[5] = { htonl(src ? WRITE_MAGIC : READ_MAGIC), htonl(res_id), htonl(size), htonl(offset),
+                                 htonl((uint32_t)len) };
+     struct tva_error err;
+     char buf[300];
+@@ -931,7 +934,7 @@ int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst
+             reader.fd = -1;
+             break;
+         }
+-        r = read_once(words, dst, len);
++        r = read_once(words, dst, src, len);
+         if (r == TVA_OK || r == TVA_ERR_REJECTED)
+             break;
+         read_hang_up();
+@@ -942,6 +945,16 @@ int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst
+     return r;
+ }
+ 
++int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, size_t len)
++{
++    return move_resource(res_id, size, offset, dst, NULL, len);
++}
++
++int tva_write_resource(uint32_t res_id, uint32_t size, uint32_t offset, const void *src, size_t len)
++{
++    return move_resource(res_id, size, offset, NULL, src, len);
++}
++
+ void tva_read_close(void)
+ {
+     pthread_mutex_lock(&read_lock);
+@@ -1029,6 +1042,62 @@ int tva_session_send_raw_frame(struct tva_session *s, const void *data,
+     return TVA_OK;
+ }
+ 
++/* @rows rows of @bytes, packed. */
++static int send_rows(struct tva_session *s, const uint8_t *src, size_t stride, size_t bytes, size_t rows)
++{
++    enum { BATCH = 256 };
++    struct iovec iov[BATCH];
++
++    if (stride == bytes)
++        return send_exact(s, src, bytes * rows, s->io_timeout_ms);
++    for (size_t y = 0; y < rows;) {
++        const size_t some = rows - y < BATCH ? rows - y : BATCH;
++        for (size_t i = 0; i < some; i++)
++            iov[i] = (struct iovec){ (void *)(src + (y + i) * stride), bytes };
++        const struct msghdr msg = { .msg_iov = iov, .msg_iovlen = some };
++        ssize_t n = sendmsg(s->fd, &msg, MSG_NOSIGNAL);
++        if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
++            return sess_err(s, TVA_ERR_IO, "send failed", 1);
++        /* The row it stopped in, and whatever it did not take at all, the waiting way. */
++        const size_t done = n < 0 ? 0 : (size_t)n;
++        size_t whole = done / bytes;
++        if (done % bytes || n < 0) {
++            int r = send_exact(s, src + (y + whole) * stride + done % bytes, bytes - done % bytes, s->io_timeout_ms);
++            if (r != TVA_OK)
++                return r;
++            whole++;
++        }
++        y += whole;
++    }
++    return TVA_OK;
++}
++
++int tva_session_send_encode(struct tva_session *s, const struct tva_encode_picture *p)
++{
++    const struct tva_target *t = &p->target;
++    const uint32_t words[1 + TVA_ENCODE_WORDS] = {
++        htonl(TVA_ENCODE_MARK), htonl((p->key ? TVA_ENCODE_KEY : 0) | (p->y ? 0 : TVA_ENCODE_TARGET)),
++        htonl(p->bitrate), htonl(p->fps_num), htonl(p->fps_den), htonl(t->res_id), htonl(t->serial), htonl(t->size),
++        htonl(t->width), htonl(t->height), htonl(t->y_offset), htonl(t->y_stride), htonl(t->uv_offset),
++        htonl(t->uv_stride), htonl(t->flags),
++    };
++
++    if (!s)
++        return TVA_ERR_INVAL;
++    if (s->fd < 0 || s->tx_broken)
++        return sess_err(s, TVA_ERR_STATE, "session has no live connection", 0);
++    int r = send_exact(s, words, sizeof(words), s->io_timeout_ms);
++    if (r == TVA_OK && p->y)
++        r = send_rows(s, p->y, p->y_stride, p->width, p->height);
++    if (r == TVA_OK && p->y)
++        r = send_rows(s, p->uv, p->uv_stride, p->width, p->height / 2);
++    if (r != TVA_OK)
++        s->tx_broken = 1;
++    else
++        s->units_sent++;
++    return r;
++}
++
+ static int ensure_rbuf(struct tva_session *s, size_t need)
+ {
+     if (s->rbuf_size >= need)
+@@ -1044,6 +1113,11 @@ static int ensure_rbuf(struct tva_session *s, size_t need)
+     return TVA_OK;
+ }
+ 
++int tva_session_readable(struct tva_session *s)
++{
++    return s && s->fd >= 0 && wait_fd(s->fd, POLLIN, 0) != 0;
++}
++
+ int tva_session_receive_packet(struct tva_session *s, void *data,
+                                size_t capacity, size_t *size,
+                                uint32_t *flags, uint32_t *pts)
+diff --git a/src/gallium/frontends/va/tva_client.h b/src/gallium/frontends/va/tva_client.h
+index 4905e11..9b409e2 100644
+--- a/src/gallium/frontends/va/tva_client.h
++++ b/src/gallium/frontends/va/tva_client.h
+@@ -43,10 +43,12 @@
+ #ifndef TVA_CLIENT_H
+ #define TVA_CLIENT_H
+ 
++#include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+ #include "tva_protocol.h"
++#include "tva_window.h"
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -245,6 +247,21 @@ int tva_session_send_target(struct tva_session *s, const struct tva_target *t);
+ 
+ /* Pocketop: copy a part of a shared GPU resource here, through the daemon. */
+ int tva_read_resource(uint32_t res_id, uint32_t size, uint32_t offset, void *dst, size_t len);
++int tva_write_resource(uint32_t res_id, uint32_t size, uint32_t offset, const void *src, size_t len);
++
++/* Pocketop: one picture for an encoder session that was opened with want_target.  With @y the pixels go along,
++ * without it they are in @target.  The answers come in order (tva_session_receive_packet, TVA_PACKET_KEY). */
++struct tva_encode_picture {
++    uint32_t width, height;           /* of the session */
++    uint32_t bitrate, fps_num, fps_den;
++    bool key;
++    const uint8_t *y, *uv;
++    size_t y_stride, uv_stride;
++    struct tva_target target;
++};
++int tva_session_send_encode(struct tva_session *s, const struct tva_encode_picture *p);
++/* Something has come, or the connection is over. */
++int tva_session_readable(struct tva_session *s);
+ /* Drops the connection it keeps for that. */
+ void tva_read_close(void);
+ 
+diff --git a/src/gallium/frontends/va/tva_protocol.h b/src/gallium/frontends/va/tva_protocol.h
+index a657ba5..6f8e34c 100644
+--- a/src/gallium/frontends/va/tva_protocol.h
++++ b/src/gallium/frontends/va/tva_protocol.h
+@@ -166,8 +166,24 @@ typedef enum {
+ #define TVA_TARGET_709_601 0x1u    /* the client reads BT.709 as BT.601 */
+ #define TARGET_SENTINEL    0xFFFFFFFDu
+ #define READ_MAGIC         0x50565244u
++/* The same for writing: [res_id][size][offset][length] + bytes -> [status 0][length]. */
++#define WRITE_MAGIC        0x50565754u
+ #define TVA_STATUS_BUSY    5u
+ 
++/*
++ * Pocketop, XFER_TARGET of an encoder session.  Every picture is TVA_ENCODE_MARK and TVA_ENCODE_WORDS words:
++ *   [TVA_ENCODE_* flags][bitrate][fps_num][fps_den] and the ten words of a target
++ * With TVA_ENCODE_TARGET the picture is in that resource and nothing follows.  Without it the picture itself
++ * follows, width x height of the handshake, packed NV12.
++ * The answer is the one of the other encoder sessions, [length][MediaCodec flags][picture] and the access unit.
++ * Pictures may be sent ahead; the answers come in order, one each.
++ */
++#define TVA_ENCODE_MARK    0xFFFFFFF1u
++#define TVA_ENCODE_WORDS   (4 + TVA_TARGET_WORDS)
++#define TVA_ENCODE_KEY     0x1u    /* this one shall be an IDR picture */
++#define TVA_ENCODE_TARGET  0x2u
++#define TVA_PACKET_KEY     0x1u    /* MediaCodec's BUFFER_FLAG_KEY_FRAME */
++
+ /* Handshake status codes (response word 1):
+  *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
+  *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
+diff --git a/src/gallium/frontends/va/tva_window.c b/src/gallium/frontends/va/tva_window.c
+index eaa27a8..0251b4e 100644
+--- a/src/gallium/frontends/va/tva_window.c
++++ b/src/gallium/frontends/va/tva_window.c
+@@ -49,6 +49,12 @@ struct win_bo {
+     uint32_t handle, res_id, serial, size;
+     int refs;                              /* win_lock */
+     struct tva_reserve *from;              /* win_lock: whose share it is, if anybody's */
++    /* The pixels as the program's CPU wrote them.  The VA driver's mutex. */
++    uint8_t *cpu;
++    bool cpu_newer;                        /* not in the blob yet */
++    bool shared;                           /* somebody else can see the blob, and write to it */
++    bool filled;                           /* there may be something in the blob */
++    bool stale;                            /* ... newer than what is here */
+ };
+ 
+ /*
+@@ -106,11 +112,23 @@ win_bo_unref(struct win_bo *bo)
+     if (--bo->refs == 0) {
+         list_del(&bo->link);
+         drmCloseBufferHandle(win_fd, bo->handle);
++        free(bo->cpu);
+         FREE(bo);
+     }
+     simple_mtx_unlock(&win_lock);
+ }
+ 
++/* What the program wrote goes into the blob. */
++static bool
++win_push(struct win_bo *bo)
++{
++    if (!bo->cpu_newer)
++        return true;
++    bo->cpu_newer = false;
++    bo->filled = true;
++    return tva_write_resource(bo->res_id, bo->size, 0, bo->cpu, bo->size) == TVA_OK;
++}
++
+ /* The blob behind a dma-buf.  The kernel gives the same handle for the same blob. */
+ static struct win_bo *
+ win_bo_import(int fd)
+@@ -139,6 +157,7 @@ win_bo_import(int fd)
+     bo->serial = ++win_serial;
+     bo->size = info.size;
+     bo->refs = 1;
++    bo->shared = bo->filled = true;
+     list_add(&bo->link, &win_bos);
+ out:
+     simple_mtx_unlock(&win_lock);
+@@ -352,10 +371,12 @@ win_get_handle(struct sw_winsys *ws, struct sw_displaytarget *dt, struct winsys_
+ 
+     if (whandle->type == WINSYS_HANDLE_TYPE_KMS) {
+         whandle->handle = p->bo->handle;
+-    } else if (whandle->type != WINSYS_HANDLE_TYPE_FD ||
++    } else if (whandle->type != WINSYS_HANDLE_TYPE_FD || !win_push(p->bo) ||
+                drmPrimeHandleToFD(win_fd, p->bo->handle, DRM_CLOEXEC | DRM_RDWR,
+                                   (int *)&whandle->handle)) {
+         return false;
++    } else {
++        p->bo->shared = p->bo->filled = true;
+     }
+     whandle->stride = p->stride;
+     whandle->offset = p->offset;
+@@ -374,14 +395,30 @@ win_destroy(struct sw_winsys *ws, struct sw_displaytarget *dt)
+     FREE(p);
+ }
+ 
+-/* Only for reading, and only for a program that wants the pixels on its own CPU. */
++/* A program that wants the pixels on its own CPU, or (only where encoders are allowed) brings its own. */
+ static void *
+ win_map(struct sw_winsys *ws, struct sw_displaytarget *dt, unsigned flags)
+ {
+     struct win_plane *p = (struct win_plane *)dt;
++    struct win_bo *bo = p->bo;
+     const size_t size = util_format_get_2d_size(p->format, p->stride, p->height);
+ 
+-    if ((flags & PIPE_MAP_WRITE) || p->copy)
++    if (flags & PIPE_MAP_WRITE) {
++        if (!tva_window_encodes())
++            return NULL;
++        /* What is not written must still be right, and others may have been here. */
++        const bool stale = !bo->cpu_newer && (!bo->cpu || bo->shared || bo->stale);
++        if (!bo->cpu && !(bo->cpu = calloc(1, bo->size)))
++            return NULL;
++        if (stale && bo->filled && tva_read_resource(bo->res_id, bo->size, 0, bo->cpu, bo->size) != TVA_OK)
++            return NULL;
++        bo->cpu_newer = true;
++        bo->stale = false;
++        return bo->cpu + p->offset;
++    }
++    if (bo->cpu && (bo->cpu_newer || (!bo->shared && !bo->stale)))
++        return bo->cpu + p->offset;
++    if (p->copy)
+         return NULL;
+     p->copy = malloc(size);
+     if (p->copy && tva_read_resource(p->bo->res_id, p->bo->size, p->offset, p->copy, size) != TVA_OK) {
+@@ -398,6 +435,9 @@ win_unmap(struct sw_winsys *ws, struct sw_displaytarget *dt)
+ 
+     free(p->copy);
+     p->copy = NULL;
++    /* Whoever has the blob's dma-buf looks there. */
++    if (p->bo->shared)
++        (void)win_push(p->bo);
+ }
+ 
+ static void
+@@ -497,6 +537,37 @@ win_plane_of(struct pipe_resource *res, struct win_plane *plane)
+     return plane->bo != NULL;
+ }
+ 
++void
++tva_window_overwritten(struct pipe_resource *y)
++{
++    struct win_plane p;
++
++    if (!win_plane_of(y, &p))
++        return;
++    p.bo->cpu_newer = false;
++    p.bo->stale = p.bo->filled = true;
++}
++
++bool
++tva_window_encodes(void)
++{
++    const char *on = os_get_option("TERMUX_VA_ENCODE");
++    return tva_window_enabled() && on && !strcmp(on, "1");
++}
++
++bool
++tva_window_pixels(struct pipe_resource *y, struct pipe_resource *uv, const uint8_t **y_at, const uint8_t **uv_at)
++{
++    struct win_plane a, b;
++
++    if (!win_plane_of(y, &a) || !win_plane_of(uv, &b) || a.bo != b.bo || !a.bo->cpu ||
++        (!a.bo->cpu_newer && (a.bo->shared || a.bo->stale)))
++        return false;
++    *y_at = a.bo->cpu + a.offset;
++    *uv_at = a.bo->cpu + b.offset;
++    return true;
++}
++
+ bool
+ tva_window_target(struct pipe_resource *y, struct pipe_resource *uv, struct tva_target *t)
+ {
+diff --git a/src/gallium/frontends/va/tva_window.h b/src/gallium/frontends/va/tva_window.h
+index 7e84cd3..fe43b07 100644
+--- a/src/gallium/frontends/va/tva_window.h
++++ b/src/gallium/frontends/va/tva_window.h
+@@ -36,6 +36,9 @@ struct tva_target {
+ bool tva_window_enabled(void);
+ struct vl_screen *tva_window_vscreen_create(void);
+ 
++/* ... and TERMUX_VA_ENCODE=1: the phone's encoders too */
++bool tva_window_encodes(void);
++
+ /* The pitch the phone's GPU takes for a linear plane. */
+ #define TVA_WINDOW_PITCH 256
+ 
+@@ -53,6 +56,14 @@ void tva_window_reserve_end(struct tva_reserve *reserve);
+ /* The decoder of @reserve is about to write to @y's blob. */
+ void tva_window_picture(struct tva_reserve *reserve, struct pipe_resource *y);
+ 
++/*
++ * A picture that the program's CPU made (vaPutImage) for an encoder: the pixels stay on this side until somebody
++ * else wants them, and go to the encoder from here.  false: they are only in the blob.
++ */
++bool tva_window_pixels(struct pipe_resource *y, struct pipe_resource *uv, const uint8_t **y_at, const uint8_t **uv_at);
++/* The app is about to write a decoded picture to @y's blob. */
++void tva_window_overwritten(struct pipe_resource *y);
++
+ /* false when the planes are not one of our blobs. */
+ bool tva_window_target(struct pipe_resource *y, struct pipe_resource *uv,
+                        struct tva_target *target);

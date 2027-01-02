@@ -1,0 +1,554 @@
+Pocketop: 가상 머신의 프로그램이 폰의 칩으로 영상을 만들게 하는 데몬 (docs/adr/0087, UPSTREAM.md U-23)
+termux-va-target.patch 까지 얹은 나무에 얹는다.
+- termux-va.c: 상류의 인코더 세션을 자원 방식으로 잇는다(encoder_run_target). 장마다 비트레이트·프레임률·키프레임 부탁을 받고, 칩이 아닌 인코더는 거절한다. 앱이 허락할 때만 연다
+- tva_target.c: 게스트의 자원에 있는 그림을 인코더의 입력으로 읽는다. 크기와 자리를 자원의 것과 견준다
+License: GPL-3.0-or-later
+
+diff --git a/common/tva_protocol.h b/common/tva_protocol.h
+index a657ba5..6f8e34c 100644
+--- a/common/tva_protocol.h
++++ b/common/tva_protocol.h
+@@ -166,8 +166,24 @@ typedef enum {
+ #define TVA_TARGET_709_601 0x1u    /* the client reads BT.709 as BT.601 */
+ #define TARGET_SENTINEL    0xFFFFFFFDu
+ #define READ_MAGIC         0x50565244u
++/* The same for writing: [res_id][size][offset][length] + bytes -> [status 0][length]. */
++#define WRITE_MAGIC        0x50565754u
+ #define TVA_STATUS_BUSY    5u
+ 
++/*
++ * Pocketop, XFER_TARGET of an encoder session.  Every picture is TVA_ENCODE_MARK and TVA_ENCODE_WORDS words:
++ *   [TVA_ENCODE_* flags][bitrate][fps_num][fps_den] and the ten words of a target
++ * With TVA_ENCODE_TARGET the picture is in that resource and nothing follows.  Without it the picture itself
++ * follows, width x height of the handshake, packed NV12.
++ * The answer is the one of the other encoder sessions, [length][MediaCodec flags][picture] and the access unit.
++ * Pictures may be sent ahead; the answers come in order, one each.
++ */
++#define TVA_ENCODE_MARK    0xFFFFFFF1u
++#define TVA_ENCODE_WORDS   (4 + TVA_TARGET_WORDS)
++#define TVA_ENCODE_KEY     0x1u    /* this one shall be an IDR picture */
++#define TVA_ENCODE_TARGET  0x2u
++#define TVA_PACKET_KEY     0x1u    /* MediaCodec's BUFFER_FLAG_KEY_FRAME */
++
+ /* Handshake status codes (response word 1):
+  *   0 accepted / 1 version / 2 codec / 3 resolution out of range /
+  *   4 handshake missing / 5 too many decoders (Pocketop).  Error responses are always a bare 12 bytes. */
+diff --git a/daemon/termux-va.c b/daemon/termux-va.c
+index 29db143..d1031a7 100644
+--- a/daemon/termux-va.c
++++ b/daemon/termux-va.c
+@@ -138,6 +138,8 @@
+ /* MediaCodec buffer flags (not every NDK version exports these constants) */
+ #define FLAG_KEY_FRAME     1
+ #define FLAG_CODEC_CONFIG  2
++/* Pocketop: how long an encoder may take for one picture. */
++#define ENCODE_WAIT_MS     2000
+ #define FLAG_END_OF_STREAM 4
+ 
+ /* Android MediaCodec colour-format values used by byte-buffer decoders.
+@@ -637,6 +639,13 @@ static int64_t clock_us(clockid_t clock)
+     return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+ }
+ 
++static int64_t now_us(void)
++{
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
++}
++
+ static int64_t monotonic_ms(void)
+ {
+     struct timespec ts = {0};
+@@ -724,6 +733,14 @@ static pthread_mutex_t count_lock = PTHREAD_MUTEX_INITIALIZER;
+  * decoders, and says when there are too many: a client left without an answer would try again for a while. */
+ static int is_library;
+ 
++/* Pocketop, see tva_target.h. */
++static bool encode_allowed;
++
++void tva_encode_allow(bool on)
++{
++    __atomic_store_n(&encode_allowed, on, __ATOMIC_RELAXED);
++}
++
+ static int client_take(Session *s)
+ {
+     pthread_mutex_lock(&count_lock);
+@@ -740,6 +757,28 @@ static int  shm_handoff(Session *s);
+ static void shm_teardown(Session *s);
+ 
+ /* Pocketop: a part of a file, without mapping it (tva_target_look). */
++/* @left bytes into @to (-1: nowhere).  0 all written, 1 not all, -1 the connection is over. */
++static int recv_part(int from, int to, off_t at, size_t left)
++{
++    static const size_t some = 256 * 1024;
++    uint8_t *buf = malloc(some);
++    int rc = !buf ? -1 : to < 0;
++
++    for (size_t n; rc >= 0 && left; left -= n, at += (off_t)n) {
++        n = left < some ? left : some;
++        if (recv_all(from, buf, n) < 0) rc = -1;
++        else if (!rc && pwrite(to, buf, n, at) != (ssize_t)n) rc = 1;
++    }
++    /* The renderer empties and seals the file of a resource the guest has destroyed. */
++    const int seals = rc == 0 ? fcntl(to, F_GET_SEALS) : 0;
++    if (seals > 0 && seals & F_SEAL_SEAL) {
++        fallocate(to, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, 0, lseek(to, 0, SEEK_END));
++        rc = 1;
++    }
++    free(buf);
++    return rc;
++}
++
+ static int send_part(int to, int from, off_t at, size_t left)
+ {
+     uint8_t piece[64 * 1024];
+@@ -772,12 +811,22 @@ static int do_handshake(Session *s)
+     if (recv_all(s->fd, &first, 4) < 0) return -1;   /* connected then gone */
+     first = ntohl(first);
+ 
+-    while (first == READ_MAGIC) {
++    while (first == READ_MAGIC || first == WRITE_MAGIC) {
+         /* Pocketop: a program wants a picture on its own CPU, and probably the next one too. */
+         uint32_t q[4], head[2] = { htonl(1), 0 };
+         if (recv_all(s->fd, q, sizeof(q)) < 0) return -1;
+         const uint32_t len = ntohl(q[3]);
+         const int from = tva_target_look(ntohl(q[0]), ntohl(q[1]), ntohl(q[2]), len);
++        if (first == WRITE_MAGIC) {
++            /* ... or puts one there.  The bytes follow in any case. */
++            const int got = len > MAX_ENCODE_FRAME ? -1 : recv_part(s->fd, from, ntohl(q[2]), len);
++            if (from >= 0) close(from);
++            if (got < 0) return -1;
++            if (from >= 0 && got == 0) { head[0] = 0; head[1] = htonl(len); }
++            if (send_all(s->fd, head, sizeof(head)) < 0 || recv_all(s->fd, &first, 4) < 0) return -1;
++            first = ntohl(first);
++            continue;
++        }
+         if (from >= 0) { head[0] = 0; head[1] = htonl(len); }
+         int sent = send_all(s->fd, head, sizeof(head));
+         if (sent == 0 && from >= 0)
+@@ -812,8 +861,9 @@ static int do_handshake(Session *s)
+     uint32_t xfer  = ntohl(rest[4]);   /* requested transport, may be downgraded */
+     s->software = (xfer & XFER_SOFTWARE) != 0;
+     xfer &= ~XFER_SOFTWARE;
+-    if (codec_is_encoder((int)cid)) {
+-        /* Pocketop: decoding only; an encoder is attack surface we do not use. */
++    if (codec_is_encoder((int)cid) &&
++        (!__atomic_load_n(&encode_allowed, __ATOMIC_RELAXED) || xfer != XFER_TARGET || (w | h) & 1)) {
++        /* Pocketop: only where the app was told to, and only with the framing below (TVA_ENCODE_MARK). */
+         uint32_t reply[3] = { htonl(2), htonl(XFER_INLINE), htonl(0) };
+         send_all(s->fd, reply, sizeof(reply));
+         return -1;
+@@ -966,7 +1016,7 @@ static int do_handshake(Session *s)
+      * transport is always the Unix socket printed by "listening on ...". */
+     if (s->encoder)
+         dlog(1, "[%d] handshake ok: encoder %s %ux%u transport=%s bitrate=%u fps=%u/%u",
+-             s->id, mime, w, h, s->xfer == XFER_SHM ? "SHM" : "inline",
++             s->id, mime, w, h, s->xfer == XFER_SHM ? "SHM" : s->xfer == XFER_TARGET ? "target" : "inline",
+              s->bitrate, s->fps_num, s->fps_den);
+     else
+         dlog(1, "[%d] handshake ok: decoder %s %ux%u transport=%s",
+@@ -2368,13 +2418,235 @@ static int encoder_run(Session *s)
+     return 0;
+ }
+ 
+-/* Pocketop: the last decoders, for the app to show (tva_status). */
++/* ---- Pocketop: an encoder for a guest whose pictures are resources (XFER_TARGET) ---- */
++
++/* Nobody told the encoder what the colors are, yet Exynos writes "BT.709, limited" into its SPS.  We do not know
++ * either: a browser sends its camera as BT.601 and a canvas as BT.709, and its own encoder claims nothing for the
++ * camera (Chrome 159).  So claim nothing.  Works on the first SPS of an Annex B buffer, in place; whatever is not
++ * plain is left as it came. */
++struct sps_bits { const uint8_t *d; size_t n, at; };      /* at, n: in bits */
++static unsigned sps_u(struct sps_bits *b, int count)
++{
++    unsigned v = 0;
++    while (count--) {
++        v = v << 1 | (b->at < b->n ? b->d[b->at >> 3] >> (7 - (b->at & 7)) & 1u : 0);
++        b->at++;
++    }
++    return v;
++}
++static unsigned sps_ue(struct sps_bits *b)
++{
++    int zeros = 0;
++    while (b->at < b->n && zeros < 31 && !sps_u(b, 1)) zeros++;
++    return (1u << zeros) - 1 + sps_u(b, zeros);
++}
++
++static size_t sps_forget_color(uint8_t *unit, size_t len)
++{
++    size_t start = 0, end = len, n = 0, k = 0;
++    while (start + 4 < len && !(!unit[start] && !unit[start + 1] && unit[start + 2] == 1 && (unit[start + 3] & 0x1f) == 7)) start++;
++    if (start + 4 >= len) return len;
++    start += 3;
++    for (size_t i = start; i + 2 < len; i++)
++        if (!unit[i] && !unit[i + 1] && unit[i + 2] <= 1) { end = i; break; }
++
++    uint8_t raw[256], out[256], put[512];
++    if (end - start > sizeof(raw)) return len;
++    for (size_t i = start; i < end; i++)
++        if (!(i >= start + 2 && unit[i] == 3 && !unit[i - 1] && !unit[i - 2])) raw[n++] = unit[i];
++    while (n && !raw[n - 1]) n--;
++    if (n < 5) return len;
++    struct sps_bits b = { raw, n * 8, 8 };
++    while (!(raw[(b.n - 1) >> 3] >> (7 - ((b.n - 1) & 7)) & 1)) b.n--;
++    b.n--;                                                /* what is left: everything before the stop bit */
++
++    const unsigned profile = sps_u(&b, 8);
++    sps_u(&b, 16);
++    sps_ue(&b);
++    if (profile == 100 || profile == 110 || profile == 122 || profile == 244) {
++        if (sps_ue(&b) != 1) return len;                  /* 4:2:0 */
++        sps_ue(&b); sps_ue(&b); sps_u(&b, 1);
++        if (sps_u(&b, 1)) return len;                     /* scaling lists */
++    } else if (profile != 66 && profile != 77) {
++        return len;
++    }
++    sps_ue(&b);
++    const unsigned order = sps_ue(&b);
++    if (order == 0) sps_ue(&b);
++    else if (order == 1) return len;
++    sps_ue(&b); sps_u(&b, 1); sps_ue(&b); sps_ue(&b);
++    if (!sps_u(&b, 1)) sps_u(&b, 1);
++    sps_u(&b, 1);
++    if (sps_u(&b, 1)) for (int i = 0; i < 4; i++) sps_ue(&b);
++    if (!sps_u(&b, 1)) return len;                        /* no VUI */
++    if (sps_u(&b, 1) && sps_u(&b, 8) == 255) sps_u(&b, 32);
++    if (sps_u(&b, 1)) sps_u(&b, 1);
++    const size_t flag = b.at;
++    if (!sps_u(&b, 1)) return len;                        /* says nothing about colors */
++    sps_u(&b, 4);
++    if (sps_u(&b, 1)) sps_u(&b, 24);
++    if (b.at > b.n) return len;
++
++    /* The bits before the flag, a zero for it, what came after the colors, and the stop bit */
++    size_t bits = 0;
++    memset(out, 0, sizeof(out));
++    for (size_t i = 0; i <= b.n; i++) {
++        if (i > flag && i < b.at) continue;
++        const int bit = i == b.n ? 1 : i == flag ? 0 : raw[i >> 3] >> (7 - (i & 7)) & 1;
++        out[bits >> 3] |= (uint8_t)(bit << (7 - (bits & 7)));
++        bits++;
++    }
++    for (size_t i = 0; i < (bits + 7) / 8; i++) {
++        if (k >= 2 && !put[k - 1] && !put[k - 2] && out[i] <= 3) put[k++] = 3;
++        put[k++] = out[i];
++    }
++    if (k > end - start) return len;
++    memcpy(unit + start, put, k);
++    memmove(unit + start + k, unit + end, len - end);
++    return len - (end - start - k);
++}
++
++/* One access unit out.  MediaCodec gives SPS and PPS once, in front; whoever joins later needs them at every IDR. */
++static int encoder_answer(Session *s, uint8_t **csd, size_t *csd_len, size_t *csd_cap, uint32_t picture)
++{
++    for (int waited = 0; waited < ENCODE_WAIT_MS && running && !s->stop;) {
++        AMediaCodecBufferInfo info;
++        const ssize_t oi = AMediaCodec_dequeueOutputBuffer(s->codec, &info, OUTPUT_TIMEOUT_US);
++        if (oi == AMEDIACODEC_INFO_TRY_AGAIN_LATER) { waited += OUTPUT_TIMEOUT_US / 1000; continue; }
++        if (oi == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED || oi == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) continue;
++        if (oi < 0) return -1;
++
++        size_t osz = 0;
++        const uint8_t *ob = AMediaCodec_getOutputBuffer(s->codec, oi, &osz);
++        const size_t off = info.offset < 0 ? 0 : (size_t)info.offset, len = info.size < 0 ? 0 : (size_t)info.size;
++        int rc = !ob || off > osz || len > osz - off ? -1 : 0, sent = 0;
++        if (rc == 0 && info.flags & FLAG_CODEC_CONFIG) {
++            *csd_len = 0;
++            rc = encoder_append_csd(csd, csd_len, csd_cap, ob + off, len);
++            if (rc == 0) *csd_len = sps_forget_color(*csd, *csd_len);
++        } else if (rc == 0 && len) {
++            const uint8_t *unit = ob + off;
++            /* Its own SPS in front: 00 00 (00) 01 x7 */
++            const size_t start = len > 5 && !unit[2] ? 4 : 3;
++            const int has = len > start + 1 && (unit[start] & 0x1f) == 7, add = info.flags & FLAG_KEY_FRAME && !has;
++            size_t all = len + (add ? *csd_len : 0);
++            uint8_t *packet = add || has ? malloc(all) : NULL;
++            if (packet) {
++                if (add) memcpy(packet, *csd, *csd_len);
++                memcpy(packet + (all - len), unit, len);
++                if (has) all = sps_forget_color(packet, all);
++            }
++            rc = (add || has) && !packet ? -1 : encoder_send_packet(s, packet ? packet : unit, all,
++                                                                info.flags & FLAG_KEY_FRAME ? TVA_PACKET_KEY : 0, picture);
++            free(packet);
++            sent = 1;
++        }
++        AMediaCodec_releaseOutputBuffer(s->codec, oi, 0);
++        if (rc < 0 || sent) return rc;
++    }
++    return -1;
++}
++
++/* The picture from the connection straight into the encoder's buffer. */
++static bool recv_picture(Session *s, uint8_t *dst, size_t stride, size_t uv_at)
++{
++    const size_t w = (size_t)s->w, h = (size_t)s->h;
++
++    for (int plane = 0; plane < 2; plane++) {
++        uint8_t *to = dst + (plane ? uv_at : 0);
++        const size_t rows = plane ? h / 2 : h;
++        if (stride == w) {
++            if (recv_all(s->fd, to, w * rows) < 0) return false;
++            continue;
++        }
++        for (size_t y = 0; y < rows; y++)
++            if (recv_all(s->fd, to + y * stride, w) < 0) return false;
++    }
++    return true;
++}
++
++static void encoder_set(Session *s, const char *key, int32_t value)
++{
++    AMediaFormat *f = AMediaFormat_new();
++    if (!f) return;
++    AMediaFormat_setInt32(f, key, value);
++    const media_status_t st = AMediaCodec_setParameters(s->codec, f);
++    if (st != AMEDIA_OK) dlog(1, "[%d] encoder does not take %s=%d: %d", s->id, key, value, st);
++    AMediaFormat_delete(f);
++}
++
++static void encoder_run_target(Session *s)
++{
++    uint8_t *csd = NULL;
++    size_t csd_len = 0, csd_cap = 0, stride = 0, uv_at = 0;
++    int64_t pts_us = 0, in_us = 0, out_us = 0, worst_us = 0;
++    uint32_t w[1 + TVA_ENCODE_WORDS];
++
++    while (running && !s->stop && recv_all(s->fd, w, sizeof(w)) == 0) {
++        for (size_t i = 0; i < sizeof(w) / sizeof(w[0]); i++) w[i] = ntohl(w[i]);
++        const uint32_t flags = w[1], bitrate = w[2], *t = &w[5];
++        if (w[0] != TVA_ENCODE_MARK) { dlog(1, "[%d] encoder: not a picture: 0x%08x", s->id, w[0]); break; }
++        if (w[3] && w[4] && w[3] / w[4] <= 1000 && w[4] / w[3] <= 1000) { s->fps_num = w[3]; s->fps_den = w[4]; }
++        const int64_t t0 = now_us();
++
++        const ssize_t bi = AMediaCodec_dequeueInputBuffer(s->codec, INPUT_TIMEOUT_US);
++        if (bi < 0) { dlog(0, "[%d] encoder gives no input buffer", s->id); break; }
++        size_t cap = 0;
++        uint8_t *ib = AMediaCodec_getInputBuffer(s->codec, bi, &cap);
++        if (!stride) {
++            int32_t row = 0, slice = 0, color = 0;
++            AMediaFormat *f = AMediaCodec_getInputFormat(s->codec);
++            if (f) {
++                AMediaFormat_getInt32(f, TVA_MF_KEY_STRIDE, &row);
++                AMediaFormat_getInt32(f, TVA_MF_KEY_SLICE_HEIGHT, &slice);
++                AMediaFormat_getInt32(f, TVA_MF_KEY_COLOR_FORMAT, &color);
++                AMediaFormat_delete(f);
++            }
++            stride = row >= s->w ? (size_t)row : (size_t)s->w;
++            uv_at = stride * (slice >= s->h ? (size_t)slice : (size_t)s->h);
++            dlog(1, "[%d] encoder input: color 0x%x, %d bytes a row, %d rows, buffer %zu", s->id, color, row, slice, cap);
++            if (color && color != COLOR_FORMAT_YUV420_SEMIPLANAR) break;
++        }
++        const size_t size = uv_at + stride * ((size_t)s->h / 2 - 1) + (size_t)s->w;
++        if (!ib || size > cap) { dlog(0, "[%d] encoder input buffer too small: %zu > %zu", s->id, size, cap); break; }
++        const struct tva_target from = { .res_id = t[0], .serial = t[1], .size = t[2], .width = t[3], .height = t[4],
++                                         .y_offset = t[5], .y_stride = t[6], .uv_offset = t[7], .uv_stride = t[8] };
++        if (!(flags & TVA_ENCODE_TARGET ? tva_target_read(&s->maps, &from, s->w, s->h, ib, cap, stride, uv_at)
++                                        : recv_picture(s, ib, stride, uv_at))) {
++            dlog(1, "[%d] encoder: no picture (resource %u)", s->id, flags & TVA_ENCODE_TARGET ? from.res_id : 0);
++            break;
++        }
++        const int64_t t1 = now_us();
++        if (bitrate && bitrate <= 100000000u && bitrate != s->bitrate) {
++            encoder_set(s, "video-bitrate", (int32_t)bitrate);
++            s->bitrate = bitrate;
++        }
++        if (flags & TVA_ENCODE_KEY && s->units_in) encoder_set(s, "request-sync", 0);
++        if (AMediaCodec_queueInputBuffer(s->codec, bi, 0, size, pts_us, 0) != AMEDIA_OK) break;
++        pts_us += (int64_t)((uint64_t)1000000 * s->fps_den / s->fps_num);
++        s->units_in++;
++        if (encoder_answer(s, &csd, &csd_len, &csd_cap, (uint32_t)s->units_in) < 0) {
++            dlog(1, "[%d] encoder: picture %ld has no answer", s->id, s->units_in);
++            break;
++        }
++        const int64_t t2 = now_us();
++        in_us += t1 - t0;
++        out_us += t2 - t1;
++        if (t2 - t1 > worst_us) worst_us = t2 - t1;
++    }
++    if (s->units_in)
++        dlog(1, "[%d] encoder session end: %ld pictures, mean us: in %.0f, encode %.0f (worst %.0f)", s->id, s->units_in,
++             (double)in_us / s->units_in, (double)out_us / s->units_in, (double)worst_us);
++    free(csd);
++}
++
++/* Pocketop: the last decoders and encoders, for the app to show (tva_status). */
+ enum { RECENT = 6 };
+ static pthread_mutex_t recent_lock = PTHREAD_MUTEX_INITIALIZER;
+ static struct recent {
+     Session *live;                     /* NULL: it has ended */
+     const char *mime;
+-    int w, h, cpu;
++    int w, h, cpu, makes;              /* makes: an encoder */
+     long pictures;
+     char name[64];
+ } recent[RECENT];                      /* newest first */
+@@ -2387,7 +2659,7 @@ static void recent_opened(Session *s, const char *name)
+     for (int i = RECENT - 1; i >= 0; i--)
+         if (!recent[i].live) { out = i; break; }
+     memmove(&recent[1], &recent[0], (size_t)out * sizeof(recent[0]));
+-    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software };
++    recent[0] = (struct recent){ .live = s, .mime = s->mime, .w = s->w, .h = s->h, .cpu = s->software, .makes = s->encoder };
+     snprintf(recent[0].name, sizeof(recent[0].name), "%s", name ? name : "?");
+     pthread_mutex_unlock(&recent_lock);
+ }
+@@ -2412,7 +2684,8 @@ size_t tva_status(char *out, size_t size)
+     pthread_mutex_lock(&recent_lock);
+     for (int i = 0; i < RECENT && recent[i].mime && n < size; i++) {
+         const struct recent *r = &recent[i];
+-        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n", r->live ? "now" : "ended", r->mime, r->w, r->h,
++        const int got = snprintf(out + n, size - n, "%s %s %dx%d %s %s %ld\n",
++                                 r->makes ? (r->live ? "making" : "made") : r->live ? "now" : "ended", r->mime, r->w, r->h,
+                                  r->cpu ? "cpu" : "chip", r->name,
+                                  r->live ? __atomic_load_n(&r->live->frames_out, __ATOMIC_RELAXED) : r->pictures);
+         if (got < 0 || (size_t)got >= size - n) { out[n] = 0; break; }
+@@ -2474,6 +2747,13 @@ static void *session_thread(void *arg)
+         AMediaFormat_setInt32(enc_fmt, "bitrate-mode", 2); /* CBR */
+         AMediaFormat_setInt32(enc_fmt, "max-bframes", 0);
+         AMediaFormat_setInt32(enc_fmt, "low-latency", 1);
++        if (s->xfer == XFER_TARGET) {
++            /* IDR pictures come when they are asked for; no picture may be left out, each has its answer. */
++            AMediaFormat_setInt32(enc_fmt, TVA_MF_KEY_I_FRAME_INTERVAL, 3600);
++            AMediaFormat_setInt32(enc_fmt, "allow-frame-drop", 0);
++            AMediaFormat_setInt32(enc_fmt, "latency", 1);
++            AMediaFormat_setInt32(enc_fmt, "priority", 0);
++        }
+         int avc_profile = encoder_avc_profile(s->codec_id);
+         if (avc_profile) {
+             AMediaFormat_setInt32(enc_fmt, "profile", avc_profile);
+@@ -2486,10 +2766,18 @@ static void *session_thread(void *arg)
+             AMediaFormat_delete(enc_fmt);
+             goto out_fd;
+         }
+-        char *encoder_name = NULL;
++        char *encoder_name = NULL, shown[64] = "?";
+         if (AMediaCodec_getName(s->codec, &encoder_name) == AMEDIA_OK &&
+             encoder_name) {
+-            dlog(1, "[%d] selected encoder: %s", s->id, encoder_name);
++            snprintf(shown, sizeof(shown), "%s", encoder_name);
++            const int cpu = !strncmp(encoder_name, "c2.android.", 11) || !strncmp(encoder_name, "OMX.google.", 11);
++            dlog(1, "[%d] selected encoder: %s%s", s->id, encoder_name, cpu ? ", refused: not hardware" : "");
++            if (cpu) {
++                /* The program's own one costs less than this one and the copies. */
++                AMediaCodec_releaseName(s->codec, encoder_name);
++                AMediaFormat_delete(enc_fmt);
++                goto out_started;
++            }
+             AMediaCodec_releaseName(s->codec, encoder_name);
+         }
+         media_status_t st = AMediaCodec_configure(s->codec, enc_fmt, NULL, NULL, 1);
+@@ -2504,6 +2792,12 @@ static void *session_thread(void *arg)
+             dlog(0, "[%d] encoder start failed: %d", s->id, st);
+             goto out_started;
+         }
++        if (s->xfer == XFER_TARGET) {
++            recent_opened(s, shown);
++            encoder_run_target(s);
++            recent_ended(s);
++            goto out_started;
++        }
+         encoder_run(s);
+         dlog(1, "[%d] encoder session end: %ld units in, %ld packets out",
+              s->id, s->units_in, s->frames_out);
+diff --git a/daemon/tva_target.c b/daemon/tva_target.c
+index 6b8a9fc..286c49b 100644
+--- a/daemon/tva_target.c
++++ b/daemon/tva_target.c
+@@ -4,12 +4,16 @@
+  * tva_target.c - see tva_target.h.  Written for Pocketop; the colour conversion is the bridge's
+  * (mesa tva_bridge.c, tva_nv12_709_to_601), moved to the side that holds the pixels.
+  */
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE          /* preadv */
++#endif
+ #include "tva_target.h"
+ 
+ #include <fcntl.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/mman.h>
++#include <sys/uio.h>
+ #include <unistd.h>
+ #if defined(__aarch64__)
+ #include <arm_neon.h>
+@@ -241,6 +245,47 @@ static void nv12_709_to_601(uint8_t *y, size_t y_stride, uint8_t *uv, size_t uv_
+     free(lines);
+ }
+ 
++/* ---- a picture for an encoder ---- */
++
++/* With pread and not through the map: see tva_target_look. */
++static bool read_rows(int fd, off_t at, size_t at_stride, uint8_t *dst, size_t stride, size_t bytes, size_t rows)
++{
++    enum { BATCH = 128 };
++    static uint8_t rest[65536];            /* what lies between the rows; nobody reads it. fits() allows no longer row */
++    struct iovec iov[2 * BATCH];
++
++    for (size_t y = 0; y < rows;) {
++        const size_t some = rows - y < BATCH ? rows - y : BATCH;
++        size_t want = 0;
++        int n = 0;
++        for (size_t i = 0; i < some; i++) {
++            iov[n++] = (struct iovec){ dst + (y + i) * stride, bytes };
++            want += bytes;
++            if (i + 1 < some && at_stride > bytes) {
++                iov[n++] = (struct iovec){ rest, at_stride - bytes };
++                want += at_stride - bytes;
++            }
++        }
++        if (preadv(fd, iov, n, at + (off_t)(y * at_stride)) != (ssize_t)want)
++            return false;
++        y += some;
++    }
++    return true;
++}
++
++bool tva_target_read(struct tva_maps *maps, const struct tva_target *t, size_t w, size_t h, uint8_t *dst, size_t cap,
++                     size_t stride, size_t uv_at)
++{
++    const size_t ch = (h + 1) / 2, cw = (w + 1) / 2 * 2;
++
++    if (!t->res_id || w > t->width || h > t->height || !fits(t->y_offset, t->y_stride, h, w, t->size) ||
++        !fits(t->uv_offset, t->uv_stride, ch, cw, t->size) || !fits(0, stride, h, w, cap) || !fits(uv_at, stride, ch, cw, cap))
++        return false;
++    struct tva_map *m = find_map(maps, t);
++    return m && read_rows(m->fd, t->y_offset, t->y_stride, dst, stride, w, h) &&
++           read_rows(m->fd, t->uv_offset, t->uv_stride, dst + uv_at, stride, cw, ch);
++}
++
+ /* ---- where the planes are ---- */
+ 
+ /* MediaImage2 of Android's media/hardware/VideoAPI.h, as 32-bit words */
+diff --git a/daemon/tva_target.h b/daemon/tva_target.h
+index 0ffb8df..16ee4f9 100644
+--- a/daemon/tva_target.h
++++ b/daemon/tva_target.h
+@@ -44,8 +44,11 @@ typedef int (*tva_share_fn)(void *user, uint32_t res_id, uint64_t *size);
+ void tva_share_set(tva_share_fn fn, void *user);
+ bool tva_share_ready(void);
+ 
+-/* The last few decoders, newest first, one per line:
+- *   now|ended <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
++/* Whether a guest may open the phone's encoders.  Off until somebody says so. */
++void tva_encode_allow(bool on);
++
++/* The last few decoders and encoders, newest first, one per line:
++ *   now|ended|making|made <mime> <width>x<height> chip|cpu <MediaCodec's name> <pictures so far>
+  * Returns the length, whole lines only. */
+ size_t tva_status(char *out, size_t size);
+ 
+@@ -65,6 +68,10 @@ struct tva_maps {
+ 
+ /* Writes the visible part of @p into @t.  false: nothing usable was written. */
+ bool tva_target_write(struct tva_maps *maps, const struct tva_target *t, const struct tva_picture *p);
++/* The other way: the first @w x @h of @t into an encoder's input buffer of @cap bytes, NV12 with @stride bytes a row
++ * and the chroma at @uv_at. */
++bool tva_target_read(struct tva_maps *maps, const struct tva_target *t, size_t w, size_t h, uint8_t *dst, size_t cap,
++                     size_t stride, size_t uv_at);
+ void tva_maps_close(struct tva_maps *maps);
+ 
+ /* The file of a resource a READ_MAGIC connection wants a part of (the caller closes it), or -1.  Read it with pread, not

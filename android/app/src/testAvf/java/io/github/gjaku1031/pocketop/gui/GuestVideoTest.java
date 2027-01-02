@@ -41,6 +41,12 @@ class GuestVideoTest {
         }
     }
 
+    @Test void 만드는_것은_고른_때에만_끝에_붙고_푸는_것이_없으면_붙지_않는다() {
+        assertEquals(List.of("h264", "av1"), GuestVideo.words(List.of("h264", "av1"), false));
+        assertEquals(List.of("h264", "av1", "encode"), GuestVideo.words(List.of("h264", "av1"), true));
+        assertEquals(List.of(), GuestVideo.words(List.of(), true));
+    }
+
     @Test void 꺼져_있어도_부른다_전에_놓은_것을_지우게() throws Exception {
         try (SessionGuest guest = new SessionGuest()) {
             FutureTask<String> off = later(new GuestVideo(guest.dialer, List::of)::settle);
