@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.update.UpdateFailure;
 
@@ -72,20 +71,11 @@ class CommandsEnglishTest {
 
     @Test void 설정의_목록과_틀린_값의_답() {
         noHangul(run(settings(), "settings list").text.replace("ko(한국어)", "ko"));   // 언어의 이름은 어느 언어에서나 제 이름으로 보인다
-        for (String bad : new String[]{"phoneTextSize 999", "phoneTextSize x", "termFont comic", "monitorHz 1", "termTheme x", "termFont file", "nope 1"}) {
+        for (String bad : new String[]{"mouseSpeed 999", "mouseSpeed x", "hangulToggle comic", "monitorHz 1", "termTheme x", "nope 1"}) {
             Reply r = run(settings(), "settings set " + bad);
             assertTrue(r.error, bad);
             noHangul(r.text);
         }
-    }
-
-    /** 저장된 값은 언어와 상관없이 같은 열쇠다: 영어 이름으로 골라도 한국어로 바꾼 뒤 그대로 읽힌다 */
-    @Test void 기본_색_테마는_보이는_이름만_바뀐다() {
-        assertFalse(run(settings(), "settings set termTheme pocketop default").error);
-        assertEquals(TermTheme.BUILT_IN.get(0).name, store.get(PocketopSettings.TERM_THEME));
-        assertTrue(run(settings(), "settings get termTheme").text.startsWith("termTheme = Pocketop default "));
-        TestTexts.use("ko");
-        assertTrue(run(settings(), "settings get termTheme").text.startsWith("termTheme = Pocketop 기본 "));
     }
 
     @Test void 예약한_일과_상태와_까닭() {

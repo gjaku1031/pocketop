@@ -58,6 +58,11 @@ public final class PhoneTerminal {
     /** 폰 터미널로 내보내는 조합 (데스크탑의 것과 따로) */
     private final HangulInput.Composition comp;
     private boolean open, ctrlLatched;
+    /** 글자 크기 (px)와 Ctrl + / − 로 바꿀 수 있는 범위. 저장하지 않는다: 열 때마다 이 크기로 뜬다 (결정 142) */
+    public static final int TEXT_SIZE = 30;
+    private static final int TEXT_MIN = 12, TEXT_MAX = 96;
+    /** 지금 글자 크기 */
+    private int textSize;
     /** 폰 키보드(IME)가 자체 조합 중인 글자 (한국어 자판으로 칠 때) */
     private String imeComposing = "";
     private int savedSoftInput, savedOrientation;
@@ -119,9 +124,10 @@ public final class PhoneTerminal {
         close(from, true);
     }
 
-    /** 그 터미널을 폰 터미널 글자 크기 설정(phoneTextSize)으로 화면에 붙인다 */
+    /** 그 터미널을 기본 글자 크기로 화면에 붙인다 */
     private void attach(TerminalBackend b) {
-        b.setTextSize(act.settings.phoneTextSize());
+        textSize = TEXT_SIZE;
+        b.setTextSize(textSize);
         termView = b.createView(act);   // 이제 이 뷰가 터미널을 쥔다 (backend 의 뷰는 하나)
         host.addView(termView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
@@ -232,23 +238,19 @@ public final class PhoneTerminal {
 
     // ================= 글자 크기 =================
     /**
-     * KeyRoute 의 TEXT_SIZE (Ctrl + / − / 0) 가 폰 터미널이 열려 있을 때 온다. Ctrl+0 은 설정의 기본값으로.
+     * KeyRoute 의 TEXT_SIZE (Ctrl + / − / 0) 가 폰 터미널이 열려 있을 때 온다. Ctrl+0 은 기본 크기로. 닫았다 열면 기본 크기다.
      * 뷰가 글꼴을 다시 재고 TerminalGrid 로 열·행을 다시 계산한다.
      *
-     * @param delta 글자 크기에 더할 px, {@code KeyRoute.TEXT_RESET} 이면 기본값으로
+     * @param delta 글자 크기에 더할 px, {@code KeyRoute.TEXT_RESET} 이면 기본 크기로
      */
     public void resizeText(int delta) {
         TerminalBackend b = local();
         if (!open || b == null) return;
-        io.github.gjaku1031.pocketop.settings.PocketopSettings.Slider s =
-                (io.github.gjaku1031.pocketop.settings.PocketopSettings.Slider) io.github.gjaku1031.pocketop.settings.PocketopSettings.item(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_TEXT_SIZE);
-        int px = resized(act.settings.phoneTextSize(), delta, (int) s.def, (int) s.min, (int) s.max);
+        textSize = resized(textSize, delta, TEXT_SIZE, TEXT_MIN, TEXT_MAX);
         comp.flush();
-        act.settings.setPhoneTextSize(px);
-        // 설정 반영 표: 화면 할 일이 이 터미널 글자 크기를 바꾸고, 듣는 쪽(폰 화면 상태 모으기)이 글자 크기 줄을 다시
-        io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_TEXT_SIZE);
+        b.setTextSize(textSize);
         if (preedit != null) preedit.invalidate();
-        Log.i(TAG, "글자 크기 " + px + "px");
+        Log.i(TAG, "글자 크기 " + textSize + "px");
     }
 
     /** 새 글자 크기: delta 만큼(Ctrl+0 = {@link KeyRoute#TEXT_RESET} 이면 original 로), min..max 로 자름 */

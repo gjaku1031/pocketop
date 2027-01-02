@@ -9,7 +9,6 @@ import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.BackgroundColor;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -27,7 +26,7 @@ public final class SettingsPage {
 
     /** 왼쪽의 묶음 (기획서 3.2). 우분투의 줄은 {@link SettingsUbuntu} */
     public enum Group {
-        LOOK(R.string.settings_group_look), TERMINAL(R.string.home_phone_terminal), INPUT(R.string.settings_group_input),
+        LOOK(R.string.settings_group_look), INPUT(R.string.settings_group_input),
         MONITOR(R.string.monitor_title), UBUNTU(R.string.settings_group_ubuntu),
         CONNECTION(R.string.settings_group_connection), ABOUT(R.string.settings_group_about);
 
@@ -39,7 +38,6 @@ public final class SettingsPage {
     /**
      * 화면이 읽는 값.
      * @param stored   저장된 설정 (키 → 값). 저장된 적이 없는 키는 없다
-     * @param themes   고를 수 있는 터미널 색 테마
      * @param devBuild 폰에서 시험하는 debug 종류인가
      * @param skip     '생체 확인 건너뛰기' 가 켜져 있다
      * @param version  앱의 판
@@ -48,15 +46,14 @@ public final class SettingsPage {
      * @param ubuntu   우분투 묶음의 값
      * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      */
-    public record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
+    public record Values(Map<String, ?> stored, boolean devBuild, boolean skip, String version, String update, Connection connection,
             SettingsUbuntu.Ubuntu ubuntu, MonitorSummary monitor) {
-        public static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
+        public static final Values NONE = new Values(Map.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
 
         /**
          * 모니터 요약 없이 값을 만든다 ({@link MonitorSummary#NONE}).
          *
          * @param stored     저장된 설정
-         * @param themes     고를 수 있는 터미널 테마
          * @param devBuild   debug 종류인가
          * @param skip       '생체 확인 건너뛰기' 가 켜져 있다
          * @param version    앱의 판
@@ -64,9 +61,9 @@ public final class SettingsPage {
          * @param connection 폰에서 읽는 것
          * @param ubuntu     우분투 묶음의 값
          */
-        public Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
+        public Values(Map<String, ?> stored, boolean devBuild, boolean skip, String version, String update, Connection connection,
                 SettingsUbuntu.Ubuntu ubuntu) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, MonitorSummary.NONE);
+            this(stored, devBuild, skip, version, update, connection, ubuntu, MonitorSummary.NONE);
         }
 
         /**
@@ -75,7 +72,7 @@ public final class SettingsPage {
          * @param m 모니터 요약
          * @return 새 값
          */
-        public Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, m); }
+        public Values monitor(MonitorSummary m) { return new Values(stored, devBuild, skip, version, update, connection, ubuntu, m); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
     }
@@ -169,13 +166,6 @@ public final class SettingsPage {
                 out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
                 out.add(side(v));
                 out.add(pick(PocketopSettings.LANGUAGE, null, v).explain(Texts.get(R.string.settings_language_sub)));
-                break;
-            case TERMINAL:
-                // 결정 114: 글자 크기·색 테마·글꼴만. 고르는 것은 들어 있는 것 가운데서
-                // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다
-                out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
-                out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
-                out.add(pick(PocketopSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
                 break;
             case INPUT:
                 out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
@@ -319,25 +309,17 @@ public final class SettingsPage {
     /** － 와 ＋ 로 바꾸는 줄 */
     private static Row steps(String key, String label, Values v) { return new Row(key, Kind.STEP, label, slider(key).format(number(key, v)), null, false); }
 
-    private static Row pick(String key, String sub, Values v) { return pick(key, PocketopSettings.item(key).label(), sub, v); }
-
-    private static Row pick(String key, String label, String sub, Values v) {
+    private static Row pick(String key, String sub, Values v) {
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
         String now = chosen(c, v), value = now;
         for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
         if (key.equals(PocketopSettings.PHONE_COLOR) && BackgroundColor.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_code, now);   // 직접 고른 색
-        return new Row(key, Kind.PICK, label, value, sub, false);
+        return new Row(key, Kind.PICK, c.label(), value, sub, false);
     }
 
     private static String chosen(PocketopSettings.Choice c, Values v) {
         Object s = v.stored.get(c.key);
         return s == null ? c.def : String.valueOf(s);
-    }
-
-    private static TermTheme theme(Values v) {
-        Object s = v.stored.get(PocketopSettings.TERM_THEME);
-        for (TermTheme t : v.themes) if (t.name.equals(s)) return t;
-        return TermTheme.BUILT_IN.get(0);
     }
 
     private static PocketopSettings.Slider slider(String key) { return (PocketopSettings.Slider) PocketopSettings.item(key); }
@@ -357,10 +339,6 @@ public final class SettingsPage {
     public static List<Option> options(String id, Values v) {
         if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
         List<Option> out = new ArrayList<>();
-        if (id.equals(PocketopSettings.TERM_THEME)) {
-            for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
-            return out;
-        }
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(id);
         for (int n = 0; n < c.values.length; n++) out.add(new Option(c.values[n], c.label(n), c.values[n].equals(chosen(c, v))));
         // 배경색: 미리 둔 둘 뒤에 직접 고르기 (사용자 12-20). 고른 색이 있으면 그 코드를 함께 보인다
@@ -501,6 +479,6 @@ public final class SettingsPage {
         PocketopSettings.Slider s = slider(key);
         float to = Math.max(s.min, Math.min(s.max, number(key, v) + dir * s.step));
         // 0.05 씩 더하면 1.0999999 같은 값이 남는다
-        return set(key, s.integer ? String.valueOf(Math.round(to)) : String.format(java.util.Locale.ROOT, "%.2f", to));
+        return set(key, String.format(java.util.Locale.ROOT, "%.2f", to));
     }
 }

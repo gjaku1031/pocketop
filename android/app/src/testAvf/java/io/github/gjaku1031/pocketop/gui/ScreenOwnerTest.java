@@ -23,6 +23,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -138,7 +140,10 @@ class ScreenOwnerTest {
         owner.ubuntu(INSTALLED);
     }
 
-    private LinkEnds ends(String era) { return new LinkEnds(new File(dir, "link-ends"), era, clock.get()); }
+    /** 드라이버 탓일 수 있다고 들은 것 */
+    private final List<GpuDriver.Why> lost = new ArrayList<>();
+
+    private LinkEnds ends(String era) { return new LinkEnds(new File(dir, "link-ends"), era, clock.get(), lost::add); }
 
     /** 프로세스가 죽고 메인이 새로 띄운다 */
     private void respawn(String era) throws InterruptedException {
@@ -520,19 +525,34 @@ class ScreenOwnerTest {
 
     @Test void 끝난_때는_부팅마다_새로_세고_틀린_파일은_버린다() throws Exception {
         File f = new File(dir, "other");
-        new LinkEnds(f, "7/1", 0).shown(true);
-        assertTrue(new LinkEnds(f, "7/1", 1000).takeDied());
-        new LinkEnds(f, "7/1", 0).shown(true);
-        assertFalse(new LinkEnds(f, "8/1", 1000).takeDied());
+        new LinkEnds(f, "7/1", 0, lost::add).shown(true);
+        assertTrue(new LinkEnds(f, "7/1", 1000, lost::add).takeDied());
+        new LinkEnds(f, "7/1", 0, lost::add).shown(true);
+        assertFalse(new LinkEnds(f, "8/1", 1000, lost::add).takeDied());
         Files.write(f.toPath(), "7/1 ".getBytes());
-        LinkEnds e = new LinkEnds(f, "7/1", 1000);
+        LinkEnds e = new LinkEnds(f, "7/1", 1000, lost::add);
         assertFalse(e.takeDied() || e.linksTooMany() || e.machinesTooMany());
         assertTrue(e.linkEnded(1000));
         assertTrue(e.machineDied(1500));
-        assertFalse(new LinkEnds(f, "7/1", 1000).linkEnded(2000));
-        assertTrue(new LinkEnds(f, "7/1", 2000).linksTooMany());
-        assertFalse(new LinkEnds(f, "7/1", 2000).machinesTooMany());
-        assertTrue(new LinkEnds(f, "7/1", 1000).linkEnded(2000 + DesktopRestarts.WINDOW_MS + 1));
+        assertFalse(new LinkEnds(f, "7/1", 1000, lost::add).linkEnded(2000));
+        assertTrue(new LinkEnds(f, "7/1", 2000, lost::add).linksTooMany());
+        assertFalse(new LinkEnds(f, "7/1", 2000, lost::add).machinesTooMany());
+        assertTrue(new LinkEnds(f, "7/1", 1000, lost::add).linkEnded(2000 + DesktopRestarts.WINDOW_MS + 1));
+    }
+
+    @Test void 드라이버_탓일_수_있는_끝만_알린다() {
+        File f = new File(dir, "lost");
+        new LinkEnds(f, "7/1", 0, lost::add).shown(true);
+        new LinkEnds(f, "7/2", 1000, lost::add).shown(true);   // 앱을 새로 깔아 죽었다
+        assertEquals(List.of(), lost);
+        new LinkEnds(f, "8/2", 1000, lost::add).shown(true);
+        assertEquals(List.of(GpuDriver.Why.PHONE_RESTARTED), lost);
+        LinkEnds e = new LinkEnds(f, "8/2", 2000, lost::add);
+        e.machineDied(2500);
+        e.shown(false);
+        assertEquals(List.of(GpuDriver.Why.PHONE_RESTARTED, GpuDriver.Why.ENDED), lost);
+        new LinkEnds(f, "9/2", 0, lost::add).linkEnded(10);
+        assertEquals(3, lost.size());
     }
 
     @Test void 잇는_사이에_죽은_가상_머신도_한_번만_다시_켠다() throws Exception {

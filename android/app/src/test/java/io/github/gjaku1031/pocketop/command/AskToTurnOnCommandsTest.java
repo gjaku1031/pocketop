@@ -74,7 +74,7 @@ class AskToTurnOnCommandsTest {
             assertNull(t.stored.get(k), "기본값(끔)");
         }
         assertTrue(t.phone.asked.isEmpty(), t.phone.asked.toString());
-        assertEquals(Exit.OK, t.run(Entrance.GUEST, "settings", "set", "phoneTextSize", "28").reply().exit, "다른 설정도 그대로");
+        assertEquals(Exit.OK, t.run(Entrance.GUEST, "settings", "set", "mouseSpeed", "2").reply().exit, "다른 설정도 그대로");
         assertTrue(t.phone.asked.isEmpty());
     }
 

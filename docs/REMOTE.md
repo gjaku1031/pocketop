@@ -55,12 +55,12 @@ pocketop remote close
 | `settings export`·`settings import`, `tile icon`, `appimage open` | 폰 우분투의 아무 파일을 쓰거나 읽거나 돌린다 |
 | `appimage list`·`appimage remove`, `phone-files status`·`phone-files off` | 폰에 있는 프로그램과 파일의 일이다: 목록은 사람이 연 프로그램을 드러내고, 제거와 끄기는 쓰던 것을 멈춘다 |
 | `log read`·`log export`, `notices list`·`notices clear`, `backup check`, `backup result`, `debug` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
-| `vm status`·`vm start`·`vm stop`·`vm swap`·`vm log` | 통로가 지나는 우분투를 켜고 끄고 그 메모리를 바꾸고, 그 콘솔을 내보낸다 |
+| `vm status`·`vm start`·`vm stop`·`vm swap`·`vm gpu`·`vm log` | 통로가 지나는 우분투를 켜고 끄고 그 메모리를 바꾸고, 그 콘솔을 내보낸다 |
 | `port status`·`port open`·`port close` | 폰에 다른 문을 열고 닫고, 폰의 주소를 내보낸다 |
 | `only status`·`only list`·`only on`·`only off`·`only keep`·`only unkeep` | 폰에 깔린 앱의 이름을 내보내고, 폰의 다른 앱을 끈다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
-| `ubuntu refresh`·`ubuntu desktop install`·`wine finish`·`wine later` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
+| `ubuntu refresh`·`ubuntu desktop install` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
 | `video-decode status` | 켜고 끄는 설정(`videoDecode`)이 서버에서 안 된다: 폰 앞의 사람이 본다 |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |

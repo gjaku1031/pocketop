@@ -47,6 +47,7 @@
 | `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
 | `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |
 | `vm swap [use]` | 개발자 옵션 |  |  | 폰 메모리를 스왑으로 사용 |
+| `vm gpu [driver]` | 개발자 옵션 |  |  | GPU 드라이버 |
 | `vm log [lines] [--previous]` | 개발자 옵션 |  |  | 가상 머신 콘솔 |
 | `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
 | `port status` | 늘 |  |  | 열린 포트 |
@@ -173,4 +174,4 @@
 {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
 ```
 
-앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), 다음 줄 `{"argv": ["settings", "get", "phoneTextSize"]}`, 앱은 `{"progress": "…"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.
+앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), 다음 줄 `{"argv": ["settings", "get", "mouseSpeed"]}`, 앱은 `{"progress": "…"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.

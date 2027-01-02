@@ -67,7 +67,7 @@ pocketop_venus_display described(Venus::Display& of) {
 
 const std::string& Venus::problem() { return library().problem; }
 
-std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOutside, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
+std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOutside, const std::string& driver, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
     late = false;
     const Library& l = library();
     if (!l.problem.empty()) {
@@ -82,6 +82,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
     c.window = window;
     c.window_size = size;
     c.outside_max = mostOutside;
+    c.vulkan_driver = driver.empty() ? nullptr : driver.c_str();
     c.fd = fd;
     c.log = [](void* self, const char* line) {
         auto* v = static_cast<Venus*>(self);

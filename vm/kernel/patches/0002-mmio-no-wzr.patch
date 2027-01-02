@@ -1,3 +1,6 @@
+장치에 쓰는 0 을 wzr 로 쓰지 않는다 (vm/kernel/README.md 의 "폰에서 겪은 것").
+없앨 조건과 시험은 docs/UPSTREAM.md U-37.
+
 --- a/arch/arm64/include/asm/io.h
 +++ b/arch/arm64/include/asm/io.h
 @@ -4,6 +4,8 @@

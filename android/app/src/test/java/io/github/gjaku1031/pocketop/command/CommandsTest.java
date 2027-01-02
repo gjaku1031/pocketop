@@ -35,13 +35,13 @@ class CommandsTest {
     }
 
     @Test void 낱말을_이어_명령을_찾고_인자는_차례대로() {
-        assertFalse(run("settings set phoneTextSize 28").error);
-        assertEquals(Arrays.asList("set phoneTextSize=28"), ran);
+        assertFalse(run("settings set mouseSpeed 28").error);
+        assertEquals(Arrays.asList("set mouseSpeed=28"), ran);
     }
 
     @Test void 마지막_인자는_남은_글을_다_받는다() {
-        run("settings set termTheme Tokyo Night, Storm");
-        assertEquals("set termTheme=Tokyo Night, Storm", ran.get(0));
+        run("settings set micDevice Tokyo Night, Storm");
+        assertEquals("set micDevice=Tokyo Night, Storm", ran.get(0));
     }
 
     @Test void 이름을_붙인_인자와_따옴표() {
@@ -57,7 +57,7 @@ class CommandsTest {
     }
 
     @Test void 꼭_줘야_하는_인자가_없으면_쓰는_법() {
-        Reply r = run("settings set phoneTextSize");
+        Reply r = run("settings set mouseSpeed");
         assertTrue(r.error);
         assertEquals("실패: 쓰는 법: settings set <key> <value> — value 없음", r.line());
         assertTrue(ran.isEmpty());

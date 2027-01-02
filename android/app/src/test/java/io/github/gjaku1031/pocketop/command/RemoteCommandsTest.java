@@ -69,11 +69,11 @@ class RemoteCommandsTest {
 
     @Test void 통로가_닫힌_뒤에_온_부름은_돌지_않는다() {
         t.developer = true;
-        t.stored.put("phoneTextSize", 20);
+        t.stored.put("mouseSpeed", 2f);
         t.remoteLive = false;   // 줄을 서는 동안 시간 한도·닫기로 닫혔다고 친다 (몸통 바로 전에 본다)
-        Reply r = t.run(Entrance.REMOTE, "settings", "set", "phoneTextSize", "30").reply();
+        Reply r = t.run(Entrance.REMOTE, "settings", "set", "mouseSpeed", "3").reply();
         assertTrue(r.error && r.text.contains("tunnel closed"), r.text);
-        assertEquals(20, t.stored.get("phoneTextSize"), "그대로");
+        assertEquals(2f, t.stored.get("mouseSpeed"), "그대로");
     }
 
     @Test void 서버에서_온_알림은_앞에_서버_이름이_붙는다() {
@@ -118,10 +118,10 @@ class RemoteCommandsTest {
     }
 
     @Test void 통로의_부름도_같은_등급이고_폰_허용이_필요한_것은_묻지_않고_거절한다() {
-        assertEquals(Exit.DEVELOPER_OFF, t.run(Entrance.REMOTE, "settings", "set", "phoneTextSize", "20").reply().exit);
+        assertEquals(Exit.DEVELOPER_OFF, t.run(Entrance.REMOTE, "settings", "set", "mouseSpeed", "2").reply().exit);
         t.developer = true;
         t.phone.allow = true;
-        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "phoneTextSize", "20").reply().exit);
+        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "mouseSpeed", "2").reply().exit);
         for (String[] argv : new String[][]{{"settings", "reset-all"}, {"update", "install"}, {"ubuntu", "replace"}, {"camera", "on"}, {"ubuntu", "desktop", "remove"}}) {
             Reply r = t.run(Entrance.REMOTE, argv).reply();
             assertEquals(Exit.NOT_FROM_SERVER, r.exit, String.join(" ", argv) + " → " + r.text);
@@ -144,7 +144,7 @@ class RemoteCommandsTest {
         assertEquals(Exit.NOT_A_COMMAND, t.run(Entrance.REMOTE, "settings", "set", "wirelessDebugging", "on").reply().exit, "명령으로 안 되는 열쇠는 그 안내 그대로");
         assertTrue(t.phone.asked.isEmpty(), t.phone.asked.toString());
         assertEquals("off", t.stored.get("shellInput"));
-        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "termFont", "d2coding").reply().exit, "모양 열쇠는 된다");
+        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "hangulToggle", "off").reply().exit, "입력 열쇠는 된다");
         assertEquals(Exit.OK, t.run(Entrance.GUEST, "settings", "set", "autoStart", "on").reply().exit, "우분투에서는 그대로");
     }
 

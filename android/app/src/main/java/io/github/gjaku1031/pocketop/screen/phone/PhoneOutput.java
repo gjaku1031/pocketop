@@ -111,7 +111,7 @@ public final class PhoneOutput {
     /** @return 두 출력에 걸친 마우스 자리 (마우스 쪽이 쓴다) */
     public PhoneOutputPointer pointer() { return pointer; }
 
-    /** @return 폰 화면이 둘째 화면이면 true (그러려고 데스크탑을 다시 띄우는 동안도) */
+    /** @return 폰 화면이 둘째 화면이면 true */
     public boolean shown() { return life.shown(); }
 
     /** @return 켤 수 없는 까닭의 글 (R.string). 켤 수 있으면 0 */

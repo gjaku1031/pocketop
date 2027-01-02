@@ -107,6 +107,11 @@ struct pocketop_venus_config {
 	 * 버퍼)가 여기 든다. 이 프로세스의 메모리이고, 넘으면 창에 자리를 잡는다.
 	 */
 	uint64_t outside_max;
+	/*
+	 * 폰의 Vulkan 대신 쓸 드라이버(ICD)의 파일 이름이나 경로. 로더 없이 바로 부른다. NULL 이면 폰의 것이다. 열 수 없거나 창을 들일 수
+	 * 있는 장치가 없으면 까닭을 log 에 남기고 폰의 것으로 돈다. 어느 것으로 도는지는 pocketop_venus_describe 의 첫 줄에 있다.
+	 */
+	const char *vulkan_driver;
 };
 
 /* 모두 시작한 뒤로 쌓인 수. 뒤의 넷은 지금 값. */
@@ -128,6 +133,7 @@ struct pocketop_venus_stats {
 	uint32_t resources;
 	uint64_t resource_bytes; /* 창 안과 밖을 더한 것 */
 	uint64_t outside_bytes, outside_max;
+	bool own_driver; /* 폰의 것이 아니라 vulkan_driver 로 돈다 */
 };
 
 /*
@@ -160,7 +166,7 @@ POCKETOP_VENUS_API void
 pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes);
 
 /*
- * 무엇이 GPU 메모리를 얼마나 쓰는지 사람이 읽는 글로: 창의 쓴 양과 가장 큰 빈 자리, 창 밖의 양, 그 아래 프로그램마다 한 줄
+ * 어느 드라이버로 도는지와 무엇이 GPU 메모리를 얼마나 쓰는지 사람이 읽는 글로: 창의 쓴 양과 가장 큰 빈 자리, 창 밖의 양, 그 아래 프로그램마다 한 줄
  * (많이 쓰는 것부터). 자원을 모두 훑으므로 자주 부르지 않는다.
  */
 POCKETOP_VENUS_API void

@@ -1,3 +1,6 @@
+화면이 아직 읽는 버퍼에 쓰는 제출을 화면이 놓을 때까지 붙잡는다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-44.
+
 --- a/src/venus/vkr_command_buffer.c
 +++ b/src/venus/vkr_command_buffer.c
 @@ -1,11 +1,15 @@

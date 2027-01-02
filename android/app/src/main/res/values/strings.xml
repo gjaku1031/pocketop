@@ -441,25 +441,17 @@
     <string name="set_reset_nothing">Every setting is already at its default</string>
     <string name="set_reset_done">Settings reset (%1$d): %2$s</string>
     <string name="set_unknown">Unknown setting key: %1$s — available keys: %2$s</string>
-    <string name="set_theme">Terminal color theme</string>
-    <string name="set_phone_font">Phone terminal text size</string>
-    <string name="set_phone_font_default">(monitor text size)</string>
-    <string name="set_integer">(whole number)</string>
     <string name="set_custom">custom: whole number %1$s–%2$s</string>
     <string name="set_hex_color">#RRGGBB (darkened if too bright)</string>
     <string name="set_line_is_default">(default)</string>
     <string name="set_line_default">(default %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
     <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
-    <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
-    <string name="setting_phone_text">Phone terminal text size</string>
     <string name="setting_cursor_scale">Mouse cursor size</string>
     <string name="setting_mouse_speed">Mouse speed</string>
-    <string name="setting_term_font">Terminal font</string>
-    <string name="setting_font_mono">System monospace</string>
     <string name="setting_hangul_toggle">Korean/English switch key</string>
     <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
     <string name="setting_toggle_lang_key">Korean/English key only</string>
@@ -481,7 +473,6 @@
     <string name="setting_mic">Guest microphone (changes right away; Bluetooth and USB on the phone tile)</string>
     <string name="setting_mic_phone">Phone microphone</string>
     <string name="setting_mic_mute">Mute</string>
-    <string name="theme_default">Pocketop default</string>
 
     <!-- 기준 화면의 상태와 안내 (pacesetter/PacesetterStatus). 이름은 "기준 화면: " 뒤에 붙는다 -->
     <string name="pacer_off">off</string>
@@ -856,9 +847,6 @@
     <string name="color_pick_sample">Text preview</string>
     <string name="color_pick_darkened">Darkened to %1$s so text stays readable</string>
     <string name="color_pick_apply">Apply</string>
-    <string name="settings_text_size">Text size</string>
-    <string name="settings_term_theme">Color theme</string>
-    <string name="settings_term_font">Font</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Same as device</string>
     <string name="settings_language_sub">Programs in Ubuntu switch the next time they start</string>

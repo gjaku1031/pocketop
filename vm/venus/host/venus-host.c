@@ -6,6 +6,7 @@
  * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
  * PV_OUTSIDE_MB 는 outside_max 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
  * (앱의 :gpu 가 :video 에 하는 일): 자원 번호 4바이트를 받아 [상태 4바이트][0 4바이트][크기 8바이트] 와 파일 하나를 준다.
+ * PV_VULKAN 은 vulkan_driver 다.
  * 5초마다, 그리고 끝날 때 통계 한 줄(화면이 있으면 SCREEN 줄도)을 낸다. SIGUSR1 이면 바로 낸다. SIGUSR2 이면
  * 지금 보이는 장을 <PNG 폴더>/screen-<장>.png 로 뜬다. SIGTERM 이면 멈추고 끝내며 마지막 장을 last.png 로 남긴다.
  */
@@ -232,6 +233,7 @@ int main(int argc, char **argv)
 	config.spin_us = env_number("PV_SPIN_US");
 	config.ring_idle_us = env_number("PV_RING_IDLE_US");
 	config.vblank_lead_us = env_number("PV_LEAD_US");
+	config.vulkan_driver = getenv("PV_VULKAN");
 	config.outside_max = (uint64_t)env_number("PV_OUTSIDE_MB") << 20;
 	/* 멈췄을 때 시험 스크립트가 gdb 로 들여다본다 */
 	prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);

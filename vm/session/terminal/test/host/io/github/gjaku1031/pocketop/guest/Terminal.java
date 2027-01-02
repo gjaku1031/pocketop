@@ -220,8 +220,8 @@ public final class Terminal {
 
     private static void commands(Guest g, Path direct) throws Exception {
         String now = "POCKETOP_RELAY=/none POCKETOP_SOCKET=" + direct + "/pocketop.sock ";
-        List<String> all = new ArrayList<>(List.of("status", "help", "help settings", "", "nope", "settings", "settings get", "settings get phoneTextSize",
-                "settings get phoneTextSize --json", "nope --json", "settings set phoneTextSize 28", "settings set phoneTextSize 999", "settings reset-all",
+        List<String> all = new ArrayList<>(List.of("status", "help", "help settings", "", "nope", "settings", "settings get", "settings get mouseSpeed",
+                "settings get mouseSpeed --json", "nope --json", "settings set mouseSpeed 2", "settings set mouseSpeed 999", "settings reset-all",
                 "settings reset-all --json", "developer on", "notify 빌드 '끝났음 모두' --group ci", "log read app", "settings get '한글 이름'"));
         StringBuilder many = new StringBuilder("notify");
         for (int i = 0; i < 70; i++) many.append(" w").append(i);
@@ -247,7 +247,7 @@ public final class Terminal {
         List<String> got = new java.util.concurrent.CopyOnWriteArrayList<>();
         Guest watcher = new Ubuntu(next);
         Thread t = new Thread(() -> {
-            try { got.add(sh(watcher, "pocketop settings get phoneTextSize")); } catch (Exception e) { got.add(e.toString()); }
+            try { got.add(sh(watcher, "pocketop settings get mouseSpeed")); } catch (Exception e) { got.add(e.toString()); }
         });
         t.start();
         Thread.sleep(3000);

@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md, 없앨 조건은 docs/UPSTREAM.md U-48
 // 원본: moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c), GPL-3.0
 #include "Limelight-internal.h"
 

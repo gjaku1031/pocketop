@@ -26,6 +26,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
     private final SecondScreen<Surface> second;
+    private final GpuDriver driver;
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
@@ -47,14 +48,16 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
      * @param w       게스트 화면의 너비 (px)
      * @param h       높이
      * @param hz      게스트에 알릴 주사율
+     * @param driver  고른 GPU 드라이버
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(Context c, ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, SecondScreen<Surface> second, int w, int h, float hz) throws IOException {
+    RendererLink(Context c, ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, SecondScreen<Surface> second, int w, int h, float hz, GpuDriver driver) throws IOException {
         video = new VideoUse(codecs -> new VideoLink(c, this, codecs));
         this.phone = phone;
         this.machine = machine;
         this.owner = owner;
         this.second = second;
+        this.driver = driver;
         byte[][] why = new byte[1][];
         try {
             System.loadLibrary("pocketopscreen");
@@ -68,8 +71,11 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     @Override public void start() throws IOException {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
-            boolean[] late = new boolean[1];
-            byte[] why = nativeStart(handle, memory.getFd(), window.size, (long) GpuRoom.MOST_MB << 20, socket.getFd(), late);
+            boolean[] late = new boolean[1], own = new boolean[1];
+            GpuDriver.Choice chosen = driver.use();
+            byte[] why = nativeStart(handle, memory.getFd(), window.size, (long) GpuRoom.MOST_MB << 20, chosen.library, socket.getFd(), late, own);
+            // 늦은 것은 게스트의 일이다
+            if (chosen != GpuDriver.Choice.SYSTEM && !own[0] && !late[0]) driver.failed(GpuDriver.Why.UNUSABLE);
             if (why != null) throw late[0] ? new IOException(text(why)) : new ScreenOwner.Refused(text(why));
         }
         lend();
@@ -205,7 +211,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
 
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
-    private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, int socket, boolean[] outLate);
+    private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, String driver, int socket, boolean[] outLate, boolean[] outOwn);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native byte[] nativeSecond(long handle, int w, int h);
     private static native void nativeShowSecond(long handle, Surface surface, int w, int h);

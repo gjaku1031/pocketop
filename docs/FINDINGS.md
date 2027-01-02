@@ -193,6 +193,14 @@
 - 서버에서 잰 것 (QEMU, lavapipe, 공유 창 192MB): 4K 그림 8장에 공유 창은 0KB, 창 밖은 253MB 늘었다. 한 프로그램이 둘을 다 채운 뒤에 뜬 컴포지터가 120장을 모두 맞게 냈다. 프로그램 하나의 고정 몫은 공유 창 9~10MB 이고 8MB 가 Mesa 의 명령 자리다.
 - 시험: `vm/venus/test-qemu.sh crowd`.
 
+<a id="f-211"></a>
+### F-211. `:gpu` 가 죽었다 살아난 뒤 모니터가 검은 채로 있다: KWin 은 렌더러가 바뀐 것을 모른다
+- 증상: `:gpu` 는 곧 다시 뜨고 이음도 되는데 `dumpsys` 에 `뜸` 이 붙지 않는다. 90초 뒤 모니터는 "데스크톱이 시작되지 않음" 이라고 한다. 폰의 GPU 드라이버와 상관없다 (01-02 S26: 폰의 드라이버로 150초, RADV 로 90초 안에 돌아오지 않음).
+- 원인: 게스트의 GPU 장치는 렌더러 하나에 묶여 있어 새 렌더러에서는 쓰지 못한다. 그것을 KWin 에 알리는 것이 없다. 커널 모듈은 화면의 크기가 그대로면 꽂힘을 알리지 않고, 앱이 부르는 `systemctl start` 는 떠 있는 세션에는 아무 일도 하지 않는다. KWin 은 다음에 그릴 때에야 안다. 그런데 그릴 일을 만들 Plasma 도 같은 장치를 잃어 그리지 못한다.
+- 서버에서 본 것 (QEMU, lavapipe, 진짜 Plasma): 가만히 두면 300초 동안 한 장도 나오지 않았고, 그동안 KWin 은 D-Bus 에 답했다. 그래서 [F-203](#f-203) 의 감시도 나서지 않았다. 폰도 같다: 150초 동안 새 렌더러에 프로그램이 하나도 붙지 않았다. KWin 이 죽었거나 그 감시가 다시 띄웠다면 붙었을 것이다.
+- 대처: `pocketop-desktop watch` 가 커널 모듈의 `stats` 에서 렌더러가 몇 번째인지(`gen`) 5초마다 본다. 바뀌었으면 KWin 을 바로 다시 띄운다. 새 KWin 에 Plasma 와 Xwayland 가 다시 붙는다. S26 에서 죽인 지 5~6초에 화면이 돌아온다 (폰의 드라이버와 RADV). 바탕 화면이 그려지기 전에 죽어도 같다. KWin 이 막 뜬 뒤에 바뀐 것도 놓치지 않게, 번호는 KWin 이 뜨기 전에 읽어 둔다. 렌더러 하나에 한 번뿐이라 헛돌지 않고, 렌더러가 잇달아 죽으면 앱이 그만둔다 (`LinkEnds`).
+- 시험: `vm/system/test/watch.sh`(흉내로 차례마다, 25초), `vm/system/test.sh desktop` 의 `new-renderer-gets-a-picture`(진짜 Plasma).
+
 <a id="f-202"></a>
 ### F-202. 가상 머신에서 창을 닫거나 숨기면 Qt 프로그램이 통째로 죽는다: 드라이버가 없어진 창에 그림을 낸다
 - 증상: 화면 공유를 고르는 순간 고르는 창이 죽고 공유가 되지 않는다 (12-31 S26, 여섯 번에 네 번). 그 창만의 일이 아니다. 그림이 움직이는 QtQuick 창을 닫거나 숨기는 프로그램이면 같다. 끊긴 프로그램에는 `The Wayland connection experienced a fatal error` 가 남고, 앞줄은 `invalid object`, `invalid method 1`, `xdg_surface must not have a buffer at creation` 처럼 때마다 다르다.

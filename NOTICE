@@ -90,6 +90,11 @@ For the virtual machine (vm/)
                       Copyright 2019-2026 Google LLC and the Mesa authors
                       (licenses/mesa-MIT.txt). The changes are in
                       vm/venus/patches.
+  RADV-Xclipse 2.0.0, a Vulkan driver, MIT and others, modified
+                      Copyright 2026 JimVulkan and the Mesa authors, with
+                      libdrm (MIT) and zlib (Zlib) linked in
+                      (licenses/radv-xclipse.txt). The changes are in
+                      vm/radv/patches.
   Video decoding (vm/video): the VA-API driver pocketop_drv_video.so, built
                       from Mesa (MIT and others) as published in
                       n2ray/mesa-for-android-container with the patches of
@@ -107,8 +112,9 @@ For the virtual machine (vm/)
                       (licenses/initrd.txt, licenses/GPL-2.0.txt,
                       licenses/LGPL-2.1.txt)
   They run as separate programs in the virtual machine, except virglrenderer,
-  which is linked into libpocketop_venus.so of the app, and
-  libpocketopvideo.so, which the app loads in a process of its own. The complete
+  which is linked into libpocketop_venus.so of the app, libvulkan_radeon.so,
+  which the app loads only when it is chosen, and libpocketopvideo.so, which
+  the app loads in a process of its own. The complete
   corresponding source of all of them is in the file
   pocketop-avf-<number>-source.tar.gz of the same release (vm/ and vm/dl/).
 
@@ -130,7 +136,6 @@ android/app/src/main/assets/fonts/)
   OpenMono Nerd       Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem,
                       2026 Anomaly. Its icons come from the Nerd Fonts icon
                       sets: see LICENSE-OpenMonoNerd-icons.txt.
-  D2Coding            Copyright (c) 2015 NAVER Corporation
   Pretendard          Copyright (c) 2021 Kil Hyung-jin
   Noto Sans Symbols, Noto Sans Symbols 2
                       Copyright 2022 The Noto Project Authors

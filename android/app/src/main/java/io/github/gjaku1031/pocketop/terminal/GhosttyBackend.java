@@ -80,13 +80,6 @@ public class GhosttyBackend implements TerminalBackend {
         this.textSize = textSize;
     }
 
-    /** 색 테마가 바뀜 ({@link TermLook}): 살아 있는 터미널에 입히고 다시 그린다 */
-    public void applyLook() {
-        if (vt == null) return;
-        TermLook.apply(vt);
-        if (view != null) view.requestRender(true);
-    }
-
     // ---- 세션 ----
     @Override public void setListener(Listener l) { listener = l; }
     @Override public void start() {

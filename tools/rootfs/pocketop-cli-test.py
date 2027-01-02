@@ -85,12 +85,12 @@ class Cli(unittest.TestCase):
         return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, timeout=30, env=env, text=True)
 
     def test_낱말을_그대로_넘기고_답은_표준_출력(self):
-        a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "settings get", "text": "phoneTextSize = 30"}])
-        r = self.run_cli("settings", "get", "phoneTextSize")
+        a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "settings get", "text": "mouseSpeed = 1.6"}])
+        r = self.run_cli("settings", "get", "mouseSpeed")
         self.assertEqual(0, r.returncode, r.stderr)
-        self.assertEqual("phoneTextSize = 30\n", r.stdout)
+        self.assertEqual("mouseSpeed = 1.6\n", r.stdout)
         self.assertEqual("", r.stderr)
-        self.assertEqual(["pocketop 1 " + TOKEN, {"argv": ["settings", "get", "phoneTextSize"]}], a.got)
+        self.assertEqual(["pocketop 1 " + TOKEN, {"argv": ["settings", "get", "mouseSpeed"]}], a.got)
 
     def test_빈칸과_한글이_든_낱말(self):
         a = self.app(lambda argv: [{"ok": True, "exit": 0, "command": "notify", "text": "shown"}])

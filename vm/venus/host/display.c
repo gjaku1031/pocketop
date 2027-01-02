@@ -515,7 +515,7 @@ static bool open_device(struct pv_display *d)
 {
 	const VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_1 };
 	const VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app };
-	PFN_vkGetInstanceProcAddr get = pv_vulkan_entry(d->host);
+	PFN_vkGetInstanceProcAddr get = d->host->vulkan;
 	VkExtensionProperties *props = NULL;
 	VkPhysicalDevice devs[8];
 	uint32_t count = 8, props_count = 0;
@@ -1494,7 +1494,7 @@ void pv_display_destroy(struct pv_display *d)
 	if (d->dev && d->vk.DestroyDevice)
 		d->vk.DestroyDevice(d->dev, NULL);
 	if (d->instance) {
-		PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)pv_vulkan_entry(d->host)(d->instance, "vkDestroyInstance");
+		PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)d->host->vulkan(d->instance, "vkDestroyInstance");
 
 		destroy(d->instance, NULL);
 	}

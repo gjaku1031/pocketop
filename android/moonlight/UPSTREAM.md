@@ -9,6 +9,7 @@ Pocketop 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 
 | 상류 저장소 | 브랜치 | 커밋 | 커밋 날짜 |
 |---|---|---|---|
 | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) (Artemis) | `moonlight-noir` | `c5cf27f4dc822db0e863c4691e7a70c74bea977a` | 2026-09-09 |
+| [moonlight-stream/moonlight-android](https://github.com/moonlight-stream/moonlight-android) (본가. 파일은 옮기지 않고 고침만 골라 옮긴다) | `master` | `d335c81e7324ef259f4bbcfb9bc623b211ca16bf` (옮긴 고침 가운데 가장 새것) | 2026-12-14 |
 | [moonlight-stream/moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (본가) + 아래 갈래의 변경 | `master` | `97dd7dd7e84e733e4e8e618ccaef98a501f8e96c` | 2026-12-17 |
 | [ClassicOldSong/moonlight-common-c](https://github.com/ClassicOldSong/moonlight-common-c) (Artemis 의 서브모듈, 본가의 갈래) | `master` | `c999436858471dfefa7617af3b7dc03ec1644ce4` (본가에 없는 것만) | 2025-09-01 |
 | [cgutman/enet](https://github.com/cgutman/enet) (moonlight-common-c 의 서브모듈) | `moonlight` | `dc2b340ad5014bdda041b331a118410569475e04` | 2026-11-29 |
@@ -35,7 +36,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 
 소리(`2e5434b1a`)에서 다르게 한 것: Nightjar 는 2초 내내 남으면 빼지만 우리는 1분을 본다. 2초로는 가끔 늦는 망에서 출력이 비는 일이 크게 는다 (`AudioBacklogTest`). 여유는 AAudio 의 버퍼가 아니라 밀린 소리 가운데 남겨 둘 양이고, 출력이 비면 늘린다. 문턱을 넘겨 버린 자리도 겹쳐 잇는다. AAudio 출력과 그 다시 열기는 들이지 않았다.
 
-상류를 살피는 도구는 없다. 판을 올릴 때 위 표의 저장소를 손으로 견준다 (아래 "상류를 따라잡을 때").
+위 표의 커밋 뒤로 옮겨 둔 파일이 바뀌었는지는 `tools/upstream/watch.py` 가 본다 (이 표에서 커밋을 읽는다). 따라잡는 차례는 아래 "상류를 따라잡을 때".
 
 ## 파일 대응
 
