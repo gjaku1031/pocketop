@@ -3,7 +3,7 @@
 
 보는 글:
   android/app/src/main/res/values*/strings.xml   (translatable="false" 는 빼고)
-  guest/ 의 스크립트                             (t "한국어" "English" 의 두 글)
+  우분투에 담기는 스크립트 (guest_source.py)     (t "한국어" "English" 의 두 글)
 명령의 설명(pocketop help 가 보이는 글)은 해라체로 둔다: 해라체 글은 해요체 검사에 걸리지 않는다.
 
 오류(실패): 해요체, 조사 띄어쓰기, 금지 표현(tools/ci/writing-banned.txt), 라벨에 문장, Title Case, 영어 수다, 두 언어의 키·자리표시자가 다름.
@@ -18,6 +18,10 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+from guest_source import guest_files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BANNED = "tools/ci/writing-banned.txt"
@@ -158,22 +162,18 @@ T_PAIR = re.compile(r'''\bt\s+"((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"''')
 
 def from_scripts(root):
     out = []
-    for d in ("guest",):
-        for f in glob.glob(os.path.join(root, d, "**", "*"), recursive=True):
-            if not os.path.isfile(f) or f.endswith((".json", ".md", ".png", ".svg", ".jpg", ".otf", ".ttf")):
+    for rel in guest_files(root):
+        try:
+            text = open(os.path.join(root, rel), encoding="utf-8").read()
+        except UnicodeDecodeError:
+            continue
+        for n, line in enumerate(text.split("\n"), 1):
+            if line.lstrip().startswith("#"):
                 continue
-            try:
-                text = open(f, encoding="utf-8").read()
-            except (UnicodeDecodeError, OSError):
-                continue
-            rel = os.path.relpath(f, root)
-            for n, line in enumerate(text.split("\n"), 1):
-                if line.lstrip().startswith("#"):
-                    continue
-                for m in T_PAIR.finditer(line):
-                    if HANGUL.search(m.group(1)):
-                        out.append((rel, n, "t", "ko", "notice", m.group(1), set()))
-                        out.append((rel, n, "t", "en", "notice", m.group(2), set()))
+            for m in T_PAIR.finditer(line):
+                if HANGUL.search(m.group(1)):
+                    out.append((rel, n, "t", "ko", "notice", m.group(1), set()))
+                    out.append((rel, n, "t", "en", "notice", m.group(2), set()))
     return out
 
 

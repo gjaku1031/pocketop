@@ -153,8 +153,8 @@ jobs:
       - name: 화면 글 검사 (docs/WRITING.md)
         run: python3 tools/ci/writing-check.py --selftest && python3 tools/ci/writing-check.py
 
-      # 게스트 쪽(#12): guest/ 의 스크립트·QML 에 한국어로만 보이는 글이 새로 생기면 실패. 두 언어는 t "한국어" "English" 로 준다.
-      # 로그와 확장으로 나갈 글은 tools/ci/guest-hangul-allow.txt (줄기만 한다). 자체 시험 포함, 1초
+      # 게스트 쪽(#12): 우분투에 담기는 파일(guest/, vm/system, vm/session)에 한국어로만 보이는 글이 새로 생기면 실패. 두 언어는 t "한국어" "English" 로 준다.
+      # 로그는 tools/ci/guest-hangul-allow.txt (줄기만 한다). 자체 시험 포함, 1초
       - name: 게스트 한글 검사 (안내는 두 언어로)
         run: python3 tools/ci/guest-hangul-check.py --selftest && python3 tools/ci/guest-hangul-check.py
 
@@ -162,7 +162,7 @@ jobs:
       - name: pocketop-ime 시험 (글자와 키의 차례)
         run: python3 tools/ci/pocketop-ime-test.py
 
-      # 프로세스 경계(#345): android:process 가 붙은 구성 요소(:wayland 의 GuiService)가 Session.get·MonitorPacesetter.of 같은
+      # 프로세스 경계(#345): 메인이 아닌 프로세스(:vm, :gpu, :files, :video)의 일이 Session.get·MonitorPacesetter.of 같은
       # 프로세스마다 하나인 접근자를 부르면 실패 — 그 프로세스의 빈 객체를 받는다 (#342). 자체 시험 포함, 1초
       - name: 프로세스 경계 검사 (다른 프로세스에서 메인 객체 부르지 않기)
         run: python3 tools/ci/process-check.py --selftest && python3 tools/ci/process-check.py

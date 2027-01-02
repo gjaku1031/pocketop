@@ -45,7 +45,7 @@ public int changeMouseSpeed(int step) {
 - `:vm`, `:gpu`, `:files`, `:video` 에서 `Session.get` 처럼 프로세스마다 하나인 객체를 부르지 않는다. 빈 객체가 새로 생긴다. 메인의 상태는 Binder 로 넘긴다.
 
 **게스트**
-- 게스트에서 도는 스크립트는 저장소의 파일이 원본이다 (`vm/system/payload`, `vm/session/*/payload`, 옛 판과 함께 쓰는 것은 `guest/`). Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
+- 게스트에서 도는 스크립트는 저장소의 파일이 원본이다 (`vm/system/payload`, `vm/session/*/payload`, `vm/` 의 링크가 가리키는 것은 `guest/`). Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
 - 우리 것은 커널과 initrd 로 켤 때마다 새로 놓인다. 디스크에 남는 것을 새로 만들면 앱을 되돌려도 남으니 [디스크의 꼴](docs/avf/DESIGN.md#디스크)을 먼저 본다.
 - 우분투의 파일을 Java 로 나열하거나 지우지 않는다. 게스트에 시킨다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
 
@@ -69,7 +69,7 @@ public int changeMouseSpeed(int step) {
 - 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만든다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싼다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다.
 - 터미널 모드는 스레드마다라 메인 스레드·일꾼으로 넘기면 따라가지 않는다. 답 글을 메인 스레드에서 엮으면 `onMainText`(= `Texts.carry`), 화면을 바꾸는 일은 `onMain`(폰의 언어)이다. 화면 일의 안 된 까닭은 글 대신 글을 만드는 것(Supplier)으로 돌려 부른 스레드에서 꺼낸다.
 - 오래 쥐는 글(실패 까닭, 예약한 일 `Jobs` 의 제목·진행·끝)은 글이 아니라 `ShownText`·Supplier 로 쥐어 두 언어로 남긴다.
-- 게스트 스크립트(`guest/`)의 글은 `t "한국어" "English"` 로 둘 다 준다. 터미널에만 찍는 스크립트는 늘 영어를 낸다. 우분투의 설치(`pocketop-install`)는 글이 아니라 걸음과 까닭의 이름을 보내고, 앱이 폰의 언어와 영어로 말한다. 검사: `tools/ci/guest-hangul-check.py`.
+- 우분투에 담기는 스크립트(`guest/`, `vm/system`, `vm/session`)의 글은 `t "한국어" "English"` 로 둘 다 준다. 터미널에만 찍는 스크립트는 늘 영어를 낸다. 우분투의 설치(`pocketop-install`)는 글이 아니라 걸음과 까닭의 이름을 보내고, 앱이 폰의 언어와 영어로 말한다. 검사: `tools/ci/guest-hangul-check.py`.
 - 시험 `TerminalAnswersTest` 가 모든 명령을 화면 밖 입구로 불러 한글이 섞이면 실패한다.
 
 ## 임시방편
