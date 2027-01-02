@@ -16,7 +16,7 @@
 
 usage: tools/upstream/watch.py                     모두 본다 (받은 것은 ~/.cache/pocketop/upstream/watch 에 둔다. 모두 200MB 남짓, 처음에는 몇 분)
        tools/upstream/watch.py --only <이름>       상류 하나(upstreams.py 의 key)나 우리 고침 하나(U-번호)만. 여러 번 줄 수 있다
-       tools/upstream/watch.py --from <key>=<판>   고정한 판 대신 이 판에서부터 본다 (도구가 보는지 옛 판으로 확인할 때)
+       tools/upstream/watch.py --from <key>=<판>   고정한 판이나 본 판 대신 이 판에서부터 본다 (도구가 보는지 옛 판으로 확인할 때)
        tools/upstream/watch.py --no-fetch          git 이력은 이미 받아 둔 것으로 본다
        tools/upstream/watch.py --cache <폴더>      받아 둘 폴더를 바꾼다
        tools/upstream/watch.py --selftest          밖으로 나가지 않고 목록과 읽는 법만 본다 (CI)
@@ -397,18 +397,26 @@ def reference_news(up, releases, license_id, issues):
     return out
 
 
+def project_api(url):
+    """저장소의 주소에서 (소개의 API, 낸 판의 API, 소개에서 라이선스의 이름을 꺼내는 함수). GitHub 와 GitLab 을 안다"""
+    host, path = re.fullmatch(r"https://(github\.com|gitlab\.[^/]+)/(.+)\.git", url).groups()
+    if host == "github.com":
+        api = f"https://api.github.com/repos/{path}"
+        return api, api + "/releases?per_page=30", lambda about: (about["license"] or {}).get("spdx_id")
+    api = f"https://{host}/api/v4/projects/{urllib.parse.quote(path, safe='')}"
+    return api + "?license=true", api + "/releases?per_page=30", lambda about: (about["license"] or {}).get("key")
+
+
 def look_reference(up, pin, report, run):
-    api = "https://api.github.com/repos/" + up["github"]
-    about, releases = json.loads(fetch(api)), json.loads(fetch(api + "/releases?per_page=30"))
-    issues = json.loads(fetch(api + "/issues?state=open&per_page=50")) if "issue" in up else []
-    commits, page = [], 1
-    while page == 1 or len(commits) < total and page <= 10:
-        got = json.loads(fetch(f"{api}/compare/{up['seen']}...{about['default_branch']}?per_page=100&page={page}"))
-        total, page = got["total_commits"], page + 1
-        commits += got["commits"]
-    run.references[up["key"]] = [c["commit"]["message"].split("\n")[0] for c in commits] + [
+    up = dict(up, seen=pin or up["seen"])
+    about, releases, license_of = project_api(up["url"])
+    repo = Repo(up, run.cache)
+    if run.online:
+        repo.take([up["seen"]], [], "HEAD")
+    issues = json.loads(fetch(about + "/issues?state=open&per_page=50")) if "issue" in up else []
+    run.references[up["key"]] = repo.log(repo.commit(repo.tag(up["seen"])), repo.commit(repo.tip)) + [
         f"#{i['number']} {i['title']}" for i in issues if i["number"] > up.get("issue", 0)]
-    for news in reference_news(up, releases, (about["license"] or {}).get("spdx_id"), issues):
+    for news in reference_news(up, json.loads(fetch(releases)), license_of(json.loads(fetch(about))), issues):
         report.say(*news)
 
 
@@ -762,6 +770,10 @@ def selftest():
     opened = [{"number": 7, "title": "깨짐"}, {"number": 6, "title": "PR", "pull_request": {}}, {"number": 5, "title": "본 것"}]
     same("참고 저장소의 새 것", reference_news(seen, [{"tag_name": "v3"}, {"tag_name": "v2"}], "GPL-3.0", opened),
          [(NOTE, "본 판(v2) 뒤로 낸 판 1개", ["v3"]), (LOOK, "라이선스가 바뀜: MIT → GPL-3.0", []), (NOTE, "본 이슈(#5) 뒤로 열린 이슈 1개", ["#7 깨짐"])])
+    same("GitHub 의 참고 저장소", project_api("https://github.com/a/b.git")[:2], ("https://api.github.com/repos/a/b", "https://api.github.com/repos/a/b/releases?per_page=30"))
+    about, releases, license_of = project_api("https://gitlab.com/a/b.git")
+    same("GitLab 의 참고 저장소", (about, releases, license_of({"license": {"key": "mit"}})),
+         ("https://gitlab.com/api/v4/projects/a%2Fb?license=true", "https://gitlab.com/api/v4/projects/a%2Fb/releases?per_page=30", "mit"))
     same("참고 저장소가 그대로", reference_news(seen, [{"tag_name": "v2"}], "MIT", opened[2:]), [])
 
     files = our_files()
