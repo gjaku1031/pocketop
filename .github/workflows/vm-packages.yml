@@ -1,0 +1,36 @@
+# 가상 머신의 우분투에 까는 꾸러미의 목록이 바뀔 때만 돈다 (vm/system/README.md).
+#   recommends  깔지 않는 권장 꾸러미 가운데 까닭이 적히지 않은 것. 우분투의 날짜가 vm/Dockerfile 에 고정돼 있어 우리가 고치지 않으면 결과도 그대로다. 1분
+#   parts       이미 깐 우분투가 갱신 뒤 새 꾸러미를 얻고, 그것으로 되는지. 15분쯤
+name: vm-packages
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths ['vm/system/packages/**', 'vm/session/*/packages/**', 'vm/system/disk/**', 'vm/system/payload/bin/pocketop-install', 'vm/system/payload/session.conf',
+      'vm/system/units/user@.service.d/**', 'vm/system/test/parts*', 'vm/system/test/parts/**', 'vm/Dockerfile', 'tools/ci/recommends-check.py', '.github/workflows/vm-packages.yml']
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: vm-packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  recommends:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ci/recommends-check.py --selftest && python3 tools/ci/recommends-check.py
+
+  parts:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning vm/system/test/parts.sh vm/system/test/parts/inside.sh
+      - run: vm/system/test/parts.sh

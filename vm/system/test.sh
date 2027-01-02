@@ -10,6 +10,7 @@
 #   vm/system/test.sh full               빈 디스크에서 데스크탑까지 통으로. 시간과 양을 재고, 끊는 자리마다 디스크의 사본을 남긴다
 #   vm/system/test.sh system_cuts desktop_cuts   그 사본에서 다시 켜서 끝까지 가는지. 한 자리만: cut:<이름>
 #   vm/system/test.sh marks              다 깔았다는 표시를 적기 바로 앞뒤에 끊긴 디스크. full 이 다 깐 것으로 만든다
+#   vm/system/test.sh update             full 이 다 깐 디스크를 지금의 initrd 로 갱신하고, 커널의 값, 소리, ssh 를 본다. 디스크는 test-system/updated/ 에 남는다
 #   vm/system/test.sh desktop            full 이 다 깐 디스크로 KDE 를 켜고 끄고, 켜진 채 전원을 끊는다
 # full 부터 아래의 것은 몇 시간이라 GitHub 의 러너에서 나란히 돌린다: gh workflow run vm-system.yml --ref <브랜치>
 # 먼저: vm/kit.sh build, vm/system/build.sh. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf(desktop).
