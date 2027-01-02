@@ -57,7 +57,7 @@
     <string name="import_r_bad_sources">열리지 않거나 서명이 맞지 않아 뺀 저장소: %1$s</string>
     <string name="import_r_links">대상이 백업에 없는 하드 링크 %1$d개</string>
     <string name="import_r_install">패키지 %1$d개 설치 (pocketop backup packages): %2$s</string>
-    <string name="import_r_no_list">설치한 패키지의 목록이 없는 백업 (Pocketop 0.7.1 이하). 이전 앱을 0.7.2로 업데이트해 새로 백업하면 목록이 들어감</string>
+    <string name="import_r_no_list">설치한 패키지의 목록이 없는 백업 (Pocketop 0.7.1 이하). 프로그램은 자동으로 설치되지 않음. 필요한 것은 새 우분투에서 직접 설치</string>
     <string name="import_r_bundled">이전 데스크톱에 함께 있던 프로그램이 필요하면: %1$s</string>
     <string name="import_r_wine">Windows 프로그램과 AppImage는 파일만 옮김. 이 우분투에서는 아직 열리지 않음</string>
     <string name="import_r_no_sandbox">--no-sandbox로 실행하는 항목. 이 우분투에서는 그 인자가 필요 없고, 지우는 편이 안전함: %1$s</string>
