@@ -52,6 +52,13 @@ struct ToVenus : Screen::Sink {
     void vsync(uint64_t ns, uint64_t period) override { venus->vsync(ns, period); }
 };
 
+// 바로 그리는 길에서 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 장이 한 번 박자를 놓치면 앞 장의 버퍼가 한 박자 더
+// 화면에 남아 다음 그리기가 10ms 를 기다리고, KWin 은 그 한 장 때문에 몇 초 동안 일찍 그리기 시작한다. 그래서 복사 길의
+// 1000 보다 넉넉히 둔다. S26 60Hz 에서 집히기 2.5ms 앞에 넘긴 장은 2000장 가운데 하나도 놓치지 않았다.
+// 120Hz 에서는 재지 않아 렌더러의 기본을 쓴다.
+constexpr int32_t kDirectLeadUs = 2000;
+constexpr uint32_t kDirectLeadMhz = 75000;
+
 // 자바가 쥐는 것. 없애는 차례가 뜻이 있다: 렌더러(stop) → 화면 → 공유 메모리
 struct Link {
     uint32_t width, height, refreshMhz;
@@ -215,6 +222,7 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     std::string why = Venus::problem();
     l->direct = property("debug.pocketop.screen") == "direct";
     l->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
+    if (l->direct && !l->leadUs && l->refreshMhz <= kDirectLeadMhz) l->leadUs = kDirectLeadUs;
     if (why.empty()) l->screen = Screen::open(l->width, l->height, why, l->direct);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
     env->SetObjectArrayElement(outWhy, 0, bytes(env, why));
