@@ -40,15 +40,15 @@ commands() {
     printf '#!/bin/sh\necho 4:6.6.8-0ubuntu0.1\n' > /tmp/newer/dpkg-query; chmod +x /tmp/newer/dpkg-query
     PATH=/tmp/newer:$PATH blur newer $cmd status
     PATH=/tmp/newer:$PATH blur newer-on $cmd on
-    # KWin 만 다시 뜨면 켜 둔 것을 다시 싣는다
+    # KWin 만 다시 뜨면 켜 둔 것을 다시 싣는다. 여기에는 systemd 가 없어 지키는 것을 손으로 띄운다
     $cmd on > /dev/null
-    kill $kwin; wait $kwin || true
+    $cmd keep > /dev/null & local keeper=$!
+    sleep 1; kill $kwin; wait $kwin || true
     blur closed $cmd status
     (kwin) & kwin=$!
-    $cmd again
-    logged ready; sleep 1
+    logged ready; sleep 3
     blur again $cmd status
-    $cmd off > /dev/null
+    kill $keeper
 }
 
 play() {

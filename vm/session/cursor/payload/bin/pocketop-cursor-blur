@@ -3,7 +3,7 @@
 #   pocketop-cursor-blur on|off          켜거나 끈다. 데스크탑을 다시 켤 것은 없다
 #   pocketop-cursor-blur status          지금
 #   pocketop-cursor-blur measure [초]    초(기본 20) 동안 1초마다 번갈아 블러를 끄며 KWin 이 한 장에 쓰는 시간을 견준다. 그동안 마우스를 빠르게 움직여야 한다
-#   pocketop-cursor-blur again           켜 두었으면 뒤에서 다시 켠다 (KWin 이 새로 뜰 때)
+#   pocketop-cursor-blur keep            KWin 만 다시 뜨면 다시 싣는다. 켜 둔 동안만 돈다 (user-units/pocketop-cursor.service)
 # 답 한 줄. 첫 낱말이 상태다:
 #   on        실려 있다
 #   off       실려 있지 않다
@@ -15,18 +15,18 @@ set -u
 dir=/run/pocketop/kwin/kwin/effects/plugins
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
-wanted=$XDG_RUNTIME_DIR/pocketop-cursor-blur
+keeper=pocketop-cursor.service
 
 ask() { timeout 10 busctl --user --json=short call org.kde.KWin /Effects org.kde.kwin.Effects "$@" 2> /dev/null; }
 say() { echo "$*"; exit 0; }
 
 what=${1:-status} seconds=${2:-20}
 case $what in
-    on) : > "$wanted" ;;
-    off) rm -f "$wanted" ;;
-    status) ;;
+    on | status) ;;
+    off) systemctl --user stop --quiet "$keeper" 2> /dev/null ;;
     measure) [[ $seconds =~ ^[1-9][0-9]{0,2}$ ]] && [ "$seconds" -ge 4 ] || { echo "seconds: 4 to 999" >&2; exit 2; } ;;
-    again) [ ! -e "$wanted" ] || "$0" on > /dev/null & exit 0 ;;
+    # 멎은 KWin 은 감시가 죽이고 KWin 의 래퍼가 다시 띄운다 (F-203). 데스크탑은 떠 있는 채라 앱은 모른다
+    keep) while pidwait -u "$(id -u)" -x kwin_wayland > /dev/null; do "$0" on; done; exit 0 ;;
     *) sed -n '3,6p' "$0" >&2; exit 2 ;;
 esac
 
@@ -52,7 +52,7 @@ load() {
 
 case $what in
     status) [ "$now" = on ] || [ -s "$dir/$effect.so" ] || say "outdated ${version:-none}"; say "$now" ;;
-    on) load; say on ;;
+    on) load; systemctl --user start --no-block "$keeper" 2> /dev/null; say on ;;
     off) [ "$now" = off ] || ask unloadEffect s "$effect" > /dev/null; say off ;;
     measure)
         load

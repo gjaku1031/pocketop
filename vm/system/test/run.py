@@ -945,6 +945,14 @@ def stage_desktop():
         now = vm.sh(parts)[1].split()
         moved = out.split()[:2]
         check("desktop/hung-kwin-comes-back", len(old) == len(now) == 4 and now[0] != old[0] and (now[1], now[3]) == (old[1], old[3]) and int(moved[1]) > int(moved[0]), (old, now, out))
+        # 커서의 모션 블러: 진짜 세션의 KWin 이 우리 효과를 찾아 싣고, KWin 만 다시 떠도 켠 채로 있다. 그리는 것은 vm/kwin/test.sh 가 본다
+        blur = lambda do: vm.sh(f"/run/pocketop/bin/pocketop-cursor-blur {do}", user="ubuntu")[1]
+        said = [blur(do) for do in ("status", "on", "status")]
+        check("desktop/cursor-blur", said == ["off", "on", "on"], (said, vm.sh("dpkg-query -W libkwin6; ls /run/pocketop/kwin/kwin/effects/plugins")[1]))
+        code, out = vm.sh("old=$(pgrep -x kwin_wayland); kill -KILL $old; for i in $(seq 120); do sleep 5; [ \"$(pgrep -x kwin_wayland)\" != $old ] && [ \"$(/run/pocketop/bin/pocketop-cursor-blur status)\" = on ] && break; done; /run/pocketop/bin/pocketop-cursor-blur status", user="ubuntu", timeout=900)
+        check("desktop/cursor-blur-after-kwin-restarts", out == "on", out)
+        said = [blur(do) for do in ("off", "status")]
+        check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("pgrep -f 'cursor-blur kee[p]'")[1], said)
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
         vm.events.clear()
         old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]

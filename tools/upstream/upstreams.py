@@ -16,6 +16,7 @@
   url       git 저장소
   tag       판을 태그로 바꾸는 꼴 ("mesa-{}"). 없으면 pin 은 커밋이고 branch(기본 HEAD)와 견준다
   series    판의 앞에서 몇 마디까지가 같은 줄기인지. 6.12.124 에서 2 면 6.12 만 따라간다. 없으면 가장 새 판
+  skip      tags 에서 세지 않을 판의 정규식 (숫자로만 된 시험판)
   patches   이 상류에 얹는 우리 패치 (glob)
   apply     True 면 새 판에 우리 패치가 그대로 얹히는지도 해 본다
   copies    [(우리 폴더, 상류의 폴더)]: 상류의 파일을 저장소에 옮겨 둔 것
@@ -72,6 +73,10 @@ UPSTREAMS = [
      "base": ("vm/system/SOURCE", r"(?m)^BASE_FILE=(\S+)"), "base_dir": ("vm/system/SOURCE", r"(?m)^BASE_DIR=(\S+)"),
      "sources": "vm/system/sources.txt",
      "packages": ["kwin-wayland", "plasma-workspace", "plasma-desktop", "xwayland", "libgl1-mesa-dri", "pipewire", "systemd"]},
+
+    # 우분투에 오르기 전에 안다: 오르면 커서의 모션 블러가 쉬므로 새로 지어 앱을 내야 한다 (vm/kwin/README.md). 앞의 줄이 아니라 마지막 줄과 견준다
+    {"key": "kwin", "name": "KWin (커서의 모션 블러를 싣는 곳)", "kind": "tags", "url": "https://invent.kde.org/plasma/kwin.git",
+     "pin": ("vm/kwin/SOURCE", r'(?s)^.*"\d+:(\d+\.\d+\.\d+)-'), "tag": "v{}", "series": 2, "skip": r"\d+\.\d+\.[89]\d"},
 
     {"key": "artemis", "name": "Artemis (문라이트 수신부의 Java)", "kind": "git",
      "url": "https://github.com/ClassicOldSong/moonlight-android.git", "branch": "moonlight-noir", "repo": "moonlight-android",
