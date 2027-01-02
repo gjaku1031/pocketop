@@ -194,8 +194,7 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
-static uint64_t own_hard;
-static uint64_t own_floor; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
+static uint64_t own_floor, own_hard, own_extra, own_keep; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
 static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
 
 /* 시작해 본다. 0 이거나 errno */
@@ -209,7 +208,8 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor, .own_hard = own_hard });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor, .own_hard = own_hard, .own_extra = own_extra,
+		.own_keep = own_keep });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -786,6 +786,7 @@ static void short_memory(void)
 		if (!context_destroy(1, 10) || !stop(&took))
 			result(false, "멈추지 못함");
 		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */
+		own_extra = 128ull << 20;
 		if (start())
 			result(false, "다시 시작하지 못함");
 		tail = 0;
@@ -839,71 +840,72 @@ static void phone(uint32_t left, uint32_t pool)
 	atomic_store(&phone_pool, pool);
 }
 
-/*
- * 메모리가 모자란 동안 프로그램들이 늘 수 있는 것은 크기와 상관없이 모두 합쳐 128MB 다. 쓰는 양이 그대로면 얼마든지 놓았다 다시 잡는다. 드라이버가
- * 쥔 것에서 나오는 것은 늘어난 것이 아니되 마지막 256MB 는 폰의 몫이다. 폰에서 새로 얻는 것은 own_hard 까지만이다
- */
+/* testdata/own-room.txt 의 한 줄을 푼다. 아는 줄이 아니면 거짓 */
+static bool own_line(const char *line)
+{
+	char word[8], range[16], answer[4] = "yes";
+	uint32_t a, b, mb = 0, times = 1;
+
+	if (sscanf(line, "phone %u %u", &a, &b) == 2) {
+		phone(a, b);
+		return true;
+	}
+	if (sscanf(line, "%7s %15s %u", word, range, &mb) < 2)
+		return false;
+	a = b = atoi(range);
+	if (strchr(range, '-'))
+		b = atoi(strchr(range, '-') + 1);
+	if (!strcmp(word, "free"))
+		mb = 0;
+	else if (!strcmp(word, "again") ? sscanf(line, "%*s %*s %*u %u", &times) != 1 : strcmp(word, "take") || sscanf(line, "%*s %*s %*u %3s", answer) != 1)
+		return false;
+	for (; a <= b; a++)
+		for (uint32_t i = 0; i < times; i++) {
+			if (!strcmp(word, "again"))
+				take(a, 0);
+			if (take(a, mb) != !strcmp(answer, "yes"))
+				result(false, "%s: %u 의 %u번째가 거꾸로다", line, a, i + 1);
+		}
+	return true;
+}
+
+/* 폰의 메모리가 모자란 동안 얼마나 주는지. 사례와 까닭은 testdata/own-room.txt 에 있고 앱의 시험도 같은 것을 푼다 */
 static void short_total(void)
 {
-	own_floor = 2432ull << 20;
-	own_hard = 1664ull << 20;
-	phone(4000, 0);
-	atomic_store(&fake_phone, true);
-	begin();
-	if (!open_device(1))
-		result(false, "장치를 열지 못함");
-	resource_create(1, 0, 1 << 20);
-	attach(1, 1);
-	ring_create(1, 1, 0);
-	if (!take(150, 300) || !take(151, 16))
-		result(false, "넉넉한데 거절");
+	FILE *cases = fopen(getenv("PT_OWN_ROOM") ?: "vm/venus/testdata/own-room.txt", "re");
+	uint64_t limits[5];
+	uint32_t ran = 0;
+	char line[512];
 
-	phone(2300, 0);
-	for (uint32_t i = 0; i < 20; i++)
-		if (!take(151, 0) || !take(151, 16))
-			result(false, "쓰는 양이 그대로인데 %u번째에 거절", i);
-	for (uint32_t i = 0; i < 112; i++) /* 가장 적었던 때부터라, 마지막에 다시 잡은 16MB 도 든다 */
-		if (!take(i, 1))
-			result(false, "%uMB 만 늘었는데 거절", 16 + i);
-	if (take(112, 1))
-		result(false, "1MB 씩 129MB 를 줌");
-
-	/* 놓은 것은 드라이버가 쥔다. 그것을 다시 잡은 뒤에는 더 주지 않는다 */
-	for (uint32_t i = 0; i < 112; i++)
-		take(i, 0);
-	phone(2300, 112);
-	if (!take(0, 112))
-		result(false, "놓은 것을 다시 잡지 못함");
-	phone(2300, 0);
-	if (take(1, 16))
-		result(false, "놓았다 다시 잡은 만큼 더 줌");
-	take(150, 0);
-	phone(2300, 300);
-	if (!take(150, 300))
-		result(false, "크게 놓은 것을 다시 잡지 못함");
-
-	phone(4000, 900);
-	if (!take(1, 1))
-		result(false, "넉넉한데 거절");
-	phone(2000, 900);
-	if (!take(2, 300))
-		result(false, "드라이버가 넉넉히 쥐고 있는데 거절");
-	phone(2000, 600);
-	if (!take(3, 300))
-		result(false, "드라이버가 넉넉히 쥐고 있는데 거절");
-	phone(2000, 300);
-	if (take(4, 300))
-		result(false, "드라이버가 쥔 것의 마지막까지 줌");
-
-	phone(4000, 0);
-	if (!take(4, 1))
-		result(false, "넉넉해졌는데 거절");
-	phone(1670, 0);
-	if (take(5, 16))
-		result(false, "own_hard 가 남지 않는데 줌");
-	phone(1690, 0);
-	if (!take(5, 16))
-		result(false, "own_hard 가 남는데 거절");
+	if (!cases)
+		result(false, "사례를 열지 못함");
+	while (fgets(line, sizeof(line), cases)) {
+		line[strcspn(line, "\n")] = '\0';
+		if (!line[0] || line[0] == '#')
+			continue;
+		if (ran++) {
+			if (!own_line(line))
+				result(false, "모르는 줄: %s", line);
+			continue;
+		}
+		if (sscanf(line, "limits %lu %lu %lu %lu %lu", &limits[0], &limits[1], &limits[2], &limits[3], &limits[4]) != 5)
+			result(false, "첫 줄이 limits 가 아님");
+		own_floor = limits[1] << 20;
+		own_hard = limits[2] << 20;
+		own_extra = limits[3] << 20;
+		own_keep = limits[4] << 20;
+		phone(4000, 0);
+		atomic_store(&fake_phone, true);
+		begin();
+		if (!open_device(1))
+			result(false, "장치를 열지 못함");
+		resource_create(1, 0, 1 << 20);
+		attach(1, 1);
+		ring_create(1, 1, 0);
+	}
+	fclose(cases);
+	if (ran < 2)
+		result(false, "사례가 없음");
 	if (!finish(1) || !context_destroy(1, 10))
 		result(false, "프로그램을 없애지 못함");
 	others_live("조금씩 많이 잡는 프로그램");

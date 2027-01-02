@@ -109,7 +109,7 @@ final class EngineParts {
         if (spare != null) return;   // 서비스만 다시 떴다
         spare = new PhoneSpare(machine(app), MemoryKeeper.of(app)::makeRoom);
         MemoryKeeper.use(new MemoryHost() {
-            @Override public long spareMb() { return spare.mb(); }
+            @Override public boolean elsewhere() { return spare.live(); }
             @Override public boolean clearing() { return only.clearing(); }
         });
     }

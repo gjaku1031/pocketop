@@ -604,10 +604,6 @@ static _Thread_local bool t_dispatch;
 /* 모자랄 때 자리가 나기를 기다리는 시간과, 거절한 뒤 기다려 보지 않고 거절하는 동안 */
 #define OWN_WAIT_NS 1500000000ull
 #define OWN_SHORT_NS 5000000000ull /* 몰아 잡는 것은 3~5초 이어졌다(S26). 그동안 잡을 때마다 기다리면 프로그램이 멎어 보인다 */
-/* 선 아래에서 모두 합쳐 늘어도 되는 양: 창을 열고 메뉴를 펴는 데 드는 것들이다. 크기로는 가르지 않는다. 작은 것도 모이면 몇 GB 다 */
-#define OWN_EXTRA (128ull << 20)
-/* 그래픽 드라이버가 쥔 것 가운데 폰의 몫으로 남기는 것. 다른 것이 메모리를 더 쓸 때 커널이 여기서 돌려받는다 */
-#define OWN_KEEP (256ull << 20)
 
 /* 바로 잡은 것이 1초에 이만큼 늘면 무엇이 느는지 나눠 적는다. 이어서 늘면 이만큼 더 늘 때마다, 아니면 이만큼 쉬고 나서 다시 */
 #define OWN_BURST (512ull << 20)
@@ -657,7 +653,7 @@ static uint64_t own_held(const struct pv_host *host, uint64_t used, uint64_t poo
  *
  * 드라이버는 놓은 것을 쥐었다가(pool) 다시 준다. 거기서 나오는 것은 폰의 메모리를 더 쓰지 않는다(S26 의 기록: GPU 가 1994MB 느는 동안 pool 이
  * 2123MB 줄고 남은 것은 164MB 줄었다). 그래서 선 아래에서는 프로그램들이 쓰는 것에 pool 을 더한 것이 얼마나 느는지로 센다. 놓았다 다시 잡거나
- * 넉넉한 pool 에서 잡으면 그대로다. 선 아래로 들어올 때 있던 pool 의 마지막 OWN_KEEP(own_keep)은 더하지 않아, 그것을 쓰는 만큼은 는 것이 된다
+ * 넉넉한 pool 에서 잡으면 그대로다. 선 아래로 들어올 때 있던 pool 의 마지막 config.own_keep 은 더하지 않아, 그것을 쓰는 만큼은 는 것이 된다
  */
 static bool own_fits(struct pv_host *host, uint64_t bytes)
 {
@@ -671,7 +667,7 @@ static bool own_fits(struct pv_host *host, uint64_t bytes)
 	now = phone.pool > host->own_pending ? phone.pool - host->own_pending : 0;
 	then = phone.pool > want ? phone.pool - want : 0;
 	if (phone.left >= host->config.own_floor + fresh) {
-		host->own_keep = then < OWN_KEEP ? then : OWN_KEEP;
+		host->own_keep = then < host->config.own_keep ? then : host->config.own_keep;
 		host->own_mark = own_held(host, used + bytes, then);
 		return true;
 	}
@@ -682,7 +678,7 @@ static bool own_fits(struct pv_host *host, uint64_t bytes)
 	after = own_held(host, used + bytes, then);
 	if (before < host->own_mark)
 		host->own_mark = before;
-	return (!fresh || phone.left >= host->config.own_hard + fresh) && (after <= before || after <= host->own_mark + OWN_EXTRA);
+	return (!fresh || phone.left >= host->config.own_hard + fresh) && (after <= before || after <= host->own_mark + host->config.own_extra);
 }
 
 /* own_mutex 를 쥐고 부른다 */
@@ -1097,7 +1093,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	pthread_mutex_init(&host->live_mutex, NULL);
 	pthread_mutex_init(&host->own_mutex, NULL);
 	host->own_mark = UINT64_MAX;
-	host->own_keep = OWN_KEEP;
+	host->own_keep = host->config.own_keep;
 	pthread_mutex_init(&host->frame_mutex, NULL);
 	pthread_mutex_init(&host->ended_mutex, NULL);
 	pthread_condattr_init(&monotonic);

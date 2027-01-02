@@ -373,9 +373,10 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
 JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jlongArray limits, jstring driver, jint socket, jbooleanArray outLate,
                             jbooleanArray outOwn) {
     bool late = false;
-    jlong most[3];  // 차례는 GpuRoom.limits
-    env->GetLongArrayRegion(limits, 0, 3, most);
-    const MemoryLimits memory{static_cast<uint64_t>(most[0]), static_cast<uint64_t>(most[1]), static_cast<uint64_t>(most[2])};
+    jlong most[5];  // 차례는 GpuRoom.limits
+    env->GetLongArrayRegion(limits, 0, 5, most);
+    const MemoryLimits memory{static_cast<uint64_t>(most[0]), static_cast<uint64_t>(most[1]), static_cast<uint64_t>(most[2]), static_cast<uint64_t>(most[3]),
+                              static_cast<uint64_t>(most[4])};
     std::string name;
     if (driver) {
         const char* s = env->GetStringUTFChars(driver, nullptr);

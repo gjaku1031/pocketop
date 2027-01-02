@@ -3,9 +3,7 @@ package io.github.gjaku1031.pocketop.vm;
 import java.util.function.IntConsumer;
 
 /**
- * 가상 머신이 도는 동안 폰에 남아 있어야 하는 메모리. 이보다 적으면 앱이 담은 스왑을 서둘러 압축하므로({@link SwapPlan#HURRY_MB}), 뒤 앱도 그때 정리한다:
- * 가상 머신이 켜거나 도는 데 자리가 모자라면 그쪽에서 먼저 부탁하기도 한다({@link RoomAsk}).
- * 더 기다리면 스왑이 담기를 멈추고({@link SwapPlan#STOP_MB}), 그다음은 가상 머신이 꺼진다({@link VmEngine#LOW_MB}).
+ * 가상 머신이 도는 동안 뒤 앱 정리를 그쪽이 맡게 잇는다: 가상 머신이 부탁하면({@link RoomAsk}) 정리해 주고, 도는지를 정리하는 쪽에 알린다. 그동안 그쪽은 스스로 보지 않는다.
  */
 public final class PhoneSpare {
     /** 쉬는 앱을 정리하고, 는 메모리(MB, 못 했으면 음수)를 아무 스레드에서나 돌려주는 쪽 */
@@ -35,10 +33,6 @@ public final class PhoneSpare {
         });
     }
 
-    /**
-     * 지금 남아 있어야 하는 양.
-     *
-     * @return MB. 가상 머신이 꺼져 있거나 아직 상태를 듣지 못했으면 0
-     */
-    public long mb() { return live ? SwapPlan.HURRY_MB : 0; }
+    /** @return 가상 머신이 켜는 중이거나 돌거나 끄는 중인지. 아직 상태를 듣지 못했으면 거짓 */
+    public boolean live() { return live; }
 }
