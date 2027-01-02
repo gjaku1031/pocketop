@@ -2,22 +2,18 @@
 # build 워크플로의 preflight job 이 이 실행에서 무엇을 돌릴지 정한다 (ci-quick). 답은 GITHUB_OUTPUT 꼴(이름=값) 줄로 표준 출력에.
 #
 # usage: tools/ci/ci-plan.sh paths <바탕 커밋> <끝 커밋>   PR(빠른 층)에서 바뀐 파일로 무엇을 더 돌릴지: full= native= (true|false)
-#                                                         full: 느린 층 전부(APK 묶기·훅·KWin). native: android job 이 네이티브(NDK·CMake)도 컴파일할지.
-#                                                         느린 층(손 실행)·릴리스 층(main·태그)은 워크플로가 모두 true 로 둔다.
+#                                                         full: 느린 층 전부(커널과 렌더러, APK 묶기). native: android job 이 네이티브(NDK·CMake)도 컴파일할지.
+#                                                         느린 층(손 실행·main)은 워크플로가 모두 true 로 둔다.
 #                                                         바탕을 모르면(빈 값, 0000…, 저장소에 없음) 모두 true
-#        tools/ci/ci-plan.sh main-run <커밋>             태그 실행: 같은 커밋의 main push build 가 끝나기를 기다려 tests= 를 답한다.
-#                                                         초록이면 false(시험은 main 에서 돌았다), 실패·취소·없음·시간 초과면 true(태그에서 다 돈다).
-#                                                         필요한 env: GH_REPO·GH_TOKEN (actions: read). 기다리는 동안 self-hosted 기계를 잡지 않게
-#                                                         preflight 는 태그에서 GitHub 호스트 runner 에서 돈다
-#        tools/ci/ci-plan.sh --selftest                  경로 고르기와 main-run 을 가짜 gh 로 (네트워크 없이, 1초)
+#        tools/ci/ci-plan.sh --selftest                  경로 고르기 (네트워크 없이, 1초)
 #
 # 경로 목록을 고칠 때: 그 시험이 읽는 파일이 빠지면 그 파일만 고친 PR 에서 시험이 돌지 않는다. 시험 스크립트의 /repo/… 와 import 를 본다.
 # 판단할 수 없으면(바탕을 모름, merge base 없음, 이 스크립트나 build.yml 을 고침) 늘 모두 돌리는 쪽으로 넘어진다.
 set -euo pipefail
 
-# CI 의 세 층 (build.yml 머리): PR 은 빠른 층이라 APK 묶기·훅·KWin 시험을 돌지 않고, 손 실행(느린 층)과 main·태그(릴리스 층)가 돈다.
+# CI 의 두 층 (build.yml 머리): PR 은 빠른 층이라 커널과 렌더러를 짓지 않고 APK 를 묶지 않는다. 느린 층(손 실행과 main)이 한다.
 
-# 네이티브를 컴파일해야 드러나는 것 (PR 의 android job 이 :app:merge<판>DebugNativeLibs 를 더한다): C/C++·JNI, 남의 코드, CMake 를 부르는 gradle 설정
+# 네이티브를 컴파일해야 드러나는 것 (PR 의 android job 이 :app:mergeAvfDebugNativeLibs 를 더한다): C/C++·JNI, 남의 코드, CMake 를 부르는 gradle 설정
 native_path() {
   case $1 in
     android/app/src/main/cpp/*|android/app/src/avf/cpp/*|android/moonlight/src/main/jni/*|android/third_party/*) return 0 ;;
@@ -73,49 +69,16 @@ paths() {
   printf '%s\n' "$files" | classify
 }
 
-# 같은 커밋의 main push build 실행들. 한 줄에 "status conclusion"
-main_runs() {
-  gh api "repos/${GH_REPO:?}/actions/workflows/build.yml/runs?head_sha=$1&event=push&branch=main&per_page=20" \
-    --jq '.workflow_runs[] | "\(.status) \(.conclusion // "-")"'
-}
-
-main_run() {
-  local sha=${1:?커밋} poll=${CI_PLAN_POLL:-30} none_wait=${CI_PLAN_NONE_WAIT:-180} limit=${CI_PLAN_LIMIT:-5400}
-  local start=$SECONDS runs
-  while :; do
-    runs=$(main_runs "$sha") || { echo "ci-plan.sh: 실행 목록을 못 읽음 → 태그에서 시험을 다 돈다" >&2; echo tests=true; return; }
-    if grep -qx 'completed success' <<< "$runs"; then
-      echo "ci-plan.sh: main 의 build 가 이 커밋($sha)에서 초록 → 태그에서는 시험을 건너뛴다" >&2
-      echo tests=false; return
-    fi
-    if (( SECONDS - start >= limit )); then
-      echo "ci-plan.sh: main 의 build 를 $((limit / 60))분 기다렸다 → 태그에서 시험을 다 돈다" >&2
-      echo tests=true; return
-    fi
-    if [ -z "$runs" ] && (( SECONDS - start < none_wait )); then
-      # 태그를 main 과 같이 올리면 main 실행이 몇 초 늦게 생긴다
-      echo "ci-plan.sh: main 의 build 실행이 아직 없음" >&2
-    elif [ -n "$runs" ] && grep -qv '^completed ' <<< "$runs"; then
-      echo "ci-plan.sh: main 의 build 가 아직 돈다: $(tr '\n' ',' <<< "$runs")" >&2
-    else
-      echo "ci-plan.sh: main 의 build 에 초록이 없음(${runs:-실행 없음}) → 태그에서 시험을 다 돈다" >&2
-      echo tests=true; return
-    fi
-    sleep "$poll"
-  done
-}
-
 selftest() (
   fail() { echo "selftest: $*" >&2; exit 1; }
   want() { [ "$1" = "$2" ] || fail "$3: 바란 것 '$2', 받은 것 '$1'"; }
   one() { classify <<< "$1" 2> /dev/null | tr '\n' ' '; }
   want "$(one 'README.md')" 'full=false native=false ' '문서만'
   want "$(one $'android/app/src/main/java/io/example/A.java\nandroid/app/src/main/res/values/strings.xml\nandroid/app/src/test/java/io/example/ATest.java\nandroid/moonlight/src/main/java/B.java')" 'full=false native=false ' 'Java·리소스·시험'
-  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/etc/profile.d/x.sh\nandroid/app/src/hook/assets/graphics_driver/turnip25.1.0/meta.json')" 'full=false native=false ' 'assets 의 내용'
-  want "$(one $'tools/hook-build/patches/a.patch\ntools/guest-bin/build.sh\nguest/libpocketopgpu/drm.c')" 'full=false native=false ' '훅 (느린 층이 본다)'
-  want "$(one $'guest/assets/linux/pocketop-kwin.sh\ntools/rootfs/plasma-container/Dockerfile')" 'full=false native=false ' 'KWin (느린 층이 본다)'
-  want "$(one 'android/app/src/main/cpp/pocketoppace/clock.c')" 'full=false native=true ' '네이티브'
-  want "$(one 'android/app/src/avf/cpp/CMakeLists.txt')" 'full=false native=true ' 'avf 판의 네이티브'
+  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/usr/share/x/metadata.json')" 'full=false native=false ' 'assets 의 내용'
+  want "$(one $'vm/venus/build.sh\ntools/rootfs/plasma-container/Dockerfile')" 'full=false native=false ' '가상 머신 (vm-kit.yml 이 본다)'
+  want "$(one 'android/app/src/main/cpp/pocketopcam.c')" 'full=false native=true ' '네이티브'
+  want "$(one 'android/app/src/avf/cpp/CMakeLists.txt')" 'full=false native=true ' '가상 머신 쪽의 네이티브'
   want "$(one 'android/app/src/main/cpp/CMakeLists.txt')" 'full=false native=true ' 'CMake'
   want "$(one 'android/moonlight/src/main/jni/moonlight-core/openssl/build.sh')" 'full=false native=true ' '문라이트 네이티브'
   want "$(one 'android/third_party/x/LICENSE')" 'full=false native=true ' '남의 코드'
@@ -140,23 +103,11 @@ selftest() (
   want "$(cd "$t/r" && paths 1234567890123456789012345678901234567890 HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ' '없는 바탕'
   g checkout -q --orphan other; g rm -rq --cached . ; g commit -q --allow-empty -m 딴; other=$(g rev-parse HEAD)
   want "$(cd "$t/r" && paths "$other" "$base" 2> /dev/null | tr '\n' ' ')" 'full=true native=true ' 'merge base 없음'
-
-  # main-run: 가짜 gh 가 차례로 답한다 (파일 한 줄 = 한 번의 답, 줄 안의 | 는 줄바꿈)
-  export GH_REPO=example/repo CI_PLAN_POLL=0 CI_PLAN_NONE_WAIT=0 CI_PLAN_LIMIT=100
-  gh() { local n; n=$(cat "$t/n" 2> /dev/null || echo 1); echo $((n + 1)) > "$t/n"; sed -n "${n}p" "$t/answers" | tr '|' '\n' | sed '/^$/d'; }
-  ask() { printf '%s\n' "$@" > "$t/answers"; rm -f "$t/n"; main_run abc 2> /dev/null; }
-  want "$(ask 'completed success')" tests=false '초록'
-  want "$(ask 'in_progress -' 'queued -' 'completed success')" tests=false '도는 것을 기다림'
-  want "$(ask 'completed failure')" tests=true '빨강'
-  want "$(ask 'completed cancelled|in_progress -' 'completed cancelled|completed success')" tests=false '다시 돈 것'
-  want "$(ask '')" tests=true '실행 없음'
-  want "$(CI_PLAN_LIMIT=0 ask 'in_progress -')" tests=true '시간 초과'
   echo "ci-plan.sh selftest: ok"
 )
 
 case ${1:-} in
   paths) shift; paths "$@" ;;
-  main-run) shift; main_run "$@" ;;
   --selftest) selftest ;;
   *) sed -n '4,12s/^# //p' "$0" >&2; exit 2 ;;
 esac
