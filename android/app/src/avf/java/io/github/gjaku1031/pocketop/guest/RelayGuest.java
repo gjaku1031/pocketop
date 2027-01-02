@@ -36,7 +36,10 @@ class RelayGuest extends NoGuest {
     private static final int DESKTOP_MS = 2_000;
     /** 데스크탑의 세션 (vm/system). 켜고 끄는 것은 데스크탑 쪽({@code gui.VmDesktop})이 한다 */
     private static final String SESSION = "pocketop-desktop.service";
-    /** 세션이 내려가기를 기다리는 한도 (초). systemd 는 스스로 끝나기를 15초 기다린 뒤 끊는다 */
+    /**
+     * 세션이 내려가기를 기다리는 한도 (초). 보통은 이 안에 내려가지만 꼭 그렇지는 않다: systemd 의 15초({@code TimeoutStopSec})는 끄는 명령, 끝나기를
+     * 기다리는 것, 끝난 뒤의 명령에 따로 걸려 셋이 다 늦으면 30초를 넘는다. 그때는 곧 내려갈 것도 내려가지 않았다고 답한다
+     */
     private static final int CLOSE_SECONDS = 30;
     /** 스스로 답을 읽는 짧은 일의 한도 (초). {@link #endMarked} 는 스스로 5초 안에 끝난다 */
     private static final int SHORT_SECONDS = 15;
