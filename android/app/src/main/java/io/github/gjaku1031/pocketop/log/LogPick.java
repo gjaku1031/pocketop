@@ -20,7 +20,7 @@ public final class LogPick {
      */
     static final Set<String> APP = Set.of("PocketopAudio", "PocketopCamera", "PocketopCapability", "PocketopChildLimit", "PocketopConnectRace", "PocketopGuestInstall", "PocketopGui",
             "PocketopKeyGrab", "PocketopKeyboard", "PocketopLayer", "PocketopLinux", "PocketopMedia", "PocketopMemory", "PocketopMic", "PocketopMonitor", "PocketopMoonlight", "PocketopPacesetter",
-            "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
+            "PocketopPhoneDark", "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
     static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
 
     /** 앱의 ID: 로그에 나오는 다른 앱의 이름과 가른다 */

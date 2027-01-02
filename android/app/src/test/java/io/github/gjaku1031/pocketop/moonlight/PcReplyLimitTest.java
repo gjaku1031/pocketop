@@ -176,6 +176,18 @@ class PcReplyLimitTest {
         });
     }
 
+    /** 로그가 까닭을 말할 수 있게 다른 실패와 갈리고, 그 글에 클립보드의 내용이 섞이지 않는다 */
+    @Test void 큰_클립보드는_크기_때문이라고_말한다() throws Exception {
+        NvHTTP paired = nv(pc.getClientCertificate());
+        Reply told = out -> head(out, "200 OK", "Content-Length: " + (16L * MIB + 1) + "\r\n"), untold = endless();
+        for (Reply r : new Reply[]{told, untold}) {
+            reply = r;
+            NvHTTP.ReplyTooLargeException e = assertTimeoutPreemptively(Duration.ofSeconds(20), () -> assertThrows(NvHTTP.ReplyTooLargeException.class, paired::getClipboard));
+            assertEquals(16 * MIB, e.maxBytes);
+            assertTrue(e.getMessage().matches("HTTP response body (too large: \\d+|exceeded maximum size)"), e.getMessage());
+        }
+    }
+
     @Test void 보통_답은_그대로_읽는다() throws Exception {
         NvHTTP paired = nv(pc.getClientCertificate());
         StringBuilder apps = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root status_code=\"200\">");

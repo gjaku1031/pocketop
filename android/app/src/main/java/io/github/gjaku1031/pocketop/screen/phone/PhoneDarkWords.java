@@ -35,6 +35,17 @@ public final class PhoneDarkWords {
     }
 
     /**
+     * 어둡게만 한 것을 완전히 끄려면 할 일. 사용자가 켤 것이 있을 때만 (ADR-0080 결정 4).
+     *
+     * @param d 폰 화면 끄기
+     * @return 부르는 쪽 언어의 한 줄, 없으면 null
+     */
+    static String tip(PhoneDark d) {
+        PhoneDark.Panel why = d.dimWhy();
+        return why == PhoneDark.Panel.USB_OFF || why == PhoneDark.Panel.USB_UNKNOWN ? Texts.get(R.string.phone_dark_usb_tip) : null;
+    }
+
+    /**
      * 끄지 않는 까닭.
      *
      * @param no 까닭, 껐으면 null
@@ -64,15 +75,17 @@ public final class PhoneDarkWords {
     }
 
     /**
-     * 명령의 상태 글: 지금 상태와 저절로 끄기의 설정.
+     * 명령의 상태 글: 지금 상태와 저절로 끄기의 설정, 어둡게만 했으면 완전히 끄려면 할 일.
      *
      * @param c 아무 Context
-     * @return 부르는 쪽 언어의 두 줄
+     * @return 부르는 쪽 언어의 두세 줄
      */
     public static String status(Context c) {
         int minutes = new PocketopSettings(c).phoneScreenOffMinutes();
-        return Texts.get(R.string.cmd_phone_screen_now, state(PhoneDarkFeed.of(c).dark()),
-                Texts.get(minutes == 0 ? R.string.setting_off : minutes == 1 ? R.string.setting_minute_1 : R.string.setting_minute_5));
+        PhoneDark d = PhoneDarkFeed.of(c).dark();
+        String tip = tip(d);
+        return Texts.get(R.string.cmd_phone_screen_now, state(d),
+                Texts.get(minutes == 0 ? R.string.setting_off : minutes == 1 ? R.string.setting_minute_1 : R.string.setting_minute_5)) + (tip == null ? "" : "\n" + tip);
     }
 
     /**

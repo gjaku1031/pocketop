@@ -920,7 +920,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     protected void onPause() {
         resumed = false;
         capture.paused();
-        darkCover.front(false);
+        darkCover.front(false, false);
         super.onPause();
     }
 
@@ -940,7 +940,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         if (pocketop != null) pocketop.gather.resumed();
         // 키 잡기·풀린 포인터 캡처를 다시 (창 포커스가 그대로면 onWindowFocusChanged 가 오지 않는다, F-19)
         capture.resumed();
-        darkCover.front(hasWindowFocus());
+        darkCover.front(true, hasWindowFocus());
         main.postDelayed(this::tellUnconfirmed, 1_000);
     }
 
@@ -1043,7 +1043,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
-        darkCover.front(hasFocus);
+        darkCover.front(resumed, hasFocus);
         if (presentation != null) presentation.modal.focusChanged();
         clipAway.run();
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다
