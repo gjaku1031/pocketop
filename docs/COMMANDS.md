@@ -49,6 +49,8 @@
 | `vm swap [use]` | 개발자 옵션 |  |  | 폰 메모리를 스왑으로 사용 |
 | `vm log [lines] [--previous]` | 개발자 옵션 |  |  | 가상 머신 콘솔 |
 | `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
+| `cursor-blur status` | 늘 |  |  | 커서 모션 블러 상태 |
+| `cursor-blur measure [seconds]` | 개발자 옵션 |  | 오래 | 커서 모션 블러 재기 |
 | `port status` | 늘 |  |  | 열린 포트 |
 | `port open <port> [phone]` | 개발자 옵션 + 폰에서 허용 |  |  | 다른 기기에 SSH 포트 열기 |
 | `port close [port]` | 늘 |  |  | 다른 기기에 연 포트 닫기 |

@@ -46,7 +46,7 @@ class GpuRestartTest {
             @Override public void volume(int raw) { }
         });
         final DesktopMarks marks = new DesktopMarks(guest.dialer, dir.toFile());
-        final DesktopLayout layout = new DesktopLayout(guest.dialer);
+        final DesktopSetting layout = DesktopSettingTest.layout(guest);
         final InputOrder order = new InputOrder(input::input, this::dial);
         private final List<ImeLine> lines = new ArrayList<>();
         private boolean dead;

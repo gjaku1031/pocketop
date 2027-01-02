@@ -6,10 +6,12 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.capability.Gpu;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.guest.CursorBlur;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.backup.LastBackup;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.time.ZoneId;
@@ -44,7 +46,7 @@ public final class UbuntuInfo {
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private GuestSize size;
     private long lastBackup, measuredAt;
-    private boolean measuring;
+    private boolean measuring, blurOutdated;
 
     private UbuntuInfo(Context app) {
         this.app = app;
@@ -70,6 +72,12 @@ public final class UbuntuInfo {
     /** 값이 바뀌었다고 단 것들을 부른다 (미룬 일을 고쳤을 때 따위). */
     public void changed() { for (Runnable r : observers) r.run(); }
 
+    /** 재어 둔 값이 낡았다: 다음에 읽을 때 다시 잰다 */
+    public void stale() {
+        synchronized (this) { measuredAt = 0; }
+        changed();
+    }
+
     /**
      * 지금 값을 읽는다. 잰 용량이 5분보다 오래됐으면 뒷 스레드에서 다시 잰다 (다 재면 단 것들을 부른다).
      *
@@ -87,16 +95,18 @@ public final class UbuntuInfo {
         Matcher m = g.base == null ? null : VERSION.matcher(g.base);
         GuestSize s;
         long at;
+        boolean blur;
         synchronized (this) {
             if (doing == null && !measuring && System.currentTimeMillis() - measuredAt > FRESH_MS) measure();
             s = size;
             at = lastBackup;
+            blur = blurOutdated;
         }
         return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
                 g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command(),
-                Gpu.videoDecode(), gi.inVm(), only == null ? null : only.look(), gi.cut());
+                Gpu.videoDecode(), gi.inVm(), only == null ? null : only.look(), gi.cut(), blur);
     }
 
     /** this 잠금 안에서 */
@@ -105,13 +115,16 @@ public final class UbuntuInfo {
         new Thread(() -> {
             GuestSize s = null;
             long at = 0;
+            CursorBlur.State blur = CursorBlur.State.CLOSED;
             try {
                 at = LastBackup.at(app);
                 s = UbuntuSetup.get(app).size();
+                if (UbuntuSetup.get(app).inVm() && PocketopSettings.cursorBlur(app)) blur = CursorBlur.now().state();
             } finally {
                 synchronized (this) {
                     size = s;
                     lastBackup = at;
+                    if (blur != CursorBlur.State.CLOSED && blur != CursorBlur.State.UNKNOWN) blurOutdated = blur == CursorBlur.State.OUTDATED;   // 데스크탑을 닫아도 본 것은 남는다
                     measuredAt = System.currentTimeMillis();
                     measuring = false;
                 }

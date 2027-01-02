@@ -6,9 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 @Timeout(30)
-class DesktopLayoutTest {
+class DesktopSettingTest {
+    static DesktopSetting layout(SessionGuest guest) { return new DesktopSetting(guest.dialer, "/run/pocketop/bin/pocketop-keyboard-layout", "--live"); }
+
     @Test void 배열은_데스크탑이_뜰_때_한_번_넣고_바뀌면_다시_넣는다() throws Exception {
-        try (SessionGuest guest = new SessionGuest(); DesktopLayout layout = new DesktopLayout(guest.dialer)) {
+        try (SessionGuest guest = new SessionGuest(); DesktopSetting layout = layout(guest)) {
             layout.set("de");
             assertTrue(guest.quiet(200));
             layout.up(true);

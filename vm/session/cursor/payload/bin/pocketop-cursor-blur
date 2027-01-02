@@ -1,0 +1,67 @@
+#!/bin/bash
+# 커서의 모션 블러(KWin 의 효과, vm/kwin)를 떠 있는 데스크탑에서 켜고 끈다. 앱이 ubuntu 로 부른다 (gui/DesktopSetting, guest/CursorBlur).
+#   pocketop-cursor-blur on|off          켜거나 끈다. 데스크탑을 다시 켤 것은 없다
+#   pocketop-cursor-blur status          지금
+#   pocketop-cursor-blur measure [초]    초(기본 20) 동안 1초마다 번갈아 블러를 끄며 KWin 이 한 장에 쓰는 시간을 견준다. 그동안 마우스를 빠르게 움직여야 한다
+#   pocketop-cursor-blur again           켜 두었으면 뒤에서 다시 켠다 (KWin 이 새로 뜰 때)
+# 답 한 줄. 첫 낱말이 상태다:
+#   on        실려 있다
+#   off       실려 있지 않다
+#   outdated  우분투의 KWin 이 앱이 담은 것과 다른 판이라 쉰다. 뒤에 그 판. KWin 은 안쪽이 판마다 달라서 맞지 않는 효과를 실으면 죽을 수 있다
+#   refused   판은 맞는데 KWin 이 싣지 않았다. KWin 이 우분투를 올리기 전부터 떠 있었거나 OpenGL 로 그리지 않는다
+#   closed    데스크탑이 떠 있지 않다
+#   measured  뒤에 이름=값들 (vm/kwin/effect/meter.cpp)
+set -u
+dir=/run/pocketop/kwin/kwin/effects/plugins
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+wanted=$XDG_RUNTIME_DIR/pocketop-cursor-blur
+
+ask() { timeout 10 busctl --user --json=short call org.kde.KWin /Effects org.kde.kwin.Effects "$@" 2> /dev/null; }
+say() { echo "$*"; exit 0; }
+
+what=${1:-status} seconds=${2:-20}
+case $what in
+    on) : > "$wanted" ;;
+    off) rm -f "$wanted" ;;
+    status) ;;
+    measure) [[ $seconds =~ ^[1-9][0-9]{0,2}$ ]] && [ "$seconds" -ge 4 ] || { echo "seconds: 4 to 999" >&2; exit 2; } ;;
+    again) [ ! -e "$wanted" ] || "$0" on > /dev/null & exit 0 ;;
+    *) sed -n '3,6p' "$0" >&2; exit 2 ;;
+esac
+
+all=""
+effects() { all=$(timeout 10 busctl --user --json=short get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2> /dev/null); }
+# 막 뜨는 KWin 은 조금 뒤에 답한다. 켜기만 기다린다
+if [ "$what" = on ]; then for _ in 1 2 3 4 5 6 7 8 9 10; do effects && break; sleep 1; done; else effects; fi
+[ -n "$all" ] || say closed
+
+version=$(dpkg-query -W -f '${Version}' libkwin6 2> /dev/null)
+# vm/kwin/build.sh 의 name_of 와 같다
+effect=pocketop_cursor_blur_$(tr -c 'a-z0-9\n' _ <<< "$version")
+now=off
+# 우분투를 올린 뒤에도 먼저 떠 있던 KWin 에는 앞 판의 것이 실려 있다
+running=$(grep -o 'pocketop_cursor_blur_[a-z0-9_]*' <<< "$all" | head -1)
+[ -z "$running" ] || { now=on effect=$running; }
+
+load() {
+    [ "$now" = off ] || return 0
+    [ -s "$dir/$effect.so" ] || say "outdated ${version:-none}"
+    [[ $(ask loadEffect s "$effect") == *true* ]] || say refused
+}
+
+case $what in
+    status) [ "$now" = on ] || [ -s "$dir/$effect.so" ] || say "outdated ${version:-none}"; say "$now" ;;
+    on) load; say on ;;
+    off) [ "$now" = off ] || ask unloadEffect s "$effect" > /dev/null; say off ;;
+    measure)
+        load
+        # 끊겨도 쓰던 대로 돌려놓는다
+        back() { if [ "$now" = on ]; then ask debug ss "$effect" result; else ask unloadEffect s "$effect"; fi > /dev/null; }
+        trap back EXIT
+        ask debug ss "$effect" measure > /dev/null
+        sleep "$seconds"
+        result=$(ask debug ss "$effect" result)
+        [[ $result =~ gpu=[^\"]* ]] || say refused
+        say "measured ${BASH_REMATCH[0]}" ;;
+esac

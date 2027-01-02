@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmd_cursor_blur_status_title">Cursor motion blur status</string>
+    <string name="cmd_cursor_blur_status_desc">Shows whether cursor motion blur is running in the desktop, and why if it is not. Turn it on or off with settings set cursorBlur on|off</string>
+    <string name="cmd_cursor_blur_measure_title">Measure cursor motion blur</string>
+    <string name="cmd_cursor_blur_measure_desc">Measures how much time cursor motion blur adds to drawing each frame. It alternates the blur on and off every second, so keep moving the mouse quickly until it finishes</string>
+    <string name="cmd_cursor_blur_seconds_arg">How long to measure, 4 to 300 seconds. Default 20</string>
+    <string name="cursor_blur_on">Cursor motion blur: on</string>
+    <string name="cursor_blur_off">Cursor motion blur: off</string>
+    <string name="cursor_blur_version">Ubuntu’s KWin version: %1$s</string>
+    <string name="cursor_blur_refused">Cursor motion blur: not running. Close and reopen the desktop</string>
+    <string name="cursor_blur_closed">Cursor motion blur: the desktop isn’t open</string>
+    <string name="cursor_blur_unknown">Cursor motion blur: Ubuntu didn’t answer</string>
+    <string name="cursor_blur_move">Move the mouse quickly for %1$d seconds</string>
+    <string name="cursor_blur_no_frames">No fast mouse movement to measure. Run it again and keep moving the mouse quickly</string>
+    <string name="cursor_blur_cpu">CPU per frame: %1$s ms with blur, %2$s ms without (slowest 5%%: %3$s ms, %4$s ms)</string>
+    <string name="cursor_blur_gpu">GPU per frame: %1$s ms with blur, %2$s ms without (slowest 5%%: %3$s ms, %4$s ms)</string>
+    <string name="cursor_blur_no_gpu">GPU per frame: not available from this driver</string>
+    <string name="cursor_blur_late">Late frames: %1$d of %2$d with blur, %3$d of %4$d without</string>
+</resources>

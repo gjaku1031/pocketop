@@ -1,0 +1,14 @@
+background white
+scale 2
+frame
+frame
+frame 100,60
+frame
+save fast
+frame 140,60 200,60
+save cross
+frame 230,60 260,60 320,60
+save stop
+frame
+save idle
+frame

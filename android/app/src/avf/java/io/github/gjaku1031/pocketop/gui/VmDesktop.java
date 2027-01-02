@@ -50,7 +50,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopSound sound;
     private final DesktopClip clip;
     private final DesktopMarks marks;
-    private final DesktopLayout layout;
+    private final DesktopSetting layout, cursorBlur;
     private final InputOrder order;
     private final DesktopBrowser browser = new DesktopBrowser(Guest.get(), reports::browserShown, DesktopBrowser.WAIT_MS);
     /** 지금 이음. dump 만 본다 */
@@ -67,7 +67,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void movedOn() { reports.clipboardMovedOn(); }
         });
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
-        layout = new DesktopLayout(machine);
+        layout = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-keyboard-layout", "--live");
+        cursorBlur = new DesktopSetting(machine, "/run/pocketop/bin/pocketop-cursor-blur");
         order = new InputOrder(input::input, () -> new ImeLine(machine, input));
         screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()), ScreenOwner.AGAIN_MS);
         screenThread = new Thread(screen, "pocketop-screen");
@@ -119,6 +120,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void preedit(String s) { order.text('P', s); }
     @Override void awaitField() { order.text('F', ""); }
     @Override void keyboardLayout(String xkb) { layout.set(xkb); }
+    @Override void cursorBlur(boolean on) { cursorBlur.set(on ? "on" : "off"); }
     @Override void clipboard(String s, boolean secret) { clip.phoneCopied(s, secret); }
     @Override void audioTarget(String target) { speaker.setTarget(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
@@ -174,6 +176,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         clip.up(up);
         marks.up(up);
         layout.up(up);
+        cursorBlur.up(up);
         reports.desktop(!up && state != DesktopCodes.DESKTOP_STARTING && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);

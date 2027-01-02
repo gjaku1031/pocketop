@@ -375,6 +375,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout,
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this)::layoutChanged);
         keyboardLayouts.start();
+        gui.cursorBlur(PocketopSettings.cursorBlur(this));
         monitor.monitor().listen(monitorObserver);
         FRONT.watch(frontWatcher);
         show.seen(monitor.monitor());
@@ -676,6 +677,10 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
         @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
+        @Override public void cursorBlur() {
+            gui.cursorBlur(PocketopSettings.cursorBlur(PocketopActivity.this));
+            io.github.gjaku1031.pocketop.screen.settings.UbuntuInfo.of(PocketopActivity.this).stale();   // 켠 뒤에야 쉬는 중인지 묻는다
+        }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
         @Override public void language() {

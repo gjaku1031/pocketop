@@ -56,6 +56,19 @@ class SettingsPageTest {
         assertEquals("이 폰에 하드웨어 해독기 없음", row("video_decode_unable", values(Map.of(), false, false, c, inVm(false))).value());
     }
 
+    @Test void 커서_블러는_가상_머신_판에만_있고_쉬는_까닭을_보인다() {
+        SettingsPage.Connection c = SettingsPage.Connection.NONE;
+        assertEquals(null, row("cursorBlur", values(Map.of(), false, false, c, VIDEO)), "그리는 것이 가상 머신의 우분투에만 있다");
+        Row off = row("cursorBlur", values(Map.of(), false, false, c, inVm(true)));
+        assertFalse(off.on(), "기본은 끔");
+        assertEquals(SettingsPage.set("cursorBlur", "on"), SettingsPage.press(off).args());
+        SettingsUbuntu.Ubuntu newer = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, true, true, null, null, true);
+        Row paused = row("cursorBlur", values(Map.of("cursorBlur", "on"), false, false, c, newer));
+        assertTrue(paused.on());
+        assertTrue(paused.sub().contains("쉬는 중"), paused.sub());
+        assertEquals(null, row("cursorBlur", values(Map.of(), false, false, c, newer)).sub(), "꺼 둔 것은 쉬는 것이 아니다");
+    }
+
     private static SettingsUbuntu.Ubuntu inVm(boolean chip) {
         return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, chip, true);
     }
@@ -128,6 +141,7 @@ class SettingsPageTest {
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED), VIDEO).monitor(dell(120, 120));
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
+            if (i.key.equals(PocketopSettings.CURSOR_BLUR)) continue;   // 가상 머신 판에만 (커서_블러는_가상_머신_판에만_있고)
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
         }
     }

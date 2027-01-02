@@ -50,6 +50,8 @@ public final class SettingEffects {
         void cursorScale();
         /** 마우스 빠르기가 바뀌었다 ({@link PocketopSettings#MOUSE_SPEED}): 저장된 값을 읽어 반영한다 */
         void mouseSpeed();
+        /** 커서 모션 블러가 바뀌었다 ({@link PocketopSettings#CURSOR_BLUR}): 저장된 값을 읽어 반영한다 */
+        void cursorBlur();
         /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
         void hangulToggle();
         /** 폰 화면의 배경색이 바뀌었다 ({@link PocketopSettings#PHONE_COLOR}): 저장된 값을 읽어 반영한다 */
@@ -76,6 +78,7 @@ public final class SettingEffects {
         //  키                                  화면 없이 할 일        화면이 있으면 할 일
         row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
+        row(PocketopSettings.CURSOR_BLUR,         null,                  Screen::cursorBlur);   // 화면이 없으면 데스크탑도 없다
         row(PocketopSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
         row(PocketopSettings.PACESETTER,          Apps::pacesetter,      null);

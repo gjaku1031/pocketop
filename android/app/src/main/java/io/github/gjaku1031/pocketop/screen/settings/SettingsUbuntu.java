@@ -34,10 +34,11 @@ public final class SettingsUbuntu {
      * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
      * @param only        데스크톱 전용 모드. 이 판에 없으면 null
      * @param cut         멈춰 있는 설치. 없으면 null
+     * @param blurOutdated 우분투의 KWin 이 커서 모션 블러를 담은 판과 다르다 ({@code guest.CursorBlur})
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
+                  boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut, boolean blurOutdated) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, false);
@@ -53,6 +54,12 @@ public final class SettingsUbuntu {
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
                boolean videoDecode, boolean inVm, DesktopOnly.Look only) {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, only, null);
+        }
+
+        Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
+               String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
+               boolean videoDecode, boolean inVm, DesktopOnly.Look only, InstallCut cut) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, inVm, only, cut, false);
         }
 
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);

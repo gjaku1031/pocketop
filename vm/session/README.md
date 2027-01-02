@@ -6,9 +6,10 @@
 |---|---|---|
 | `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip` |
 | [`camera/`](camera/README.md) | 폰의 카메라를 `/dev/video0` 으로 보이는 데몬 `pocketop-camera` | `camera/` |
-| `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopLayout` |
+| `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopSetting` |
 | `net/` | 우분투의 주소로 바로 들어오는 연결을 막는 방화벽, 폰의 네트워크가 바뀐 뒤 살피기 ([README](net/README.md)) | `net/` |
 | `video/` | 영상을 폰의 칩으로 풀지 정하는 `pocketop-video`: 앱이 데스크탑을 켜기 직전에 부른다. 드라이버는 [`vm/video/`](../video/README.md) 가 짓는다 | `gui/GuestVideo` |
+| `cursor/` | 커서의 모션 블러를 켜고 끄고 재는 `pocketop-cursor-blur`. 효과는 [`vm/kwin/`](../kwin/README.md) 가 짓는다 | `gui/DesktopSetting`, `guest/CursorBlur` |
 | `import/` | 홈을 들여오고 내보내는 `pocketop-home`: 백업에서 옮겨 오기, 이 판의 백업, 꾸러미 깔기 | `backup/HomeTool` |
 
 앱과 주고받는 바이트는 [PROTOCOL.md](../../docs/avf/PROTOCOL.md) 의 "세션의 데몬".
