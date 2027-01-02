@@ -18,8 +18,8 @@ import machine  # noqa: E402
 
 WORK = f"{VM}/build/test-phone"
 SLOW = float(os.environ.get("SLOW", "1"))
-# 폰은 1440x720 이고 배율이 150% 다
-ONE, WIDE, TALL = "0 0 1280 800 0 0 1 1 0", "0 0 1280 800 160 800 960 480 1", "0 0 1280 800 160 800 480 960 1"
+# 폰은 1440x720 이고 배율이 150% 다. 모니터와 2픽셀 떨어져 있다 (pocketop-screens 의 GAP)
+ONE, WIDE, TALL = "0 0 1280 800 0 0 1 1 0", "0 0 1280 800 160 802 960 480 1", "0 0 1280 800 160 802 480 960 1"
 ENV = "export XDG_RUNTIME_DIR=/run/user/1000; "
 # 커서의 자리와, 창마다 있는 화면을 로그에 적는 KWin 스크립트
 LOOK = 'print("LOOK " + workspace.cursorPos.x + "," + workspace.cursorPos.y + workspace.windowList().filter(w => w.normalWindow).map(w => " " + w.resourceClass + "@" + w.output.name).join(""));'
@@ -105,11 +105,11 @@ def main():
     keys = machine.Link(vm.cid, 7002)
     keys.exactly(12)
 
-    def point(x, y, height=1280):
-        """gui/PointerMap 노릇: 두 화면을 담는 1280x1280 의 한 픽셀. 하나면 1280x800"""
+    def point(x, y, height=1282):
+        """gui/PointerMap 노릇: 두 화면을 담는 1280x1282 의 한 픽셀. 하나면 1280x800"""
         keys.s.sendall(struct.pack("<BBHii", 2, 0, 0, int((x + 0.5) * 65536 / 1280), int((y + 0.5) * 65536 / height)) + bytes(12))
 
-    def mouse(x, y, height=1280):
+    def mouse(x, y, height=1282):
         point(x, y, height)
         time.sleep(3 * SLOW)
 
@@ -136,6 +136,19 @@ def main():
     for x, y in ((1279, 799), (1, 1), (300, 1000)):
         mouse(x, y)
         check(f"마우스가 {x},{y} 에 간다", (got := look()).split()[1] == f"{x},{y}", got)
+
+    # 배율이 다른 화면이 맞닿아 있으면 KWin 이 둘째까지 그린다 (docs/FINDINGS.md F-214)
+    with open(f"{VM}/session/phone/test/blink.py", "rb") as f:
+        vm.put("/tmp/blink.py", f.read())
+    mouse(600, 300)   # 새 창은 커서가 있는 화면에 뜬다
+    vm.sh(ENV + "systemd-run --user --quiet python3 /tmp/blink.py 20", user="ubuntu")
+    time.sleep(8)
+    a = flips()
+    time.sleep(8)
+    got = [n - m for m, n in zip(a, flips())]
+    time.sleep(6)
+    check("모니터를 채운 창이 계속 바뀌어도 둘째는 가만히 있는다", got[0] > 20 and got[1] <= 3, got)
+    print(f"     모니터를 채운 창이 바뀌는 8초에 낸 장: {got}", flush=True)
 
     got = wiggle(600, 300)
     check("모니터에서 커서가 움직이면 모니터에만 새 장이 나온다", got[0] > 10 and got[1] <= 2, got)

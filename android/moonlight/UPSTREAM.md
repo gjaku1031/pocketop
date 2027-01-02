@@ -9,7 +9,7 @@ Pocketop 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 
 | 상류 저장소 | 브랜치 | 커밋 | 커밋 날짜 |
 |---|---|---|---|
 | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) (Artemis) | `moonlight-noir` | `c5cf27f4dc822db0e863c4691e7a70c74bea977a` | 2026-09-09 |
-| [moonlight-stream/moonlight-android](https://github.com/moonlight-stream/moonlight-android) (본가. 파일은 옮기지 않고 고침만 골라 옮긴다) | `master` | `d335c81e7324ef259f4bbcfb9bc623b211ca16bf` (옮긴 고침 가운데 가장 새것) | 2026-12-14 |
+| [moonlight-stream/moonlight-android](https://github.com/moonlight-stream/moonlight-android) (본가. 파일은 옮기지 않고 고침만 골라 옮긴다) | `master` | `d335c81e7324ef259f4bbcfb9bc623b211ca16bf` (여기까지 살폈다. 이 뒤의 것은 아래 "본가에서 먼저 옮긴 것") | 2026-12-14 |
 | [moonlight-stream/moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) (본가) + 아래 갈래의 변경 | `master` | `97dd7dd7e84e733e4e8e618ccaef98a501f8e96c` | 2026-12-17 |
 | [ClassicOldSong/moonlight-common-c](https://github.com/ClassicOldSong/moonlight-common-c) (Artemis 의 서브모듈, 본가의 갈래) | `master` | `c999436858471dfefa7617af3b7dc03ec1644ce4` (본가에 없는 것만) | 2025-09-01 |
 | [cgutman/enet](https://github.com/cgutman/enet) (moonlight-common-c 의 서브모듈) | `moonlight` | `dc2b340ad5014bdda041b331a118410569475e04` | 2026-11-29 |
@@ -36,6 +36,14 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 
 소리(`2e5434b1a`)에서 다르게 한 것: Nightjar 는 2초 내내 남으면 빼지만 우리는 1분을 본다. 2초로는 가끔 늦는 망에서 출력이 비는 일이 크게 는다 (`AudioBacklogTest`). 여유는 AAudio 의 버퍼가 아니라 밀린 소리 가운데 남겨 둘 양이고, 출력이 비면 늘린다. 문턱을 넘겨 버린 자리도 겹쳐 잇는다. AAudio 출력과 그 다시 열기는 들이지 않았다.
 
+본가에서 먼저 옮긴 것 (위 표의 커밋보다 뒤의 것. 그 사이의 커밋을 다 살핀 것이 아니라 표의 커밋은 올리지 않았고, `watch.py` 는 이 셋도 새 커밋으로 계속 보인다):
+
+| 본가 커밋 | 들인 것 | 여기 |
+|---|---|---|
+| [`65abc3b8`](https://github.com/moonlight-stream/moonlight-android/commit/65abc3b8b0e9c13d1f4111a4664b3ebbf799d501) (2026-12-26) | HTTP 넘겨주기를 따라가지 않는다. Sunshine 과 Apollo 는 게임 포트(`src/nvhttp.cpp`)에서 넘겨주지 않는다: 넘겨주는 것은 웹 설정 화면(`src/confighttp.cpp`)뿐이고 앱은 거기 붙지 않는다 | `NvHTTP.java` |
+| [`2566159a`](https://github.com/moonlight-stream/moonlight-android/commit/2566159a2eed8fbcb3ddeaf4c1be7d56a1efbef7) (2026-12-23) | 답을 16 MiB 까지만 읽는다. 본가의 `/pair` POST 길은 우리에게 없어, 읽는 곳 둘(`openHttpConnectionToString`, `getAppList`)에만 옮겼다 | `NvHTTP.java` |
+| [`fc6140a9`](https://github.com/moonlight-stream/moonlight-android/commit/fc6140a99b33fbffe3943731857356c35f15a26c) (2026-12-23) | `serverinfo` 의 답은 256 KiB 까지만 | `NvHTTP.java` |
+
 위 표의 커밋 뒤로 옮겨 둔 파일이 바뀌었는지는 `tools/upstream/watch.py` 가 본다 (이 표에서 커밋을 읽는다). 따라잡는 차례는 아래 "상류를 따라잡을 때".
 
 ## 파일 대응
@@ -52,7 +60,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | `LimeLog.java` | 그대로 |
 | `nvstream/NvConnection.java` | **고침**: `stop()` 이 연결 시작과 겹쳐도 맞게 끝나게 (`pocketopStopRequested`·`pocketopHoldsPermit`), 연결 스레드의 잡히지 않는 예외를 연결 실패로 (`pocketopRun`), `stop()` 이 진행 중인 launch·resume 요청을 끊게 (`pocketopHttp`), `startApp` 이 실행 중인 PC 세션이 없어 launch 하기로 한 것을 알리게 (`pocketopSetOnNoSession`, #142: Pocketop 이 PC 커서 기억을 지운다), 정한 망에 HTTP 와 네이티브 소켓을 묶게 (`pocketopSetNetwork`, #64) |
 | `nvstream/StreamConfiguration.java`, `ConnectionContext.java`, `NvConnectionListener.java` | 그대로 |
-| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`pocketopCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`pocketopSetSocketFactory`, #64), `unpair()` 가 예외를 던지지 않고 `/unpair` 가 없는 서버(Sunshine·Apollo)에서는 맺다 만 페어링을 `pocketopDropPairing()` 으로 버리게 함 (상류는 그 404 가 `PIN_WRONG` 을 가렸다) |
+| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`pocketopCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`pocketopSetSocketFactory`, #64), `unpair()` 가 예외를 던지지 않고 `/unpair` 가 없는 서버(Sunshine·Apollo)에서는 맺다 만 페어링을 `pocketopDropPairing()` 으로 버리게 함 (상류는 그 404 가 `PIN_WRONG` 을 가렸다), 넘겨주기를 따라가지 않고 답의 크기를 막음 (위 "본가에서 먼저 옮긴 것") |
 | `nvstream/http/PairingManager.java` | **고침**: 페어링을 시작하기 전에 앞의 것을 버리게 한다 (`pocketopDropPairing`). 서버가 uniqueid 로 기억해, 남아 있으면 PIN 이 맞아도 거절한다 (Apollo [#1649](https://github.com/ClassicOldSong/Apollo/issues/1649), Sunshine 은 `c33f3b46` 에서 일부 고침) |
 | `nvstream/http/ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
 | `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄). `MoonBridge` 에 `pocketopSetNetwork` 를 더함 (#64), 통계를 읽는 `pocketopVideoCounters`·`pocketopAudioCounters` 를 더함 |
