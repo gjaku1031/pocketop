@@ -99,18 +99,20 @@ def patches_of(up, files):
     return [f for pattern in up.get("patches", []) for f in sorted(fnmatch.filter(files, pattern))]
 
 
-def touched(text):
-    """패치가 고치는 상류의 파일들. 새로 만드는 파일은 상류에 없으니 뺀다"""
-    out, old = [], None
-    for line in text.splitlines():
+def touched(*texts):
+    """패치들이 고치는 상류의 파일들. 패치가 새로 만든 파일은 상류에 없으니 뺀다"""
+    out, made, old = [], set(), None
+    for line in "\n".join(texts).splitlines():
         if line.startswith("--- "):
             old = line[4:].split("\t")[0].strip()
         elif line.startswith("+++ ") and old:
             new = line[4:].split("\t")[0].strip()
-            if old != "/dev/null" and new != "/dev/null":
+            if old == "/dev/null":
+                made.add(new.split("/", 1)[1])
+            elif new != "/dev/null":
                 out.append(new.split("/", 1)[1])
             old = None
-    return list(dict.fromkeys(out))
+    return [f for f in dict.fromkeys(out) if f not in made]
 
 
 # ---- 판 ----
@@ -246,7 +248,7 @@ def parse_tags(text, tag):
 def applies(repo, commit, patches):
     """우리 패치를 차례로 얹어 본다: 얹히지 않는 첫 패치와 까닭, 모두 얹히면 None"""
     with tempfile.TemporaryDirectory() as tree:
-        for f in dict.fromkeys(f for p in patches for f in touched(read(p))):
+        for f in touched(*map(read, patches)):
             path = os.path.join(tree, f)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             try:
@@ -570,6 +572,7 @@ def selftest():
     same("같은 줄기와 다른 줄기", newest(["26.2.8", "26.2.10", "26.3.1", "26.3.0-rc1"], "26.2.8", 2), ("26.2.10", "26.3.1"))
     same("새 판 없음", newest(["1.0", "1.1"], "1.1", None), (None, None))
     same("패치가 만지는 파일", touched("글\n--- a/x/y.c\t2026\n+++ b/x/y.c\t2026\n@@\n--- /dev/null\n+++ b/new.c\n"), ["x/y.c"])
+    same("패치가 만든 파일", touched("--- /dev/null\n+++ b/new.c\n", "--- a/new.c\n+++ b/new.c\n--- a/old.c\n+++ b/old.c\n"), ["old.c"])
     same("태그", parse_tags("a\trefs/tags/v1.0\nb\trefs/tags/v1.0^{}\nc\trefs/tags/v1.1-rc1\n", "v{}"), {"1.0": "b"})
     log = "commit " + "a" * 40 + "\nAuthor: x\nDate: y\n\n    9p: fix a thing\n    \n    body\n\ncommit " + "b" * 40 + "\nAuthor: x\n\n    mm: other\n"
     same("커널의 ChangeLog", parse_changelog(log), ["9p: fix a thing", "mm: other"])
