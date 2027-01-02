@@ -35,11 +35,15 @@ class ScreenOwnerTest {
     private static final OutputRefresh HZ60 = new OutputRefresh(60, 60);
     /** 일어난 차례 */
     private final LinkedBlockingQueue<String> log = new LinkedBlockingQueue<>();
+    /** 데스크탑을 맞췄다고 들은 모니터 */
+    private final LinkedBlockingQueue<String> monitors = new LinkedBlockingQueue<>();
     private final AtomicLong clock = new AtomicLong(1_000_000);
     private volatile FakeLink link;
     /** 잇기가 던질 것. null 이면 이어진다 */
     private volatile IOException refuse;
     private volatile boolean cannot;
+    /** 렌더러가 크기를 바꾸지 못한다 */
+    private volatile boolean cannotResize;
     /** 렌더러를 만들다가 드라이버가 프로세스를 죽인다 */
     private volatile boolean crash;
     /** 렌더러가 멈추지 않는다 */
@@ -73,6 +77,10 @@ class ScreenOwnerTest {
         @Override public void show(String s, ScreenFit fit, float wantedHz) { log.add("show " + s + " x" + fit.scale + " " + wantedHz); }
         @Override public void hide() { log.add("hide"); }
         @Override public void refresh(float hz) { log.add("refresh " + hz); }
+        @Override public void resize(int w, int h, float hz) throws IOException {
+            log.add("resize " + w + "x" + h + " " + hz);
+            if (cannotResize) throw new IOException("no memory");
+        }
         @Override public boolean close() {
             if (closing != null) {
                 closing.countDown();
@@ -120,6 +128,7 @@ class ScreenOwnerTest {
             });
         }
         @Override public void fit(ScreenFit fit) { }
+        @Override public void monitor(int w, int h, int dpi) { monitors.add(w + "x" + h + " " + dpi); }
         @Override public long now() { return clock.get(); }
     };
 
@@ -158,7 +167,7 @@ class ScreenOwnerTest {
     private void reborn(String surface) throws InterruptedException {
         respawn("7/1");
         owner.machine(UP);
-        owner.surface(surface, 1920, 1080, HZ60);
+        owner.surface(surface, 1920, 1080, HZ60, 96);
     }
 
     /** 이어지고 첫 장이 나온다 */
@@ -178,14 +187,14 @@ class ScreenOwnerTest {
     /** 1080p 60Hz 모니터에 데스크탑이 떠 있다 */
     private void upOn(String surface) throws InterruptedException {
         owner.machine(UP);
-        owner.surface(surface, 1920, 1080, HZ60);
+        owner.surface(surface, 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0", "show " + surface + " x1.0 60.0", "refresh 60.0", "start", "session");
         owner.painted(link);
         expect("UP");
     }
 
     @Test void 창이_오면_가상_머신을_켜고_켜지면_이으며_첫_장이_나오면_떴다고_한다() throws Exception {
-        owner.surface("a", 2560, 1440, new OutputRefresh(120, 60));
+        owner.surface("a", 2560, 1440, new OutputRefresh(120, 60), 96);
         quiet();   // 가상 머신의 지금을 아직 모른다
         owner.machine(OFF);
         expect("STARTING", "machine");
@@ -201,12 +210,12 @@ class ScreenOwnerTest {
 
     @Test void 가상_머신이_켜지지_않으면_한_번만_해_보고_그만둔다() throws Exception {
         owner.machine(OFF);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "machine");
         owner.machine(OFF);
         expect("FAILED");
         quiet();
-        owner.surface("b", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다: 새 기회
+        owner.surface("b", 1920, 1080, HZ60, 96);   // 모니터를 다시 꽂았다: 새 기회
         expect("STARTING", "machine");
     }
 
@@ -214,19 +223,100 @@ class ScreenOwnerTest {
         upOn("a");
         owner.clear();
         expect("hide");
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         expect("show b x1.0 60.0", "refresh 60.0");
         quiet();
         assertTrue(owner.up());
     }
 
-    @Test void 다른_크기의_모니터에는_그림을_맞춰_늘린다() throws Exception {
+    /** 모니터가 바뀐 뒤의 짬이 지났다 */
+    private void settled() {
+        clock.addAndGet(ScreenOwner.SETTLE_MS);
+        owner.machine(UP);   // 시계가 가짜라 깨운다
+    }
+
+    private void heard(String monitor) throws InterruptedException { assertEquals(monitor, monitors.poll(5, TimeUnit.SECONDS)); }
+
+    @Test void 다른_크기의_모니터로_바꾸면_이음은_둔_채_데스크탑을_맞춘다() throws Exception {
         upOn("a");
+        settled();
+        heard("1920x1080 96");
         owner.clear();
         expect("hide");
-        owner.surface("b", 3840, 2160, new OutputRefresh(60, 60));
-        expect("show b x2.0 60.0", "refresh 60.0");
+        owner.surface("b", 3840, 2160, HZ60, 160);
+        expect("show b x2.0 60.0", "refresh 60.0");   // 그때까지는 있던 그림을 맞춰 늘린다
         quiet();
+        settled();
+        expect("resize 3840x2160 60.0", "show b x1.0 60.0", "refresh 60.0");
+        heard("3840x2160 160");
+        quiet();
+        assertTrue(owner.up());
+    }
+
+    @Test void 같은_모니터로_돌아오면_아무것도_바꾸지_않는다() throws Exception {
+        upOn("a");
+        settled();
+        heard("1920x1080 96");
+        owner.clear();
+        owner.surface("b", 2560, 1600, HZ60, 168);
+        owner.clear();
+        owner.surface("c", 1920, 1080, new OutputRefresh(59.94f, 59.94f), 96);
+        expect("hide", "show b x1.3333334 60.0", "refresh 60.0", "hide", "show c x1.0 59.94", "refresh 59.94");
+        settled();
+        quiet();
+        assertTrue(monitors.isEmpty());
+    }
+
+    @Test void 잇달아_바뀌면_마지막_모니터에만_맞춘다() throws Exception {
+        upOn("a");
+        settled();
+        heard("1920x1080 96");
+        for (int w : new int[] {1280, 2560, 3840}) {
+            clock.addAndGet(ScreenOwner.SETTLE_MS - 1);
+            owner.surface("b", w, w * 9 / 16, HZ60, 96);
+            assertTrue(log.poll(5, TimeUnit.SECONDS).startsWith("show b"));
+            expect("refresh 60.0");
+        }
+        settled();
+        expect("resize 3840x2160 60.0", "show b x1.0 60.0", "refresh 60.0");
+        heard("3840x2160 96");
+        quiet();
+    }
+
+    @Test void 주사율만_다른_모니터에도_맞추고_인치만_다르면_알리기만_한다() throws Exception {
+        upOn("a");
+        settled();
+        heard("1920x1080 96");
+        owner.surface("b", 1920, 1080, new OutputRefresh(120, 60), 96);
+        expect("show b x1.0 120.0", "refresh 60.0");
+        settled();
+        expect("resize 1920x1080 120.0", "show b x1.0 120.0", "refresh 60.0");
+        heard("1920x1080 96");
+        owner.surface("c", 1920, 1080, new OutputRefresh(120, 60), 160);
+        expect("show c x1.0 120.0", "refresh 60.0");
+        settled();
+        heard("1920x1080 160");
+        quiet();
+    }
+
+    @Test void 맞추지_못하면_그림을_늘린_채_두고_다시_꽂을_때_또_해_본다() throws Exception {
+        upOn("a");
+        settled();
+        heard("1920x1080 96");
+        cannotResize = true;
+        owner.surface("b", 3840, 2160, HZ60, 96);
+        expect("show b x2.0 60.0", "refresh 60.0");
+        settled();
+        expect("resize 3840x2160 60.0");
+        quiet();
+        assertTrue(owner.up());
+        assertTrue(monitors.isEmpty());
+        cannotResize = false;
+        owner.surface("c", 3840, 2160, HZ60, 96);
+        expect("show c x2.0 60.0", "refresh 60.0");
+        settled();
+        expect("resize 3840x2160 60.0", "show c x1.0 60.0", "refresh 60.0");
+        heard("3840x2160 96");
     }
 
     @Test void 도는_주사율이_바뀌면_박자만_따른다() throws Exception {
@@ -262,14 +352,14 @@ class ScreenOwnerTest {
         expect("hide", "close");
         quiet();
         clock.addAndGet(ScreenOwner.AGAIN_MS);
-        owner.surface("b", 2560, 1440, HZ60);   // 이때는 새 모니터의 크기로 잇는다
+        owner.surface("b", 2560, 1440, HZ60, 96);   // 이때는 새 모니터의 크기로 잇는다
         expect("STARTING", "open 2560x1440 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
     }
 
     @Test void 게스트가_아직_듣지_않으면_될_때까지_다시_잇는다() throws Exception {
         refuse = new IOException("the guest is not listening");
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING");
         for (int i = 0; i < 120; i++) {
             expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
@@ -284,7 +374,7 @@ class ScreenOwnerTest {
     @Test void 렌더러가_거절하면_몇_번_만에_그만두고_까닭을_남긴다() throws Exception {
         refuse = new ScreenOwner.Refused("version 3, not 4");
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING");
         for (int i = 0; i < ScreenOwner.REFUSALS; i++) {
             expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
@@ -297,7 +387,7 @@ class ScreenOwnerTest {
         owner.machine(UP);   // 같은 상태를 다시 들은 것은 새 기회가 아니다
         quiet();
         refuse = null;
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
         assertFalse(owner.describe().contains("version 3, not 4"));
     }
@@ -305,7 +395,7 @@ class ScreenOwnerTest {
     @Test void 거절당한_이음을_끝내는_사이_온_새_모니터는_새_기회다() throws Exception {
         refuse = new ScreenOwner.Refused("version 3, not 4");
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING");
         for (int i = 1; i < ScreenOwner.REFUSALS; i++) {
             expect("open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
@@ -317,7 +407,7 @@ class ScreenOwnerTest {
             owner.machine(UP);
         }
         assertTrue(closing.await(5, TimeUnit.SECONDS));
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         refuse = null;
         closeMay.countDown();
@@ -341,7 +431,7 @@ class ScreenOwnerTest {
     @Test void 렌더러를_쓸_수_없는_폰이면_바로_그만둔다() throws Exception {
         cannot = true;
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0", "FAILED");
         quiet();
     }
@@ -412,7 +502,7 @@ class ScreenOwnerTest {
         reborn("c");
         expect("GAVE_UP");   // 10분에 두 번째다
         quiet();
-        owner.surface("d", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다
+        owner.surface("d", 1920, 1080, HZ60, 96);   // 모니터를 다시 꽂았다
         expect("STARTING", "open 1920x1080 60.0", "show d x1.0 60.0", "refresh 60.0", "start", "session");
     }
 
@@ -427,7 +517,7 @@ class ScreenOwnerTest {
     @Test void 렌더러를_만들다_프로세스가_죽어도_센다() throws Exception {
         crash = true;
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0");
         thread.join(5000);
         reborn("b");
@@ -448,7 +538,7 @@ class ScreenOwnerTest {
             expect("hide", "close", "STARTING", "die");
             respawn("7/1");
             if (stateFirst) owner.machine(DIED);
-            owner.surface(next, 1920, 1080, HZ60);
+            owner.surface(next, 1920, 1080, HZ60, 96);
             owner.machine(DIED);
             if (next.equals("c")) break;
             expect("STARTING", "machine");
@@ -458,20 +548,20 @@ class ScreenOwnerTest {
         }
         expect("GAVE_UP");
         quiet();
-        owner.surface("d", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다
+        owner.surface("d", 1920, 1080, HZ60, 96);   // 모니터를 다시 꽂았다
         expect("STARTING", "machine");
     }
 
     @Test void 가상_머신과_함께_프로세스가_바로_죽어도_끝없이_켜지_않는다() throws Exception {
         upOn("a");
         respawn("7/1");   // 죽었다는 말을 듣기 전에 죽었다
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         owner.machine(DIED);
         expect("STARTING", "machine");
         owner.machine(UP);
         linked("b");
         respawn("7/1");
-        owner.surface("c", 1920, 1080, HZ60);
+        owner.surface("c", 1920, 1080, HZ60, 96);
         owner.machine(DIED);
         expect("GAVE_UP");
         quiet();
@@ -483,7 +573,7 @@ class ScreenOwnerTest {
             clock.addAndGet(60_000);
             respawn("7/" + i);
             owner.machine(OFF);
-            owner.surface("a", 1920, 1080, HZ60);
+            owner.surface("a", 1920, 1080, HZ60, 96);
             expect("STARTING", "machine");
             owner.machine(UP);
             linked("a");
@@ -558,7 +648,7 @@ class ScreenOwnerTest {
     @Test void 잇는_사이에_죽은_가상_머신도_한_번만_다시_켠다() throws Exception {
         refuse = new IOException("the guest is not listening");
         owner.machine(UP);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "hide", "close");
         owner.machine(DIED);
         expect("STARTING", "machine");
@@ -648,7 +738,7 @@ class ScreenOwnerTest {
 
     @Test void 켜다가_죽은_가상_머신은_되풀이해_죽었다고_하지_않는다() throws Exception {
         owner.machine(OFF);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "machine");
         owner.machine(DIED);
         expect("FAILED");
@@ -683,7 +773,7 @@ class ScreenOwnerTest {
         upOn("a");
         owner.wanted(false);
         expect("session off", "hide", "close");
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         quiet();
         owner.wanted(true);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
@@ -737,7 +827,7 @@ class ScreenOwnerTest {
     // ================= 세션을 켜는 때 =================
     /** 1080p 모니터를 꽂아 이어졌다. 세션은 아직이다 */
     private void plugged() throws InterruptedException {
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start");
     }
 
@@ -767,7 +857,7 @@ class ScreenOwnerTest {
         desktop = systemctl = false;
         owner.ubuntu(ABSENT);
         owner.machine(OFF);
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("STARTING", "machine");
         owner.machine(OFF);   // 깔린 것이 없어 켜지지 않는다
         expect("FAILED");
@@ -840,7 +930,7 @@ class ScreenOwnerTest {
         owner.clear();
         expect("hide");
         quiet();
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         expect("show b x1.0 60.0", "refresh 60.0", "session");
         assertEquals(2, launches);
         running = false;
@@ -856,7 +946,7 @@ class ScreenOwnerTest {
         upOn("a");
         owner.clear();
         expect("hide");
-        owner.surface("b", 1920, 1080, HZ60);
+        owner.surface("b", 1920, 1080, HZ60, 96);
         expect("show b x1.0 60.0", "refresh 60.0");
         quiet();
     }
@@ -900,7 +990,7 @@ class ScreenOwnerTest {
         expect("hide");
         owner.ubuntu(INSTALLED);
         quiet();
-        owner.surface("a", 1920, 1080, HZ60);
+        owner.surface("a", 1920, 1080, HZ60, 96);
         expect("show a x1.0 60.0", "refresh 60.0", "session");
         assertEquals(1, launches);
     }

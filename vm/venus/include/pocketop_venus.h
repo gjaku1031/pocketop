@@ -26,7 +26,7 @@ struct pocketop_venus;
 struct AHardwareBuffer;
 
 /*
- * 화면 한 장. 게스트에는 모니터 하나로 보이고, 크기와 주사율은 도는 동안 바뀌지 않는다.
+ * 화면 한 장. 게스트에는 모니터 하나로 보인다. 크기를 바꾸려면 새것으로 갈아 끼운다(pocketop_venus_set_display).
  *
  * 버퍼의 한 바퀴:
  *   앱이 쥠 --released--> 라이브러리가 그림 --present--> 앱이 쥠(SurfaceFlinger 에 올림) --released--> ...
@@ -67,6 +67,11 @@ struct pocketop_venus_display {
 	 * 한 버퍼가 화면에 있는 동안은 게스트가 거기에 그리지 못하게 붙잡는다: released 의 release_fd 를 꼭 넘긴다.
 	 */
 	int32_t direct;
+	/*
+	 * 게스트의 vblank 를 화면이 장을 집는 때(latched)보다 이만큼 앞에 둔다: KWin 이 낸 그림이 복사되고 화면에
+	 * 넘어갈 시간이다. 모자라면 한 박자씩 늦고, 남으면 그만큼 지연이 는다. 0 이면 기본(1000us), 음수면 0.
+	 */
+	int32_t vblank_lead_us;
 	void *user; /* present 에 넘긴다. NULL 이면 config 의 user */
 };
 
@@ -91,11 +96,6 @@ struct pocketop_venus_config {
 	 * 길면 다음 요청을 빨리 받고 CPU 를 더 쓴다.
 	 */
 	int32_t spin_us;
-	/*
-	 * 게스트의 vblank 를 화면이 장을 집는 때(latched)보다 이만큼 앞에 둔다: KWin 이 낸 그림이 복사되고 화면에
-	 * 넘어갈 시간이다. 모자라면 한 박자씩 늦고, 남으면 그만큼 지연이 는다. 0 이면 기본(1000us), 음수면 0.
-	 */
-	int32_t vblank_lead_us;
 	/*
 	 * 프로그램마다의 Venus 링을 읽는 스레드가 할 일 없이 깨어 있는 가장 짧은 시간. 0 이면 Mesa 가 정한 1ms.
 	 * 한 박자보다 길게(60Hz 면 20000) 하면 장마다 링을 깨우는 일이 없어지고, 대신 그 스레드가 0.1ms 쯤마다
@@ -247,6 +247,22 @@ pocketop_venus_take_display_frames(struct pocketop_venus *venus,
  */
 POCKETOP_VENUS_API int
 pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba);
+
+/*
+ * 모니터를 바꿔 꽂았다: 첫째 화면을 크기가 다른 새것으로 갈아 끼운다. 게스트에서는 모니터가 뽑히지 않고 모드만 바뀌므로 창과 프로그램은 그대로다.
+ * config 에 화면을 준 때만 쓸 수 있다.
+ *
+ * 되면 참이다. 돌아온 뒤에는 앞선 화면의 present 가 더 오지 않고 앱이 그 버퍼를 놓아도 된다: 게스트가 아직 쥐고 있는 버퍼의 메모리는
+ * 라이브러리가 게스트가 놓을 때까지 살려 둔다. 새 화면의 released 와 latched 는 새 버퍼와 새 장(다시 1 부터)의 것이므로, 앞선 화면의 것을 이 뒤에
+ * 넘기지 않는다. 게스트가 새 크기로 그리기까지(수백 ms) 새 화면의 present 는 오지 않는다. 안 되면 거짓이고 앞선 화면이 그대로 돈다.
+ * 막히는 것과 부르는 법은 set_second 와 같다.
+ */
+POCKETOP_VENUS_API bool
+pocketop_venus_set_display(struct pocketop_venus *venus, const struct pocketop_venus_display *display);
+
+/* 크기는 그대로고 모니터의 주사율만 바뀌었다. 게스트의 모드만 바꾼다. 박자는 vsync 가 준다 */
+POCKETOP_VENUS_API void
+pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_mhz);
 
 /*
  * 둘째 화면: 도는 동안 모니터를 하나 더 꽂고 뺀다. 게스트에는 그대로 모니터 하나가 꽂히고 빠진 것으로 보인다. config 에 화면을

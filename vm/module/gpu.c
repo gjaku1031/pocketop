@@ -317,12 +317,12 @@ static void pv_link_run(struct pv_dev *pv, struct socket *sock)
 {
 	u8 buf[64];
 
-	pv_second_check(pv, true);
+	pv_mode_check(pv, true);
 	while (!kthread_should_stop()) {
 		struct msghdr msg = {};
 		struct kvec vec = { .iov_base = buf, .iov_len = sizeof(buf) };
 
-		pv_second_check(pv, false);
+		pv_mode_check(pv, false);
 		pv_scan(pv);
 		if (atomic_read(&pv->waiters) > 0) {
 			pv_arm(pv);
@@ -1414,7 +1414,8 @@ static int pv_probe(struct platform_device *pdev)
 	pv->slots = pv->win + PV_OFF_CTX;
 	pv->pipes[PV_SCREEN_MAIN].disp = pv->win + PV_OFF_DISP;
 	pv->pipes[PV_SCREEN_SECOND].disp = pv->win + PV_OFF_DISP2;
-	pv->second_mode = pv->win + PV_OFF_MODE2;
+	pv->pipes[PV_SCREEN_MAIN].mode = pv->win + PV_OFF_MODE;
+	pv->pipes[PV_SCREEN_SECOND].mode = pv->win + PV_OFF_MODE2;
 	pv->align = PAGE_SIZE;
 	mutex_init(&pv->ring_lock);
 	mutex_init(&pv->mm_lock);

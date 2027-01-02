@@ -53,6 +53,11 @@ struct pv_pipe {
 	/* 앱이 알려 준 모니터. 폭이 0 이면 없다. drm->mode_config.mutex */
 	u32 width, height, refresh_mhz;
 
+	/* 도는 동안 앱이 그것을 바꾸는 자리. mode_seq 는 앱과 잇는 스레드만 만진다 */
+	struct pv_mode *mode;
+	struct work_struct mode_work;
+	u32 mode_seq;
+
 	/* 박자 */
 	struct hrtimer timer;
 	spinlock_t clock_lock; /* running, last */
@@ -81,18 +86,13 @@ struct pv_dev {
 	struct pv_pipe pipes[PV_SCREENS];
 	pid_t painter; /* 마지막으로 모니터를 물은 프로그램 = 컴포지터 */
 
-	/* 둘째 화면을 꽂고 빼기. second_seq 는 앱과 잇는 스레드만 만진다 */
-	struct pv_mode *second_mode;
-	struct work_struct second_work;
-	u32 second_seq;
-
 	void *win;
 	phys_addr_t win_phys;
 	size_t win_size;
 	struct pv_ctrl *ctrl;
 	struct pv_ctx_slot *slots;
 	u64 outside_max; /* 앱이 창 밖에 잡아 줄 가장 큰 총량. 이을 때 정해진다 */
-	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때 정해진다 */
+	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때와 모니터가 바뀔 때 정해진다 */
 	bool share; /* 앱이 영상 해독과 나눠 쓸 자원을 안다. 이을 때 정해진다 */
 
 	/* 앱과의 이음. up, gen, sock 은 ring_lock 아래에서 바뀐다. */
@@ -190,7 +190,7 @@ struct pv_fence *pv_to_fence(struct pv_dev *pv, struct dma_fence *f);
 /* display.c */
 int pv_display_init(struct pv_dev *pv);
 void pv_display_set(struct pv_dev *pv, u32 width, u32 height, u32 refresh_mhz);
-void pv_second_check(struct pv_dev *pv, bool linked);
+void pv_mode_check(struct pv_dev *pv, bool linked);
 void pv_flip_check(struct pv_dev *pv);
 bool pv_is_scanout(struct pv_dev *pv, u32 blob_flags);
 int pv_dumb_create(struct drm_file *file, struct drm_device *drm, struct drm_mode_create_dumb *args);

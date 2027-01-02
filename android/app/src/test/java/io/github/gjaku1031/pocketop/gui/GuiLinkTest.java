@@ -18,7 +18,7 @@ class GuiLinkTest {
         boolean dead;
         /** 넘긴 주사율 둘 (바라는 것, 모니터가 도는 것) — 글자에는 안 적는다: 다른 시험이 Surface 순서만 본다 */
         float wantedHz, activeHz;
-        @Override public boolean surface(String s, int w, int h, float wantedHz, float activeHz) {
+        @Override public boolean surface(String s, int w, int h, float wantedHz, float activeHz, int dpi) {
             this.wantedHz = wantedHz; this.activeHz = activeHz;
             return add("surface " + s + " " + w + "x" + h);
         }
@@ -76,7 +76,7 @@ class GuiLinkTest {
     @Test
     void 데스크탑을_바라나는_Surface_보다_먼저_가고_다시_연결될_때도_보낸다() {
         link.desktopWanted(false);
-        link.setSurface("S", 1920, 1080, 60, 60);
+        link.setSurface("S", 1920, 1080, 60, 60, 160);
         FakeWire w = new FakeWire();
         link.connected(w);
         assertEquals(List.of("audio auto", "desktop 0 0", "surface S 1920x1080"), w.sent);
@@ -94,7 +94,7 @@ class GuiLinkTest {
     void 키보드_배열은_Surface_보다_먼저_가고_바뀔_때와_다시_연결될_때_보낸다() {
         link.keyboardLayout("de");
         assertEquals(0, binds, "배열 때문에 컴포지터 프로세스를 띄우지 않는다");
-        link.setSurface("s1", 1920, 1080, 60f, 60f);
+        link.setSurface("s1", 1920, 1080, 60f, 60f, 160);
         FakeWire w = new FakeWire();
         link.connected(w);
         assertEquals(List.of("audio auto", "keyboard de", "surface s1 1920x1080"), w.sent, "데스크탑이 뜰 때 배열을 들고 떠야 한다");
@@ -123,7 +123,7 @@ class GuiLinkTest {
         assertFalse(link.restart(), "연결이 없으면 부르는 쪽이 새로 청한다");
         FakeWire w = new FakeWire();
         link.connected(w);
-        link.setSurface("S1", 10, 20, 60, 60);
+        link.setSurface("S1", 10, 20, 60, 60, 160);
         int[] restarted = {0};
         link.onRestarted = () -> restarted[0]++;
         assertTrue(link.restart());
@@ -185,7 +185,7 @@ class GuiLinkTest {
     @Test
     void 연결되면_소리_Surface_박자_일회성_명령_순서로_보낸다() {
         link.audio("usb");
-        link.setSurface("S1", 2560, 1440, 60f, 60f);
+        link.setSurface("S1", 2560, 1440, 60f, 60f, 160);
         link.pace("commit");
         assertFalse(link.once(DesktopCodes.T_CMD, "bash /tmp/x.cmd"));
         assertEquals("연결되면 보냄: raw 30 8", link.pace("raw"));
@@ -210,7 +210,7 @@ class GuiLinkTest {
     @Test
     void 다시_연결되면_원하는_상태를_다시_보내되_죽은_Surface_는_버린다() {
         link.audio("usb");
-        link.setSurface("S1", 100, 50, 60f, 60f);
+        link.setSurface("S1", 100, 50, 60f, 60f, 160);
         link.connected(new FakeWire());
         link.pace("on");
         int[] restarted = {0};
@@ -233,7 +233,7 @@ class GuiLinkTest {
         assertEquals("보냄: off", link.pace("off"));
         assertTrue(link.once(DesktopCodes.T_CMD, "ls"));
         assertTrue(link.input(DesktopCodes.T_MOVE, 3, 4));
-        link.setSurface("S2", 10, 20, 120f, 120f);
+        link.setSurface("S2", 10, 20, 120f, 120f, 160);
         link.clearSurface();
         assertEquals(List.of("pace off", "cmd ls", "move 3 4", "surface S2 10x20", "clear 0 0"), w.sent);
         assertEquals(0, binds);
@@ -256,7 +256,7 @@ class GuiLinkTest {
         link.connected(w);
         link.input(DesktopCodes.T_MOVE, 10, 20);
         assertFalse(link.pointerAt(false, 10, 20), "Surface 전에는 컴포지터가 떠 있지 않아 버린다");
-        link.setSurface("S1", 1, 1, 60f, 60f);
+        link.setSurface("S1", 1, 1, 60f, 60f, 160);
         link.input(DesktopCodes.T_MOVE, 10, 20);
         link.input(DesktopCodes.T_KEY, 30, 1);
         assertTrue(link.pointerAt(false, 10, 20));
@@ -273,7 +273,7 @@ class GuiLinkTest {
 
     @Test
     void Surface_는_연결을_청하고_지운_Surface_는_다시_보내지_않는다() {
-        link.setSurface("S1", 1, 1, 60f, 60f);
+        link.setSurface("S1", 1, 1, 60f, 60f, 160);
         assertEquals(1, binds);
         link.clearSurface();
         FakeWire w = new FakeWire();
@@ -312,7 +312,7 @@ class GuiLinkTest {
         FakeWire w = new FakeWire();
         link.connected(w);
         assertEquals(List.of("audio auto"), w.sent, "Surface 가 없으면 컴포지터가 안 떠 있어 기록이 버려진다: 쥐고 있는다");
-        link.setSurface("S1", 10, 10, 60f, 60f);
+        link.setSurface("S1", 10, 10, 60f, 60f, 160);
         assertEquals(List.of("audio auto", "surface S1 10x10", "pace raw 30 8"), w.sent);
     }
 
@@ -322,7 +322,7 @@ class GuiLinkTest {
         link.connected(w);
         assertTrue(link.pace("raw 10 0").startsWith("모니터 Surface 가 생기면 보냄"));
         assertTrue(link.once(DesktopCodes.T_CMD, "ls"), "Surface 를 기다리지 않는 명령은 바로 간다");
-        link.setSurface("S1", 1, 1, 60f, 60f);
+        link.setSurface("S1", 1, 1, 60f, 60f, 160);
         assertEquals(List.of("audio auto", "cmd ls", "surface S1 1x1", "pace raw 10 0"), w.sent);
         w.sent.clear();
         link.clearSurface();
@@ -332,14 +332,14 @@ class GuiLinkTest {
 
     @Test
     void 다시_뜬_컴포지터에도_새_Surface_뒤에_원시_기록() {
-        link.setSurface("S1", 1, 1, 60f, 60f);
+        link.setSurface("S1", 1, 1, 60f, 60f, 160);
         link.connected(new FakeWire());
         link.disconnected();
         link.pace("raw");
         FakeWire w = new FakeWire();
         link.connected(w);
         assertFalse(w.sent.contains("pace raw 30 8"), "옛 Surface 는 버렸다: 새 SurfaceView 의 것을 기다린다");
-        link.setSurface("S2", 1, 1, 60f, 60f);
+        link.setSurface("S2", 1, 1, 60f, 60f, 160);
         assertTrue(w.sent.contains("pace raw 30 8"));
     }
 
@@ -347,7 +347,7 @@ class GuiLinkTest {
     void Surface_와_같이_바라는_주사율과_도는_주사율을_넘긴다() {
         FakeWire w = new FakeWire();
         link.connected(w);
-        link.setSurface("S1", 2560, 1440, 120f, 60f);
+        link.setSurface("S1", 2560, 1440, 120f, 60f, 160);
         assertEquals(120f, w.wantedHz);
         assertEquals(60f, w.activeHz, "게스트에는 모니터가 도는 주사율 (F-26)");
     }
@@ -356,7 +356,7 @@ class GuiLinkTest {
     void 모니터_주사율이_바뀌면_그것만_다시_알린다() {
         FakeWire w = new FakeWire();
         link.connected(w);
-        link.setSurface("S1", 2560, 1440, 120f, 60f);
+        link.setSurface("S1", 2560, 1440, 120f, 60f, 160);
         w.sent.clear();
         link.monitorRefresh(60f);
         assertEquals(List.of(), w.sent, "같은 값은 다시 보내지 않는다 (onDisplayChanged 는 자주 온다)");
@@ -369,7 +369,7 @@ class GuiLinkTest {
         FakeWire w = new FakeWire();
         link.connected(w);
         link.monitorRefresh(120f);
-        link.setSurface("S1", 1, 1, 120f, 60f);
+        link.setSurface("S1", 1, 1, 120f, 60f, 160);
         link.clearSurface();
         link.monitorRefresh(120f);
         assertEquals(List.of("audio auto", "surface S1 1x1", "clear 0 0"), w.sent);
@@ -378,7 +378,7 @@ class GuiLinkTest {
 
     @Test
     void 연결_전에_바뀐_모니터_주사율은_연결될_때_Surface_와_같이_간다() {
-        link.setSurface("S1", 1, 1, 120f, 60f);
+        link.setSurface("S1", 1, 1, 120f, 60f, 160);
         link.monitorRefresh(120f);
         FakeWire w = new FakeWire();
         link.connected(w);

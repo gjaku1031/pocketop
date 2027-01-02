@@ -19,7 +19,7 @@ final class GuiLink<S> {
     /** 컴포지터로 가는 길 하나. 진짜는 Binder transact ({@link GuiClient}), 시험은 가짜. 모두 transact 가 됐으면 true (죽은 프로세스면 false) */
     interface Wire<S> {
         /** 동기: 컴포지터가 Surface 를 받아 (처음이면 컴포지터를 띄운) 뒤 돌아온다. 주사율 둘의 뜻은 {@link OutputRefresh} */
-        boolean surface(S s, int w, int h, float wantedHz, float activeHz);
+        boolean surface(S s, int w, int h, float wantedHz, float activeHz, int dpi);
         /** 동기 (Surface 와 순서가 지켜지게): 모니터가 도는 주사율이 바뀜 (게스트에 알린 주사율만 따라간다, F-26) */
         boolean refresh(float activeHz);
         boolean ints(int code, int a, int b, boolean oneway);
@@ -37,6 +37,8 @@ final class GuiLink<S> {
 
     // 원하는 상태
     private S surface;
+    /** 모니터의 1인치에 든 픽셀. 모르면 0 */
+    private int dpi;
     private int w, h;
     /** 바라는 주사율과 모니터가 지금 도는 주사율 ({@link OutputRefresh}, F-26) */
     private float wantedHz, activeHz;
@@ -110,7 +112,7 @@ final class GuiLink<S> {
         if (cursorBlur != null) to.ints(DesktopCodes.T_CURSOR_BLUR, cursorBlur ? 1 : 0, 0, true);
         if (!desktopWanted) to.ints(DesktopCodes.T_DESKTOP, 0, 0, false);
         // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
-        if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz);
+        if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz, dpi);
         if (pace != null) to.text(DesktopCodes.T_PACE, pace);
         if (pacesetterMonitor != null) to.ints(DesktopCodes.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
         // 새로 뜬 컴포지터의 클립보드는 비어 있다: 마지막 글을 다시 넣는다 (컴포지터가 아직 안 떴으면 GuiService 가 뜰 때 넣는다)
@@ -121,10 +123,10 @@ final class GuiLink<S> {
     /** 연결이 끊김 (컴포지터 프로세스가 죽음). 원하는 상태와 못 보낸 명령은 그대로, 다음 연결에서 보낸다 */
     void disconnected() { wire = null; lost = true; surfaceSent = false; }
 
-    void setSurface(S s, int w, int h, float wantedHz, float activeHz) {
-        surface = s; this.w = w; this.h = h; this.wantedHz = wantedHz; this.activeHz = activeHz;
+    void setSurface(S s, int w, int h, float wantedHz, float activeHz, int dpi) {
+        surface = s; this.w = w; this.h = h; this.wantedHz = wantedHz; this.activeHz = activeHz; this.dpi = dpi;
         if (wire == null) { bind.run(); return; }
-        surfaceSent = wire.surface(s, w, h, wantedHz, activeHz);
+        surfaceSent = wire.surface(s, w, h, wantedHz, activeHz, dpi);
         flush();   // Surface 를 기다리던 박자 원시 기록
     }
 

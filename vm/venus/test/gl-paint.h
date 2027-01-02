@@ -8,10 +8,12 @@
 struct gl_buffer {
 	uint32_t handle, stride, offset, texture, framebuffer;
 	uint64_t modifier;
+	void *bo, *image;
 };
 
 void gl_open(int fd); /* 안 되면 까닭을 찍고 끝낸다 */
 struct gl_buffer gl_buffer_create(uint32_t width, uint32_t height, uint32_t format);
+void gl_buffer_destroy(const struct gl_buffer *b);
 int gl_paint(const struct gl_buffer *b, uint32_t width, uint32_t height, uint8_t n); /* 다 그려지면 끝나는 sync_file */
 
 #endif

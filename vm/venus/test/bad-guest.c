@@ -874,6 +874,84 @@ static void second_same(void)
 	       (unsigned long long)stats.direct_frames);
 }
 
+/* ---- 모니터 바꾸기 ---- */
+
+/* 앱: 모니터를 크기와 길을 바꿔 가며 갈아 끼우고, 사이사이 주사율만 바꾸고, 만들 수 없는 것도 달라고 한다 */
+static void *switch_main(void *arg)
+{
+	struct pocketop_venus_display display = { .height = 64, .buffer_count = 6, .present = show_main };
+
+	for (; atomic_load(&switching); switches++) {
+		display.width = switches % 3 ? 64 : 32;
+		display.refresh_mhz = switches % 2 ? 60000 : 90000;
+		display.direct = switches % 4 < 2;
+		if (!pocketop_venus_set_display(venus, &display))
+			result(false, "%u번째에 모니터를 바꾸지 못함", switches);
+		usleep(switches * 7919 % 20000);
+		pocketop_venus_set_refresh(venus, 50000);
+		display.width = 0;
+		if (switches % 8 == 0 && pocketop_venus_set_display(venus, &display))
+			result(false, "폭이 0 인 모니터가 꽂힘");
+	}
+	return arg;
+}
+
+/*
+ * 앱이 모니터를 바꾸는 동안 게스트는 옛 크기로도 새 크기로도 내고, 앞선 화면의 버퍼를 빌린 자원을 몇 장 뒤까지 쥐고 있다 없앤다.
+ * 낸 장은 늘 곧 가져가야 하고, 크기가 맞는 것은 보여야 하고, 자원은 모두 놓여야 한다.
+ */
+static void main_changes(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 60000, .buffer_count = 6, .direct = 1, .present = show_main,
+	};
+	const double until = now() + 10;
+	const struct pv_disp *disp;
+	struct pocketop_venus_stats stats;
+	uint64_t frame = 0;
+	double took, slowest = 0;
+	pthread_t app;
+
+	screen = &main_screen;
+	begin();
+	disp = (struct pv_disp *)(win + PV_OFF_DISP);
+	atomic_store(&switching, true);
+	pthread_create(&app, NULL, switch_main, NULL);
+	while (now() < until) {
+		const double sent = now();
+		const uint32_t width = ++frame % 3 ? 64 : 32, id = (uint32_t)(frame % 7) + 1;
+		const struct pv_flip flip = { .width = width, .height = 64, .stride = width * 4, .guest_ns = 1 };
+
+		if (frame > 7) {
+			request((struct pv_req){ .type = PV_REQ_RES_DESTROY, .res_id = id }, NULL);
+			while (__atomic_load_n(&ctrl->freed_tail, __ATOMIC_ACQUIRE) != (uint32_t)frame - 7) {
+				if (now() - sent > 4)
+					result(false, "장 %llu 의 자원이 놓이지 않음", (unsigned long long)frame - 7);
+				usleep(100);
+			}
+		}
+		request((struct pv_req){ .type = PV_REQ_RES_CREATE, .flags = PV_REQ_F_SCANOUT, .res_id = id,
+					 .arg0 = PV_OFF_DATA + id * (1u << 16), .arg1 = width * 64 * 4 }, NULL);
+		request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = id, .arg0 = frame, .body_len = sizeof(flip) }, &flip);
+		while (__atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) < frame) {
+			if (now() - sent > 2)
+				result(false, "장 %llu 을 2초 동안 가져가지 않음", (unsigned long long)frame);
+			usleep(100);
+		}
+		slowest = now() - sent > slowest ? now() - sent : slowest;
+	}
+	atomic_store(&switching, false);
+	pthread_join(app, NULL);
+	pocketop_venus_get_stats(venus, &stats);
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	/* 크기가 틀린 장은 바로 버려지고 맞는 장은 그려질 때까지 걸린다. 그래서 낸 장의 비율로는 보지 않는다 */
+	result(atomic_load(&shown[0]) >= 10 && stats.direct_frames && stats.copied_frames,
+	       "모니터를 %u번 바꾸는 동안 낸 장 %llu, 보인 장 %u (바로 %llu, 복사 %llu), 가장 늦게 가져간 것 %.0fms", switches,
+	       (unsigned long long)frame, atomic_load(&shown[0]), (unsigned long long)stats.direct_frames,
+	       (unsigned long long)stats.copied_frames, slowest * 1000);
+}
+
 /* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
 
 static atomic_bool presenting;
@@ -959,6 +1037,7 @@ static const struct {
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },
+	{ "main-changes", main_changes },
 	{ "second-stop", second_stop },
 };
 

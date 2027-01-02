@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""pocketop-screens 의 시험: 가짜 KWin 에 붙여 나오는 줄을 본다. 의존 없음, 몇 초.
+"""pocketop-screens 의 시험: 가짜 KWin 에 붙여 나오는 줄을, 가짜 kscreen-doctor 로 배율을 본다. 의존 없음, 몇 초.
 usage: python3 vm/session/phone/test/test.py
 진짜 KWin 으로는 desktop.py (QEMU)."""
+import json
 import os
 import pathlib
 import queue
@@ -99,15 +100,28 @@ class Screens(unittest.TestCase):
         self.home = pathlib.Path(folder.name)
         self.addCleanup(lambda: self.kwin.server.close())
         self.kwin = KWin(str(self.home / "wayland-0"), {1: ["Virtual-1", 0, 0, 1920, 1080]})
-        # 부른 것을 적기만 하는 kscreen-doctor
+        # 부른 것을 적고, -j 면 정해 둔 것을 답하는 kscreen-doctor
         doctor = self.home / "kscreen-doctor"
-        doctor.write_text('#!/bin/sh\necho "$QT_QPA_PLATFORM $WAYLAND_DISPLAY $*" >> %s/asked\n' % self.home)
+        doctor.write_text('#!/bin/sh\n[ "$1" = -j ] && exec cat %s/outputs\necho "$QT_QPA_PLATFORM $WAYLAND_DISPLAY $*" >> %s/asked\n' % (self.home, self.home))
         doctor.chmod(0o755)
 
-    def start(self):
+    def env(self):
         env = dict(os.environ, HOME=str(self.home), XDG_RUNTIME_DIR=str(self.home), PATH="%s:%s" % (self.home, os.environ["PATH"]))
         env.pop("XDG_CONFIG_HOME", None)
         env.pop("WAYLAND_DISPLAY", None)
+        return env
+
+    def monitor(self, width, height, dpi, scale):
+        """데스크탑이 이 크기이고 배율이 scale 일 때 모니터를 알린다. 바꾸라고 한 배율. 그대로면 None"""
+        modes = [{"id": "1", "size": {"width": 640, "height": 480}}, {"id": "2", "size": {"width": width, "height": height}}]
+        (self.home / "outputs").write_text(json.dumps({"outputs": [{"name": "Virtual-2", "scale": 9}, {"name": "Virtual-1", "scale": scale, "currentModeId": "2", "modes": modes}]}))
+        (self.home / "asked").unlink(missing_ok=True)
+        subprocess.run([sys.executable, str(SCREENS), "monitor", str(width), str(height), str(dpi)], env=self.env(), check=True, stdout=subprocess.DEVNULL)
+        asked = (self.home / "asked").read_text() if (self.home / "asked").exists() else ""
+        return float(asked.split("output.Virtual-1.scale.")[1]) if asked else None
+
+    def start(self):
+        env = self.env()
         p = subprocess.Popen([sys.executable, str(SCREENS)], env=env, stdout=subprocess.PIPE, text=True)
         self.addCleanup(p.stdout.close)
         self.addCleanup(p.wait)
@@ -155,6 +169,43 @@ class Screens(unittest.TestCase):
         self.assertEqual(lines.get(timeout=5), "810 0 1920 1080 0 0 810 374 1")
         self.quiet(lines)
         self.assertFalse((self.home / "asked").exists())
+
+    def test_phone_follows_a_resized_monitor(self):
+        (self.home / ".config/pocketop").mkdir(parents=True)
+        placed = self.home / ".config/pocketop/phone-output-set"
+        placed.touch()
+        self.kwin.outputs[2] = ["Virtual-2", 440, 1082, 1040, 480]
+        _, lines = self.start()
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 440 1082 1040 480 1")
+        self.quiet(lines)
+        self.assertFalse((self.home / "asked").exists())
+        self.kwin.move(1, 0, 0, 2560, 1600)
+        lines.get(timeout=5)
+        self.assertIn(" output.Virtual-2.position.760,1602\n", (self.home / "asked").read_text())
+        # 사람이 옮긴 것은 그대로 둔다: 오른쪽, 위에서 100 내려온 자리
+        self.kwin.move(2, 2560, 100, 480, 1040)
+        lines.get(timeout=5)
+        self.quiet(lines)
+        self.assertEqual(json.loads(placed.read_text())["phone"], [2560, 100, 480, 1040])
+        # 빠져 있는 동안 모니터가 바뀌었다
+        self.kwin.unplug(2)
+        lines.get(timeout=5)
+        self.kwin.move(1, 0, 0, 1280, 800)
+        lines.get(timeout=5)
+        self.kwin.plug(2, "Virtual-2", 2560, 100, 480, 1040)
+        lines.get(timeout=5)
+        self.assertEqual((self.home / "asked").read_text().splitlines()[1:], ["wayland wayland-0 output.Virtual-2.position.1280,0"])
+
+    def test_each_monitor_keeps_its_scale(self):
+        self.assertIsNone(self.monitor(2560, 1440, 109, 1.0), "쓰던 배율을 처음에 바꾸면 안 된다")
+        self.assertEqual(self.monitor(2560, 1600, 168, 1.0), 1.75)
+        self.assertIsNone(self.monitor(2560, 1600, 168, 1.75))
+        # 사람이 150% 로 바꾼 뒤 앞의 모니터로 갔다 온다
+        self.assertEqual(self.monitor(2560, 1440, 109, 1.5), 1.0)
+        self.assertEqual(self.monitor(2560, 1600, 168, 1.0), 1.5)
+        self.assertIsNone(self.monitor(1920, 1080, 0, 1.5), "인치를 모르면 그대로 둔다")
+        self.assertEqual(self.monitor(3840, 2160, 57, 1.5), 1.85, "큰 텔레비전")
+        self.assertEqual(self.monitor(1920, 1080, 92, 1.85), 1.0)
 
     def test_says_why_without_a_desktop(self):
         os.unlink(self.home / "wayland-0")

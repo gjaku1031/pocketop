@@ -11,6 +11,8 @@
  *   kmstest reject            받으면 안 되는 것들을 거절하는지
  *   kmstest off               KWin 이 화면을 끄고 켜는 것(DPMS)과 같은 커밋이 바로 돌아오고, 켠 뒤에 그림이 나오는지
  *   kmstest second            둘째 화면을 꽂고, 크기를 바꾸고, 빼는 동안 두 화면이 제 박자로 나오는지. ASK 줄로 밖에 부탁한다
+ *   kmstest resize [direct]   도는 동안 모니터를 크기와 주사율이 다른 것으로 바꾼다. 커넥터는 한 번도 빠지지 않고, 그림은 새 크기로 나온다.
+ *                             kmstest-gl 이면 GL 로 그린다. direct 면 바로 그리는 길의 화면으로 바꿔 가며 본다
  *   kmstest clog              앱이 요청을 읽지 않을 때 요청 링이 가득 차고, 커널이 이음을 끊어 오류로 끝나는지
  *   kmstest hold <초>         flip 하나를 내고 멈춰 있다 (앱이 답하지 않을 때의 시험은 밖에서 앱을 멈춘다)
  *
@@ -422,6 +424,10 @@ static void off(void)
 
 /* ---- 둘째 화면 ---- */
 
+#ifdef WITH_GL
+static bool draw_gl; /* begin 이 GL 의 버퍼를 만든다 */
+#endif
+
 struct run {
 	struct head *head;
 	struct buffer buffers[3];
@@ -459,7 +465,11 @@ static void begin(struct run *r, struct head *h)
 	at = h;
 	*r = (struct run){ .head = h };
 	for (int i = 0; i < 3; i++)
+#ifdef WITH_GL
+		r->buffers[i] = draw_gl ? make_gl_buffer() : make_buffer(h->mode.hdisplay, h->mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+#else
 		r->buffers[i] = make_buffer(h->mode.hdisplay, h->mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+#endif
 }
 
 static void send_next(struct run *r)
@@ -467,10 +477,13 @@ static void send_next(struct run *r)
 	const struct buffer *b = &r->buffers[r->n % 3];
 
 	at = r->head;
-	paint(b, next_n[r->head - heads]++);
+	const int fence = paint(b, next_n[r->head - heads]++);
+
 	r->asked = now();
-	if (commit(b->fb, at->mode.hdisplay, at->mode.vdisplay, r->n == 0, DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK, -1))
+	if (commit(b->fb, at->mode.hdisplay, at->mode.vdisplay, r->n == 0, DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK, fence))
 		die(r->head == heads ? "모니터의 커밋" : "둘째 화면의 커밋");
+	if (fence >= 0)
+		close(fence);
 	r->n++;
 	r->waiting = true;
 }
@@ -591,6 +604,114 @@ static void second(void)
 	exit(!ok);
 }
 
+/* ---- 모니터 바꾸기 ---- */
+
+static void free_buffers(struct run *r)
+{
+	for (int i = 0; i < 3; i++) {
+		struct buffer *b = &r->buffers[i];
+
+		drmModeRmFB(fd, b->fb);
+#ifdef WITH_GL
+		if (!b->map) {
+			gl_buffer_destroy(&b->gl);
+			continue;
+		}
+#endif
+		munmap(b->map, b->size);
+		drmModeDestroyDumbBuffer(fd, b->handle);
+	}
+}
+
+/* 모니터의 모드가 이렇게 될 때까지 옛 그림을 계속 내며 기다린다. 걸린 초 */
+static double wait_mode(uint32_t w, uint32_t h, double hz)
+{
+	const double start = now();
+
+	while (now() - start < 20) {
+		struct head seen = heads[0];
+
+		if (!read_mode(&seen)) {
+			errno = ENODEV;
+			die("바꾸는 동안 모니터가 빠짐");
+		}
+		const double at_hz = 1000 / beat(&seen);
+
+		if (seen.mode.hdisplay == w && seen.mode.vdisplay == h && at_hz > hz - 0.5 && at_hz < hz + 0.5) {
+			heads[0] = seen;
+			return now() - start;
+		}
+		play(1, 0.05);
+	}
+	errno = ETIMEDOUT;
+	die("모드가 바뀌지 않음");
+	return 0;
+}
+
+/* 부탁한 것을 마지막 것만 보고 따른다. keep 이면 크기가 같아 옛 버퍼를 그대로 쓴다(KWin 이 그렇게 한다). 됐으면 참 */
+static bool change(const char *const *asks, uint32_t w, uint32_t h, double hz, bool keep, double seconds)
+{
+	struct run old;
+	double took;
+	bool ok;
+
+	for (; *asks; asks++)
+		printf("PT|%s|ASK|main %s\n", step, *asks);
+	took = wait_mode(w, h, hz);
+	old = runs[0];
+	if (keep)
+		runs[0].n = 0; /* 새 모드를 거는 커밋 */
+	else
+		begin(&runs[0], &heads[0]);
+	play(1, seconds);
+	/* 옛 버퍼는 새 그림이 나온 뒤에 놓는다 */
+	if (!keep)
+		free_buffers(&old);
+	const double mid = median(&runs[0]);
+
+	ok = runs[0].count > 3 && runs[0].longest < 0.095;
+	if (seconds >= 2 || !ok)
+		printf("PT|%s|%s|%ux%u@%.0f 이 %.2f초 만에 됨%s: %u장, 간격 중앙값 %.2fms (한 박자 %.2fms), 가장 늦은 flip %.0fms\n", step, ok ? "PASS" : "FAIL",
+		       w, h, hz, took, keep ? " (옛 버퍼 그대로)" : "", runs[0].count, mid, beat(&heads[0]), runs[0].longest * 1000);
+	return ok;
+}
+
+#define ASKS(...) (const char *const[]){ __VA_ARGS__, NULL }
+
+static void resize(bool direct)
+{
+	bool ok;
+
+	begin(&runs[0], &heads[0]);
+	play(1, 2);
+	if (direct) {
+		/* 바로 → 바로(크기가 다름) → 복사(크기가 같아 옛 화면의 버퍼에 계속 그림) → 바로(같은 버퍼) → 바로(새 버퍼) */
+		ok = change(ASKS("check:direct:640x480@50:6:10"), 640, 480, 50, false, 2);
+		ok &= change(ASKS("check:640x480@90:4"), 640, 480, 90, true, 3);
+		ok &= change(ASKS("check:direct:640x480@60:6:10"), 640, 480, 60, true, 3);
+		ok &= change(ASKS("check:direct:800x600@60:6:10"), 800, 600, 60, false, 2);
+	} else {
+		ok = change(ASKS("check:640x480@75:4"), 640, 480, 75, false, 2);
+		ok &= change(ASKS("@50"), 640, 480, 50, true, 2);
+		/* 잇달아 바꾸면 마지막 것이 남는다 */
+		ok &= change(ASKS("check:1024x768@60:4", "check:640x400@60:4", "check:960x540@60:4"), 960, 540, 60, false, 2);
+	}
+	/* 되풀이해 바꿔도 앱과 커널에 남는 것이 없어야 한다 */
+	for (int i = 1; i <= 24 && ok; i++) {
+		static const char *const specs[2][2] = { { "check:800x600@60:4:10", "check:640x480@60:4:10" },
+							 { "check:direct:800x600@60:6:10", "check:direct:640x480@60:6:10" } };
+		const uint32_t w = i % 2 ? 640 : 800, h = i % 2 ? 480 : 600;
+
+		ok = change(ASKS(specs[direct][i % 2]), w, h, 60, false, 0.4);
+		if (i % 4 == 0) {
+			printf("PT|%s|ASK|mark resize-%d\n", step, i);
+			play(1, 1.2);
+		}
+	}
+	printf("PT|%s|%s|모니터를 되풀이해 바꿈\n", step, ok ? "PASS" : "FAIL");
+	exit(!ok);
+}
+
 /* 메모리를 만들고 놓기를 되풀이한다. 앱이 읽지 않으면 링이 차고, 그 뒤의 요청은 버려지는 대신 오류여야 한다 */
 static void clog_ring(void)
 {
@@ -642,6 +763,13 @@ int main(int argc, char **argv)
 		off();
 	else if (!strcmp(what, "second"))
 		second();
+	else if (!strcmp(what, "resize")) {
+#ifdef WITH_GL
+		gl_open(fd);
+		draw_gl = true;
+#endif
+		resize(argc > 2 && !strcmp(argv[2], "direct"));
+	}
 	else if (!strcmp(what, "clog"))
 		clog_ring();
 	else if (!strcmp(what, "hold")) {

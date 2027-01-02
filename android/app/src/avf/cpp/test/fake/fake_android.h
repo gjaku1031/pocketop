@@ -31,6 +31,7 @@ void ASurfaceTransaction_delete(ASurfaceTransaction*);
 void ASurfaceTransaction_apply(ASurfaceTransaction*);
 void ASurfaceTransaction_reparent(ASurfaceTransaction*, ASurfaceControl*, ASurfaceControl*);
 void ASurfaceTransaction_setScale(ASurfaceTransaction*, ASurfaceControl*, float, float);
+void ASurfaceTransaction_setZOrder(ASurfaceTransaction*, ASurfaceControl*, int32_t z);
 void ASurfaceTransaction_setPosition(ASurfaceTransaction*, ASurfaceControl*, int32_t, int32_t);
 void ASurfaceTransaction_setVisibility(ASurfaceTransaction*, ASurfaceControl*, int);
 void ASurfaceTransaction_setBufferTransparency(ASurfaceTransaction*, ASurfaceControl*, int);

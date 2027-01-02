@@ -17,6 +17,8 @@ extern struct fake_screen fake_main, fake_second;
 bool fake_screen_parse(struct fake_screen *scr, const char *text, const char *png_dir);
 const struct pocketop_venus_display *fake_screen_config(const struct fake_screen *scr); /* 화면이 없으면 NULL */
 bool fake_screen_start(struct fake_screen *scr, struct pocketop_venus *venus); /* 둘째는 여기서 꽂는다 */
+/* 도는 모니터를 이 꼴의 것으로 바꾼다. 셈은 이어진다. @75 처럼 주사율만 있으면 그것만 */
+bool fake_screen_change(struct fake_screen *scr, const char *text);
 void fake_screen_shoot(struct fake_screen *scr); /* 지금 보이는 장을 <png_dir>/screen-<장>.png 로. 둘째는 second-<장>.png */
 void fake_screen_print(struct fake_screen *scr); /* SCREEN 줄 하나. 둘째는 SECOND 이고 켠 적이 있을 때만 */
 /* pocketop_venus_stop 앞에. 마지막 장을 last.png(second-last.png)로 남긴다. 둘째는 빼는 것이고 다시 켤 수 있다 */

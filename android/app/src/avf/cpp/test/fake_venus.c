@@ -60,6 +60,19 @@ void pocketop_venus_released(struct pocketop_venus *v, uint32_t buffer, int fd) 
 void pocketop_venus_latched(struct pocketop_venus *v, uint64_t frame, uint64_t ns) { note(v, "latched", frame, (long long)ns); }
 void pocketop_venus_vsync(struct pocketop_venus *v, uint64_t ns, uint64_t period) { note(v, "vsync", ns, (long long)period); }
 
+/* 너비가 13 이면 만들지 못한다. 돌아가기 전에도 장이 올 수 있고, 앞의 화면의 것도 그때까지 온다 */
+bool pocketop_venus_set_display(struct pocketop_venus *v, const struct pocketop_venus_display *d)
+{
+	note(v, "display", d->width, d->vblank_lead_us);
+	v->display.present(v->display.user, 0, -1, 2, 1500);
+	if (d->width == 13)
+		return false;
+	v->display = *d;
+	v->display.present(v->display.user, 1, -1, 1, 2000);
+	return true;
+}
+void pocketop_venus_set_refresh(struct pocketop_venus *v, uint32_t mhz) { note(v, "refresh", mhz, 0); }
+
 /* 너비가 13 이면 만들지 못한다. 돌아가기 전에도 장이 올 수 있다 */
 bool pocketop_venus_set_second(struct pocketop_venus *v, const struct pocketop_venus_display *d)
 {
