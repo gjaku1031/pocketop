@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import io.github.gjaku1031.pocketop.backup.GuestTarTest;
 
 /** 우분투 트리 지우기: UTF-8 이 아닌 이름·쓰기 권한 없는 폴더·밖을 가리키는 링크가 있어도 (#231 실기, F-30) */
 class TreesTest {
@@ -23,7 +23,7 @@ class TreesTest {
         File outside = dir.resolve("outside").toFile();
         assertTrue(outside.mkdirs());
         Files.writeString(outside.toPath().resolve("keep"), "k");
-        GuestTarTest.sh(dir.toFile(), "mkdir -p import/linuxfs/home/ubuntu/ro"
+        sh(dir.toFile(), "mkdir -p import/linuxfs/home/ubuntu/ro"
                 + " && printf x > \"import/linuxfs/home/ubuntu/$(printf 'a\\377b')\""
                 + " && mkdir \"import/linuxfs/home/ubuntu/$(printf 'd\\300\\055')\""
                 + " && printf y > import/linuxfs/home/ubuntu/ro/f && chmod 555 import/linuxfs/home/ubuntu/ro"   // 0555 폴더 안
@@ -64,5 +64,10 @@ class TreesTest {
     void 얕은_경로는_거절한다() {
         assertThrows(IOException.class, () -> Trees.removeTree(new File("/")));
         assertThrows(IOException.class, () -> Trees.removeTree(new File("/data")));
+    }
+
+    private static void sh(File cwd, String script) throws Exception {
+        Process p = new ProcessBuilder("bash", "-c", script).directory(cwd).inheritIO().start();
+        assertEquals(0, p.waitFor());
     }
 }
