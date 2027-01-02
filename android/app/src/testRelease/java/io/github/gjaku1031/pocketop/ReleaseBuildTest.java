@@ -20,7 +20,6 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +30,7 @@ class ReleaseBuildTest {
     @Test void 밖에_내는_종류에는_건너뛰기가_없다() {
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         assertFalse(skip.set(true));
-        SettingsPage.Values v = new SettingsPage.Values(Map.of(PocketopSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
+        SettingsPage.Values v = new SettingsPage.Values(Map.of(PocketopSettings.DEVELOPER, true), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
         assertFalse(SettingsPage.rows(SettingsPage.Group.ABOUT, v).stream().anyMatch(r -> r.id().equals("skip")));
     }
 

@@ -17,6 +17,7 @@ import sys
 
 MONITOR, PHONE = "Virtual-1", "Virtual-2"    # 우리 드라이버의 커넥터 (vm/module/display.c)
 PLACED = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config", "pocketop/phone-output-set")
+GAP = 2        # 두 화면 사이의 틈 (논리 픽셀). 맞닿으면 KWin 이 폰의 화면까지 헛그린다 (docs/FINDINGS.md F-214). 마우스는 앱이 넘긴다 (PhoneOutputLayout.GAP)
 SHORT = 480    # 폰의 짧은 변을 논리 좌표로 이만큼. 1080 픽셀이면 배율이 225% 다
 
 
@@ -162,10 +163,10 @@ class Teller:
 
 
 def place_below(monitor, pixels):
-    """배율을 정하고 모니터의 아래 가운데로. 한 번만 한다. 우리 드라이버는 화면이 몇 mm 인지 알리지 않아 KWin 이 정하는 배율은 늘 100% 다"""
+    """배율을 정하고 모니터의 아래 가운데로, GAP 만큼 떼어 놓는다. 한 번만 한다. 우리 드라이버는 화면이 몇 mm 인지 알리지 않아 KWin 이 정하는 배율은 늘 100% 다"""
     x, y, width, height = monitor
     scale = min(3, max(1, round(min(pixels) / SHORT * 4) / 4))
-    at = "%d,%d" % (x + max(0, width - round(pixels[0] / scale)) // 2, y + height)
+    at = "%d,%d" % (x + max(0, width - round(pixels[0] / scale)) // 2, y + height + GAP)
     done = subprocess.run(["kscreen-doctor", "output.%s.scale.%g" % (PHONE, scale), "output.%s.position.%s" % (PHONE, at)], env=dict(os.environ, QT_QPA_PLATFORM="wayland"),
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
     if done.returncode:

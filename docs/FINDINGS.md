@@ -264,6 +264,15 @@
 - 보지 못한 것: 증상이 처음 보인 페이지에서 무엇이 그 순서를 만들었는지. 모니터에 띄운 Chrome, 해독 칩으로 푸는 영상, Wine 의 게임에서 끈 뒤의 속도.
 - 시험: 태그 `v0.7.1` 의 `tools/debug/zink-desync.sh` (폰 없이, 컨테이너에서).
 
+<a id="f-214"></a>
+### F-214. 폰을 둘째 모니터로 켜면 가만히 있는 폰의 화면도 초당 60장을 낸다: KWin 이 바뀐 곳을 한 픽셀 넓혀 본다
+- 증상 (S26, 01-02): 모니터의 크롬을 스크롤하는 12초에 아무것도 바뀌지 않는 폰의 화면이 697장을 냈다. 폰의 배율이 100% 였을 때는 같은 장면에서 1장이었다. 모니터는 둘 다 60fps 쯤이다.
+- 원인: 창과 화면의 배율이 다르면 KWin 은 창의 바뀐 곳을 사방 1픽셀(논리) 넓혀 그 화면에 알린다 (`SurfaceItem::addDamage`. 창의 크기로 자르지 않는다). 모니터의 맨 아랫줄까지 그리는 창은 바로 밑에 맞닿은 폰의 화면을 한 줄 더럽히고, KWin 은 그 한 줄 때문에 장을 새로 낸다. 전체 화면 창과, 작업 표시줄이 아래에 없을 때의 최대화한 창이 그렇다.
+- 잰 것 (QEMU, KWin 6.6.7, 모니터를 채운 창이 계속 바뀌는 6초의 모니터·폰 장수): 맞닿은 150% 57·57, 맨 아래 두 줄만 바뀌지 않으면 130·1, 100% 면 126·0, 1픽셀 떼면 71·5, 2픽셀 떼면 135·0. 225% 와 125% 에서도 2픽셀이면 0 과 2 다.
+- 대처: 처음 놓을 때 2픽셀 뗀다 (`pocketop-screens` 의 `GAP`. 1픽셀은 배율의 반올림에 걸린다). 마우스는 앱이 그 틈을 건너뛴다 (`PhoneOutputLayout.GAP`). 사람이 디스플레이 설정에서 화면을 다시 맞붙이면 헛그리기도 돌아온다.
+- KWin 의 `master` (01-02) 도 같다. 상류에서 고쳐지면 틈을 없앤다.
+- 시험: `vm/session/phone/desktop-test.sh`.
+
 ## 영상 해독
 
 <a id="f-207"></a>
@@ -451,6 +460,16 @@
 - 수치 (서버의 컨테이너, KWin 6.6.7, Qt 6.10.2, 세 번씩): Kate 는 틈 2ms 까지 모두 틀리고 5ms 부터 모두 맞다. Konsole 은 10ms 부터 모두 맞다.
 - 대처: 누름이 KWin 을 지났다는 답을 받고 30ms 를 둔 뒤 글자를 보낸다 (`gui/InputOrder`, [F-55](#f-55)). KWin 에 묻기 전에 그 누름이 게스트의 커널에 들어갔다는 답부터 받는다 (`gui/ImeLine`). 밀린 것을 몰아 보낼 때만 기다리게 된다.
 - **남은 것**: 프로그램 자체가 멎었다 풀리면 그사이에 친 빈칸이 글자 뒤로 밀린다. 한 타에 70ms 로 치며 Kate 와 Konsole 을 0.3초 멈추니 났다. 프로그램이 키를 처리했는지 KWin 이 알려 주지 않아 앱이 기다릴 것이 없다.
+
+<a id="f-212"></a>
+### F-212. Ghostty 같은 GTK4 프로그램에만 한글이 안 들어간다: 설정 포털이 GTK 의 설정을 답하지 않아 입력기를 쓰지 않는다
+- 증상: 가상 머신의 Ghostty 에서 한/영을 눌러도 영문만 들어간다. Chrome, Konsole 은 된다. Ghostty 가 맨 앞인데 `pocketop-ime.active` 가 없어 앱이 키를 그대로 보낸다 (S26, 2027-01-02).
+- 원인: GTK4(4.22.4)는 `GTK_IM_MODULE`, 설정 `gtk-im-module`, 화면에 맞는 것의 차례로 입력 모듈을 고른다 (`gtk/gtkimmodule.c`). 설정 포털이 답하면 거기에 없는 값은 GTK 안의 기본값으로 채우는데, 이 값의 기본은 입력기를 쓰지 않는 `simple` 이다 (`gdk/wayland/gdksettings-wayland.c`). 포털의 KDE 쪽은 `org.gnome.*` 를 주지 않는다. 그것은 `xdg-desktop-portal-gtk` 의 몫이고 KDE 의 포털 설정도 `Settings=kde;gtk` 인데, 우리는 권장 꾸러미를 깔지 않아 빠져 있었다.
+- 대처: `vm/system/packages/desktop.list` 에 `xdg-desktop-portal-gtk` 를 넣는다. 값이 빈 글로 와서 GTK4 가 Wayland 의 것을 고른다. 이미 깐 우분투에는 앱을 갱신한 뒤 처음 켤 때 이것만 더 깔린다(받는 것 80KB).
+- 달라지는 것: 파일 고르기, 알림, 화면 공유는 그대로 KDE 의 것이다. 밝고 어두운 모양의 값도 같다. GTK4 프로그램은 글꼴, 커서, 아이콘, 창 단추의 자리를 KDE 의 설정대로 따른다. 가운데 단추로 붙여넣기는 GTK4 프로그램에서도 꺼진다: 우분투의 기본이 꺼짐이고 GTK3 프로그램은 전부터 따랐다. 켜려면 `gsettings set org.gnome.desktop.interface gtk-enable-primary-paste true`. 프로세스가 하나 늘어 25MB 를 쓴다 (PSS, 2048MB 의 QEMU).
+- 수치 (서버의 컨테이너, KWin 6.6.7): 넣기 전에는 Ghostty 와 zenity 가 입력기를 찾지 않고(`get_text_input` 0번) GTK3, Konsole, Chrome 은 된다. 넣은 뒤 다섯 모두 "한글 안" 이 들어간다. S26 에서도 넣은 뒤 Ghostty 에서 표시가 생긴다.
+- **안 쓰는 다른 길**: `GTK_IM_MODULE=wayland`. 이것으로도 되지만 세션의 모든 프로그램에 물려주는 값이고, GTK4 의 글꼴과 커서는 여전히 KDE 를 따르지 않는다. `GDK_DEBUG=no-portals` 는 Ghostty 가 그 변수를 스스로 덮어써서 듣지 않는다. `settings.ini` 의 값은 포털에 지고, `gsettings` 의 값은 이 꾸러미가 있어야 읽힌다.
+- 시험: `vm/session/ime/test/run.sh` (진짜 KWin 과 `desktop.list` 의 꾸러미로 Qt 와 GTK4 의 입력란).
 
 <a id="f-195"></a>
 ### F-195. 자판 배열을 바꿔도 가끔 그대로다: kwriteconfig6 의 알림이 사라진다
