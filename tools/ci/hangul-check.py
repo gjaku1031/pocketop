@@ -4,7 +4,7 @@
 사용자에게 보이는 글은 android/app/src/main/res/values/strings.xml(영어)과 values-ko/strings.xml(한국어)에 두고
 Java 에서는 Texts.get(R.string.이름) 으로 꺼낸다. 화면을 Canvas·Java 로 그려서 lint 의 HardcodedText 는 이것을 못 잡는다.
 
-보는 파일: 앱의 .java (두 판이 쓰는 것과 한쪽 판의 것, java_source.py). 한글(자모 포함)이 든 문자열·글자 리터럴과 텍스트 블록(\"\"\")이 위반이다.
+보는 파일: 앱의 .java (java_source.py). 한글(자모 포함)이 든 문자열·글자 리터럴과 텍스트 블록(\"\"\")이 위반이다.
 지나가는 것: 주석, 로그. 로그 = Log.x(...) 안과 같은 파일의 로그 도우미(첫 문장이 Log.x( 인 String 줄을 받는 void 메서드) 호출 안.
   error-text-check.py 와 같은 규칙이다 (그 파일의 함수를 쓴다).
   예외의 글 = new 이름Exception·Error·Failure(...) 안. 예외 원문은 로그에만 나간다 (error-text-check.py 가 지킨다).

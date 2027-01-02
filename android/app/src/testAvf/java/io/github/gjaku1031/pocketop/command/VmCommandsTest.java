@@ -3,12 +3,15 @@ package io.github.gjaku1031.pocketop.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.gui.GpuDriver;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -16,6 +19,7 @@ import java.util.function.Consumer;
 /** {@code pocketop vm …}: 인자가 그대로 가는지, 등급, 꽂힌 것이 없을 때의 답 */
 class VmCommandsTest {
     private final List<String> did = new ArrayList<>();
+    @TempDir File dir;
     private final TestCatalog t = new TestCatalog();
 
     @BeforeEach void plug() {
@@ -29,10 +33,10 @@ class VmCommandsTest {
             @Override public java.io.Closeable hold() { throw new AssertionError(); }
             @Override public void install(io.github.gjaku1031.pocketop.vm.VmDisks.Fresh fresh, io.github.gjaku1031.pocketop.vm.VmInstall.Watch w) { throw new AssertionError(); }
             @Override public List<String> log(boolean previous, int lines) { did.add("log " + previous + " " + lines); return List.of(); }
-        });
+        }, new GpuDriver(dir));
     }
 
-    @AfterEach void unplug() { VmCommands.use(null); }
+    @AfterEach void unplug() { VmCommands.use(null, null); }
 
     private Reply run(String... argv) { return t.run(Entrance.GUEST, argv).reply(); }
 
@@ -50,15 +54,22 @@ class VmCommandsTest {
         assertEquals("No console output", run("vm", "log").text);
     }
 
+    @Test void GPU_드라이버를_고른다() {
+        assertTrue(run("vm", "gpu").text.startsWith("system:"));
+        assertEquals("Set to radv. Takes effect the next time the desktop connects", run("vm", "gpu", "radv").text);
+        assertTrue(run("vm", "gpu").text.startsWith("radv:"));
+        assertTrue(run("vm", "gpu", "other").error);
+    }
+
     @Test void 개발자_옵션이_없으면_상태만_본다() {
         t.developer = false;
         assertEquals("off", run("vm", "status").text);
-        for (String c : new String[] {"start", "stop", "swap", "log"}) assertTrue(run("vm", c).error, c);
+        for (String c : new String[] {"start", "stop", "swap", "gpu", "log"}) assertTrue(run("vm", c).error, c);
         assertEquals(List.of(), did);
     }
 
     @Test void 꽂힌_것이_없으면_없다고_답한다() {
-        VmCommands.use(null);
+        VmCommands.use(null, null);
         assertEquals("No virtual machine here", run("vm", "status").text);
     }
 }

@@ -1,20 +1,12 @@
-"""docs/UPSTREAM.md 의 표를 읽는다. tools/ci/upstream-ledger-check.py 와 tools/upstream/watch.py 가 같이 쓴다."""
+"""docs/UPSTREAM.md 의 표를 읽는다. tools/upstream/watch.py 와 tools/ci/upstream-ledger-check.py 가 쓴다."""
 import os
 import re
 
 DOC = "docs/UPSTREAM.md"
-HOOK = "tools/hook-build"
 COLUMNS = ["id", "자리", "무엇을", "왜", "상류 상태", "없앨 조건", "지울 때 돌릴 시험", "지켜볼 것"]
 ROW = re.compile(r"^\|\s*(U-\d+)\s*\|")
 TICK = re.compile(r"`([^`]+)`")
-WATCH = re.compile(r"^(dd|cortex|말|꾸러미):(.+)$")
-
-
-def repo_path(name):
-    """표에 적힌 자리 → 저장소 뿌리부터의 경로. `pocketop/…`·`patches/…`·`test/…` 는 tools/hook-build 아래다"""
-    if name.startswith(("pocketop/", "patches/", "test/")):
-        return HOOK + "/" + name
-    return name
+WATCH = re.compile(r"^(말|이슈|꾸러미|폰):(.+)$")
 
 
 def rows(root):
@@ -31,8 +23,8 @@ def rows(root):
                 raise ValueError(f"{DOC}:{no}: 칸이 {len(cells)}개 (바라는 수 {len(COLUMNS)}: 글 안에 | 를 쓰지 않는다)")
             row = dict(zip(COLUMNS, cells))
             row["line"] = no
-            row["files"] = [repo_path(t) for t in TICK.findall(row["자리"])]
-            row["tests"] = [repo_path(t) for t in TICK.findall(row["지울 때 돌릴 시험"]) if "/" in t and " " not in t]
+            row["files"] = [t for t in TICK.findall(row["자리"])]
+            row["tests"] = [t for t in TICK.findall(row["지울 때 돌릴 시험"]) if "/" in t and " " not in t]
             row["watch"] = []
             row["bad_watch"] = []
             for t in TICK.findall(row["지켜볼 것"]):

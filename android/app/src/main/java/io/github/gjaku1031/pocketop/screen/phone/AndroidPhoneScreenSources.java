@@ -24,7 +24,6 @@ import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -63,9 +62,7 @@ final class AndroidPhoneScreenSources {
                 source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup gi = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
-                    PhoneScreenGather.Wine wine = gi.wineFinishing() ? PhoneScreenGather.Wine.PREPARING
-                            : gi.wineFinishNeeded() ? PhoneScreenGather.Wine.FAILED : PhoneScreenGather.Wine.NONE;
-                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), wine, gi.cut(), gi.walk());
+                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running(), gi.impossible()), g.desktopUsable(), gi.cut(), gi.walk());
                 }, c -> {
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(act);
                     io.github.gjaku1031.pocketop.guest.UbuntuSetup.Listener l = install.onGuestChanged(c);
@@ -264,9 +261,8 @@ final class AndroidPhoneScreenSources {
 
     /** 설정 페이지가 읽는 값. 아무 스레드에서나 */
     static SettingsPage.Values settingsPage(PocketopActivity act) {
-        List<TermTheme> themes = TermTheme.BUILT_IN;
         io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
-        return new SettingsPage.Values(act.getSharedPreferences("pocketop", android.content.Context.MODE_PRIVATE).getAll(), themes,
+        return new SettingsPage.Values(act.getSharedPreferences("pocketop", android.content.Context.MODE_PRIVATE).getAll(),
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.known(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),

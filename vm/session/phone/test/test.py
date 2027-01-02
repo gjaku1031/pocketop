@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""pocketop-screens 의 시험: 가짜 KWin 에 붙여 나오는 줄을 본다. 의존 없음, 몇 초.
+usage: python3 vm/session/phone/test/test.py
+진짜 KWin 으로는 desktop.py (QEMU)."""
+import os
+import pathlib
+import queue
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+SCREENS = pathlib.Path(__file__).parent.parent / "payload/bin/pocketop-screens"
+
+
+def text(value):
+    data = value.encode() + b"\0"
+    return struct.pack("<I", len(data)) + data + b"\0" * (-len(data) % 4)
+
+
+class KWin:
+    """화면을 꽂고 빼고 옮기는 쪽. 붙은 것은 하나다"""
+
+    def __init__(self, path, outputs):
+        self.outputs = outputs                # 이름 번호 → [이름, x, y, w, h] 와, 배율이 있으면 픽셀 w, h
+        self.server = socket.socket(socket.AF_UNIX)
+        self.server.bind(path)
+        self.server.listen(1)
+        self.lock = threading.Lock()
+        self.places = {}                      # 이름 번호 → zxdg_output_v1
+        self.bound = {}                       # wl_output → 이름 번호
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def send(self, obj, opcode, payload=b""):
+        self.conn.sendall(struct.pack("<II", obj, (8 + len(payload)) << 16 | opcode) + payload)
+
+    def serve(self):
+        self.conn, _ = self.server.accept()
+        buffer = b""
+        while data := self.conn.recv(65536):
+            buffer += data
+            while len(buffer) >= 8:
+                obj, word = struct.unpack_from("<II", buffer)
+                payload, buffer = buffer[8:word >> 16], buffer[word >> 16:]
+                with self.lock:
+                    self.request(obj, word & 0xffff, payload)
+
+    def request(self, obj, opcode, payload):
+        if obj == 1 and opcode == 1:
+            (self.registry,) = struct.unpack("<I", payload)
+            for name in self.outputs:
+                self.send(self.registry, 0, struct.pack("<I", name) + text("wl_output") + struct.pack("<I", 4))
+            self.send(self.registry, 0, struct.pack("<I", 99) + text("zxdg_output_manager_v1") + struct.pack("<I", 3))
+        elif obj == 1:
+            self.send(*struct.unpack("<I", payload), 0, bytes(4))
+        elif obj == self.registry:
+            (name,), (new,) = struct.unpack_from("<I", payload), struct.unpack("<I", payload[-4:])
+            if name == 99:
+                self.manager = new
+                return
+            self.bound[new] = name
+            self.send(new, 4, text(self.outputs[name][0]))
+            self.send(new, 1, struct.pack("<Iiii", 2, 640, 480, 60000))    # 쓰지 않는 꼴
+            self.send(new, 1, struct.pack("<Iiii", 1, *(self.outputs[name][5:] or self.outputs[name][3:5]), 60000))
+            self.send(new, 2)
+        elif obj == self.manager:
+            new, output = struct.unpack("<II", payload)
+            self.places[self.bound[output]] = new
+            self.tell(self.bound[output])
+
+    def tell(self, name):
+        _, x, y, w, h = self.outputs[name][:5]
+        self.send(self.places[name], 0, struct.pack("<ii", x, y))
+        self.send(self.places[name], 1, struct.pack("<ii", w, h))
+
+    def plug(self, name, *what):
+        with self.lock:
+            self.outputs[name] = list(what)
+            self.send(self.registry, 0, struct.pack("<I", name) + text("wl_output") + struct.pack("<I", 4))
+
+    def unplug(self, name):
+        with self.lock:
+            del self.outputs[name]
+            self.send(self.registry, 1, struct.pack("<I", name))
+
+    def move(self, name, *where):
+        with self.lock:
+            self.outputs[name][1:] = where
+            self.tell(name)
+
+
+class Screens(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = pathlib.Path(folder.name)
+        self.addCleanup(lambda: self.kwin.server.close())
+        self.kwin = KWin(str(self.home / "wayland-0"), {1: ["Virtual-1", 0, 0, 1920, 1080]})
+        # 부른 것을 적기만 하는 kscreen-doctor
+        doctor = self.home / "kscreen-doctor"
+        doctor.write_text('#!/bin/sh\necho "$QT_QPA_PLATFORM $WAYLAND_DISPLAY $*" >> %s/asked\n' % self.home)
+        doctor.chmod(0o755)
+
+    def start(self):
+        env = dict(os.environ, HOME=str(self.home), XDG_RUNTIME_DIR=str(self.home), PATH="%s:%s" % (self.home, os.environ["PATH"]))
+        env.pop("XDG_CONFIG_HOME", None)
+        env.pop("WAYLAND_DISPLAY", None)
+        p = subprocess.Popen([sys.executable, str(SCREENS)], env=env, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        lines = queue.Queue()
+        threading.Thread(target=lambda: [lines.put(line.strip()) for line in p.stdout], daemon=True).start()
+        return p, lines
+
+    def quiet(self, lines):
+        with self.assertRaises(queue.Empty):
+            print("더 나온 줄:", lines.get(timeout=0.3))
+
+    def test_follows_the_screens(self):
+        p, lines = self.start()
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 0 0 1 1 0")
+        self.kwin.plug(2, "Virtual-2", 1920, 0, 2340, 1080)
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 1920 0 2340 1080 1")
+        self.assertEqual((self.home / "asked").read_text(), "wayland wayland-0 output.Virtual-2.scale.2.25 output.Virtual-2.position.440,1080\n")
+        self.kwin.move(2, 440, 1080, 1040, 480)
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 440 1080 1040 480 1")
+        self.kwin.move(2, 440, 1080, 1040, 480)
+        self.quiet(lines)
+        self.kwin.unplug(2)
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 0 0 1 1 0")
+        self.kwin.conn.shutdown(socket.SHUT_RDWR)
+        self.assertEqual(p.wait(5), 1)
+
+    def test_scale_fits_the_screen(self):
+        for pixels, scale in (((1080, 2340), "2.25"), ((720, 1600), "1.5"), ((800, 400), "1"), ((2184, 1968), "3")):
+            (self.home / "asked").unlink(missing_ok=True)
+            (self.home / ".config/pocketop/phone-output-set").unlink(missing_ok=True)
+            self.kwin.server.close()
+            os.unlink(self.home / "wayland-0")
+            self.kwin = KWin(str(self.home / "wayland-0"), {1: ["Virtual-1", 0, 0, 1920, 1080], 2: ["Virtual-2", 1920, 0, *pixels]})
+            _, lines = self.start()
+            lines.get(timeout=5)
+            self.assertIn(" output.Virtual-2.scale.%s output" % scale, (self.home / "asked").read_text())
+
+    def test_leaves_a_placed_phone_alone(self):
+        (self.home / ".config/pocketop").mkdir(parents=True)
+        (self.home / ".config/pocketop/phone-output-set").touch()
+        self.kwin.outputs[2] = ["Virtual-2", 0, 0, 810, 374]
+        self.kwin.outputs[1][1:3] = 810, 0
+        _, lines = self.start()
+        self.assertEqual(lines.get(timeout=5), "810 0 1920 1080 0 0 810 374 1")
+        self.quiet(lines)
+        self.assertFalse((self.home / "asked").exists())
+
+    def test_says_why_without_a_desktop(self):
+        os.unlink(self.home / "wayland-0")
+        p, lines = self.start()
+        self.assertIn("pocketop-screens: ", lines.get(timeout=5))
+        self.assertEqual(p.wait(5), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -59,7 +59,7 @@ case $c in
   'ls /data/local/tmp/'*) echo done ;;
   'mkdir -p'*|pkill*) echo "$c" >> "$F/sent" ;;
   CLASSPATH=*) echo "$c" >> "$F/sent"; cat "$F/rec" ;;
-  'pm list packages -U'*) echo "package:io.github.gjaku1031.pocketop uid:10123" ;;
+  'pm list packages -U'*) echo "package:io.github.gjaku1031.pocketop.avf uid:10123" ;;
   'input keyevent'*) echo "$c" >> "$F/sent" ;;
   *lastUpdateTime*) if [ -e "$F/time" ]; then echo "lastUpdateTime=$(cat "$F/time")"; else echo none; fi ;;
   *versionName*) echo "versionName=$(cat "$F/ver")" ;;
@@ -77,14 +77,14 @@ case $c in
   *--display-id) cat "$F/displays" ;;
   'screencap -p -d 22') printf '\211PNG모니터' ;;
   'dumpsys dropbox'*) cat "$F/tomb" 2>/dev/null ;;
-  cat\ /sdcard/*|'cd /sdcard/'*) [ -e "$F/copied" ] || exit 1; c=${c//\/sdcard\/Android\/data\/io.github.gjaku1031.pocketop\/files\/debug/$F/app/files}; eval "$c" ;;
+  cat\ /sdcard/*|'cd /sdcard/'*) [ -e "$F/copied" ] || exit 1; c=${c//\/sdcard\/Android\/data\/io.github.gjaku1031.pocketop.avf\/files\/debug/$F/app/files}; eval "$c" ;;
   run-as*) [ ! -e "$F/release" ] || { echo "run-as: package not debuggable" >&2; exit 1; }
     shift 2; [ $# -gt 0 ] || set -- $c
     cd "$F/app"; if [ "$1" = sh ]; then mkdir -p files; eval "$*"; else "$@"; fi ;;
   *) exit 9 ;;
 esac
 A
-# 가짜 gh: runs("번호 커밋"), artifacts(아티팩트가 있는 실행), tags("커밋 태그"). 답은 진짜 JSON 으로 만들어 도구의 -q 식을 jq 로 돌린다
+# 가짜 gh: runs("번호 커밋"), artifacts(아티팩트가 있는 실행). 답은 진짜 JSON 으로 만들어 도구의 -q 식을 jq 로 돌린다
 cat > "$T/bin/gh" <<'G'
 #!/bin/bash
 echo "gh $*" >> "$F/gh"
@@ -93,10 +93,8 @@ case "$1 $2" in
   *workflows/build.yml/runs*)
     jq -Rn '{workflow_runs: [inputs | split(" ") | {id: .[0], head_sha: .[1], repository: {full_name: "a/b"}, head_repository: {full_name: (.[2] // "a/b")}}]}' "$F/runs" | jq -r "$4" ;;
   *artifacts) r=${2%/artifacts}; r=${r##*/}; if grep -qx "$r" "$F/artifacts"; then x=false; else x=true; fi
-    jq -rn "{artifacts: [{id: 1, name: \"app-debug\", expired: $x}]} | $4" ;;
-  *releases*) jq -Rn '[inputs | split(" ") | {draft: false, target_commitish: .[0], tag_name: .[1]}]' "$F/tags" | jq -r "$4" ;;
-  'run download') echo "apk $3" > "$7/app-debug.apk" ;;
-  'release download') echo "apk $3" > "$7/pocketop-9.apk" ;;
+    jq -rn "{artifacts: [{id: 1, name: \"app-avf-debug\", expired: $x}]} | $4" ;;
+  'run download') echo "apk $3" > "$7/app-avf-debug.apk" ;;
   *) exit 9 ;;
 esac
 G
@@ -153,7 +151,7 @@ fresh; run "$dev/phone-lock.sh" take kim "설치 시험"; is "잡는다" 0 "잡�
 run "$dev/phone-lock.sh" take lee x; is "남이 쥐었으면 1" 1 "이미 잠김: kim 설치 시험"
 run "$dev/phone-lock.sh" take kim x; is "내 것을 다시 잡으면 0" 0 "이미 내 잠금"
 run "$dev/phone-lock.sh" release lee; is "남의 것은 못 푼다" 1 "내 잠금이 아님"
-for t in "$dbg/gui.sh status" "$dbg/moon-frames.sh 1" "$dbg/monitor-jank.sh 10 --mouse" "$dev/deploy.sh install --apk $T/bin/adb"; do
+for t in "$dbg/gui.sh status" "$dbg/moon-frames.sh 1" "$dev/deploy.sh install --apk $T/bin/adb"; do
   # shellcheck disable=SC2086  # 낱말로 나눠 넘긴다
   for who in '' lee; do run env POCKETOP_LOCK_OWNER=$who $t; is "${t##*/repo/} (이름 '$who'): 남의 잠금이면 5" 5 "kim 설치 시험"; done
 done
@@ -190,26 +188,20 @@ fresh; echo "Failure [INSTALL_FAILED_VERSION_DOWNGRADE: 1 < 2]" > "$F/install"; 
 pub() { fresh; echo ok > "$F/install"; echo "0.1.0-dev.9+${1:0:7}" > "$F/newver"; : > "$F/artifacts"; : > "$F/tags"; printf '12 %s\n11 %s\n' "$c2" "$c1" > "$F/runs"; }
 pub "$c2"; echo 12 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "main 의 새 아티팩트" 0 "아티팩트 (실행 12), 커밋 ${c2:0:7}" "깔림: versionName=0.1.0-dev.9+${c2:0:7}"
 yes_ "새 빌드에는 주의가 없다" bash -c '! grep -q 주의 <<< "$1"' _ "$out"
-pub "$c2"; echo 11 > "$F/artifacts"; echo "$c2 build-9" > "$F/tags"; run "$dev/deploy.sh" install main; is "아티팩트가 없으면 같은 커밋의 Release 가 옛 아티팩트보다 먼저" 0 "Release build-9"
 pub "$c1"; echo 11 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "옛 빌드면 빠진 커밋 수를 알린다" 0 "origin/main 의 커밋 1개가 없음"
 pub "$c2"; echo 13 > "$F/artifacts"; printf '13 %s fork/b\n' "$c1" > "$F/runs"; run "$dev/deploy.sh" install main; is "포크의 실행은 받지 않는다" 1 "받을 빌드가 없음"; yes_ "설치하지 않았다" silent
-pub "$c2"; run "$dev/deploy.sh" install main; is "성공했는데 APK 가 없으면 시험 Release 안내" 1 "release_tag=test-1"
+pub "$c2"; run "$dev/deploy.sh" install main; is "성공했는데 APK 가 없으면 다시 짓는 법 안내" 1 "다시 짓는다"
 pub "$c1"; echo 12 > "$F/artifacts"; run "$dev/deploy.sh" install main; is "깔린 판이 받은 것과 다르면 1" 1 "받은 것과 다름"
 pub "$c2"; echo 12 > "$F/artifacts"; run env -u POCKETOP_ADB_SERIAL "$dev/deploy.sh" download main; is "받기만 할 때는 폰이 필요 없다" 0 "받음"; yes_ "폰을 부르지 않았다" [ ! -e "$F/calls" ]
 pub "$c2"; touch "$F/gh-off"; run "$dev/deploy.sh" install main; is "GitHub 를 못 읽으면 다른 길을 알린다" 1 "--apk"
 pub "$c2"; echo 12 > "$F/artifacts"; run "$dev/deploy.sh" download "a/b c"; yes_ "브랜치 이름을 주소에 맞게 싼다" grep -q 'branch=a%2Fb%20c' "$F/gh"
 
-echo "== 화면·두 벌 세기·로그"
+echo "== 화면·로그"
 fresh; printf 'Display 11 (HWC display 0): port=0 displayName=""\nDisplay 22 (HWC display 2): port=1 displayName="M"\n' > "$F/displays"
 run "$dbg/shot.sh" monitor "$T/m.png"; is "모니터 화면을 뜬다" 0 "$T/m.png"; yes_ "모니터의 번호로 떴다" grep -q 모니터 "$T/m.png"
 sed -i 2d "$F/displays"; run "$dbg/shot.sh" monitor "$T/none.png"; is "모니터가 없으면 1" 1 "monitor 화면이 없음"; yes_ "빈 파일을 남기지 않는다" [ ! -e "$T/none.png" ]
-fresh; printf '  PID  PPID ARGS\n 5 4 startplasma-wayland\n 6 5 /usr/bin/kwin_wayland_wrapper --xwayland\n 7 6 /usr/bin/kwin_wayland --x\n 8 5 /usr/bin/plasmashell\n 9 3 /usr/bin/pulseaudio -n\n 10 3 sh -c plasmashell\n' > "$F/ps"
-run "$dbg/desktop-count.sh"; is "한 벌" 0 "한 벌"
-echo " 18 5 plasmashell" >> "$F/ps"; run "$dbg/desktop-count.sh"; is "plasmashell 이 둘" 1 "두 벌" "8 18"
-sed -i -e '/ 18 /d' -e 's/ 5 4 / 5 1 /' "$F/ps"; run "$dbg/desktop-count.sh"; is "부모 없이 남은 세션" 1 "남긴 것: 5"
-sed -i '/plasma/d' "$F/ps"; run "$dbg/desktop-count.sh"; is "안 떠 있으면 3" 3 "덜 떴음"
 fresh; mkdir -p "$F/app/files/gui"; echo w > "$F/app/files/gui/wayland.log"; echo g > "$F/app/files/guest-install.log"
-echo "12-01 I ActivityManager: Killing PhantomProcessRecord {1}" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop, PID: 1" > "$F/crash"
+echo "12-01 I ActivityManager: Killing PhantomProcessRecord {1}" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop.avf, PID: 1" > "$F/crash"
 run "$dbg/logs.sh" "$T/logs"; is "로그를 받아 센다" 0 "자바로 죽음: 1 · 네이티브로 죽음: 0" "자식 프로세스: 1"
 yes_ "앱의 파일도 받는다" [ "$(cat "$T/logs/gui/wayland.log" "$T/logs/guest-install.log")" = $'w\ng' ]
 touch "$F/release"; run "$dbg/logs.sh" "$T/logs2"; is "release 종류에서 개발자 옵션이 꺼졌으면 3 으로 끝나되 나머지는 받는다" 3 "개발자 옵션" "앱의 파일은 못 받음" "자바로 죽음: 1" "앱의 파일이 빠진 채 받음"
@@ -219,12 +211,7 @@ yes_ "내용이 같다" [ "$(cat "$T/logs3/gui/wayland.log" "$T/logs3/guest-inst
 rm "$F/release"; ln -s 없음 "$F/app/files/gui/a.log"; run "$dbg/logs.sh" "$T/logs4"; is "하나를 못 받아도 나머지를 받고 3 으로 끝난다" 3 "gui/a.log 을 다 받지 못함" "앱의 파일이 빠진 채 받음"
 yes_ "그 뒤의 파일도 받았다" [ "$(cat "$T/logs4/gui/wayland.log" "$T/logs4/guest-install.log")" = $'w\ng' ]
 
-echo "== 모니터·문라이트 재기"
-fresh; mkdir -p "$F/app/files/gui"; cp "$dbg/testdata/pace-new.log" "$F/app/files/gui/wayland.log"
-run "$dbg/monitor-jank.sh" --last 9; is "쌓인 줄로 끊김을 센다" 0 "monitor-jank: windows 4 trusted 2 jank 5"
-run "$dbg/monitor-jank.sh" --last 1; is "믿는 줄이 없으면 3" 3 "못 잼"
-yes_ "읽기만 했다" silent
-touch "$F/release" "$F/developer"; run "$dbg/monitor-jank.sh" --last 9; is "release 종류에서도 센다" 0 "monitor-jank: windows 4 trusted 2 jank 5"
+echo "== 문라이트 재기"
 run bash "$dbg/test.sh"; is "분석 스크립트의 시험" 0 "모두 통과"
 fresh; run "$dbg/moon-frames.sh" 1 "$T/moon"; is "스트림이 없으면 없다고 적는다" 0 "프레임 기록이 없다" "모을 수 없다"
 run "$dbg/moon-frames.sh" 61; is "앱이 간직하는 것보다 길게는 못 잰다" 2 usage
@@ -297,7 +284,7 @@ K
 chmod +x "$T/keys"
 kphone() {
   fresh; rm -rf "$T/kc"; mkdir -p "$F/app/files/.wayland-rt"; echo "${1:-latin}" > "$F/lang"; cp "$T/keys" "$F/keys"
-  printf '  mCurrentFocus=null\n  mCurrentFocus=Window{1 u0 io.github.gjaku1031.pocketop/io.github.gjaku1031.pocketop.PocketopActivity}\n' > "$F/window"
+  printf '  mCurrentFocus=null\n  mCurrentFocus=Window{1 u0 io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopActivity}\n' > "$F/window"
 }
 kc=$dbg/key-count.sh; export KEY_COUNT_NO_WAIT=1 POCKETOP_KEY_COUNT_DIR=$T/kc
 kept() { find "$T/kc" -name "$1"; }   # 방금 잰 것이 남긴 파일: 앞의 것은 kphone 이 지웠다 (시각으로 고르면 CI 기계의 시계가 뒤로 맞춰질 때 못 찾는다)

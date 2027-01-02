@@ -92,8 +92,21 @@ abstract class DesktopStub extends Binder {
     /** 폰 출력의 크기 "너비 높이" */
     void phoneSize(String spec) { }
 
-    /** 폰 출력을 그릴 Surface. null 이면 거둔다: 손을 뗀 뒤에 돌아와야 한다 */
-    void phoneSurface(Surface s) { }
+    /**
+     * 폰 출력을 그릴 Surface 와 그 크기
+     *
+     * @param s 폰 화면의 Surface. null 이면 거둔다: 손을 뗀 뒤에 돌아와야 한다
+     * @param w 너비 (px)
+     * @param h 높이
+     */
+    void phoneSurface(Surface s, int w, int h) { }
+
+    /**
+     * 게스트의 폰 출력을 켜거나 끈다
+     *
+     * @param on 켜려면 true
+     */
+    void phoneOn(boolean on) { }
 
     /** 폰 출력의 터치: 0 누름 · 1 뗌 · 2 움직임 */
     void phoneTouch(int action, int x, int y) { }
@@ -138,7 +151,8 @@ abstract class DesktopStub extends Binder {
             case T_PACE: pace(data.readString()); return true;
             case T_PACESETTER: pacesetter(data.readInt() != 0); return true;
             case T_PHONE_OUTPUT: phoneSize(data.readString()); return true;
-            case T_PHONE_SURFACE: phoneSurface(surfaceIn(data)); return true;
+            case T_PHONE_SURFACE: phoneSurface(surfaceIn(data), data.readInt(), data.readInt()); return true;
+            case T_PHONE_ON: phoneOn(data.readInt() != 0); return true;
             case T_PHONE_DOWN: phoneTouch(0, data.readInt(), data.readInt()); return true;
             case T_PHONE_UP: phoneTouch(1, data.readInt(), data.readInt()); return true;
             case T_PHONE_MOVE: phoneTouch(2, data.readInt(), data.readInt()); return true;

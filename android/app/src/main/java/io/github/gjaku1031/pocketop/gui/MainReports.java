@@ -20,9 +20,6 @@ final class MainReports {
     /** 이제 이 메인에 보낸다 */
     void to(IBinder main) { this.main = main; }
 
-    /** 받을 메인이 있다 */
-    boolean listening() { return main != null; }
-
     /** 데스크탑의 상태 ({@link DesktopCodes#DESKTOP_UP} 등) */
     void desktop(int state) { number(T_DESKTOP_STATE, state); }
 
@@ -45,6 +42,19 @@ final class MainReports {
             Log.w(TAG, "폰 출력 상태 알림 실패", e);
             lost(to);
             return false;
+        } finally { d.recycle(); }
+    }
+
+    /** 모니터와 폰 출력의 배치 ({@code PhoneOutputLayout.line}). 둘째가 없거나 아직 모르면 null */
+    void phoneLayout(String line) {
+        IBinder to = main;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeString(line);
+            to.transact(T_PHONE_LAYOUT, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {
+            Log.w(TAG, "두 화면의 배치를 알리지 못함", e);
         } finally { d.recycle(); }
     }
 

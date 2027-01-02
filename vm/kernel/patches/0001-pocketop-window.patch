@@ -1,3 +1,6 @@
+앱과 나눠 쓰는 메모리의 자리를 부팅할 때부터 비워 두고 모듈과 프로그램에 내준다 (vm/kernel/README.md 의 "공유 창").
+없앨 조건과 시험은 docs/UPSTREAM.md U-36.
+
 --- a/arch/arm64/mm/init.c
 +++ b/arch/arm64/mm/init.c
 @@ -4,6 +4,8 @@

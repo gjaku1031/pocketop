@@ -24,17 +24,13 @@ class SettingEffectsTest {
         @Override public void wirelessUse() { did.add("wirelessUse"); }
         @Override public void shellInput() { did.add("shellInput"); }
         @Override public void phoneFiles() { did.add("phoneFiles"); }
-        @Override public void videoDecode() { did.add("videoDecode"); }
         @Override public void phoneScreenOff() { did.add("phoneScreenOff"); }
         @Override public void wirelessAutoOff() { did.add("wirelessAutoOff"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
-        @Override public void phoneTextSize() { did.add("화면:phoneTextSize"); }
         @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
-        @Override public void termFont() { did.add("화면:termFont"); }
-        @Override public void look() { did.add("화면:look"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
         @Override public void language() { did.add("화면:language"); }
@@ -53,16 +49,16 @@ class SettingEffectsTest {
         e.changed(PocketopSettings.CAMERA_ORIENTATION);
         assertEquals(List.of("camera"), did, "폰 화면 타일은 화면 할 일이 아니다: 듣는 쪽(폰 화면 상태 모으기)이 다시 그린다");
         did.clear();
-        e.changed(PocketopSettings.PHONE_TEXT_SIZE);
-        assertEquals(List.of("화면:phoneTextSize"), did);
+        e.changed(PocketopSettings.MOUSE_SPEED);
+        assertEquals(List.of("화면:mouseSpeed"), did);
         did.clear();
         e.detach(screen);
-        e.changed(PocketopSettings.PHONE_TEXT_SIZE);
+        e.changed(PocketopSettings.MOUSE_SPEED);
         assertEquals(List.of(), did, "화면이 내려가면 화면 할 일은 다음 화면이 설정을 읽으며 한다");
     }
 
     @Test void 바뀐_키는_할_일을_한_뒤_듣는_쪽에() {
-        // 폰 화면 상태 모으기(#485)가 붙는다: 마이크·카메라 타일 부제, 모니터 정보의 폰 터미널 글자 크기. 화면이 없어도 듣는다
+        // 폰 화면 상태 모으기(#485)가 붙는다: 마이크·카메라 타일 부제. 화면이 없어도 듣는다
         SettingEffects e = new SettingEffects(apps);
         java.util.function.Consumer<String> pocketop = k -> did.add("바뀜:" + k);
         e.addObserver(pocketop);
@@ -72,7 +68,7 @@ class SettingEffectsTest {
         e.changed("없는키");
         assertEquals(List.of(), did, "표에 없는 키는 아무 일 없다");
         e.removeObserver(pocketop);
-        e.changed(PocketopSettings.PHONE_TEXT_SIZE);
+        e.changed(PocketopSettings.MOUSE_SPEED);
         assertEquals(List.of(), did);
     }
 
@@ -87,9 +83,9 @@ class SettingEffectsTest {
         SettingEffects e = new SettingEffects(apps);
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
-            @Override public void phoneTextSize() { } @Override public void cursorScale() { }
-            @Override public void mouseSpeed() { } @Override public void termFont() { }
-            @Override public void look() { } @Override public void hangulToggle() { }
+            @Override public void cursorScale() { }
+            @Override public void mouseSpeed() { }
+            @Override public void hangulToggle() { }
             @Override public void pocketopLook() { } @Override public void language() { }
         });
         e.changed(PocketopSettings.MOUSE_SPEED);
@@ -97,13 +93,12 @@ class SettingEffectsTest {
     }
 
     @Test void 표에_모든_설정_키의_줄이_있다() {
-        // 명령이 바꿀 수 있는 키 = ITEMS + 테마 (command.SettingsCommands.keys)
+        // 명령이 바꿀 수 있는 키 = ITEMS (command.SettingsCommands.keys)
         List<String> missing = new ArrayList<>();
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (!SettingEffects.keys().contains(i.key)) missing.add(i.key);
-        if (!SettingEffects.keys().contains(PocketopSettings.TERM_THEME)) missing.add(PocketopSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
+            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN, PocketopSettings.VIDEO_DECODE).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 데스크톱이 뜰 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

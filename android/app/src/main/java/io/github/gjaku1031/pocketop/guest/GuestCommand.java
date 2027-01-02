@@ -6,8 +6,7 @@ import java.util.Map;
 /**
  * 우분투에서 띄울 프로그램 하나 ({@link Guest#start}, {@link Guest#pty}). 작업 폴더는 우분투의 홈이고, 환경은 우분투의 기본 환경에 여기서 더하고 뺀 것이다.
  * <p>
- * 프로그램은 실행 파일(ELF)만 준다. 지금 판은 ld.so 로 띄우므로 스크립트의 {@code #!} 를 읽지 못하고 127 로 끝난다.
- * 스크립트는 {@code new GuestCommand("/usr/bin/bash", 스크립트, …)} 로 부른다 (tools/ci/guest-program-check.py 가 본다)
+ * 프로그램은 실행 파일(ELF)만 준다. 스크립트는 {@code new GuestCommand("/usr/bin/bash", 스크립트, …)} 로 부른다
  */
 public final class GuestCommand {
     final String program;

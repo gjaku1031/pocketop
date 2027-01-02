@@ -7,7 +7,6 @@ import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingsFile;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.settings.TileIcons;
 
 import java.util.Arrays;
@@ -27,11 +26,11 @@ public final class ImportRule implements SettingsFile.Rule {
         if (store.equals("moonlight")) return key.equals("pc") || key.equals("pcs") || key.startsWith("set.") ? String.class : null;
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (!i.key.equals(key)) continue;
-            if (i instanceof PocketopSettings.Slider) return ((PocketopSettings.Slider) i).integer ? Integer.class : Float.class;
+            if (i instanceof PocketopSettings.Slider) return Float.class;
             return String.class;
         }
         switch (key) {
-            case PocketopSettings.TERM_THEME: case PocketopSettings.HOME_TILES: case PocketopSettings.DESKTOP_PAGE_TILES:
+            case PocketopSettings.HOME_TILES: case PocketopSettings.DESKTOP_PAGE_TILES:
             case PocketopSettings.HOME_TILES_WIDE: case PocketopSettings.DESKTOP_PAGE_TILES_WIDE:
             case PocketopSettings.SIDE_COLUMN: case PocketopSettings.FAVOURITES: case PocketopSettings.TILE_ICONS:
             case AudioOut.PREF_TARGET:
@@ -51,13 +50,12 @@ public final class ImportRule implements SettingsFile.Rule {
         if (key.equals(PocketopSettings.FAVOURITES)) return Favourites.valid((String) v);
         if (key.equals(PocketopSettings.TILE_ICONS)) return TileIcons.valid((String) v);
         if (key.equals(PocketopSettings.SIDE_COLUMN)) return v.equals("on") || v.equals("off");
-        if (key.equals(PocketopSettings.TERM_THEME)) return TermTheme.builtIn((String) v);
         if (key.equals(PocketopSettings.PHONE_COLOR) && ((String) v).matches(PocketopSettings.HEX_COLOR)) return true;
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (!i.key.equals(key)) continue;
             if (i instanceof PocketopSettings.Slider) {
                 PocketopSettings.Slider sl = (PocketopSettings.Slider) i;
-                float f = v instanceof Integer ? (Integer) v : (Float) v;
+                float f = (Float) v;
                 return f >= sl.min && f <= sl.max;
             }
             PocketopSettings.Choice c = (PocketopSettings.Choice) i;

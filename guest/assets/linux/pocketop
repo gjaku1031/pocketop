@@ -6,7 +6,7 @@
 앱과는 /run/pocketop/pocketop.sock 으로 줄 단위 JSON:
   → pocketop 1 <토큰>          (토큰은 소켓 옆의 pocketop.token, 앱이 켤 때마다 바꾼다)
   ← ok
-  → {"argv": ["settings", "get", "phoneTextSize"]}
+  → {"argv": ["settings", "get", "mouseSpeed"]}
   ← {"progress": "…"}           (0줄 이상: 폰 허용을 기다리는 동안, 오래 걸리는 일의 진행)
   ← {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
 출력: 답은 표준 출력, 진행과 실패의 까닭은 표준 오류. --json 이면 마지막 줄을 그대로 표준 출력에.

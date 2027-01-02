@@ -58,8 +58,8 @@
 | `connectrace` | 기능 | 셸 uid 상주: 모니터를 꽂는 순간 고주사율 |
 | `door` | 기능 | 셸 uid 상주 셋(`connectrace`·`shellinput`·`shellworker`)이 함께 쓰는 문: 상대 확인·서명·키, 상주 하나만 돌게, 앞 판 상주 갈아 치우기 |
 | `favourite` | 기능 | 즐겨찾기 타일의 값과 실행 |
-| `guest` | 기능 | 게스트 우분투. 다른 패키지는 `Guest`(돌리기·파일·소켓)와 `UbuntuSetup`(깔기)만 부른다. 런타임·설치·tar·게스트 파일은 판의 것이다 |
-| `gui` | 기능 | `:wayland` 컴포지터 서비스와 메인 쪽 연결, 데스크탑 수명, 소리 내기 |
+| `guest` | 기능 | 게스트 우분투. 다른 패키지는 `Guest`(돌리기·파일·소켓)와 `UbuntuSetup`(깔기)만 부른다. 가상 머신의 우분투에 닿는 구현은 `src/avf` 에 있다 |
+| `gui` | 기능 | 데스크탑의 그림을 받아 그리는 `:gpu` 프로세스와 메인 쪽 연결, 영상을 푸는 `:video` 프로세스, 데스크탑 수명, 소리 내기 |
 | `headline` | 기능 | 폰 머리줄에 보일 것 (잠깐 알림·카메라·마이크·알릴 것): 뷰가 없는 목록 |
 | `input` | 기능 | 마우스·한글 조합·키보드 배열 |
 | `media` | 기능 | 마이크, 쓰는 중 표시, 권한 |
@@ -68,17 +68,17 @@
 | `notice` | 기능 | Pocketop 알림의 줄과 규칙 |
 | `notify` | 기능 | `pocketop notify` 의 폰 알림, 알림 목록 |
 | `pacesetter` | 기능 | 모니터 판단, 기준 화면, 무선 디버깅 연결, 도는 주사율 |
-| `phonefiles` | 기능 | 우분투에서 폰 파일 쓰기: 스위치, 안드로이드의 저장소 권한. avf 판은 폰의 폴더를 내는 `:files` 프로세스와 `/mnt/phone` 에 붙이기 |
+| `phonefiles` | 기능 | 우분투에서 폰 파일 쓰기: 스위치, 안드로이드의 저장소 권한. 폰의 폴더를 내는 `:files` 프로세스와 `/mnt/phone` 에 붙이기 |
 | `panel` | 기능 | 셸 uid 쪽에서 폰 패널만 끄고 되살리기: 지킴이 프로세스, 전원을 바꾸는 짧은 프로세스, 상주 안의 자리 |
 | `phonescreen` | 기능 | 모니터로 일하는 동안 폰 화면을 끄거나 어둡게: 메인 쪽 규칙 |
-| `vm` | 기능 | avf 판만: 가상 머신을 켜고 끄기, 그것을 쥔 `:vm` 프로세스와 거기 닿는 길 (docs/avf/DESIGN.md) |
-| `only` | 기능 | avf 판만: 데스크탑 전용 모드. 언제 다른 앱을 끄고 되돌리는지 (docs/avf/DESIGN.md) |
-| `ninep` | 기능 | avf 판만: 우분투의 커널이 폴더로 붙이는 9P 서버. 무엇을 보일지는 `phonefiles` 가 정한다 |
-| `net` | 기능 | avf 판만: 우분투의 포트를 폰의 `localhost` 와, 허용한 SSH 는 바깥에 연다. 우분투가 밖으로 거는 길을 알려 주고, 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 |
-| `relay` | 기능 | avf 판만: 가상 머신의 우분투와 앱을 잇는 통로 하나 (docs/avf/DESIGN.md) |
+| `vm` | 기능 | 가상 머신을 켜고 끄기, 그것을 쥔 `:vm` 프로세스와 거기 닿는 길 (docs/avf/DESIGN.md) |
+| `only` | 기능 | 데스크탑 전용 모드. 언제 다른 앱을 끄고 되돌리는지 (docs/avf/DESIGN.md) |
+| `ninep` | 기능 | 우분투의 커널이 폴더로 붙이는 9P 서버. 무엇을 보일지는 `phonefiles` 가 정한다 |
+| `net` | 기능 | 우분투의 포트를 폰의 `localhost` 와, 허용한 SSH 는 바깥에 연다. 우분투가 밖으로 거는 길을 알려 주고, 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 |
+| `relay` | 기능 | 가상 머신의 우분투와 앱을 잇는 통로 하나 (docs/avf/DESIGN.md) |
 | `remote` | 기능 | 원격 통로 |
 | `report` | 기능 | 문제 보고 (모으기·가리기), 죽은 자리 |
-| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리, 터미널 색 테마. 다른 기능을 부르지 않는다 |
+| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리. 다른 기능을 부르지 않는다 |
 | `setup` | 기능 | 설치 가이드의 단계 판단 |
 | `shellinput` | 기능 | 셸 uid 입력 상주와 메인 쪽 받기 |
 | `shellworker` | 기능 | 셸 uid 일꾼 상주와 메인 쪽 맡기기 |
@@ -89,7 +89,6 @@
 | `vt` | 기능 | libghostty-vt JNI (이름 고정) |
 | `web` | 기능 | 게스트가 연 주소 → 브라우저 |
 | `widget` | 기능 | 폰 화면 위젯의 구성과 값 |
-| `wine` | 기능 | 지금 판만: Wine 이 창을 여는 동안의 폰 알림 |
 | `session` | 기능 | 세션, 종료, 꺼둠 |
 | `monitorapp` | 기능 | 모니터 앱: 데스크탑과 문라이트 가운데 앞에 둘 것 |
 | `backup` | 기능 | Pocketop 백업과 가져오기, 설정 내보내기·가져오기와 그 규칙 |
@@ -106,7 +105,7 @@
 
 | 클래스 | 층 | 까닭 |
 |---|---|---|
-| `PocketopActivity`, `GuideActivity`, `ImportResultActivity` | 화면 | 폰 화면과 설치 가이드, avf 판의 가져오기 결과 화면의 뿌리 Activity. 맨 위 패키지에 있는 것은 매니페스트 이름 때문이다 |
+| `PocketopActivity`, `GuideActivity`, `ImportResultActivity` | 화면 | 폰 화면과 설치 가이드, 가져오기 결과 화면의 뿌리 Activity. 맨 위 패키지에 있는 것은 매니페스트 이름 때문이다 |
 | `PocketopDebugWords` | 화면 | 디버그 낱말을 폰 화면(`PocketopActivity`)의 일에 잇는다 |
 | `setup.SetupActivity`, `vt.VtTestActivity` | 화면 | 매니페스트의 진입점이면서 화면 (권한 단계, 터미널 시험 화면) |
 | `capability.DexWatch` | 기능 | DeX 가 모니터를 가져가면 Pocketop 알림을 세우는 지킴이 (알림·모니터·일꾼 상주를 쓴다). 같은 패키지의 DeX 읽기(`SamsungDex`·`DexSigns`·`Readings.Found`)가 패키지 안에서만 보여서 패키지는 그대로 둔다: 옮기면 기반의 읽기 열한 곳을 공개해야 한다 |

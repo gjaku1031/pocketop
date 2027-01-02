@@ -29,7 +29,6 @@ public class NoGuest implements Guest {
     @Override public void write(String path, byte[] data) throws IOException { throw none(); }
     @Override public File onPhone(String path) { return null; }
     @Override public void secret(String name, byte[] data) throws IOException { }
-    @Override public String note(String name) { return null; }
     @Override public FileDescriptor microphone() throws IOException { throw none(); }
 
     private static ShownFailure none() { return new ShownFailure(Texts.get(R.string.install_need_ubuntu)); }

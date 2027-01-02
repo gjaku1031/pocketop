@@ -4,14 +4,16 @@ import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_AXIS;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_BUTTON;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_KEY;
 import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_MOVE;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_DOWN;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_MOVE;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_PHONE_UP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.relay.InputRecord;
-import io.github.gjaku1031.pocketop.relay.RelayDialer;
-import io.github.gjaku1031.pocketop.relay.TcpLink;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -19,8 +21,6 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,31 +29,19 @@ import java.util.concurrent.TimeUnit;
 
 @Timeout(30)
 class GuestInputTest {
-    private final ServerSocket guest = listen();
+    private final SessionGuest.Door guest = new SessionGuest.Door();
     private GuestInput input;
-
-    private static ServerSocket listen() {
-        try {
-            return new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
-        } catch (IOException e) {
-            throw new AssertionError(e);
-        }
-    }
 
     @AfterEach void close() throws IOException {
         input.close();
         guest.close();
     }
 
-    private GuestInput input() {
-        // 어느 포트로 걸든 이 서버다: 걸 때마다 포트 0번 자리를 맞춘다
-        RelayDialer d = port -> TcpLink.dialer(guest.getInetAddress().getHostAddress(), guest.getLocalPort() - (port - 7000)).dial(port);
-        return input = new GuestInput(d);
-    }
+    private GuestInput input() { return input = new GuestInput(port -> guest.dial()); }
 
     /** 게스트가 붙은 앱을 받아 첫 기록을 보낸다 */
     private Socket accept() throws IOException {
-        Socket s = guest.accept();
+        Socket s = guest.accept(5000);
         byte[] hello = new byte[InputRecord.SIZE];
         InputRecord.put(hello, 0, InputRecord.PING, 0, InputRecord.FORMAT, 0, 0);
         s.getOutputStream().write(hello);
@@ -239,5 +227,27 @@ class GuestInputTest {
         }
         input.machine(true);
         linked().close();
+    }
+
+    @Test void 둘째_화면의_마우스와_손가락은_놓인_자리로_가고_배치가_바뀌면_다시_알린다() throws IOException {
+        input().machine(true);
+        input.fit(new ScreenFit(100, 100, 100, 100));
+        try (Socket s = linked()) {
+            input.input(T_PHONE_DOWN, 1, 1);   // 어디에 놓였는지 모른다
+            input.input(T_MOVE, 50, 50);
+            assertEquals("2 0 33095 33095", batch(s));
+            input.screens(PhoneOutputLayout.parse("0 0 100 100 0 100 100 100 1"), 100, 100);
+            assertEquals("2 0 33095 16547", batch(s));   // 데스크탑이 아래로 두 배가 됐다
+            input.input(T_PHONE_DOWN, 50, 0);
+            input.input(T_PHONE_MOVE, 50, 50);
+            input.input(T_PHONE_UP, 50, 50);
+            assertEquals("2 0 33095 32931", batch(s));
+            assertEquals("3 272 1 0", batch(s));
+            assertEquals("2 0 33095 49315", batch(s));
+            assertEquals("3 272 0 0", batch(s));
+            input.screens(null, 0, 0);   // 폰 위에 있던 마우스는 어디인지 모른다
+            input.input(T_KEY, 30, 1);
+            assertEquals("1 30 1 0", batch(s));
+        }
     }
 }

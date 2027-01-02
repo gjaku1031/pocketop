@@ -441,16 +441,15 @@ class VmEngineTest {
     }
 
     @Test void 끈_지_오래면_메모리를_기다리지_않고_모자란다고_한다() throws Exception {
-        times.room = 300;
+        times.room = 100;
         on();
         engine.stop(false);
         until(State.OFF);
-        Thread.sleep(320);
+        Thread.sleep(150);
+        times.room = 600_000;   // 켤 때부터 새로 기다리면 까닭이 시험의 한도 안에 오지 않는다
         phone.available = 3900;
-        long from = System.nanoTime();
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
-        assertTrue(System.nanoTime() - from < 250_000_000L, "기다리지 않는다");
     }
 
     @Test void 메모리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {

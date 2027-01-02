@@ -36,10 +36,9 @@ public final class MonitorCommands {
         String closeTerminal();
         /**
          * 폰 화면을 데스크톱의 둘째 화면으로 쓰기 시작한다 (홈의 '폰을 둘째 화면으로' 타일).
-         * @param restart 처음 켤 때 데스크톱을 다시 열어도 된다 (열린 프로그램이 닫힌다)
          * @return 할 수 없는 이유. 됐으면 null
          */
-        String secondScreenOn(boolean restart);
+        String secondScreenOn();
         /** @return 폰 화면을 돌려받는다. 할 수 없는 이유, 됐으면 null */
         String secondScreenOff();
         /** @return 둘째 화면의 상태 한 줄 */
@@ -110,8 +109,7 @@ public final class MonitorCommands {
                 .body(call -> done(port.closeTerminal(), R.string.cmd_terminal_closed)));
         cs.add(Command.of("second_screen_on", Texts.get(R.string.cmd_second_on_title)).grade(Grade.DEVELOPER).cli("second-screen on")
                 .desc(Texts.get(R.string.cmd_second_on_desc))
-                .optFlag("restart", Texts.get(R.string.cmd_second_restart_arg))
-                .body(call -> done(port.secondScreenOn(call.bool("restart", false)), R.string.cmd_second_on)));
+                .body(call -> done(port.secondScreenOn(), R.string.cmd_second_on)));
         cs.add(Command.of("second_screen_off", Texts.get(R.string.cmd_second_off_title)).fromServer().grade(Grade.DEVELOPER).cli("second-screen off")
                 .desc(Texts.get(R.string.cmd_second_off_desc))
                 .body(call -> done(port.secondScreenOff(), R.string.cmd_second_off)));

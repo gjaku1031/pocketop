@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.appstop;
 
-/** 일꾼 상주의 다른 앱 끄기: 데스크탑 전용 모드가 쓴다. 지금 판의 짝은 {@code src/hook} 에 있다 */
+/** 일꾼 상주의 다른 앱 끄기: 데스크탑 전용 모드가 쓴다. */
 public final class StopParts {
     private StopParts() { }
 

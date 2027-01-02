@@ -78,6 +78,10 @@ KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 �
 
 `VI|` 줄은 게스트에서 본 `vulkaninfo` 가운데 없는 기능과 확장 목록이다.
 
+### 드라이버 고르기
+
+렌더러는 `config.vulkan_driver` 로 받은 ICD 를 로더 없이 바로 열고(`host/probe.c`), 그것을 쓸 수 없으면 폰의 것으로 돈다. 어느 것으로 도는지는 `dumpsys` 의 `GPU 메모리:` 줄 첫머리에 있다. 앱에 담은 드라이버는 [`../radv/`](../radv/README.md). 이 기계에서는 `PV_VULKAN=/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so test-qemu.sh phone`.
+
 ## 까닭이 있는 선택
 
 - **앱의 메모리를 GPU 에 들인다**: 삼성의 하이퍼바이저 드라이버는 GPU 가 준 버퍼를 VM 에 붙이지 못한다. 그래서 방향을 뒤집어, VM 과 나눠 쓰는 앱의 메모리(창)를 `VK_EXT_external_memory_host` 로 드라이버에 준다. 자리는 게스트가 정한다. Mesa 는 기능 묶음의 `use_guest_vram` 만으로 그렇게 한다.

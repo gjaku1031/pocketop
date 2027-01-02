@@ -29,13 +29,11 @@ public final class DeviceValues {
      * <li>{@code pocketop-capability}: 이 폰의 기기 능력 검사 결과</li>
      * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시 (앞 판의 토큰은 앞 판 상주를 끝낼 때까지만)</li>
      * <li>{@code pocketop-shell-worker}: 앞 판 일꾼 상주의 토큰 (앞 판 상주를 끝낼 때까지만, ADR-0074)</li>
-     * <li>{@code gui-pace}: 컴포지터 박자 시험 값 (디버그)</li>
-     * <li>{@code gui-phone-output}: 폰 출력의 크기 (이 폰의 화면과 모니터에서 나온다). 있으면 데스크탑을 출력 둘로 띄운다</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
-     * <li>{@code wine-finish}: 이 판의 Wine 설치 마저 하기를 몇 번 했는지</li>
-     * <li>{@code kwin-update}: 이 판에서 고친 KWin 을 몇 번 깔아 보았는지 (ADR-0084)</li>
      * <li>{@code pocketop-ports}: 사람이 이 폰에서 바깥에 열도록 허용한 우분투의 포트 (avf 판)</li>
      * <li>{@code pocketop-only}: 데스크탑 전용 모드. 이 폰의 앱 이름과, 막아 두어 풀어야 할 앱</li>
+     * <li>{@code gui-pace}·{@code gui-phone-output}·{@code wine-finish}·{@code kwin-update}: 기존 방식의 판(태그 v0.7.1 까지)이 쓰던 것.
+     * 이 앱은 쓰지 않지만 그 판의 백업에 들어 있어도 넣지 않게 남긴다</li>
      * </ul>
      */
     public static final Set<String> STORES = Set.of("pocketop-update", "pocketop-backup", "pocketop-later", "pocketop-guide",

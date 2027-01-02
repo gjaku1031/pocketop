@@ -40,24 +40,16 @@ public final class SettingEffects {
         void updateChannel();
         /** 우분투에서 폰 파일 쓰기가 바뀌었다 ({@link PocketopSettings#PHONE_FILES}): 껐으면 안드로이드의 저장소 권한을 내려놓는다 */
         void phoneFiles();
-        /** 영상 하드웨어 해독이 바뀌었다 ({@link PocketopSettings#VIDEO_DECODE}): 부품을 받아 놓거나 지운다 */
-        void videoDecode();
         /** 폰 화면 저절로 끄기가 바뀌었다 ({@link PocketopSettings#PHONE_SCREEN_OFF}): 지금부터 센다 */
         void phoneScreenOff();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
     public interface Screen {
-        /** 폰 터미널 글자 크기가 바뀌었다 ({@link PocketopSettings#PHONE_TEXT_SIZE}): 저장된 값을 읽어 반영한다 */
-        void phoneTextSize();
         /** 커서 크기가 바뀌었다 ({@link PocketopSettings#CURSOR_SCALE}): 저장된 값을 읽어 반영한다 */
         void cursorScale();
         /** 마우스 빠르기가 바뀌었다 ({@link PocketopSettings#MOUSE_SPEED}): 저장된 값을 읽어 반영한다 */
         void mouseSpeed();
-        /** 터미널 글꼴이 바뀌었다 ({@link PocketopSettings#TERM_FONT}): 저장된 값을 읽어 반영한다 */
-        void termFont();
-        /** 터미널 색 테마가 바뀌었다 ({@link PocketopSettings#TERM_THEME}): 저장된 값을 읽어 반영한다 */
-        void look();
         /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
         void hangulToggle();
         /** 폰 화면의 배경색이 바뀌었다 ({@link PocketopSettings#PHONE_COLOR}): 저장된 값을 읽어 반영한다 */
@@ -82,11 +74,8 @@ public final class SettingEffects {
 
     static {
         //  키                                  화면 없이 할 일        화면이 있으면 할 일
-        row(PocketopSettings.PHONE_TEXT_SIZE,     null,                  Screen::phoneTextSize);
         row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
-        row(PocketopSettings.TERM_FONT,           null,                  Screen::termFont);
-        row(PocketopSettings.TERM_THEME,          null,                  Screen::look);
         row(PocketopSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
         row(PocketopSettings.PACESETTER,          Apps::pacesetter,      null);
@@ -100,7 +89,7 @@ public final class SettingEffects {
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(PocketopSettings.PHONE_FILES,         Apps::phoneFiles,      null);   // 켠 것은 우분투의 프로그램을 띄울 때 읽는다
-        row(PocketopSettings.VIDEO_DECODE,        Apps::videoDecode,     null);   // 데스크톱은 다음에 뜰 때 읽는다
+        row(PocketopSettings.VIDEO_DECODE,        null,                  null);   // 데스크톱은 다음에 뜰 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.PHONE_SCREEN_OFF,    Apps::phoneScreenOff,  null);

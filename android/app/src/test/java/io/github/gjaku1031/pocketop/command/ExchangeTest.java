@@ -28,22 +28,22 @@ class ExchangeTest {
     JSONObject argv(String... words) throws Exception { return handle(new JSONObject().put("argv", new org.json.JSONArray(List.of(words))).toString()); }
 
     @Test void 늘_등급은_개발자_옵션_없이_끝_0() throws Exception {
-        JSONObject end = argv("settings", "get", "phoneTextSize");
+        JSONObject end = argv("settings", "get", "mouseSpeed");
         assertTrue(end.getBoolean("ok"), end.toString());
         assertEquals(0, end.getInt("exit"));
         assertEquals("settings get", end.getString("command"));
-        assertTrue(end.getString("text").startsWith("phoneTextSize = "), end.toString());
+        assertTrue(end.getString("text").startsWith("mouseSpeed = "), end.toString());
         assertEquals(0, argv("status").getInt("exit"));
     }
 
     @Test void 끝_코드() throws Exception {
         assertEquals(2, argv("nope").getInt("exit"), "모르는 명령");
         assertEquals(2, argv("settings", "get").getInt("exit"), "빠진 인자");
-        assertEquals(3, argv("settings", "set", "phoneTextSize", "28").getInt("exit"), "개발자 옵션 꺼짐 (값을 보기 전에 문에서 막는다)");
+        assertEquals(3, argv("settings", "set", "mouseSpeed", "2").getInt("exit"), "개발자 옵션 꺼짐 (값을 보기 전에 문에서 막는다)");
         assertEquals(3, argv("log", "read", "app").getInt("exit"), "로그 읽기도 개발자 옵션");
         t.developer = true;
-        assertEquals(0, argv("settings", "set", "phoneTextSize", "28").getInt("exit"));
-        assertEquals(2, argv("settings", "set", "phoneTextSize", "999").getInt("exit"), "범위 밖 값");
+        assertEquals(0, argv("settings", "set", "mouseSpeed", "2").getInt("exit"));
+        assertEquals(2, argv("settings", "set", "mouseSpeed", "999").getInt("exit"), "범위 밖 값");
         assertEquals(4, argv("settings", "reset-all").getInt("exit"), "폰에서 거절");
         assertEquals(6, argv("developer", "on").getInt("exit"), "명령 없음");
         assertEquals(2, handle("{\"argv\": 3}").getInt("exit"), "꼴이 틀린 요청");

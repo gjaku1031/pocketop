@@ -9,8 +9,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 백업의 tar 를 항목 하나씩 읽는다. 이름은 바이트를 하나씩 글자로 옮긴 것(ISO-8859-1)이다: 우분투에는 UTF-8 이 아닌 이름이 있고,
- * {@code guest.TarReader} 는 그런 이름을 잃는다. 읽는 꼴은 우리 백업이 내는 것뿐이고, 모르는 종류는 거절한다 ({@link Backup#KNOWN_TYPES}).
+ * 백업의 tar 를 항목 하나씩 읽는다. 이름은 바이트를 하나씩 글자로 옮긴 것(ISO-8859-1)이다: 우분투에는 UTF-8 이 아닌 이름이 있다.
+ * 읽는 꼴은 우리 백업이 내는 것뿐이고, 모르는 종류는 거절한다 ({@link Backup#KNOWN_TYPES}).
  */
 final class TarItems {
     /** 항목 하나. 내용은 {@link #read} 로 */

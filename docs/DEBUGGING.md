@@ -12,12 +12,9 @@
 | `tools/debug/gui.sh "<명령>"` | `pocketop` 명령을 [adb 디버그 입구](#앱-디버그-인텐트)로 보내고 답을 기다린다. 긴 일은 `--until` |
 | `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다. 앱의 파일을 못 받았으면 나머지만 받고 3 으로 끝난다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
-| `tools/debug/desktop-count.sh` | 데스크탑이 한 벌만 떠 있는지 센다 |
-| `tools/debug/monitor-jank.sh [초]` | [데스크탑](#데스크탑)의 끊김 |
 | `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
 | `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
-| `tools/debug/zink-desync.sh [Mesa 판]` | 폰 없이, 그 판의 zink 가 렌더 패스 정보를 밀려서 주는지 본다 (F-191). `ZINK_DEBUG=norp` 를 걷어도 되는지 정할 때 쓴다 |
-| `tools/debug/hardlink-check.py` | 우분투 안에서 돌린다: `ssh <폰> python3 -B - < tools/debug/hardlink-check.py`. 서로의 하드 링크로 보이지만 내용이나 크기가 다른 묶음의 수를 센다 ([U-28](UPSTREAM.md)). 읽기만 하고, 파일의 이름과 내용은 찍지 않는다 |
+| `tools/debug/hardlink-check.py` | 옛 판의 우분투 안에서 돌린다: `ssh <폰> python3 -B - < tools/debug/hardlink-check.py`. 서로의 하드 링크로 보이지만 내용이나 크기가 다른 묶음의 수를 센다. 옮겨 오기 전의 백업이 성한지 볼 때 쓴다. 읽기만 하고, 파일의 이름과 내용은 찍지 않는다 |
 | `tools/debug/key-count.sh latin\|hangul\|mixed\|stuck [몇 번]` | 가상 USB 키보드로 데스크탑에 사람이 치듯 넣고, 터미널이 받은 것을 기대 글과 견줘 빠짐·더 들어감·자리 바뀜을 센다 (F-54·F-55). 터미널 대신 Qt 입력란은 `--qt`, Chrome 의 입력란은 `--chrome` |
 
 **어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.
@@ -36,25 +33,31 @@ tools/debug/gui.sh "debug monitor"
 
 ## 로그
 
-앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop cat files/<경로>` 로 읽는다 (debug 종류만).
-안정판과 개발판은 release 종류라 `run-as` 가 안 된다. 개발자 옵션을 켜고 `tools/debug/logs.sh` 를 쓰거나, `pocketop "debug files"` 로 아래 로그를 `/sdcard/Android/data/io.github.gjaku1031.pocketop/files/debug/` 에 복사해 읽는다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 개발자 옵션을 끄면 그 복사본은 지워진다.
+앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop.avf cat files/<경로>` 로 읽는다 (debug 종류만).
+내는 판은 release 종류라 `run-as` 가 안 된다. 개발자 옵션을 켜고 `tools/debug/logs.sh` 를 쓰거나, `pocketop "debug files"` 로 아래 로그를 `/sdcard/Android/data/io.github.gjaku1031.pocketop.avf/files/debug/` 에 복사해 읽는다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 개발자 옵션을 끄면 그 복사본은 지워진다.
 
 | 파일 (`files/` 아래) | 내용 |
 |---|---|
-| `gui/wayland.log` | 컴포지터. 10초마다 `stats`(프레임 수), `perf`(버퍼 반납 지연), `pace`(모니터 박자와 끊김) |
-| `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, pocketop-ime) |
-| `gui/browser.log` | 주소를 열 때의 출력 |
-| `gui/cmd.log` | `debug guicmd` 의 결과 |
-| `guest-install.log` | 우분투 설치 |
 | `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
 | `moonlight/log/bad/<시각>-<까닭>.csv` | 나빠진 때의 프레임마다 시각 (앞 68초). 최근 20개. 까닭은 `net`·`pc`·`decoder`·`display`·`dropped` |
+
+우분투 쪽의 기록은 우분투에 있다. 터미널에서 본다.
+
+| 어디 | 내용 |
+|---|---|
+| `pocketop vm log` | 가상 머신의 콘솔: 커널과 initrd. 우분투가 켜지지 않을 때 먼저 본다 |
+| `/var/log/pocketop-install.log` | 우분투와 데스크탑을 까는 걸음 |
+| `journalctl -b -u pocketop-desktop` | 데스크탑을 켜는 유닛. KWin 과 plasmashell 은 `journalctl -b _UID=1000` |
+| `journalctl -b -p err` | 이번에 켠 뒤의 오류 전부 |
 
 logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 
 | 태그 | 무엇 |
 |---|---|
 | `Pocketop` | 디버그 명령의 답, 앱 전반 |
-| `PocketopGui`, `DroidDeckWayland` | 데스크탑과 컴포지터 |
+| `PocketopGui`, `PocketopVenus` | 데스크탑과 화면 받기, GPU 통로 |
+| `PocketopVm`, `PocketopGuest`, `PocketopPorts` | 가상 머신, 우분투 쪽 데몬과의 통로, 밖에 연 포트 |
+| `PocketopVideo`, `PocketopPhoneFiles`, `PocketopOnly` | 영상 해독, 폰 파일, 데스크탑 전용 모드 |
 | `PocketopMonitor`, `PocketopPresentation`, `PocketopRefresh` | 모니터 연결, 모니터 화면, 도는 주사율 |
 | `PocketopPacesetter`, `PocketopConnectRace` | 기준 화면, 연결 순간 경주 (경주는 셸 uid 라 `--pid` 로 거르면 안 보인다) |
 | `PocketopMoonlight`, `com.limelight.LimeLog`, `moonlight-common-c` | 스트리밍: 우리 쪽, 상류 Java, 상류 네이티브 |
@@ -62,9 +65,9 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 상주의 시작과 끝난 까닭은 `/data/local/tmp/pocketop-input.log` 에도 남는다 (지난 실행은 `.log.prev`, 셸만 읽는다). 친 키는 남기지 않는다 |
 | `PocketopCommand`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | 명령, 우분투 설치, 백업, 업데이트 |
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
-| `PocketopWine`, `PocketopRemote`, `PocketopChildLimit`, `PocketopCapability` | Windows 프로그램을 여는 중, 원격 통로, 자식 프로세스 한도, 기기 능력표 |
+| `PocketopRemote`, `PocketopCapability` | 원격 통로, 기기 능력표 |
 
-폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor`·`display` 이고, 태그나 위 파일을 고른다. `display` 만 파일이 아니다: 문제 보고의 "모니터 연결 기록" 묶음을 그때 모은다 (일꾼 상주가 셸 권한으로 읽은 시스템 화면 로그, 모드 표, 상주들의 이번·지난 실행, 뽑을 때의 강제 기준 화면). 묶음이 길면 `pocketop log read display 2000`.
+폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor`·`display` 이고, 태그나 위 파일을 고른다. `ubuntu_install`·`desktop_apps`·`compositor` 는 옛 판이 쓰던 파일이라 비어 있다: 위의 우분투 쪽 기록을 본다. `display` 만 파일이 아니다: 문제 보고의 "모니터 연결 기록" 묶음을 그때 모은다 (일꾼 상주가 셸 권한으로 읽은 시스템 화면 로그, 모드 표, 상주들의 이번·지난 실행, 뽑을 때의 강제 기준 화면). 묶음이 길면 `pocketop log read display 2000`.
 
 ## 명령줄로 보기
 
@@ -74,7 +77,7 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 |---|---|
 | `status` | 한눈에: 버전, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 기다리는 요청, 마지막 예약 일의 결과 |
 | `monitor status`, `pacesetter status` | 모니터와 앞의 모니터 앱, 기준 화면 |
-| `ubuntu status`, `wine status`, `job list` | 우분투·데스크탑·Windows 프로그램 준비, 지금 도는 우분투 일 |
+| `vm status`, `ubuntu status`, `job list` | 가상 머신과 줄 수 있는 메모리, 우분투·데스크탑, 지금 도는 우분투 일 |
 | `capture status`, `camera status`, `mic status`, `audio status` | 잡기, 카메라·마이크를 누가 쓰는지, 소리 출력 |
 | `notices list`, `remote status`, `update status` | 기다리는 요청과 지난 알림, 원격 통로, 업데이트 |
 | `log read <원천> [줄 수] [거를 글]` | 위 로그 (개발자 옵션) |
@@ -90,13 +93,13 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 tools/debug/gui.sh 'desktop open'
 tools/debug/gui.sh 'debug monitor'
 # 도구 없이
-adb shell "am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop 'debug monitor'"
+adb shell "am start -n io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop 'debug monitor'"
 adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 ```
 
 - 도구 없이 보낼 때 명령에 빈칸이 있으면 위처럼 따옴표를 두 겹으로 쓴다. 한 겹이면 adb 가 벗겨 첫 낱말만 간다.
 - 명령마다 답이 한 줄 남는다: `pocketop <첫 낱말> → <답>`. 못 한 일은 `실패:` 로 시작하고 줄 끝에 `(끝 N)` 이 붙는다.
-- 컴포지터로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `PocketopGui` 에 남는다.
+- 데스크탑으로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `PocketopGui` 에 남는다.
 - 인텐트는 앱을 앞으로 가져온다. 설정의 페어링 창을 열어 둔 동안 보내면 그 창이 닫힌다.
 - 한 인텐트에 명령은 하나다. `;` 로 잇지 않는다.
 
@@ -104,13 +107,12 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 
 | 낱말 | 무엇 | 해석이 있는 곳 |
 |---|---|---|
-| `guicmd <셸 줄>` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경). 셸 줄 안의 따옴표는 adb 줄에서 벗겨지니 따옴표가 필요하면 스크립트 파일로 | `DebugWords.guicmd` |
 | `moon <명령>` | 스트리밍 진단 (`stats`·`monitor`·`frames`·`set`) | `MoonlightStream.debug` |
 | `font thicken <px>` | 폰 터미널 글자 굵기 | `PocketopActivity.fontDebug` |
 | `race status\|on [Hz] [폴링us]\|off` | 연결 순간 경주 | `connectrace/RaceShell` |
 | `pocketopquit` | 종료 타일의 시험용 길. 무선 디버깅은 끄지 않는다 (`quit` 은 끈다) | `DebugWords.pocketopQuit` |
 | `wireless [초]` | 무선 디버깅 타일을 누른 것. 초를 주면 그만큼 뒤에 다시 켠다 (꺼진 것은 켜지 않는다) | `DebugWords.wireless` |
-| `pace`, `mouse` | 컴포지터 박자, 마우스 재기 ([끊김과 지연 재기](#끊김과-지연-재기)) | `GuiClient.pace`, `DebugWords.mouse` |
+| `mouse` | 마우스 재기 ([끊김과 지연 재기](#끊김과-지연-재기)) | `DebugWords.mouse` |
 | `guest`, `guide`, `crash` | 우분투 바탕, 설치 가이드, 꺼진 기록 (아래 표) | `PocketopDebugWords` |
 | `usage`, `headline`, `toast`, `page`, `monitor`, `notice`, `widget` | 폰 화면의 상태와 가짜 머리줄·창 (아래 표) | `PhoneScreen.attachDebug` |
 | `mic`, `camera`, `clip`, `keyboard`, `files`, `shellinput` | 마이크·카메라 고르기, 클립보드, 키보드 배열, 로그 복사, 셸에서 읽는 입력 | `PocketopDebugWords` |
@@ -124,7 +126,6 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `debug monitor` | 모니터에 무엇이 떠 있는지 한 줄 |
 | `debug monitor help` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
 | `debug page home` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
-| `debug guest base` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `ubuntu replace` (폰 허용) |
 | `debug guide` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
 | `debug crash` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. |
 | `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
@@ -134,7 +135,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `debug shellinput status` | 입력을 셸에서 읽는 길([ADR-0037](adr/0037-input-read-in-shell.md), 기본 끔): 켰는지, 입력 상주에 붙었는지, 상주의 상태(쉼·쥠·지켜봄), 바란 종류, 키보드와 마우스가 지금 가는 곳. `shellinput on` 은 상주를 띄우고 붙고(무선 디버깅이 되어야 한다), `off` 는 내린다. 설정 › 키보드와 마우스의 '다른 앱을 열어도 모니터로' 와 같은 값이다 |
 | `debug shellinput stats` | 그 길의 사건 수와 걸린 시간을 단계마다: 상주가 보냄, 연결이 받음, 키보드·마우스가 냄. 붙어 있으면 답은 조금 뒤 `PocketopShellInput` 의 `shellinput stats →` 줄에 나온다. `stats reset` 은 지금부터 다시 센다. 키의 수가 드러나니 비밀번호를 친 뒤의 답은 남에게 보이지 않는다 |
 | `debug notice` | Pocketop 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (debug 종류만, 폰에 화면 잠금은 있어야 한다). `SECRET ENDING` 은 비밀값 요청이 저절로 끝나 치던 나머지를 버리는 중이다. 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
-| `debug keyboard` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `PocketopGui` 의 `키보드 배열을 데스크탑에 넣음` 줄(안 되면 `넣지 못함` 과 도우미의 출력)과 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
+| `debug keyboard` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
 | `debug widget` | 오른쪽 칸이 보이는지와 놓인 위젯마다 값. `widget side on\|off` 는 오른쪽 칸을 칸째로 열고 닫는다 (닫으면 머리줄에 시계와 배터리가 나온다) |
 | `debug notice ask <종류>` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Pocketop` 의 `디버그 요청의 끝:` |
 
@@ -142,8 +143,6 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 - `input key`·`input combo`·`input click` 은 바깥 키보드·마우스와 같은 앱의 입력 입구를 탄다 (한글 조합·키 갈래·단축키). 게임 스트리밍 PC 와 모니터의 창에는 넣지 않는다. `--real` 은 폰의 셸로 안드로이드에 넣는다 (폰에서 허용). Pocketop 이 앞이고 기다리는 폰 허용 요청이 없는지를 셸에 붙은 뒤 보내기 바로 전에 다시 보지만, 셸이 키를 넣는 그 순간(수십 ms)에 다른 창이 앞에 오면 그 창이 받는다 (알려진 한계). meta 는 안드로이드의 시스템 단축키가 될 수 있어 받지 않는다.
 - `adb shell input` 은 가상 장치라 외부 키보드 길(`InputCapture`, 키 잡기)을 타지 않는다. 그 길은 `adb shell uinput` 으로 만든 가상 키보드로 시험한다 (`tools/debug/key-count.sh` 가 그렇게 넣는다).
 - 모니터 모달의 답(`PocketopNotice` 의 `모니터 모달의 답`)도 그 길로만 간다. 창이 바뀌거나 다른 키를 친 뒤 0.7초는 ⏎·Esc 를 받지 않는다. 닫힐 때 `모니터 모달 닫힘: 그동안 받은 키 N개` 가 남는다: 그만큼이 모니터 앱으로 가지 않았다.
-- `debug guicmd` 에는 KDE 세션의 D-Bus 가 없다. 기본 `WAYLAND_DISPLAY` 도 컴포지터(`wayland-0`)다. 데스크탑 안에 창을 띄우려면 `wayland-1` 을 준다. 안 주면 창이 데스크탑 밖에 뜬다.
-- `debug guicmd` 로 띄운 프로그램은 SIGTERM 이 막힌 채 뜬다 (`/proc/<pid>/status` 의 `SigBlk`). 끝낼 때는 `pkill -KILL` 로.
 
 ## 끊김과 지연 재기
 
@@ -161,22 +160,7 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 ### 데스크탑
 
-`tools/debug/monitor-jank.sh 30` 이 `wayland.log` 의 `pace` 줄을 모아 센다. `--mouse` 를 주면 커서를 움직이며 잰다. 줄을 직접 읽는 법:
-
-| 줄 | 읽는 법 |
-|---|---|
-| `모니터 기준 끊김 N` | 새 장이 오지 않은 모니터 vsync 의 수. `근거 release fence: 믿을 수 있음` 일 때만 쓴다 |
-| `모니터 표시 … ms` | 잰 모니터 주기. `못 맞춤` 이면 같은 줄의 `release fence 받음` 이 0 인지 본다 (멈춘 화면이거나 복사 경로) |
-| `격자 없이 센 release fence` | 위 줄을 못 믿을 때도 맞는 수 |
-| `게스트가 보낸 장`, `게스트에 알린 주기` | 주기가 모니터의 절반이면 게스트가 두 배로 그린다 ([F-26](FINDINGS.md#f-26)). 버려진 장은 `모니터 기준 끊김` 에 안 나온다 |
-
-`debug pace off|on|commit [오프셋us]` 로 박자 방식을 바꿔 견준다. 기본은 `commit` 이고 값은 다시 띄워도 남으니 끝나면 되돌린다.
-`debug pace raw [초]` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/pocketoppace/pace_record.h` 에 있다.
-같은 기록에 포인터 이동·게스트의 새 장·SurfaceFlinger 로 보낸 때도 들어간다. `tools/debug/content-lag.py <pace-raw.tsv>` 가 창 끌기·호버 같은 게스트 화면이 표시되기까지를 단계로 나눈다 (게스트 장 도착 → 보냄 → 집음 → 표시). 커서 화살표는 아래 `mouse lag` 로 따로 잰다.
-
-#### avf 판의 데스크탑
-
-`debug pace` 와 `wayland.log` 는 지금 판의 것이다. avf 판은 `:gpu` 프로세스가 스스로 센 것을 서비스의 dump 로 준다. 물을 때마다 지난번에 물은 뒤의 것만 나온다(마지막 2048장까지).
+`:gpu` 프로세스가 스스로 센 것을 서비스의 dump 로 준다. 물을 때마다 지난번에 물은 뒤의 것만 나온다(마지막 2048장까지).
 
 ```bash
 adb shell dumpsys activity service io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.gui.GuiService
@@ -188,9 +172,10 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `이음 1920x1080` | 게스트가 그리는 크기. `창` 과 다르면 늘려 보이는 것이다 |
 | `그리는 동안 …fps (박자 …ms)` | 움직임이 있던 동안의 장 수와 모니터의 박자. 가만히 있던 때는 빼고 센다 |
 | `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
+| `GPU 메모리: Samsung Xclipse 960, 창 …` | 렌더러가 쓰는 드라이버. `pocketop vm gpu radv` 로 바꿨으면 `RADV` 가 들어 있다 |
 | `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
 
-렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
+렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 화면이 스스로 돌아와야 한다 (S26 에서 5~6초, [F-211](FINDINGS.md#f-211)). 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
 
 #### 화면의 길 견주기
 
@@ -206,15 +191,14 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
-`집음→표시 한 박자 N장 · 두 박자 넘게 M장 (밀림) · 줄에 선 장 K` 줄이 데스크탑의 밀린 장과, 보낸 뒤 한 박자 넘게 못 집힌 장을 10초마다 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).
+표시되기까지 한 박자를 더 기다린 장을 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).
 
 | 볼 것 | 재는 법 |
 |---|---|
-| 데스크탑 | `debug pace raw 40 12` → `tools/debug/stuffing.py <pace-raw.tsv>` |
 | 커서 레이어 | `debug mouse lag 40 12` → `tools/debug/stuffing.py <mouse-lag.tsv>` (안드로이드 15 부터) |
 | 문라이트 영상 | `tools/debug/moon-frames.sh` 의 `집힌 뒤 표시까지` 줄 |
 
-따로 확인하려면 SF 통계(`dumpsys SurfaceFlinger --timestats`)의 `droiddeck_wayland_game` 레이어를 본다. `latch2present` 가 밀림, `post2present` 에서 그것을 뺀 것이 줄이다.
+따로 확인하려면 SF 통계(`dumpsys SurfaceFlinger --timestats`)에서 데스크탑의 레이어를 본다. `latch2present` 가 밀림, `post2present` 에서 그것을 뺀 것이 줄이다.
 
 밀림은 아무것도 안 바꿔도 있다 없다 한다. 두 가지를 견줄 때는 번갈아 여러 번 재고, `stuffed_time_pct` 만이 아니라 `holes`(멈춤)와 `lost`(건너뛴 장)까지 본다.
 
@@ -324,64 +308,28 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 
 새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 터미널은 Konsole, Welcome Center 없음. 브라우저는 깔지 않는다: 브라우저와 꾸미기는 사람이 우분투에서 고른다 (ADR-0069).
 
-- 예전 손질을 쓰던 홈도 KDE 기본으로 뜬다. 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
-- 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
-- Chromium 계열 브라우저가 뜨지 않으면 실행 항목(예: `~/.local/share/applications/google-chrome.desktop`)의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 앱은 브라우저를 다루지 않는다 (결정 112). `--no-sandbox` 경고 줄이 뜨면 `--test-type` 이 빠진 것이다 ([UBUNTU](UBUNTU.md)).
-- 폰 없이: `tools/rootfs/desktop-default-test.sh`.
+- 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 기본 브라우저가 있는지(`xdg-settings get default-web-browser`) 본다.
+- 폰 없이: `vm/system/test.sh` 의 `desktop`.
 
-## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도
-
-안드로이드 12 부터 시스템은 앱의 자식 프로세스를 기기 전체에서 32개까지만 두고, 넘으면 오래된 것부터 죽인다. 앱은 `PocketopChildLimit` 태그로 적으며, 모니터가 꽂힐 때 이 감시를 끈다.
+## 데스크탑이 갑자기 꺼질 때
 
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
-| 풀렸나 | `adb shell settings get global settings_enable_monitor_phantom_procs` | `false` 면 죽이지 않는다. 안드로이드 12 는 `adb shell device_config get activity_manager max_phantom_processes` |
-| 앱이 한 일 | logcat `PocketopChildLimit` | 이미 풀려 있음, 받아 둔 `WRITE_SECURE_SETTINGS` 로 앱이 직접 풂, 셸(무선 디버깅)로 풂, 또는 풀지 못함과 까닭 (`ChildProcessLimit.Way`). `계기` 는 `MONITOR`(모니터 꽂힘)·`PAIRED`·`APPLIED`(위 기준 화면 표) |
-| 시스템이 죽였나 | logcat `ActivityManager` 의 `Trimming phantom processes` | 이 줄이 있으면 한도에 걸린 것이다 |
-| 지금 세는 수 | `adb shell dumpsys activity processes` 의 `All Active App Child Processes` | 시스템이 자식으로 세는 프로세스 |
-
-- 설정은 폰에 남는다. 한 번 풀리면 무선 디버깅이 꺼져 있어도 그대로다. 권한을 받아 둔 폰은 무선 디버깅 없이도 앱이 직접 푼다 (결정 125).
-- 손으로 되돌리기: `adb shell settings put global settings_enable_monitor_phantom_procs true`.
-- 안드로이드 14 부터는 개발자 옵션의 "하위 프로세스 제한 사용 중지" 가 같은 값이다.
+| 가상 머신이 살아 있나 | `pocketop vm status`(개발 컴퓨터에서는 `tools/debug/gui.sh "vm status"`), logcat `PocketopVm` | 꺼졌으면 까닭이 나온다. 메모리가 모자라 끈 것인지도 여기서 본다 ([설계](avf/DESIGN.md#기준-폰과-메모리)) |
+| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않거나([F-203](FINDINGS.md#f-203)) 렌더러가 바뀌면([F-211](FINDINGS.md#f-211)) 그것만 다시 띄운다. 어느 쪽인지 적혀 있다 |
+| 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 화면이 스스로 돌아온다 ([F-211](FINDINGS.md#f-211)) |
 
 ## 기기 능력표와 DeX
 
 태그 `PocketopCapability`. 앱이 뜰 때 판정 한 줄(`능력표: MONITOR_PACING=NO …`)과 까닭이 붙은 표를 적는다. 무선 디버깅에 처음 붙으면 `셸이 본 능력 …` 이 이어진다.
 
-- 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/pocketop-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
+- 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop.avf rm shared_prefs/pocketop-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
 - DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Pocketop 알림이 뜬다. 앱이 뜰 때 `DeX 가 있는 폰: 새 DeX, 종류 …, 앱이 읽은 상태 …` 한 줄이 나온다 (DeX 가 없는 폰에는 없다). 새 DeX 의 상태가 `UNKNOWN` 이면 앱이 설정값을 읽지 못하는 폰이라 셸에 묻고, 무선 디버깅이 안 되면 `DeX 모름` 이고 알리지 않는다. 셸로는 `adb shell settings get system dex_on_external_display` (1 = DeX 가 모니터에서 돎).
-
-## Windows 프로그램 (Wine)
-
-Wine 은 데스크탑의 일부다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md), 까는 법은 [UBUNTU](UBUNTU.md#wine-으로-windows-프로그램-깔기)).
-
-| 볼 것 | 어디 | 뜻 |
-|---|---|---|
-| 준비됐나 | `pocketop wine status`, 폰 알림 'Windows 프로그램 준비 중' | 데스크탑만 있고 Wine 이 덜 깔린 폰은 앱이 뜰 때 마저 깐다 (`guest/WineFinish`). 그동안 데스크탑 타일과 `desktop open` 은 기다린다. 실패하면 앱의 판마다 세 번까지, 그 뒤는 `pocketop wine finish` 로 |
-| 준비의 기록 | `PocketopGuestInstall`, `files/guest-install.log` (`log read ubuntu_install`) | `pocketop-wine-install --finish` 의 출력 |
-| 여는 중 | `PocketopWine`, 게스트의 `/run/pocketop/wine-opening/` | 창이 늦게 뜨는 동안 감싸개가 파일을 두고, 앱이 폰 알림으로 보인다 |
-| 프로그램이 죽음 | 우분투 터미널에서 `WINEDEBUG=+seh,+loaddll wine <프로그램>` | `c000001d`(잘못된 명령)면 그리기를 의심한다 ([F-175](FINDINGS.md#f-175)). `mimalloc.dll` 의 `c0000005` 는 [F-176](FINDINGS.md#f-176) |
-
-- 그리기는 GPU(zink)가 기본이다. 창이 그려지지 않으면 `POCKETOP_WINE_GPU=0 wine …` 로 CPU 를 견준다 (SVE 가 없는 폰은 softpipe 라 느리다).
-- 감싸개가 주는 기본값(`WINEDLLOVERRIDES`, `MIMALLOC_DISABLE_REDIRECT=1` 등)은 사람이 같은 변수를 주면 그대로 둔다. 감싸개를 거치지 않으려면 `/usr/bin/wine` 을 바로 부른다.
-- 폰 없이: `tools/rootfs/wine-script-test.sh` (감싸개·설치 스크립트).
 
 ## 원격 통로
 
 `pocketop remote status` 가 열렸는지, 서버 이름, 언제까지를 답한다. 열리지 않으면 `PocketopRemote` 를 본다: 개발자 옵션 꺼짐, 폰 알림 권한이나 "원격 통로" 채널 꺼짐, 허용 뒤 `ssh -G` 의 닿을 곳이 바뀜이면 열지 않는다. 서버에서 끝 코드 8 은 서버 허용 목록 밖의 명령이다 ([REMOTE](REMOTE.md)).
 
-## 직접 시스템 콜 받기 끄기
-
-게스트의 훅은 프로그램이 libc 를 거치지 않고 부르는 경로 시스템 콜(Claude Code·Bun·rustix 의 Rust, 나중에 dlopen 한 Go 라이브러리)을 메모리에서 고쳐 받는다. 보호 영상을 푸는 Widevine 모듈(`libwidevinecdm`)은 고치지 않는다 ([F-37](FINDINGS.md#f-37)). 이 때문에 게스트 프로그램이 뜨자마자 죽거나 멈추는 것 같으면 새 훅 없이 끌 수 있다.
-
-- 모두 끄기: 우분투 터미널에서 `sudo mkdir -p /etc/pocketop && sudo touch /etc/pocketop/rawsys-off`. 새로 뜨는 프로그램부터 듣는다 (떠 있는 것은 다시 띄운다). 되돌리기는 `sudo rm /etc/pocketop/rawsys-off`.
-- 한 번만 끄기: `DDNATV_RAW_PATHS=0 <프로그램>`.
-- 끄면 사라지는 것: 직접 부른 경로 호출이 rootfs 로 바뀌지 않는다. Claude Code 가 `~/.claude.json`·MCP 설정·작업 폴더의 파일을 못 찾고, Bun 스크립트와 `cargo add` 도 게스트 경로를 못 연다. dlopen 한 Go 라이브러리(Electron·Node 의 네이티브 모듈)도 게스트 경로를 못 연다. libc 를 거치는 프로그램(bash, git, 데스크탑)과 Go 실행 파일(gosys 가 따로 맡는다)은 그대로다.
-- 끄기 전에 볼 것: 게스트의 `/var/log/pocketop-rawsys.log` (Bun 실행 파일의 새 판을 훅이 다 받지 못할 때 남는 줄), `DDNATV_RAW_LOG=/tmp/raw.log <프로그램>` 의 `patch … ok=0` (메모리를 고치지 못함). 이 줄들을 문제 보고에 붙인다.
-
 ## 그 밖의 확인
 
-- 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
-- KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
-- 브라우저가 주소를 안 열면: `gui/browser.log`, 게스트의 `/run/pocketop/pocketop-session-bus` 가 있는지.
 - 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.

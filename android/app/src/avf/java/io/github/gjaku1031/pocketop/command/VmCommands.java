@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.gui.GpuDriver;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 
@@ -10,17 +11,23 @@ import java.util.List;
 public final class VmCommands {
     private static final int LOG_LINES = 100;
     private static final String[] SWAP_USES = {"auto", "on", "off"};
+    private static final String[] GPU_DRIVERS = {"system", "radv"};
 
     private static volatile VmPort port;
+    private static volatile GpuDriver gpu;
 
     private VmCommands() { }
 
     /**
      * 가상 머신을 꽂는다. 앱의 모든 프로세스에서 불려도 되고, 꽂는 것만으로는 아무것도 켜지 않는다.
      *
-     * @param p 이 폰의 것
+     * @param p      이 폰의 것
+     * @param driver 렌더러의 GPU 드라이버를 고르는 것
      */
-    public static void use(VmPort p) { port = p; }
+    public static void use(VmPort p, GpuDriver driver) {
+        gpu = driver;
+        port = p;
+    }
 
     /** @return 꽂힌 것이 없으면 그 까닭 (문서를 만들 때와 단위 시험) */
     private static String missing(Call call) { return port == null ? Texts.get(R.string.cmd_vm_none) : null; }
@@ -55,6 +62,14 @@ public final class VmCommands {
                     return no != null || use.isEmpty() || List.of(SWAP_USES).contains(use) ? no : Texts.get(R.string.cmd_vm_swap_bad, use);
                 })
                 .body(call -> Reply.ok(port.swap(call.str("use").isEmpty() ? null : call.str("use")))));
+        cs.add(Command.of("vm_gpu", Texts.get(R.string.cmd_vm_gpu_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_vm_gpu_desc))
+                .choice("driver", Texts.get(R.string.cmd_vm_gpu_driver_arg), false, GPU_DRIVERS)
+                .check(call -> {
+                    String no = missing(call), driver = call.str("driver");
+                    return no != null || driver.isEmpty() || List.of(GPU_DRIVERS).contains(driver) ? no : Texts.get(R.string.cmd_vm_gpu_bad, driver);
+                })
+                .body(call -> Reply.ok(gpu.choose(call.str("driver").isEmpty() ? null : call.str("driver")))));
         cs.add(Command.of("vm_log", Texts.get(R.string.cmd_vm_log_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_vm_log_desc))
                 .optInt("lines", Texts.get(R.string.cmd_vm_log_lines_arg))

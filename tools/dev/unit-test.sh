@@ -1,7 +1,6 @@
 #!/bin/bash
 # 앱 단위 시험을 돌린다. 아무 worktree 에서나.
-# usage: tools/dev/unit-test.sh [--avf] [gradle 인자…]
-#   --avf → avf 판(:app:testAvfDebugUnitTest). 없으면 지금 판(:app:testHookDebugUnitTest). src/main 을 고쳤으면 둘 다 돌린다.
+# usage: tools/dev/unit-test.sh [gradle 인자…]     :app:testAvfDebugUnitTest 를 돌린다
 #   인자 없음 → 단위 시험 전체. 있으면 그대로 붙인다 (예: --tests 'io.github.gjaku1031.pocketop.FooTest' · --tests '*Bar*' --info).
 # 어디서: 저장소 밖 설정 파일 ~/.config/pocketop/build-host 가 있으면 그 빌드 PC(Windows 의 WSL, x64)로 보내 돌리고, 없으면 이 기계에서 돌린다.
 #   이 기계에서 돌리려면 JDK 21 과 ANDROID_HOME(또는 android/local.properties)이 있어야 한다. aarch64 리눅스는 공식 SDK 가 없어 빌드 PC 가 필요하다.
@@ -15,8 +14,7 @@
 set -euo pipefail
 die() { echo "unit-test.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
-task=testHookDebugUnitTest
-if [ "${1:-}" = --avf ]; then task=testAvfDebugUnitTest; shift; fi
+task=testAvfDebugUnitTest
 conf=${POCKETOP_BUILD_HOST_FILE:-$HOME/.config/pocketop/build-host}
 if [ ! -e "$conf" ]; then
   echo "unit-test.sh: $conf 이 없어 이 기계에서 돌린다" >&2

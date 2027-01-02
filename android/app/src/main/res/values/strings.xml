@@ -441,25 +441,17 @@
     <string name="set_reset_nothing">Every setting is already at its default</string>
     <string name="set_reset_done">Settings reset (%1$d): %2$s</string>
     <string name="set_unknown">Unknown setting key: %1$s — available keys: %2$s</string>
-    <string name="set_theme">Terminal color theme</string>
-    <string name="set_phone_font">Phone terminal text size</string>
-    <string name="set_phone_font_default">(monitor text size)</string>
-    <string name="set_integer">(whole number)</string>
     <string name="set_custom">custom: whole number %1$s–%2$s</string>
     <string name="set_hex_color">#RRGGBB (darkened if too bright)</string>
     <string name="set_line_is_default">(default)</string>
     <string name="set_line_default">(default %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
     <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
-    <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
-    <string name="setting_phone_text">Phone terminal text size</string>
     <string name="setting_cursor_scale">Mouse cursor size</string>
     <string name="setting_mouse_speed">Mouse speed</string>
-    <string name="setting_term_font">Terminal font</string>
-    <string name="setting_font_mono">System monospace</string>
     <string name="setting_hangul_toggle">Korean/English switch key</string>
     <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
     <string name="setting_toggle_lang_key">Korean/English key only</string>
@@ -481,7 +473,6 @@
     <string name="setting_mic">Guest microphone (changes right away; Bluetooth and USB on the phone tile)</string>
     <string name="setting_mic_phone">Phone microphone</string>
     <string name="setting_mic_mute">Mute</string>
-    <string name="theme_default">Pocketop default</string>
 
     <!-- 기준 화면의 상태와 안내 (pacesetter/PacesetterStatus). 이름은 "기준 화면: " 뒤에 붙는다 -->
     <string name="pacer_off">off</string>
@@ -826,7 +817,6 @@
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>
     <string name="web_opened_behind">Opened in the browser: %1$s (shown when game streaming is disconnected)</string>
-    <string name="web_denied">Denied</string>
     <string name="web_too_long">Too long (over %1$d bytes)</string>
     <string name="web_no_address">No address</string>
     <string name="web_only_http">The browser can’t open this address (http and https only)</string>
@@ -834,19 +824,14 @@
     <!-- 설정 파일을 가져오지 못한 까닭 (settings/SettingsFile)과 게스트에 보이는 마이크 이름 (gui/GuiService) -->
     <string name="settings_file_wrong">Not a Pocketop settings file (choose pocketop-settings.json)</string>
     <string name="settings_file_newer">Made by a newer Pocketop (version %1$d). Update Pocketop first</string>
-    <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">Settings</string>
     <string name="home_phone_output">Phone as second screen</string>
     <string name="home_phone_output_sub">Ctrl+Alt+Shift+D turns it off</string>
-    <string name="second_screen_restarting">Reopening the desktop</string>
     <string name="second_screen_waiting">Preparing the second screen</string>
     <string name="second_screen_failed">This phone’s graphics can’t show the second screen</string>
     <string name="second_screen_off_how">Turn off: Back or Ctrl+Alt+Shift+D</string>
     <string name="second_screen_no_desktop">Available only while the desktop is open on the monitor</string>
-    <string name="second_screen_unsupported">The second screen isn’t available in this version yet</string>
-    <string name="second_screen_reopen">Reopen and turn on</string>
-    <string name="second_screen_reopen_why">The desktop has to reopen the first time. Open programs will close.</string>
     <string name="setting_picture_bad">This picture can’t be read</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
@@ -862,9 +847,6 @@
     <string name="color_pick_sample">Text preview</string>
     <string name="color_pick_darkened">Darkened to %1$s so text stays readable</string>
     <string name="color_pick_apply">Apply</string>
-    <string name="settings_text_size">Text size</string>
-    <string name="settings_term_theme">Color theme</string>
-    <string name="settings_term_font">Font</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Same as device</string>
     <string name="settings_language_sub">Programs in Ubuntu switch the next time they start</string>
@@ -917,7 +899,6 @@
     <string name="developer_on_warn">Programs in Ubuntu, a computer connected with adb and other apps on the phone can control Pocketop on this phone with developer-option commands: changing settings, reading logs, Ubuntu and update jobs. Dangerous actions still need Allow on the phone. Turn this off when you’re not using it.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
-    <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
     <string name="install_missing">missing</string>
     <string name="install_interrupted">interrupted</string>
     <string name="install_cut">Install interrupted</string>
@@ -935,104 +916,13 @@
     <string name="cut_todo_network">connect, then continue</string>
     <string name="cut_todo_blocked">check VPN and data saver first</string>
     <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
-    <string name="install_old_way">old-style</string>
-    <string name="install_status_running">" running=%1$s [%2$s]"</string>
-    <string name="install_status_last">" last=%1$s"</string>
-    <string name="install_status_failed">" failed(%1$s)"</string>
-    <string name="install_status_ok">" succeeded"</string>
-    <string name="install_kde_kept">"KDE %1$s kept, "</string>
     <string name="install_stopped">Stopped</string>
-    <string name="install_begin">%1$s started (Pocketop %2$s)</string>
-    <string name="install_end">Done</string>
-    <string name="install_recovered">Finished the swap interrupted last time: %1$s</string>
-    <string name="install_pruned">Deleted downloads of older versions: %1$s</string>
-    <string name="install_restored">The last reinstall didn’t finish, so the old Ubuntu was restored. Check the status and choose again</string>
-    <string name="install_get_base">Downloading Ubuntu</string>
-    <string name="install_unpack_base">Unpacking Ubuntu</string>
-    <string name="install_patching">Adapting it to Android</string>
-    <string name="install_patch_failed">Couldn’t adapt Ubuntu to Android (patch rules don’t match this glibc). Update Pocketop</string>
-    <string name="install_patched">glibc patched in %1$d places</string>
-    <string name="install_files_put">Pocketop guest files: %1$d</string>
-    <string name="install_no_hook">This Pocketop has no guest hook (not built by CI). Reinstall the APK from a release</string>
-    <string name="install_swapping">Putting it in place</string>
-    <string name="install_users_stopped">Stopped the desktop and local shell</string>
-    <string name="install_users_no_answer">%1$s (no answer: going on)</string>
-    <string name="install_move_old_failed">Couldn’t move the current Ubuntu (unchanged)</string>
-    <string name="install_put_failed">Couldn’t put the new Ubuntu in place (old one restored)</string>
-    <string name="install_home_moved">Moved the home folder</string>
-    <string name="install_home_kept">Kept a home folder left by an earlier install in ~/%1$s</string>
-    <string name="install_put_back_failed">Couldn’t restore the old Ubuntu (still in files/linuxfs.install-old)</string>
-    <string name="install_move_home_failed">Couldn’t move the home folder (old Ubuntu still in files/linuxfs.install-old)</string>
     <string name="install_need_ubuntu">Ubuntu isn’t installed. Install stage 1 first</string>
-    <string name="install_packages">Installing Ubuntu packages</string>
-    <string name="install_need_stage1">Install Ubuntu (stage 1) first</string>
-    <string name="install_get_gpu">Downloading the GPU driver</string>
-    <string name="install_get_mesa">Downloading graphics components</string>
-    <string name="install_get_desktop">Downloading the desktop</string>
-    <string name="install_unpack_desktop">Unpacking the desktop</string>
-    <string name="install_unpack_desktop_n">Unpacking the desktop (%1$d files)</string>
-    <string name="install_put_gpu">Installing the GPU driver</string>
-    <string name="install_old_gpu_left">Couldn’t delete the old GPU driver folder (unused, so it stays): /%1$s</string>
-    <string name="job_name_driver">GPU driver update</string>
-    <string name="job_name_wine_finish">Windows program setup</string>
-    <string name="notice_wine_preparing">Setting up Windows programs</string>
-    <string name="notice_wine_preparing_hint">The desktop starts when it’s done · To open it now, tap Later in the phone notification</string>
-    <string name="home_desktop_wine_failed">Windows program setup failed — retry from the notification</string>
-    <string name="wine_finish_later">Later</string>
-    <string name="wine_finish_retry">Try again</string>
-    <string name="wine_finish_nothing">Nothing to set up</string>
-    <string name="wine_finish_offline">No network</string>
-    <string name="wine_finish_desktop_open">Desktop is open — setup runs before the desktop starts next time</string>
-    <string name="wine_finish_failed">Windows program setup failed</string>
-    <string name="wine_finish_switch">The installed Wine is a different version — Try again downloads it anew (about 330 MB)</string>
-    <string name="wine_finish_metered">Mobile data — Windows programs need about 330 MB, so tap Try again to download</string>
-    <string name="wine_finish_opens_after">Setting up Windows programs — the desktop opens when it’s done</string>
-    <string name="cmd_wine_finish_title">Set up Windows programs again</string>
-    <string name="cmd_wine_finish_desc">Install what this version adds to a Wine installed by an earlier version (the wine command, the x86 translator, a Korean font). Use it after Later or a failure. The desktop stays closed while it runs; `wine later` opens it.</string>
-    <string name="cmd_wine_later_title">Open the desktop before Windows program setup ends</string>
-    <string name="cmd_wine_later_desc">Same as Later in the phone notification. The setup keeps running to the end (stopping apt halfway leaves locks behind), and it doesn’t start again until Pocketop restarts or you run `wine finish`.</string>
-    <string name="cmd_wine_later_done">Desktop opens · Windows program setup keeps running</string>
-    <string name="cmd_wine_later_none">Windows program setup isn’t holding the desktop</string>
-    <string name="driver_updated">GPU driver %1$s → %2$s</string>
-    <string name="driver_failed">Couldn’t update the GPU driver (%1$s). Using the current one until the next try</string>
-    <string name="driver_wait_desktop">New GPU driver pending (desktop running)</string>
-    <string name="driver_busy">New GPU driver pending (another Ubuntu task running)</string>
-    <string name="job_name_kwin">Desktop component update</string>
-    <string name="notice_kwin_updating">Updating desktop components</string>
-    <string name="notice_kwin_updating_hint">The desktop starts when it’s done</string>
-    <string name="install_get_kwin">Downloading desktop components</string>
-    <string name="kwin_failed">Couldn’t update the desktop components (%1$s). Using the current ones until the next try</string>
-    <string name="kwin_gave_up">Couldn’t update the desktop components after several tries. Using the current ones in this app version</string>
-    <string name="kwin_wait_desktop">Desktop component update pending (desktop running)</string>
-    <string name="kwin_busy">Desktop component update pending (another Ubuntu task running)</string>
-    <string name="job_name_video_decode">Video decoder parts</string>
-    <string name="video_decode_getting">Downloading video decoder parts</string>
-    <string name="video_decode_busy">Video decoder parts pending (another Ubuntu task running)</string>
-    <string name="video_decode_installing">Installing video decoder parts</string>
-    <string name="video_decode_failed">Couldn’t install the video decoder parts (%1$s). Videos decode on the CPU until the next try</string>
-    <string name="video_decode_failing">The decoder daemon exits right after it starts (exit code %1$s). Videos decode on the CPU, and Pocketop keeps trying at longer intervals</string>
-    <string name="video_decode_missing">The video decoder parts aren’t installed yet. Turn this setting off and on to download them</string>
-    <string name="video_decode_no_answer">Can’t connect to the decoder daemon, so videos decode on the CPU. Close and reopen the desktop to try again</string>
-    <string name="video_decode_checking">Checking the connection to the decoder daemon</string>
-    <string name="video_decode_working">Hardware video decoding is on: connected to the decoder daemon</string>
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
     <string name="cmd_video_decode_title">Hardware video decoding status</string>
     <string name="cmd_video_decode_desc">Shows whether Ubuntu programs can decode video on the phone\'s hardware decoder, and why if they cannot. Turn it on or off with settings set videoDecode on|off</string>
-    <string name="install_finish_desktop">Finishing the desktop</string>
-    <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
-    <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
-    <string name="install_script_failed">%1$s ended with code %2$d. Check the connection and try again. Details: Export logs in Settings &gt; Updates and about</string>
-    <string name="install_no_space">Low on storage: %1$d MB needed, %2$d MB free</string>
-    <string name="install_extracted">written %1$d, kept %2$d, skipped %3$d</string>
-    <string name="fetch_failed">Couldn’t download the file (%1$s): %2$s</string>
-    <string name="fetch_mismatch">The downloaded file is damaged (%1$s checksum mismatch). Try again to download it afresh</string>
-    <string name="fetch_range">The download can’t be resumed, so it starts over</string>
-    <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again later</string>
-    <string name="fetch_gone">The file is no longer on %1$s (HTTP %2$d). Its publisher moved or removed it, so trying again won’t help. Check for a Pocketop update</string>
-    <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
-    <string name="fetch_dropped">Connection lost during the download</string>
 
     <!-- 백업 (backup/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
@@ -1052,7 +942,6 @@
     <string name="backup_no_open">Couldn’t open the file</string>
     <string name="backup_making_key">Making a key from the password…</string>
     <string name="backup_key_made">Key made (%1$dms) · Adding settings and app files…</string>
-    <string name="backup_adding_ubuntu">Adding Ubuntu… (guest tar)</string>
     <string name="backup_exported">Done: %1$,d files · %2$s → %3$s file%4$s</string>
     <string name="backup_exported_skipped">" (skipped %1$,d sockets, pipes and devices)"</string>
     <string name="backup_beat">Exporting: %1$,d files · read %2$s</string>
@@ -1072,18 +961,12 @@
     <string name="backup_not_ours">Not a Pocketop backup, or the file is damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
     <string name="backup_links_left">" · couldn’t fill in %1$,d (log PocketopBackup)"</string>
-    <string name="backup_ubuntu_incomplete">The Ubuntu in this backup is incomplete</string>
-    <string name="backup_no_move_ubuntu">Couldn’t move linuxfs</string>
-    <string name="backup_no_swap_ubuntu">Couldn’t replace linuxfs</string>
     <string name="backup_part_ubuntu">"Ubuntu, "</string>
     <string name="backup_part_prefs">"%1$d settings files, "</string>
     <string name="backup_part_files">"app files, "</string>
     <string name="backup_imported_line">Imported: %1$s%2$,d files · %3$s — cleaning up the old ones</string>
     <string name="import_left">%1$d settings were not imported and %2$d files still mention the previous app’s folder. The list is in %3$s in Ubuntu</string>
     <string name="import_left_settings">Settings not imported: %1$s</string>
-    <string name="import_report_again">Imported from another app’s backup. Do these again in this app: wireless debugging pairing, Android permissions.</string>
-    <string name="import_report_settings">Settings that were not imported:</string>
-    <string name="import_report_files">Files that mention the previous app’s folder (left unchanged; fix them yourself if a program cannot find a folder):</string>
     <string name="backup_importing">Importing: %1$,d items · %2$s</string>
     <string name="backup_unknown_entry">The backup file has an unknown entry type (‘%1$s’, %2$s)</string>
     <string name="backup_damaged_name">The backup file is damaged (long name)</string>
@@ -1100,9 +983,6 @@
     <string name="backup_prefs_name">The settings in the backup are damaged (name: %1$s)</string>
     <string name="backup_prefs_unread">Couldn’t read the settings in the backup (the file may be damaged)</string>
     <string name="backup_prefs_unknown">The settings in the backup have a value this Pocketop doesn’t know (%1$s). Update Pocketop first</string>
-    <string name="backup_tar_pack_failed">Couldn’t pack Ubuntu</string>
-    <string name="backup_tar_unpack_failed">Couldn’t unpack Ubuntu</string>
-    <string name="backup_tar_code">tar ended with code %1$d. Details: Export logs in Settings &gt; Updates and about</string>
 
     <!-- 기준 화면 (pacesetter/): 지금 하는 일, 붙고 거는 결과, 페어링 알림, 폰 셸이 못 도는 까닭 -->
     <string name="pacer_why_start">Pocketop started</string>
@@ -1157,10 +1037,8 @@
     <string name="pacer_timeout">timed out</string>
     <string name="pacer_exit">exit %1$d</string>
     <string name="pacer_adb_home">Couldn’t create the adb key folder (%1$s)</string>
-    <string name="pacer_adb_run">Couldn’t run adb in Ubuntu. Use Update Ubuntu in Settings &gt; Ubuntu</string>
     <string name="pacer_adb_ended">The adb server ended right away. Details: Export logs in Settings &gt; Updates and about</string>
     <string name="pacer_adb_slow">The adb server didn’t start within %1$d s</string>
-    <string name="pacer_guest_run">Couldn’t run %1$s in the guest</string>
     <string name="shell_no_server">Couldn’t start the adb server</string>
     <string name="shell_no_start">Couldn’t start the shell</string>
     <string name="shell_unpaired">Unpaired</string>
@@ -1222,10 +1100,8 @@
     <string name="backup_saved_to">Backup saved: %1$s. It can’t be opened without the password</string>
     <string name="backup_export_warn" />
     <string name="backup_import_warn">Restoring from: %1$s\n\nErased: this phone’s Ubuntu (home included) and app settings\nKept: files outside Pocketop\nLast backup: %2$s\n\nNothing is replaced until the whole backup is checked</string>
-    <string name="install_removing_desktop">Removing the desktop</string>
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>
     <string name="install_cut_before_swap">Cut off before Ubuntu was replaced. Nothing was erased. Start it again</string>
-    <string name="install_guest_alive">%1$d Ubuntu programs didn’t close, so nothing was replaced. Restart the phone and try again</string>
     <string name="job_name_base">Install Ubuntu</string>
     <string name="notice_changing_ubuntu">Changing Ubuntu</string>
     <string name="ubuntu_work_busy">Another job is still running: %1$s</string>
@@ -1238,9 +1114,6 @@
     <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
     <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
     <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Wine\nKept: your home (files, program settings) and packages you installed</string>
-    <string name="wine_opening_channel">Opening Windows programs</string>
-    <string name="wine_opening_title">Opening %1$s</string>
-    <string name="wine_opening_text">Windows programs take a while to open the first time</string>
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
@@ -1592,9 +1465,7 @@
     <string name="cmd_terminal_not_open">The phone terminal isn’t open</string>
     <string name="cmd_second_on_title">Use the phone as a second screen</string>
     <string name="cmd_second_on_desc">Use the phone screen as the Ubuntu desktop’s second screen. The desktop must be open on the monitor. Arrange it in KDE’s display settings.</string>
-    <string name="cmd_second_restart_arg">Reopen the desktop if this is the first time (open programs close)</string>
     <string name="cmd_second_on">Second screen on</string>
-    <string name="cmd_second_needs_restart" tools:ignore="TypographyDashes">The desktop has to reopen the first time: add --restart if its open programs can close</string>
     <string name="cmd_second_off_title">Turn off the second screen</string>
     <string name="cmd_second_off_desc">Give the phone screen back. Windows on it move to the monitor.</string>
     <string name="cmd_second_off">Second screen off</string>
@@ -1707,9 +1578,7 @@
     <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
     <string name="cmd_wine_status_title">Wine status</string>
     <string name="cmd_wine_status_desc">Whether Windows programs are ready (Wine), whether the desktop is installed, and any Ubuntu job running now.</string>
-    <string name="cmd_wine_on">Windows programs ready (Wine)</string>
     <string name="cmd_wine_off">Windows programs not set up</string>
-    <string name="cmd_wine_removed">Wine removed · Pocketop won’t reinstall what you removed in Ubuntu. To set it up again, run ‘wine finish’</string>
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
@@ -1773,8 +1642,6 @@
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
     <string name="setting_video_decode">Hardware video decoding in Ubuntu</string>
     <string name="settings_video_decode_unable">Not tested on this phone</string>
-    <string name="settings_video_decode_checking">Checking…</string>
-    <string name="settings_video_decode_waiting">For now, videos decode on the CPU</string>
     <string name="settings_video_decode_sub">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Downloads about 4 MB and applies the next time the desktop opens. Turning it off removes the parts.\n\nChrome-based browsers need no launch options. In 720p and larger H.264 and HEVC videos with less common color formats (BT.601, full range), colors can look slightly off. See “Video decoding” in docs/UBUNTU.md on GitHub.\n\nIf the hardware decoder stops during a video, the picture can freeze for a few seconds or some frames can repeat. If the decoder is gone for more than 30 seconds, playback stops. Reload the page to play it on the CPU</string>
     <string name="settings_video_decode_no_chip">No hardware decoder on this phone</string>
     <string name="settings_video_decode_sub_vm">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Applies the next time the desktop opens.\n\nChrome-based browsers need no launch options. In 720p and larger H.264 and HEVC videos with less common color formats (BT.601, full range), colors can look slightly off. See “Video decoding” in docs/UBUNTU.md on GitHub.\n\nIf the hardware decoder stops during a video, the picture can freeze for a few seconds or some frames can repeat. If the decoder is gone for more than 30 seconds, playback stops. Reload the page to play it on the CPU</string>
@@ -1784,7 +1651,6 @@
     <string name="phone_files_still_ending">Still turning off: quit Pocketop, open it again, then turn it on</string>
     <string name="settings_phone_files_ending">Turning off: quit Pocketop to finish</string>
     <string name="settings_phone_files_allowed">Turn off the permission in Android settings to finish</string>
-    <string name="phone_files_place">Phone files</string>
     <string name="phone_files_is_on">On: phone files are at /sdcard in Ubuntu</string>
     <string name="phone_files_is_off">Off: Ubuntu can’t reach phone files</string>
     <string name="phone_files_turned_on">Phone files are on. Reopen the desktop, or open a new terminal, to see them at /sdcard</string>

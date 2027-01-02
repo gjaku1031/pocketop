@@ -89,7 +89,6 @@ final class AndroidOnly implements OnlyPort, OnlyMode.Port, OnlyMode.Store {
         s.addObserver(() -> { if (s.alive()) worker().post(mode::shell); });
         s.beforeQuit(this::shellEnds);
         Session.whenMade(made -> made.apps().beforeDesktop(() -> {
-            if (UbuntuSetup.get(app).beforeDesktop()) return true;
             boolean mine = grab();
             worker().post(mode::reopened);
             return mine;

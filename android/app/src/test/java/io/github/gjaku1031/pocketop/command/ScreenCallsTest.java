@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -63,8 +62,8 @@ class ScreenCallsTest {
     }
 
     @Test void 화면에서_바꾼_값을_명령줄이_같게_읽는다() throws Exception {
-        assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
-        assertTrue(guest("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
+        assertFalse(tap("settings_set", () -> Map.of("key", "mouseSpeed", "value", "2.5")).error);
+        assertTrue(guest("settings_get", Map.of("key", "mouseSpeed")).text.startsWith("mouseSpeed = 2.5"));
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "black")).error);
         assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = black"));
         // 직접 고른 색: 창이 넘기는 꼴과 명령줄이 받는 꼴이 같다. 밝은 색은 글이 읽히게 어둡게 맞춰 적는다
@@ -76,28 +75,28 @@ class ScreenCallsTest {
     }
 
     @Test void 명령줄이_바꾼_값을_화면이_같게_보인다() {
-        // 화면은 저장된 값을 SettingsPage 로 그린다: 저장된 꼴(정수·글)이 화면이 읽는 꼴과 같아야 한다
-        assertFalse(guest("settings_set", Map.of("key", "phoneTextSize", "value", "40")).error);
+        // 화면은 저장된 값을 SettingsPage 로 그린다: 저장된 꼴(실수·글)이 화면이 읽는 꼴과 같아야 한다
+        assertFalse(guest("settings_set", Map.of("key", "mouseSpeed", "value", "3.5")).error);
         assertFalse(guest("settings_set", Map.of("key", "language", "value", "en")).error);
-        assertEquals(40, store.get(PocketopSettings.PHONE_TEXT_SIZE));
+        assertEquals(3.5f, store.get(PocketopSettings.MOUSE_SPEED));
         assertEquals("en", store.get(PocketopSettings.LANGUAGE));
     }
 
     @Test void 잇달아_누른_더하기는_누른_만큼_간다() throws Exception {
-        store.put(PocketopSettings.PHONE_TEXT_SIZE, 20);
+        store.put(PocketopSettings.MOUSE_SPEED, 1f);
         CompletableFuture<Reply> last = null;
         for (int i = 0; i < 5; i++)
-            last = press("settings_set", () -> Map.of("key", "phoneTextSize", "value", String.valueOf((Integer) store.get(PocketopSettings.PHONE_TEXT_SIZE) + 1)));
+            last = press("settings_set", () -> Map.of("key", "mouseSpeed", "value", String.valueOf((Float) store.get(PocketopSettings.MOUSE_SPEED) + 0.5f)));
         last.get(10, TimeUnit.SECONDS);
-        assertEquals(25, store.get(PocketopSettings.PHONE_TEXT_SIZE));
+        assertEquals(3.5f, store.get(PocketopSettings.MOUSE_SPEED));
     }
 
     @Test void 화면과_명령줄이_같이_바꿔도_하나씩_돈다() throws Exception {
         CountDownLatch done = new CountDownLatch(8);
         for (int i = 0; i < 8; i++) {
-            String v = String.valueOf(20 + i);
-            if (i % 2 == 0) screen.run("settings_set", () -> Map.of("key", "phoneTextSize", "value", v), r -> done.countDown());
-            else pool.execute(() -> { guest("settings_set", Map.of("key", "phoneTextSize", "value", v)); done.countDown(); });
+            String v = String.valueOf(1 + i * 0.25f);
+            if (i % 2 == 0) screen.run("settings_set", () -> Map.of("key", "mouseSpeed", "value", v), r -> done.countDown());
+            else pool.execute(() -> { guest("settings_set", Map.of("key", "mouseSpeed", "value", v)); done.countDown(); });
         }
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertEquals(1, most.get());
@@ -124,8 +123,8 @@ class ScreenCallsTest {
         CompletableFuture<Reply> on = new CompletableFuture<>();
         slow.run("developer_on", Map::of, on::complete);
         assertTrue(asking.await(10, TimeUnit.SECONDS));
-        assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
-        assertFalse(guest("settings_set", Map.of("key", "phoneTextSize", "value", "29")).error);
+        assertFalse(tap("settings_set", () -> Map.of("key", "mouseSpeed", "value", "2.5")).error);
+        assertFalse(guest("settings_set", Map.of("key", "mouseSpeed", "value", "2.6")).error);
         answer.countDown();
         assertFalse(on.get(10, TimeUnit.SECONDS).error);
     }

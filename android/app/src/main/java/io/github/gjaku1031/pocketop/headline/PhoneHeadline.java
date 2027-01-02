@@ -206,7 +206,7 @@ public final class PhoneHeadline {
          * 디스크의 게스트 상태와 설치 일에서 머리줄의 단계를 낸다.
          *
          * @param g          디스크의 게스트 상태
-         * @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running})
+         * @param installing 설치 일이 돌고 있다 ({@code UbuntuSetup.running})
          * @param impossible 이 폰에서는 우분투를 켤 수 없다 ({@code UbuntuSetup.impossible})
          * @return 단계
          */

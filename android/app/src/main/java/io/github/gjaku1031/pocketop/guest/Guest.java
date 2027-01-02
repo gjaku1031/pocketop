@@ -10,7 +10,7 @@ import java.io.InputStream;
 
 /**
  * 우분투에 시키는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 우분투를 돌리는 방식은 판마다 다르고(지금 판은 앱의 프로세스, avf 판은 가상 머신),
- * 두 판이 함께 쓰는 코드는 이것만 안다. 구현은 앱이 뜰 때 조립({@code EngineParts})이 꽂는다 ({@link #use}).
+ * 앱의 다른 곳은 이것만 안다. 구현은 앱이 뜰 때 조립({@code EngineParts})이 꽂는다 ({@link #use}).
  * 까는 일은 {@link UbuntuSetup} 이 맡는다.
  */
 public interface Guest {
@@ -175,14 +175,6 @@ public interface Guest {
      * @throws IOException 두지 못했다
      */
     void secret(String name, byte[] data) throws IOException;
-
-    /**
-     * 우분투의 우리 프로그램이 {@link #RUN} 에 적어 두는 짧은 글. 기다리지 않는다: 메인 스레드에서 되풀이해 불러도 된다.
-     *
-     * @param name 파일 이름
-     * @return 지금 글, 없으면 null
-     */
-    String note(String name);
 
     /**
      * 우분투의 소리 서버를 가리킨 환경에서 bash 한 줄을 돌린다 ({@code pactl …}). 표준 오류는 표준 출력에 섞는다.

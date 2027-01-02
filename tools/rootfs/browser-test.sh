@@ -3,7 +3,7 @@
 # 브라우저 자리에는 받은 인자를 적는 가짜를 둔다: 보는 것은 kstart 와 xdg-open 이 기본 브라우저를 찾아 띄우고 끝나는지다.
 #  - Falkon·Chrome 이 기본일 때, 주소 없이(Alt+1)와 주소를 주고
 #  - 프로그램이 없어도 kstart 가 남지 않는다. 앱이 부를 때처럼 TERM 이 막힌 채 잰다 (F-61)
-# kstart 가 없는 CI 에서는 desktop-default-test.sh 가 가짜 kstart 로 같은 것을 본다.
+# kstart 가 없는 CI 에서는 browser-fake-test.sh 가 가짜 kstart 로 같은 것을 본다.
 # usage: tools/rootfs/browser-test.sh   1분쯤. 처음에는 이미지를 만드느라 몇 분 걸린다
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
