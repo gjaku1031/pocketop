@@ -20,6 +20,7 @@
  * 박자: 앱이 준 vsync 의 위상을 화면이 장을 집은 때(latched)로 고쳐, 게스트의 시계로 옮겨 창에 적는다.
  */
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,6 +113,7 @@ struct pv_display {
 		PFN_vkGetSemaphoreFdKHR GetSemaphoreFdKHR;
 		PFN_vkImportSemaphoreFdKHR ImportSemaphoreFdKHR;
 		PFN_vkGetMemoryFdKHR GetMemoryFdKHR;
+		PFN_vkGetMemoryFdPropertiesKHR GetMemoryFdPropertiesKHR;
 #ifdef __ANDROID__
 		PFN_vkGetAndroidHardwareBufferPropertiesANDROID GetAndroidHardwareBufferPropertiesANDROID;
 #endif
@@ -331,6 +333,36 @@ static int64_t dmabuf_size(int fd)
 	return fd < 0 ? -1 : (int64_t)lseek(fd, 0, SEEK_END);
 }
 
+/*
+ * 프로그램의 컨텍스트가 이 버퍼를 들일 수 있는지 같은 방법(vkr_fix_import_info_with_range_dmabuf)으로 해 본다. 거절하는 드라이버에
+ * 앞세우면 컴포지터가 그림을 만들지 못한다.
+ */
+static bool can_import(struct pv_display *d, int dmabuf_fd)
+{
+	VkMemoryFdPropertiesKHR props = { .sType = VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR };
+	VkImportMemoryFdInfoKHR import = {
+		.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR,
+		.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+	};
+	VkMemoryAllocateInfo alloc = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &import, .allocationSize = d->linear_size,
+	};
+	VkDeviceMemory memory;
+	int32_t type;
+
+	if (!vk_ok(d, d->vk.GetMemoryFdPropertiesKHR(d->dev, import.handleType, dmabuf_fd, &props), "dma-buf 의 성질") ||
+	    (type = memory_type(d, props.memoryTypeBits, 0)) < 0 ||
+	    (import.fd = fcntl(dmabuf_fd, F_DUPFD_CLOEXEC, 0)) < 0)
+		return false;
+	alloc.memoryTypeIndex = (uint32_t)type;
+	if (!vk_ok(d, d->vk.AllocateMemory(d->dev, &alloc, NULL, &memory), "dma-buf 들이기")) {
+		close(import.fd); /* 들이면 드라이버의 것이 된다 */
+		return false;
+	}
+	d->vk.FreeMemory(d->dev, memory, NULL);
+	return true;
+}
+
 #ifdef __ANDROID__
 /*
  * AHB 의 dma-buf. NDK 에는 바로 얻는 함수가 없지만, 다른 프로세스에 넘기는 공개 함수가 소켓으로 fd 들을 보낸다.
@@ -395,6 +427,8 @@ static void setup_direct(struct pv_display *d)
 			why = "버퍼의 dma-buf 를 얻지 못함";
 		else if (dmabuf_size(img->dmabuf_fd) < (int64_t)d->linear_size)
 			why = "버퍼가 그림보다 작음";
+		else if (!can_import(d, img->dmabuf_fd))
+			why = "드라이버가 버퍼의 dma-buf 를 들이지 않음";
 		if (why || !i)
 			pv_log(d->host, "화면: 버퍼 한 줄 %u 바이트, 크기 %lld, 드라이버의 그림은 한 줄 %u, 크기 %llu",
 			       desc.stride * 4, (long long)dmabuf_size(img->dmabuf_fd), d->stride,
@@ -408,7 +442,8 @@ static void setup_direct(struct pv_display *d)
 {
 	d->direct = d->has_modifiers && d->stride;
 	for (uint32_t i = 0; i < d->config.buffer_count; i++)
-		d->direct = d->direct && dmabuf_size(d->images[i].dmabuf_fd) >= (int64_t)d->linear_size;
+		d->direct = d->direct && dmabuf_size(d->images[i].dmabuf_fd) >= (int64_t)d->linear_size &&
+			    can_import(d, d->images[i].dmabuf_fd);
 	pv_log(d->host, "화면: 바로 그리는 길 %s", d->direct ? "켬" : "끔");
 }
 #endif
@@ -645,6 +680,7 @@ static bool open_device(struct pv_display *d)
 	}
 	if (d->config.direct && d->has_modifiers) {
 		X(GetMemoryFdKHR)
+		X(GetMemoryFdPropertiesKHR)
 	}
 #undef X
 #undef LOAD
@@ -830,6 +866,13 @@ void pv_display_wait_writable(void *display, uint32_t buffers)
 			img->held_back_ns += pv_now_ns() - start;
 	}
 	pthread_mutex_unlock(&d->mutex);
+}
+
+bool pv_display_may_own(const struct pv_display *d, uint64_t size)
+{
+	const uint64_t row = (uint64_t)d->config.width * 4;
+
+	return size >= row * d->config.height && size <= ((row + 255) & ~255ull) * d->config.height + 65536;
 }
 
 /*

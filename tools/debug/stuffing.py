@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """한 장 밀린 화면 보기 (F-80): SurfaceFlinger 가 집은 뒤 표시까지 한 박자인가 두 박자인가, 보낸 장이 줄을 섰나.
 
-usage: stuffing.py <pace-raw.tsv | mouse-lag.tsv>...
+usage: stuffing.py <pace-raw.tsv>...
        stuffing.py --selftest
 
   pace-raw.tsv   데스크탑 화면 레이어 (pocketop "debug pace raw 40 12")
-  mouse-lag.tsv  커서 레이어 (pocketop "debug mouse lag 40 12", 안드로이드 15 부터 집은 때가 있다)
   문라이트 영상은 tools/debug/moon-frames.sh 의 "집힌 뒤 표시까지" 줄이 같은 것을 센다 (코덱의 표시 소식은 쓸 수 없다, F-22)
 
 읽는 법
@@ -16,7 +15,7 @@ usage: stuffing.py <pace-raw.tsv | mouse-lag.tsv>...
   건너뛴 장      게스트가 보냈는데 화면에 안 나간 장
   밀림은 아무것도 안 바꿔도 몇십 초씩 있다 없다 한다. 두 가지를 견줄 때는 번갈아 여러 번 잰다
 
-마지막 줄마다 (기계가 읽는다): stuffing: kind <desktop|cursor> frames <장> period_ms <박자> stuffed_pct <%> stuffed_time_pct <%> moving_s <초> queued_pct <%, 모르면 -1> onsets <새로 밀림> holes <멈춤> lost <건너뛴 장> seconds <길이>
+마지막 줄마다 (기계가 읽는다): stuffing: kind desktop frames <장> period_ms <박자> stuffed_pct <%> stuffed_time_pct <%> moving_s <초> queued_pct <%, 모르면 -1> onsets <새로 밀림> holes <멈춤> lost <건너뛴 장> seconds <길이>
 쓸 장이 없으면 종료 코드 3.
 """
 import statistics as st
@@ -27,22 +26,9 @@ QUEUE_NS = 600_000   # 보냄→집음이 한 박자보다 이만큼 넘게 길�
 
 
 def read(path):
-    """(종류, [(집은 때, 표시된 때)], 게스트 장, 박자 ns, {집은 때: 보낸 때})"""
+    """([(집은 때, 표시된 때)], 게스트 장, 박자 ns, {집은 때: 보낸 때})"""
     with open(path, encoding="utf-8", errors="replace") as f:
         lines = [l.rstrip("\n") for l in f]
-    head = next((l for l in lines if l and not l.startswith("#")), "")
-    if head.startswith("seq\t"):
-        col = {n: i for i, n in enumerate(head.split("\t"))}
-        hz = next((float(l.split("모니터 ")[2].split("Hz")[0]) for l in lines if l.startswith("# 조건") and l.count("모니터 ") >= 2), 0)
-        got = {}
-        for l in lines:
-            c = l.split("\t")
-            if l.startswith("#") or len(c) < len(col) or c[0] == "seq" or c[col["how"]] not in "DS":
-                continue
-            latch, shown = int(c[col["latch_ns"]]), int(c[col["shown_ns"]])
-            if latch > 0 and shown > latch:
-                got[latch] = shown
-        return "cursor", sorted(got.items()), [], 1e9 / hz if hz else 0, {}
     latch, shown, guest, ticks, sent = {}, {}, [], [], {}
     for l in lines:
         c = l.split("\t")
@@ -61,7 +47,7 @@ def read(path):
             ticks.append(t)
     gaps = [b - a for a, b in zip(ticks, ticks[1:]) if 0 < b - a < 40_000_000]
     pairs = sorted((latch[s], shown[s]) for s in latch if s in shown and shown[s] > latch[s])
-    return "desktop", pairs, guest, st.median(gaps) if gaps else 0, sent
+    return pairs, guest, st.median(gaps) if gaps else 0, sent
 
 
 def holes(shown, period):
@@ -72,7 +58,7 @@ def holes(shown, period):
 
 
 def analyze(path, out=print):
-    kind, pairs, guest, period, sent = read(path)
+    pairs, guest, period, sent = read(path)
     if len(pairs) < 10 or not period:
         out(f"{path}: 집은 때와 표시된 때가 같이 있는 장이 {len(pairs)} (박자 {period / 1e6:.2f} ms): 볼 수 없다")
         return None
@@ -83,7 +69,7 @@ def analyze(path, out=print):
     empty, usual = holes(shown, period)
     latches = [l for l, _ in pairs]
     lost = max(0, sum(1 for g in guest if latches[0] - period < g < latches[-1] - period) - (len(pairs) - 1)) if guest else 0
-    out(f"{path}: {'데스크탑 화면' if kind == 'desktop' else '커서'} {len(pairs)}장, {secs:.1f}초, 박자 {period / 1e6:.3f} ms")
+    out(f"{path}: 데스크탑 화면 {len(pairs)}장, {secs:.1f}초, 박자 {period / 1e6:.3f} ms")
     for name, want in (("한 박자", False), ("두 박자 (밀림)", True)):
         v = [(p - l) / 1e6 for (l, p), x in zip(pairs, late) if x == want]
         if v:
@@ -99,7 +85,7 @@ def analyze(path, out=print):
     queued = 100 * sum(w > period + QUEUE_NS for w in waits) / len(waits) if waits else -1
     if waits:
         out(f"  줄에 선 장: {queued:.1f}%, 보냄→집음 가운데 {st.median(waits) / 1e6:.2f} ms")
-    elif kind == "desktop":
+    else:
         out("  줄에 선 장: 모름 (장마다 보낸 때가 없는 옛 기록)")
     runs, start = [], None
     for (l, _), x in zip(pairs, late):
@@ -114,7 +100,7 @@ def analyze(path, out=print):
     if long:
         out(f"  이어진 밀림 {len(long)}번, 긴 것부터 " + " · ".join(f"{x:.2f}초" for x in long[:6]))
     out(f"  보통 간격 {usual} 박자, 멈춤 {len(empty)}" + (f" · 게스트가 보냈는데 안 나간 장 {lost}" if guest else ""))
-    out(f"stuffing: kind {kind} frames {len(pairs)} period_ms {period / 1e6:.4f} stuffed_pct {100 * sum(late) / len(late):.1f}"
+    out(f"stuffing: kind desktop frames {len(pairs)} period_ms {period / 1e6:.4f} stuffed_pct {100 * sum(late) / len(late):.1f}"
         f" stuffed_time_pct {time_pct:.1f} moving_s {moving / 1e9:.1f} queued_pct {queued:.1f} onsets {onsets} holes {len(empty)} lost {lost} seconds {secs:.1f}")
     return {"stuffed": sum(late), "onsets": onsets, "holes": len(empty), "lost": lost, "frames": len(pairs)}
 
@@ -143,15 +129,6 @@ def selftest():
         assert r == {"stuffed": 100, "onsets": 1, "holes": 1, "lost": 1, "frames": 398}, r
         assert holes([0, 2 * P, 4 * P, 7 * P, 8 * P, 10 * P], P) == ([7 * P], 2)  # 60fps 영상: 세 박자만 멈춤이다
         assert any(" stuffed_time_pct 25.4 moving_s 3.3 queued_pct 25.1 " in l for l in said), said
-        # 커서: 절반이 밀림
-        path = os.path.join(d, "mouse-lag.tsv")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("# 조건: 모니터 앱 ubuntu | 폰 화면 60.00Hz | 모니터 120.00Hz 2560x1440\nseq\thow\tlatch_ns\tshown_ns\n")
-            for n in range(100):
-                latch = T0 + n * P
-                f.write(f"{n}\tD\t{latch}\t{latch + (2 if n >= 50 else 1) * P - 900_000}\n{n}\t-\t0\t0\n")
-        r = analyze(path, said.append)
-        assert r["stuffed"] == 50 and r["onsets"] == 1 and r["frames"] == 100, r
         path = os.path.join(d, "empty.tsv")
         open(path, "w").close()
         assert analyze(path, said.append) is None

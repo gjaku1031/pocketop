@@ -183,6 +183,8 @@ void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied);
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
 			    uint64_t submit_ns, uint64_t render_ns);
 void pv_display_forget(struct pv_display *d, struct pv_res *res);
+/* 이 크기의 그림이 이 화면의 것일 수 있나. 한 줄이 256바이트로 맞춰지는 드라이버까지 본다 */
+bool pv_display_may_own(const struct pv_display *d, uint64_t size);
 /* 바로 그리는 길: 이 크기의 자원에 앞세울 버퍼의 번호. 없으면 -1. dma-buf 는 화면의 것이다. */
 int pv_display_lend(struct pv_display *d, uint64_t size, int *dmabuf_fd);
 void pv_display_take_back(struct pv_display *d, int buffer); /* 그 자원을 아무도 쓰지 않게 된 뒤에 */

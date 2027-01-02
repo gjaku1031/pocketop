@@ -146,7 +146,7 @@ abstract class DesktopStub extends Binder {
             case T_AUDIO: audioTarget(data.readString()); return true;
             case T_GUEST_VOLUME: guestVolume(data.readInt()); return true;
             case T_OPEN: openBrowser(data.readString()); return true;
-            case T_CURSOR_WATCH: watch(data.readStrongBinder()); return true;
+            case T_WATCH: watch(data.readStrongBinder()); return true;
             case T_DESKTOP: desktopWanted(data.readInt() != 0); return true;
             case T_INSTALLED: installed(); return true;
             case T_QUIT: quit(); return true;

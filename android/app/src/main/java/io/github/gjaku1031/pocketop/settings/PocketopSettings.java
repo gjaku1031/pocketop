@@ -20,7 +20,7 @@ import java.util.Set;
  * 그 꼴에 맞지 않는 설정(예: {@link #tiles} 의 타일 자리)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
-    public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
+    public static final String MOUSE_SPEED = "mouseSpeed",
             KEEP_AWAKE = "keepAwake",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로) */
             HANGUL_TOGGLE = "hangulToggle";
@@ -137,13 +137,14 @@ public final class PocketopSettings {
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
      * 폰 터미널의 글자 크기 {@code phoneTextSize}·색 테마 {@code termTheme}·글꼴 {@code termFont} (늘 기본값, 결정 142),
+     * 마우스 커서 크기 {@code cursorScale} (데스크탑의 커서에는 듣지 않았다: 그 크기는 KDE 의 설정이다),
      * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
      * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
             "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont",
-            "phoneTextSize", "termTheme", "termFont");
+            "phoneTextSize", "termTheme", "termFont", "cursorScale");
 
     /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
@@ -239,7 +240,6 @@ public final class PocketopSettings {
     }
 
     public static final List<Item> ITEMS = Arrays.asList(
-            new Slider(CURSOR_SCALE, R.string.setting_cursor_scale, 0.5f, 2.5f, 0.1f, 1.0f, "×"),
             new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, "×"),
             new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
                     new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),

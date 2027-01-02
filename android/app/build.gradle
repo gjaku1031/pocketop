@@ -146,7 +146,7 @@ android {
 dependencies {
     // 문라이트 수신부의 바탕 코드 (Artemis: 프로토콜·디코더·NvHTTP, ADR-0016)
     implementation project(':moonlight')
-    // @RequiresApi: 안드로이드 13 부터인 것(박자 재기 ActualRefreshFeed.Burst, 레이어 ui/BufferLayer)을 lint 가 부르는 쪽까지 확인하게 한다 (:moonlight 와 같은 버전)
+    // @RequiresApi: 안드로이드 13 부터인 것(박자 재기 ActualRefreshFeed.Burst)을 lint 가 부르는 쪽까지 확인하게 한다 (:moonlight 와 같은 버전)
     implementation 'androidx.annotation:annotation:1.9.1'
     // 가상 머신의 숨은 API(android.system.virtualmachine)를 부르게 한다 (vm/AvfHypervisor)
     avfImplementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'

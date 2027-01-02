@@ -169,7 +169,7 @@ public final class SettingsPage {
                 break;
             case INPUT:
                 out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
-                for (String key : List.of(PocketopSettings.MOUSE_SPEED, PocketopSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
+                out.add(steps(PocketopSettings.MOUSE_SPEED, slider(PocketopSettings.MOUSE_SPEED).label(), v));
                 if (v.ubuntu.inVm() && v.ubuntu.desktopDone()) out.add(cursorBlur(v));
                 out.add(shellInput(v));
                 break;
