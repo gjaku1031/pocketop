@@ -87,7 +87,7 @@ case ${1:-} in
         echo no-screen > $why
         exit 1 ;;
     place)
-        # 지금 판과 같은 이름 (android 의 phone_files_place)
+        # 옛 판과 같은 이름 (android 의 phone_files_place)
         name="Phone files"; ! grep -q '^LANG="\?ko_' /etc/default/locale || name="폰 파일"
         POCKETOP_PHONE_PLACE=$name exec python3 "${0%/*}/pocketop-phone-place.py" ;;
     wallet)

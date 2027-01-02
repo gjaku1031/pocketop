@@ -189,7 +189,6 @@ class RelayTest {
         FakeGuest.say(g, "hello", Lines.object("proto", 1, "boot", "b"));
         RelayControl c = connected.get(5, TimeUnit.SECONDS);
         assertTrue(c.sameProtocol());
-        assertEquals("b", c.bootId());
 
         CompletableFuture<Integer> first = CompletableFuture.supplyAsync(() -> ask(c, "one"));
         JSONObject q1 = FakeGuest.line(g);

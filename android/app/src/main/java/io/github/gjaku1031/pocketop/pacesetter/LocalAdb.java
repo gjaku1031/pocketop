@@ -5,7 +5,6 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.ByteArrayOutputStream;
@@ -17,8 +16,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 폰에서 adb 프로그램을 띄우는 운영 adapter 의 공통 부분 (ADR-0025). 어느 adb 를 어떻게 띄우는지만 둘로 갈린다:
- * 우분투 안의 것({@code GuestAdb}, 지금 판)과 앱에 담긴 것({@code AppAdb}, avf 판, ADR-0086). 뒷 스레드에서만 부른다.
+ * 폰에서 adb 프로그램을 띄우는 운영 adapter (ADR-0025). 어느 adb 를 어떻게 띄우는지는 앱에 담긴 것({@code AppAdb}, ADR-0086)이 정한다. 뒷 스레드에서만 부른다.
  * <ul>
  * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 앱 전용 저장소에만 있고, Pocketop 백업의 앱 파일 담는 목록에
  *   없어 백업에 들어가지 않는다 (ADR-0023).</li>
@@ -27,7 +25,7 @@ import java.util.concurrent.TimeUnit;
  * </ul>
  */
 abstract class LocalAdb implements PhoneLink.Adb {
-    /** 판마다 다른 adb 를 만드는 것 ({@link PhoneLinkFeed#plug}) */
+    /** adb 를 만드는 것 ({@link PhoneLinkFeed#plug}) */
     interface Factory { LocalAdb create(Context app); }
 
     private static final long SERVER_UP_MS = 5_000, KILL_MS = 3_000;
@@ -47,21 +45,9 @@ abstract class LocalAdb implements PhoneLink.Adb {
         this.cmd = new AdbCommands(socket.getPath());
     }
 
-    // ================= 갈리는 것 =================
-    /** adb 가 놓일 자리가 있다. false 면 사람이 우분투부터 깔아야 한다 */
-    abstract boolean available();
-
+    // ================= AppAdb 가 정하는 것 =================
     /** adb 를 바로 띄울 수 있다 */
     abstract boolean installed();
-
-    /**
-     * 없는 adb 를 깐다 (몇 분).
-     * @return 마지막 출력 몇 줄 (성공 여부는 {@link #installed()} 로 본다)
-     */
-    abstract String install();
-
-    /** {@link #install} 뒤에도 adb 가 없을 때의 사용자 글. out = 그 마지막 출력 */
-    ShownText notInstalled(String out) { return ShownText.of(R.string.pacer_no_adb, out); }
 
     /** adb 를 이 인자로 띄울 준비. HOME 은 {@link #home}, 표준 오류는 표준 출력에 합친다 */
     abstract ProcessBuilder adb(List<String> args);

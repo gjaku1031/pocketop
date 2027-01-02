@@ -11,17 +11,12 @@
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
     <string name="home_desktop_installing">Installing — tap for progress</string>
     <string name="home_desktop_installing_step">Installing %1$d/%2$d — tap for progress</string>
-    <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
     <string name="home_desktop_no_room">Phone is low on memory — tap to restart</string>
     <string name="home_desktop_no_storage">Phone storage is full — tap to restart</string>
     <string name="home_desktop_slow">Slow to start — tap to restart</string>
     <string name="home_desktop_stuck">Ubuntu isn’t turning on — quit and reopen Pocketop</string>
     <string name="home_desktop_disk">Disk error — quit and reopen Pocketop</string>
-    <string name="home_desktop_limit_on">Program limit on — needs %1$s</string>
-    <string name="home_desktop_limit_unknown">Program limit not confirmed — needs %1$s</string>
-    <string name="home_desktop_way_wireless">wireless debugging</string>
-    <string name="home_desktop_way_both">developer options or wireless debugging</string>
     <string name="home_moonlight">Game streaming</string>
     <string name="home_wireless">Wireless debugging</string>
     <string name="home_wireless_on">On</string>
@@ -46,7 +41,6 @@
     <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
     <string name="headline_guest_missing">No Ubuntu — install it in Settings > Ubuntu</string>
     <string name="headline_guest_interrupted">Ubuntu setup interrupted — resume in Settings &gt; Ubuntu</string>
-    <string name="headline_guest_refresh">Ubuntu update needed — update it in Settings > Ubuntu</string>
     <string name="headline_pairing_lost">Reference display unpaired — pair again in Settings &gt; Connections and permissions</string>
     <string name="headline_pacer">Monitor isn’t the reference display — %1$s</string>
     <string name="pacer_todo_wireless">turn on wireless debugging</string>
@@ -55,8 +49,6 @@
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
     <string name="pacer_todo_on">turn it on in Settings &gt; Monitor</string>
-    <string name="pacer_todo_guest">Ubuntu is required</string>
-    <string name="pacer_why_guest">Ubuntu installed</string>
     <string name="pacer_todo_working">switching now</string>
     <string name="pacer_todo_retry">set it again in Settings &gt; Monitor</string>
 
@@ -86,7 +78,6 @@
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
-    <string name="shell_no_guest">Ubuntu not installed</string>
     <string name="shell_not_used">“Wireless debugging” is off in Settings</string>
     <string name="shell_not_paired">none — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
@@ -224,8 +215,8 @@
     <string name="ask_wait_allow">%1$s (allow on the phone)</string>
     <string name="ask_wait_secret">%1$s (enter on the phone)</string>
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
-    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest when phone files are on). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
-    <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.pocketopbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
+    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on), the Ubuntu home, the list of packages you installed and your apt repositories as one password-encrypted file in Download/Pocketop on the phone. The rest of Ubuntu isn’t included: a new install has it. Closes every program running in Ubuntu, this terminal too. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
+    <string name="backup_import_desc">Import settings, app files and the Ubuntu home from a Pocketop backup file (.pocketopbak). The current home stays in the recovered-home folder of the new one, and pocketop backup packages installs your packages afterwards. Closes every program running in Ubuntu and restarts Pocketop. Nothing is replaced until everything has been copied, so a failure before that leaves everything as it was, and running it again with the same file continues. If it fails later, the message says that the home was replaced and where the previous one is. The backup file isn’t deleted. The user enters the password in a window in Pocketop on the phone.</string>
     <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first. Not possible while an Ubuntu install or a backup is running.</string>
 
     <!-- 예외 종류로 고른 실패의 까닭 (failure/FailureText). "무엇이 안 됐는지: " 뒤에 붙는다 -->
@@ -269,13 +260,11 @@
 
     <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">Ubuntu status</string>
-    <string name="ubuntu_status_desc">Install state of the guest Ubuntu: base version, guest revision (applied/wanted by Pocketop — an update is needed if they differ), desktop, and any install job running now.</string>
-    <string name="ubuntu_refresh_title">Update Ubuntu</string>
-    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns pocketop-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (pocketop ubuntu status).</string>
+    <string name="ubuntu_status_desc">Whether Ubuntu is installed in the virtual machine, and any install running now with its progress.</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
-    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2) with Wine for Windows programs. Downloads about 1.4 GB, uses about 4.4 GB more, and takes about 4 minutes on a fast network. An interrupted install resumes.</string>
+    <string name="ubuntu_desktop_desc">Install what is missing from Ubuntu and its desktop (KDE Plasma): continues an interrupted install. Installs from the start if there is no Ubuntu (downloads about 700 MB).</string>
     <string name="ubuntu_replace_title">Reinstall Ubuntu</string>
-    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, program settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_replace_desc">Install Ubuntu again on a new system disk (downloads about 700 MB, desktop included). With keep_home=true the home disk (files, ssh keys, program settings) is left as it is, and installed packages and system settings are lost. keep_home=false also makes a new home disk: everything is erased. The virtual machine is shut down first, so this session ends too.</string>
     <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
     <string name="ubuntu_reinstall">Reinstall Ubuntu (keep home)</string>
     <string name="ubuntu_reset">Reset Ubuntu (erase home)</string>
@@ -393,9 +382,6 @@
     <string name="log_update">Pocketop updates</string>
     <string name="log_pacesetter">reference display</string>
     <string name="log_command">Commands</string>
-    <string name="log_ubuntu_install">Ubuntu install and update log file</string>
-    <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, browser)</string>
-    <string name="log_compositor">compositor stats file (stats and pace every 10 seconds)</string>
     <string name="log_display">monitor connection record, the same as in “Report a problem” (system display log, modes, connection attempts; needs wireless debugging set up)</string>
     <string name="log_read_title">Read logs</string>
     <string name="log_read_desc">Read the end of Pocketop’s logs. source: %1$s. Secrets are masked.</string>
@@ -486,12 +472,8 @@
     <string name="pacer_off_text">Off: the reference display stays on the phone. On: it switches to the monitor to reduce lag and stutter</string>
     <string name="pacer_not_used">wireless debugging not used</string>
     <string name="pacer_not_used_text">“Wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
-    <string name="pacer_no_guest">no Ubuntu</string>
-    <string name="pacer_no_guest_text">Available after Ubuntu is installed (uses Ubuntu’s adb)</string>
     <string name="pacer_not_paired">pairing needed</string>
     <string name="pacer_not_paired_text">Pair with wireless debugging once. After that it’s automatic</string>
-    <string name="pacer_installing">installing adb</string>
-    <string name="pacer_installing_text">Installing adb in Ubuntu (once)</string>
     <string name="pacer_pairing">waiting for the code</string>
     <string name="pacer_pairing_text">Keep Developer options &gt; Wireless debugging &gt; “Pair device with pairing code” open and enter the 6-digit code in the Pocketop notification</string>
     <string name="pacer_paired">paired</string>
@@ -649,7 +631,6 @@
     <string name="notice_interrupted">Ubuntu install interrupted</string>
     <string name="notice_installing">Installing Ubuntu</string>
     <string name="notice_installing_hint">See progress in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_no_desktop">Desktop not installed</string>
     <string name="notice_failed">The desktop doesn’t start</string>
     <string name="notice_stopped">The desktop kept crashing and was stopped</string>
     <string name="notice_starting">Starting the desktop</string>
@@ -677,9 +658,8 @@
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
     <string name="notice_ubuntu_hint">Install it in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_desktop_hint">Install the desktop in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
-    <string name="notice_slow_hint">More than 90 seconds passed. Wait, or tap the Ubuntu desktop tile on the phone to restart it\nIf that doesn’t help, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
+    <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, see why with Export logs in Settings &gt; Updates and about</string>
+    <string name="notice_slow_hint">More than 90 seconds passed. Wait, or tap the Ubuntu desktop tile on the phone to restart it\nIf that doesn’t help, see why with Export logs in Settings &gt; Updates and about</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
     <string name="notice_exporting">Exporting a backup</string>
     <string name="notice_importing">Importing a backup</string>
@@ -873,7 +853,6 @@
     <string name="settings_update">Check for updates</string>
     <string name="settings_update_sub">Checked every hour. A notification offers new versions</string>
     <string name="settings_channel">Update channel</string>
-    <string name="settings_channel_sub">Switching from Dev to Stable applies from the next stable release</string>
     <string name="settings_channel_stable">Stable</string>
     <string name="settings_channel_dev">Dev</string>
     <string name="settings_licenses">Licenses and notices</string>
@@ -881,13 +860,13 @@
     <string name="settings_developer_sub">Development and testing features. While on, programs in Ubuntu, connected computers and other apps can use pocketop commands to change Pocketop’s settings, Ubuntu and updates. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Once paired, Pocketop reads your keyboard and mouse even while another phone app is open and sends them to the monitor, and text you copy in that app goes to Ubuntu. To turn this off: pocketop settings set shellInput off</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Needed for permission to run Ubuntu and for high refresh rate. Once paired, Pocketop reads your keyboard and mouse even while another phone app is open and sends them to the monitor, and text you copy in that app goes to Ubuntu. To turn this off: pocketop settings set shellInput off</string>
     <string name="settings_wireless_use_on_auto_off">Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. The monitor runs at its default rate</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_wireless_off_ask">Turn off wireless debugging?</string>
-    <string name="settings_wireless_off_warn">Desktop apps may close unless the program limit is lifted.</string>
+    <string name="settings_wireless_off_warn">The monitor will run at its default rate.</string>
     <string name="settings_wireless_off_yes">Turn off</string>
     <string name="settings_wireless_not_used">Not used</string>
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
@@ -936,7 +915,7 @@
     <string name="cut_todo_blocked">check VPN and data saver first</string>
     <string name="cut_todo_monitor">Tap Ubuntu Desktop on the phone’s home to continue</string>
     <string name="install_stopped">Stopped</string>
-    <string name="install_need_ubuntu">Ubuntu isn’t installed. Install stage 1 first</string>
+    <string name="install_need_ubuntu">Ubuntu isn’t installed. Install it first</string>
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
@@ -978,15 +957,7 @@
     <string name="backup_before_rename">This backup was made by Pocketop 0.5.3 or earlier and can’t be read.</string>
     <string name="backup_not_backup">Not a Pocketop backup file</string>
     <string name="backup_not_ours">Not a Pocketop backup, or the file is damaged</string>
-    <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
-    <string name="backup_links_left">" · couldn’t fill in %1$,d (log PocketopBackup)"</string>
-    <string name="backup_part_ubuntu">"Ubuntu, "</string>
-    <string name="backup_part_prefs">"%1$d settings files, "</string>
-    <string name="backup_part_files">"app files, "</string>
-    <string name="backup_imported_line">Imported: %1$s%2$,d files · %3$s — cleaning up the old ones</string>
-    <string name="import_left">%1$d settings were not imported and %2$d files still mention the previous app’s folder. The list is in %3$s in Ubuntu</string>
     <string name="import_left_settings">Settings not imported: %1$s</string>
-    <string name="backup_importing">Importing: %1$,d items · %2$s</string>
     <string name="backup_unknown_entry">The backup file has an unknown entry type (‘%1$s’, %2$s)</string>
     <string name="backup_damaged_name">The backup file is damaged (long name)</string>
     <string name="backup_damaged_size">The backup file is damaged (size)</string>
@@ -1016,7 +987,6 @@
     <string name="pacer_releasing">Releasing</string>
     <string name="pacer_unplugged">Monitor unplugged (the phone is the reference display)</string>
     <string name="pacer_wait_other">Try again when the current job is done</string>
-    <string name="pacer_no_adb">Couldn’t install adb in Ubuntu (%1$s). Check the connection and pair again in Settings &gt; Connections and permissions</string>
     <string name="pacer_note_ask">Keep “Pair device with pairing code” open and enter the 6-digit code here</string>
     <string name="pacer_note_six">Enter the 6-digit code (“Wi-Fi pairing code”)</string>
     <string name="pacer_note_busy">The last job isn’t done. Enter it again in a moment</string>
@@ -1064,7 +1034,6 @@
     <string name="shell_timeout">The shell didn’t finish within %1$d s</string>
     <!-- What this phone can do (capability/) -->
     <string name="capability_device">Device</string>
-    <string name="capability_confirmed">confirmed device</string>
     <string name="capability_unconfirmed">untested device</string>
     <string name="capability_unconfirmed_line">Untested device — some features may not work</string>
     <string name="capability_setting_unsupported">not available on this phone: %1$s</string>
@@ -1072,12 +1041,10 @@
     <string name="capability_no">no</string>
     <string name="capability_maybe">maybe</string>
     <string name="capability_vm">Virtual machine for Ubuntu</string>
-    <string name="capability_why_in_vm">Ubuntu runs in a virtual machine</string>
     <string name="capability_monitor_pacing">Monitor as pacing display</string>
     <string name="capability_plug_hz">High refresh rate on plug-in</string>
     <string name="capability_key_grab">Meta and Alt+Tab key capture</string>
     <string name="capability_no_dex">Monitor free of DeX</string>
-    <string name="capability_gpu">GPU acceleration (Turnip)</string>
     <string name="capability_video_decode">Hardware video decoding in Ubuntu</string>
     <string name="capability_wireless">Wireless debugging</string>
     <string name="capability_local_network">Local network</string>
@@ -1092,14 +1059,10 @@
     <string name="capability_why_no_meta_key">no Samsung key capture API, so Android keeps those keys</string>
     <string name="capability_why_dex">this phone has DeX; it takes the monitor if it starts when you plug one in</string>
     <string name="capability_why_no_dex">this phone has no DeX</string>
-    <string name="capability_why_adreno">Adreno GPU</string>
-    <string name="capability_why_no_adreno">not an Adreno GPU; using the phone\'s own driver</string>
     <string name="capability_why_wireless">Android 11 or later with Wi-Fi</string>
     <string name="capability_why_local_network">It can find and reach devices on the same network</string>
     <string name="capability_why_no_local_network">“Nearby devices” must be allowed in the phone’s app permissions</string>
     <string name="capability_why_no_wifi">no Wi-Fi</string>
-    <string name="capability_why_video_decode">tested on this model</string>
-    <string name="capability_why_no_video_decode">not tested on this model</string>
     <string name="capability_why_video_chip">this phone has a hardware video decoder</string>
     <string name="capability_why_no_video_chip">this phone has no hardware video decoder</string>
     <string name="capability_why_layouts">Android 13 or later</string>
@@ -1117,31 +1080,25 @@
     <string name="backup_interrupted">The last backup or restore didn’t finish. Start it again</string>
     <string name="backup_no_picker">This phone has no file picker</string>
     <string name="backup_saved_to">Backup saved: %1$s. It can’t be opened without the password</string>
-    <string name="backup_export_warn" />
-    <string name="backup_import_warn">Restoring from: %1$s\n\nErased: this phone’s Ubuntu (home included) and app settings\nKept: files outside Pocketop\nLast backup: %2$s\n\nNothing is replaced until the whole backup is checked</string>
+    <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too.\n\nUnsaved work is lost. The Ubuntu home is read-only during the backup.</string>
+    <string name="backup_import_warn">Importing from: %1$s\n\nReplaced: the Ubuntu home and app settings. The current home stays in the recovered-home folder of the new one.\nCloses: every program running in Ubuntu\nLast backup: %2$s\n\nNothing is replaced until everything is copied. The backup file isn’t deleted.</string>
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>
     <string name="install_cut_before_swap">Cut off before Ubuntu was replaced. Nothing was erased. Start it again</string>
     <string name="job_name_base">Install Ubuntu</string>
-    <string name="notice_changing_ubuntu">Changing Ubuntu</string>
     <string name="ubuntu_work_busy">Another job is still running: %1$s</string>
     <string name="ubuntu_closes">Programs open on the monitor will close.</string>
     <string name="ubuntu_size">Ubuntu %1$s (home %2$s) · %3$s free on the phone</string>
     <string name="ubuntu_last_backup">Last backup: %1$s</string>
-    <string name="ubuntu_refresh_arg">true = close the desktop first and open it again afterwards</string>
     <string name="ubuntu_no_desktop">The desktop isn’t installed</string>
-    <string name="ubuntu_desktop_old">Installed by an older version without a package list, so it can’t be removed on its own. Reinstall Ubuntu keeping your home</string>
-    <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
-    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Wine\nKept: your home (files, program settings) and packages you installed</string>
-    <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
+    <string name="ubuntu_replace_warn_none">Downloads about 700 MB and installs Ubuntu with the desktop. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
     <string name="ubuntu_warn_metered">Downloads up to about %1$d MB over mobile data or metered Wi-Fi</string>
     <string name="ubuntu_plan_changed">Not started. What would be erased, or the network, changed after you were asked. Choose it again</string>
     <string name="ubuntu_replace_stop_title">Stop reinstalling Ubuntu</string>
-    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (pocketop ubuntu replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
-    <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>
-    <string name="ubuntu_replace_no_stop">Can’t stop now. Ubuntu isn’t being reinstalled, or swapping has started</string>
+    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu install and shut down the virtual machine. Continue it later with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_replace_stopping">Stopping. The install can be continued later</string>
+    <string name="ubuntu_replace_no_stop">No install to stop. Ubuntu isn’t being installed, or it is already stopping</string>
     <string name="later_now">Do it now</string>
     <string name="later_quit">Later (when quitting)</string>
     <string name="later_cancel">Cancel the job set for quitting</string>
@@ -1149,24 +1106,18 @@
     <string name="settings_ubuntu_doing">Working</string>
     <string name="settings_ubuntu_doing_sub">Continues if you leave this screen</string>
     <string name="settings_ubuntu_stop">Stop</string>
-    <string name="settings_ubuntu_stop_sub">Nothing replaced yet</string>
+    <string name="settings_ubuntu_stop_sub">Can be continued later</string>
     <string name="settings_ubuntu_failed">Last job failed</string>
-    <string name="settings_ubuntu_rev">Guest revision %1$d</string>
-    <string name="settings_ubuntu_old">Update needed</string>
-    <string name="settings_ubuntu_fresh">Up to date</string>
-    <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
-    <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
-    <string name="settings_ubuntu_desktop_sub">About 1.5 GB, about 4 minutes on a fast network</string>
-    <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
+    <string name="settings_ubuntu_desktop_sub">About 700 MB in all</string>
     <string name="settings_ubuntu_backup">Back up</string>
-    <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
+    <string name="settings_ubuntu_backup_sub">The Ubuntu home, app settings and the list of installed packages in one encrypted file. Every Ubuntu program closes meanwhile</string>
     <string name="settings_ubuntu_restore">Restore</string>
-    <string name="settings_ubuntu_restore_sub">Replaces this Ubuntu and the settings with a backup</string>
+    <string name="settings_ubuntu_restore_sub">Replaces the home and settings with a backup</string>
     <string name="settings_ubuntu_replace">Reinstall Ubuntu</string>
     <string name="settings_ubuntu_replace_sub">Keep only your home, or erase everything</string>
     <string name="settings_ubuntu_keep_home">Keep home only</string>
     <string name="settings_ubuntu_wipe">Erase everything</string>
-    <string name="settings_ubuntu_install_sub">About 100 MB</string>
+    <string name="settings_ubuntu_install_sub">About 700 MB, desktop included</string>
     <string name="settings_ubuntu_size">Storage</string>
     <string name="settings_ubuntu_measuring">Measuring…</string>
     <string name="settings_ubuntu_later">When quitting</string>
@@ -1183,7 +1134,7 @@
     <string name="shell_input_not_started">the input program didn’t start — turn wireless debugging off and on</string>
     <string name="guide_title">Setup guide %1$d/%2$d · %3$s</string>
     <string name="guide_device">This phone</string>
-    <string name="guide_intro">Pocketop installs Ubuntu on your phone so you can use a monitor like a computer. This guide covers permissions, Ubuntu and the desktop.</string>
+    <string name="guide_intro">Pocketop runs Ubuntu in a virtual machine on your phone so you can use a monitor like a computer. This guide covers permissions, wireless debugging and Ubuntu.</string>
     <string name="guide_unsupported">Not available on this phone: %1$s (%2$s)</string>
     <string name="guide_vm_impossible">Ubuntu can’t run on this phone. %1$s. You can still stream games.</string>
     <string name="guide_start">Start</string>
@@ -1192,12 +1143,12 @@
     <string name="guide_home">Go to home</string>
     <string name="guide_finish">Start using Pocketop</string>
     <string name="guide_permissions_intro">You can change these later in Settings › Connections and permissions</string>
-    <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and adapts it to this phone. The terminal and desktop run inside it.</string>
+    <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and installs it with the desktop (KDE Plasma) in a virtual machine.</string>
     <string name="guide_ubuntu_space">Needs %1$s · %2$s free · downloads about %3$s</string>
     <string name="guide_ubuntu_short">Not enough space. Free up %1$s more, then come back.</string>
-    <string name="guide_ubuntu_ready">Ubuntu is ready. Open it from the Phone terminal tile. The desktop comes next</string>
+    <string name="guide_ubuntu_ready">Ubuntu is ready. Connect a monitor and tap the Ubuntu desktop tile on the home screen</string>
     <string name="guide_ubuntu_failed">Couldn’t finish: %1$s</string>
-    <string name="guide_ubuntu_cut">Ubuntu is in place, but the last part was interrupted. Only the rest will run</string>
+    <string name="guide_ubuntu_cut">The install was interrupted. Only the rest will run</string>
     <string name="guide_ubuntu_continue">Continue installing</string>
     <string name="guide_ubuntu_broken">Ubuntu is here but won’t open. Reinstall it in Settings › Ubuntu (your home files are kept).</string>
     <string name="guide_ubuntu_leave">Installation continues if you leave; the notification shows progress</string>
@@ -1205,7 +1156,7 @@
     <string name="guide_metered">You’re on mobile data or metered Wi-Fi. Download about %1$s?</string>
     <string name="guide_metered_yes">Download</string>
     <string name="guide_metered_no">Later</string>
-    <string name="guide_restore_text">Have a Pocketop backup? Import it instead of installing from scratch</string>
+    <string name="guide_restore_text">Have a Pocketop backup? Import its home, settings and packages into this Ubuntu</string>
     <string name="guide_restore">Import from a backup</string>
     <string name="guide_tap">Tap</string>
     <string name="guide_tap_off">Turn off</string>
@@ -1221,14 +1172,10 @@
     <string name="guide_dex_display">Connected display</string>
     <string name="guide_dex_mirror">Mirroring</string>
     <string name="guide_dex_done">Pocketop can’t check this. If it’s already off, continue. You’ll get a notice if DeX takes the monitor</string>
-    <string name="guide_wireless_intro">Android closes programs when an app runs too many. Wireless debugging lifts that limit so the desktop keeps running. High refresh rates need wireless debugging.</string>
-    <string name="guide_wireless_intro_developer">Android closes programs when an app runs too many. Turning on “Disable child process restrictions” in developer options lifts that limit so the desktop keeps running (recommended). Pairing wireless debugging also lifts it, and it is needed for extras such as high refresh rates.</string>
+    <string name="guide_wireless_intro">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too. Pairing also keeps your keyboard and mouse on the monitor while another phone app is open. Pocketop reads that input, and text you copy in the other app goes to Ubuntu. Ctrl+Alt+Shift+K sends the keyboard to the phone.</string>
     <string name="guide_wireless_notices">The pairing code goes in Pocketop’s notification. Turn notifications on first</string>
     <string name="guide_wireless_notices_open">Open notification settings</string>
-    <string name="guide_wireless_skip_text">Without this you can’t install the desktop. The phone terminal and game streaming still work.</string>
-    <string name="guide_wireless_skip_text_developer">If the developer options switch lifted the limit, you can install the desktop without pairing. The phone terminal and game streaming still work.</string>
-    <string name="guide_wireless_limit_ok">No limit on programs, so the desktop won’t be closed</string>
-    <string name="guide_wireless_limit_wait">Lifting the program limit. If it fails, Pocketop tries again when a monitor is connected</string>
+    <string name="guide_wireless_skip_text">Without this you can’t install Ubuntu. Game streaming still works.</string>
     <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects, then turns it off again for security once shell helpers start</string>
     <string name="guide_wireless_return_wait">Permission to turn wireless debugging back on isn’t granted yet. It comes soon if wireless debugging is on</string>
     <string name="guide_open_developer">Open Developer options</string>
@@ -1245,16 +1192,8 @@
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>
     <string name="guide_pair_tap_code">Enter the 6-digit code</string>
     <string name="guide_pair_again">Show the notification again</string>
-    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma)</string>
     <string name="guide_cable">A monitor needs a USB-C cable with video support (“video output” or “DP Alt Mode”). Charging cables don’t work</string>
-    <string name="guide_desktop_ready">The desktop is ready. Connect a monitor and tap the Ubuntu desktop tile</string>
-    <string name="guide_desktop_blocked">Unless the limit is lifted, Android closes the desktop’s programs. Wireless debugging lifts it.</string>
-    <string name="guide_desktop_blocked_developer">Unless the limit is lifted, Android closes the desktop’s programs. Turn on “Disable child process restrictions” in developer options, or lift it with wireless debugging.</string>
-    <string name="guide_desktop_limit_on">Program limit on</string>
-    <string name="guide_desktop_limit_unknown">Couldn’t confirm the program limit is lifted. Some phones don’t let Pocketop read the developer options switch</string>
-    <string name="guide_desktop_open_developer">Open developer options</string>
-    <string name="guide_desktop_to_wireless">Go to the wireless debugging step</string>
-    <string name="guide_desktop_later">You can also install it later in Settings › Ubuntu</string>
+    <string name="guide_to_wireless">Go to the wireless debugging step</string>
     <string name="guide_extras">Good to have</string>
     <string name="guide_extras_intro">Optional. Change it any time in Settings › Connections and permissions</string>
     <string name="settings_guide">View the setup guide again</string>
@@ -1272,7 +1211,6 @@
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">No app to share the report with</string>
     <string name="report_cut">(%1$d earlier lines left out)</string>
-    <string name="report_thinned">(%1$d older 10-second lines left out)</string>
     <string name="report_no_names">(Left out because device names couldn’t all be checked. Try again in a moment)</string>
     <string name="report_nothing">(nothing)</string>
     <string name="report_other_value">(another value)</string>
@@ -1300,9 +1238,7 @@
     <string name="report_display_unplugged">(no monitor connected)</string>
     <string name="report_display_unread">(couldn’t read)</string>
     <string name="report_stream_log">Game streaming: when it got worse (last 2 days)</string>
-    <string name="report_install_log">Ubuntu install log</string>
-    <string name="report_desktop_log">Desktop log</string>
-    <string name="report_compositor_log">Monitor display log</string>
+    <string name="report_ubuntu_log">Virtual machine log (this start and the one before)</string>
 
 
     <!-- 요청의 결과 (notice/Outcome) -->
@@ -1597,12 +1533,9 @@
     <string name="cmd_job_stream_pairing">Game streaming pairing</string>
     <string name="cmd_job_pacesetter">Reference display: %1$s</string>
     <string name="cmd_job_stop_title">Stop running jobs</string>
-    <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu reinstall (before the old Ubuntu is replaced) and game streaming pairing. Ubuntu refresh and desktop install don’t stop halfway (apt would stay locked).</string>
+    <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu install (continue it later with pocketop ubuntu desktop install) and game streaming pairing.</string>
     <string name="cmd_job_stopped">Stopped: %1$s</string>
-    <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
-    <string name="cmd_wine_status_title">Wine status</string>
-    <string name="cmd_wine_status_desc">Whether Windows programs are ready (Wine), whether the desktop is installed, and any Ubuntu job running now.</string>
-    <string name="cmd_wine_off">Windows programs not set up</string>
+    <string name="cmd_job_nothing_to_stop">Nothing to stop</string>
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
@@ -1653,37 +1586,28 @@
     <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">The real path does not take meta: it can trigger Android system shortcuts</string>
     <string name="cmd_input_real_waiting">A phone approval request is waiting: not typing on the real path until it is answered</string>
-    <string name="cmd_appimage_open_title">Open an AppImage</string>
-    <string name="cmd_appimage_open_desc">Ask on the desktop whether to run the AppImage, the same as opening it in the file manager. It is unpacked once under ~/.local/share/pocketop/appimages and can be added to the menu. The desktop must be running, and only arm64 (type 2) AppImages work.</string>
-    <string name="cmd_appimage_open_path">AppImage file in Ubuntu (a relative path starts from the home folder)</string>
-    <string name="cmd_appimage_list_title">Unpacked AppImages</string>
-    <string name="cmd_appimage_list_desc">Each unpacked AppImage on a line: id, name, whether it is in the menu, size, original file.</string>
-    <string name="cmd_appimage_remove_title">Remove an unpacked AppImage</string>
-    <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. If the AppImage file is gone or changed, this deletes the only copy, so the phone asks first. Refused while the program is running.</string>
-    <string name="cmd_appimage_remove_ask">AppImage id %1$s: the original file is gone or changed, so this deletes the only copy. This can’t be undone. The program’s settings and data stay.</string>
-    <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
     <string name="setting_video_decode">Hardware video decoding in Ubuntu</string>
-    <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal. Applies when you reopen the desktop or open a new terminal.\n\nTurning it off finishes when you quit Pocketop and open it again. Until then, programs in Ubuntu can still read and delete phone files through links to them. To block access right away, turn off the file permission in Android settings › Apps › Pocketop › Permissions: Pocketop closes.\n\nFiles saved to /sdcard while this is off stay in Ubuntu, not on the phone, and are deleted when you reinstall Ubuntu</string>
-    <string name="phone_files_is_ending">Turning off: quit Pocketop and open it again to finish. Until then, programs in Ubuntu can still read and delete phone files through links to them</string>
-    <string name="phone_files_is_allowed">Not fully off: the Android file permission is still allowed, so programs in Ubuntu can read and delete phone files through links to them. Turn it off in Android settings › Apps › Pocketop › Permissions</string>
+    <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are at /mnt/phone. Turning this on or off applies right away, also to open programs.\n\nTurn it off here, not in Android settings: taking the file permission away there closes Pocketop and cuts Ubuntu off like a power loss</string>
+    <string name="phone_files_is_ending">Off: Ubuntu can’t reach phone files. The Android file permission goes away when you quit Pocketop</string>
+    <string name="phone_files_is_allowed">Off: Ubuntu can’t reach phone files. The Android file permission is still allowed</string>
     <string name="phone_files_still_ending">Still turning off: quit Pocketop, open it again, then turn it on</string>
-    <string name="settings_phone_files_ending">Turning off: quit Pocketop to finish</string>
-    <string name="settings_phone_files_allowed">Turn off the permission in Android settings to finish</string>
-    <string name="phone_files_is_on">On: phone files are at /sdcard in Ubuntu</string>
+    <string name="settings_phone_files_ending">The permission goes away when you quit Pocketop</string>
+    <string name="settings_phone_files_allowed">The Android file permission is still allowed</string>
+    <string name="phone_files_is_on">On: phone files are at /mnt/phone in Ubuntu</string>
     <string name="phone_files_is_off">Off: Ubuntu can’t reach phone files</string>
-    <string name="phone_files_turned_on">Phone files are on. Reopen the desktop, or open a new terminal, to see them at /sdcard</string>
+    <string name="phone_files_turned_on">Phone files are on, at /mnt/phone in Ubuntu</string>
     <string name="phone_files_denied">Still off: Android didn’t get permission for files. If no window appeared, allow it in Android settings › Apps › Pocketop › Permissions, then turn it on again</string>
     <string name="phone_files_no_answer">Still off: no answer in the Android permission window. Open Pocketop on the phone and turn it on again</string>
     <string name="phone_files_needed">Phone storage can’t be used while “Use phone files in Ubuntu” is off. Turn it on in Settings (pocketop phone-files on), or use a path in Ubuntu</string>
     <string name="cmd_phone_files_status_title">Phone files status</string>
     <string name="cmd_phone_files_status_desc">Whether Ubuntu can use the files on the phone: on, off, or still turning off. Off means the Android permission is gone too.</string>
     <string name="cmd_phone_files_on_title">Use phone files in Ubuntu</string>
-    <string name="cmd_phone_files_on_desc">Show the phone’s downloads, photos and documents at /sdcard in Ubuntu, like the switch in Settings. Every program in Ubuntu can then read, change and delete them. Allowed on the phone each time; Android also asks for its file permission.</string>
+    <string name="cmd_phone_files_on_desc">Show the phone’s downloads, photos and documents at /mnt/phone in Ubuntu, like the switch in Settings. Every program in Ubuntu can then read, change and delete them. Allowed on the phone each time; Android also asks for its file permission.</string>
     <string name="cmd_phone_files_on_warn">Until you turn it off, every program in Ubuntu can read, change and delete the files on your phone (turn off: pocketop phone-files off)</string>
     <string name="cmd_phone_files_off_title">Stop using phone files in Ubuntu</string>
-    <string name="cmd_phone_files_off_desc">Stop using phone files in Ubuntu and give up the Android file permission. Finishes when Pocketop quits: until then, programs in Ubuntu can still reach phone files through links to them.</string>
+    <string name="cmd_phone_files_off_desc">Block phone files in Ubuntu right away and give up the Android file permission, which goes away when Pocketop quits.</string>
     <string name="setting_phone_screen_off">Turn off the phone screen automatically</string>
     <string name="setting_minute_1">1 minute</string>
     <string name="setting_minute_5">5 minutes</string>

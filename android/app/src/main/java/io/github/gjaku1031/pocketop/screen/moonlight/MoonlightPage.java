@@ -163,25 +163,6 @@ public final class MoonlightPage {
     static final int SECTION_GAP_TWO = 8;
 
     /**
-     * 두 쪽 배치에서 오른쪽 쪽의 높이 (dp): [화질 제목, 화질 칸들, (고른 PC: 이름·주소 한 줄, 관리 단추 칸들)].
-     * 줄 높이는 모두 48dp 이고 칸은 두 줄로 놓인다 ({@link #cells}). 안드로이드 클래스를 쓰지 않는다: 단위 시험이 S24U 가로 높이에 드는지 본다
-     *
-     * @param titleDp  묶음 제목 한 줄의 높이 (dp, 글자 크기를 따른다)
-     * @param quality  화질 칸 수
-     * @param manage   관리 단추 칸 수 (고른 PC 가 없으면 0: 이름·주소 줄도 없다)
-     * @param columns  한 줄의 칸 수
-     * @return 높이 (dp)
-     */
-    static float rightHeight(float titleDp, int quality, int manage, int columns) {
-        float gap = SettingsView.ROW_GAP;
-        float h = titleDp + 6 + lines(quality, columns) * (ROW_DP + gap) - gap;
-        if (manage > 0) h += SECTION_GAP_TWO + ROW_DP + gap + lines(manage, columns) * (ROW_DP + gap) - gap;
-        return h;
-    }
-
-    private static int lines(int cells, int columns) { return (cells + columns - 1) / columns; }
-
-    /**
      * 두 쪽으로 놓을 너비인가: 쪽 하나가 {@link #PANE_MIN} 보다 좁아지지 않으면 (안드로이드 클래스를 쓰지 않는다: 단위 시험)
      *
      * @param widthPx 페이지 너비 (px, 0 이면 아직 모름: 한 쪽)
@@ -328,7 +309,7 @@ public final class MoonlightPage {
         right.addView(quality, wide(dp(6)));
         if (sel != null) {
             Columns manage = cells();
-            // 두 쪽: 제목 줄 대신 이름·주소 한 줄 [PC 이름 … 주소 ›] 로 (오른쪽이 굴리지 않고 들게, rightHeight). 한 쪽은 제목 + 주소 줄
+            // 두 쪽: 제목 줄 대신 이름·주소 한 줄 [PC 이름 … 주소 ›] 로 (S24U 가로의 오른쪽이 굴리지 않고 들게). 한 쪽은 제목 + 주소 줄
             if (two) manage.addWide(inline(sel.name, endpoint(sel), () -> addresses(sel)));
             else {
                 right.addView(section(sel.name, null), wide(sectionGap));

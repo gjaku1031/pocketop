@@ -14,7 +14,6 @@ public class PhoneOutputPointerTest {
         PhoneOutputPointer p = new PhoneOutputPointer();
         assertNull(p.move(100, 100, 10, 10));
         p.layout(new PhoneOutputLayout(0, 0, 2560, 1440, 740, 1440, 1080, 498, false));
-        assertFalse(p.active());
         assertNull(p.move(100, 100, 10, 10));
     }
 

@@ -62,7 +62,6 @@ DisplayManager ─┐
 - **무선 디버깅 연결** (`pacesetter/PhoneLink`): 셸을 쓰는 일은 모두 연결 하나를 나눠 쓴다. 모니터가 꽂힌 동안은 끊지 않고, 그 밖에는 쓰고 나서 30초 뒤에 닫는다. 일마다 따로 붙으면 안드로이드가 그때마다 알림을 띄운다 ([F-153](FINDINGS.md#f-153)). 메인 프로세스에서만 쓴다.
 - **무선 디버깅 쓰기** (설정 `wirelessDebugging`): 끄면 위의 일이 모두 붙지 않는다. 막는 자리는 `PhoneShell.blocked` 와 `PacesetterFlow.turnedOff` 둘이다. 새로 셸을 쓰는 일은 `PhoneCommand` 나 `PhoneShell` 로 붙어야 이 스위치를 따른다. 폰을 켠 뒤 다시 켜는 규칙은 `WirelessReturn`, Wi-Fi 가 붙을 때 없는 상주를 띄우는 규칙은 `WifiArrival`.
 - **디버깅 설정 읽기** (`pacesetter/DebugFlags`): 무선·USB 디버깅과 개발자 옵션이 켜졌는지는 여기에만 묻는다. 답은 켜짐·꺼짐·모름 셋이다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다. `Settings.Global` 을 따로 읽지 않는다 ([ADR-0076](adr/0076-debug-settings-may-be-hidden.md)).
-- **자식 프로세스 한도** (`childlimit/ChildProcessLimitKeeper`): 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 32개까지만 두고 넘으면 오래된 것부터 죽인다. 우분투는 가상 머신 안에서 돌아 여기에 들지 않는다. 모니터가 꽂힐 때와 페어링 직후에 이 감시를 끄는 코드는 남아 있다.
 
 ## 입력
 

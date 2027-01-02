@@ -6,7 +6,7 @@ package io.github.gjaku1031.pocketop.command;
  * @param monitor 데스크톱·스트리밍·터미널·잡기·타일
  * @param media   카메라·마이크·소리
  * @param home    즐겨찾기·알림·모양·주소 열기
- * @param work    진행 중인 일·Wine 상태·화면 찍기
+ * @param work    진행 중인 일·화면 찍기
  * @param input   입력 넣기 (키·조합·누름·옮기기)
  * @param debug   진단 낱말 (명령 {@code debug}, adb 에서만)
  */

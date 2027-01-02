@@ -4,11 +4,10 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 진행 중인 일·Wine 상태·화면 찍기 (ADR-0070 결정 2).
+ * 진행 중인 일·화면 찍기 (ADR-0070 결정 2).
  * <ul>
- * <li>{@code job list}·{@code job stop}: 명령줄을 끊어도 앱의 일은 끝까지 간다 (MCP 의 tasks/cancel 은 없앴다). 무엇이 돌고 있는지 보고,
- *     폰 화면에서 멈출 수 있는 일(우분투 다시 설치의 '중지', 게임 스트리밍 페어링 취소)은 같은 길로 멈춘다. 우분투 갱신·데스크톱 설치는
- *     apt 잠금이 남으므로 화면에서도 멈추지 않는다.</li>
+ * <li>{@code job list}·{@code job stop}: 명령줄을 끊어도 앱의 일은 끝까지 간다. 무엇이 돌고 있는지 보고,
+ *     폰 화면에서 멈출 수 있는 일(우분투 설치의 '중지', 게임 스트리밍 페어링 취소)은 같은 길로 멈춘다.</li>
  * <li>{@code screen shot}: 셸 권한(무선 디버깅 페어링)이 있으면 그 화면 전체, 없으면 Pocketop 창만 찍는다 (기획서 결정 110, 12-20).
  *     찍은 그림에 폰의 다른 앱 화면이 담길 수 있어 개발자 옵션 + 폰 허용이다.</li>
  * </ul>
@@ -28,8 +27,6 @@ public final class WorkCommands {
          * @return 멈춘 일의 이름들 (한 줄). 멈춘 것이 없으면 null
          */
         String stop();
-        /** @return Wine 상태 한 줄 (켜짐·꺼짐, 데스크톱이 있는지, 켜고 끄는 중인지) */
-        String wine();
         /**
          * 화면을 PNG 로 찍어 폰 저장소에 둔다.
          * @param screen    {@link #SCREENS} 중 하나
@@ -61,9 +58,6 @@ public final class WorkCommands {
                     String stopped = port.stop();
                     return stopped == null ? Reply.fail(Texts.get(R.string.cmd_job_nothing_to_stop)) : Reply.ok(Texts.get(R.string.cmd_job_stopped, stopped));
                 }));
-        cs.add(Command.of("wine_status", Texts.get(R.string.cmd_wine_status_title)).fromServer().grade(Grade.ALWAYS)
-                .desc(Texts.get(R.string.cmd_wine_status_desc))
-                .body(call -> Reply.ok(port.wine())));
         cs.add(Command.of("screen_shot", Texts.get(R.string.cmd_shot_title))
                 .desc(Texts.get(R.string.cmd_shot_desc))
                 .choice("screen", Texts.get(R.string.cmd_shot_screen), false, SCREENS)

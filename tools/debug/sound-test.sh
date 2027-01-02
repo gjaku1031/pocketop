@@ -1,20 +1,14 @@
 #!/bin/bash
 # 소리가 나는지, 언제 얼마나 끊겼는지 잰다 (#96). 기기를 정하는 법은 tools/dev/adb-env.sh.
-# usage: sound-test.sh app|mic [초] [--play '<게스트 명령>' | --no-play | --any] [--wait <초>] [--gap <시각>:<길이 초>]
-#        sound-test.sh tone <파일.wav> [초=60]
+# usage: sound-test.sh app|mic [초] [--any]
+#        sound-test.sh tone <파일.wav> [초=60] [--gap <시각>:<길이 초>]
 #   app  폰 안 녹음 (기본 8초, 60초까지). 앱이 내보내는 소리를 디지털로 잡는다. 듣는 쪽 소리는 끊지 않는다. 실기마다 쓴다
 #   mic  폰 마이크 녹음 (기본 6초, 9초까지). 스피커에서 실제로 나는지 본다. 시험용 폰에서, 소리 쪽을 고쳤을 때와 배포 전에 쓴다
-#   tone 시험음을 이 컴퓨터에 만든다. 다른 곳(스트림 PC, 브라우저)에서 틀 때
-# 무엇을 틀지:
-#   (그냥)      우분투에서 시험음을 paplay 로 튼다
-#   --play      우분투에서 다른 프로그램으로 튼다. 명령 끝에 시험음 파일이 붙는다. 뜨는 데 걸리면 --wait 를 늘린다 (기본 2초)
-#   --no-play   시험음을 이미 다른 데서 틀어 두었다 (`tone` 으로 만든 파일을 되풀이하지 말고 재는 것보다 길게)
+#   tone 시험음을 이 컴퓨터에 만든다. --gap 은 일부러 끊는다 (이 도구가 끊김을 찾는지 볼 때)
+# 재기 전에 시험음을 틀어 둔다: tone 으로 만든 파일을 우분투나 스트림 PC 에 옮겨 되풀이하지 말고 튼다 (재는 것보다 길게).
 #   --any       시험음이 아닌 소리(유튜브 등)가 이미 나고 있다. 소리가 나오는지만 본다 (app 만). 폰의 다른 앱 소리는 세지 않는다
-#   --gap       일부러 끊긴 시험음을 튼다 (이 도구가 끊김을 찾는지 볼 때)
-# 우분투에 시험음을 넣는 것은 run-as 라 debug 종류에서만 된다. release 종류에서는 --no-play 나 --any 로 잰다 (ADR-0039).
-# 예: sound-test.sh app                                                         데스크탑 소리
+# 예: sound-test.sh app 20                                                      시험음을 틀어 놓고
 #     sound-test.sh app --any                                                   Chrome 에서 영상을 틀어 놓고
-#     sound-test.sh app 20 --no-play                                            스트림 PC 에서 시험음을 틀어 놓고
 # 종료: 0 통과, 1 소리 문제, 2 쓰는 법, 3 잴 수 없음(녹음이 막힘·스피커 없음·너무 작음), 5 남이 폰을 쓰는 중.
 #   mic 에서 안 들리는 것은 3 이다: 스피커가 없는 모니터일 수 있다. 폰 음소거는 1 이고, 그때는 녹음하지 않는다.
 # 녹음은 이 컴퓨터의 메모리에만 있다가 사라진다. 폰에도 파일로 남지 않는다. 폰의 음량과 설정은 바꾸지 않는다.
@@ -36,29 +30,20 @@ case $kind in
   mic) secs=6 most=9 ;;
   *) usage ;;
 esac
-play=paplay wait=2 gap=() how=$kind
+how=$kind
 if [[ ${1:-} =~ ^[0-9] ]]; then secs=$1; shift; fi
 while [ $# -gt 0 ]; do
-  case $1 in
-    --no-play) play=; shift; continue ;;
-    --any) [ "$kind" = app ] || usage; play='' how=any; shift; continue ;;
-  esac
-  [ $# -ge 2 ] || usage
-  case $1 in --play) play=$2 ;; --wait) wait=$2 ;; --gap) gap+=(--gap "$2") ;; *) usage ;; esac
-  shift 2
+  case $1 in --any) [ "$kind" = app ] || usage; how=any; shift ;; *) usage ;; esac
 done
-if ! [[ $secs =~ ^[1-9][0-9]?$ && $wait =~ ^[1-9][0-9]?$ && $secs -le $most && $secs -ge 3 ]]; then usage; fi
+if ! [[ $secs =~ ^[1-9][0-9]?$ && $secs -le $most && $secs -ge 3 ]]; then usage; fi
 pick_device; need_free
-[ -z "$play" ] || has_run_as || die "release 종류에는 시험음을 넣을 수 없다. 소리를 다른 데서 틀고 --no-play 나 --any 로 잰다"
 
 tmp=$(mktemp -d) sent='' far=/data/local/tmp/pocketop-sound
-GUEST=files/.wayland-rt/pocketop-sound.wav   # 게스트의 /run/pocketop
 # shellcheck disable=SC2317,SC2329  # trap 이 부른다 (번호는 shellcheck 판마다 다르다)
 cleanup() {
   set +e
   # 녹음이 먼저다: 이 컴퓨터가 어떻게 끝나도 마이크가 켜진 채 남지 않는다 (폰에서도 정한 초에 스스로 끝난다)
   [ -z "$sent" ] || a shell "pkill -f '[S]oundCapture'; rm -rf $far" >/dev/null 2>&1
-  [ -z "$play" ] || as_app rm -f "$GUEST" >/dev/null 2>&1
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -94,14 +79,6 @@ fi
 uid=$(a shell pm list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\).*/\1/p")
 [ -n "$uid" ] || die "폰에 $PKG 가 없음"
 
-if [ -n "$play" ]; then
-  total=$((wait + secs + 10))
-  judge tone "$tmp/tone.wav" "$total" "${gap[@]}" || usage
-  as_app sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (데스크탑이 떠 있나)"
-  intent "debug guicmd timeout $total $play /run/pocketop/${GUEST##*/}"
-  sleep "$wait"
-fi
-
 sent=1
 { a shell mkdir -p "$far" && a push "$dex" "$far/capture.jar" && a push "$cache/scrcpy.jar" "$far/scrcpy.jar"; } >/dev/null 2>&1 || die "녹음 프로그램을 폰에 넣지 못함"
 [ "$kind" = app ] || echo "   폰 마이크를 $((secs + 1))초 켠다"
@@ -109,7 +86,4 @@ sent=1
 rc=0
 a exec-out "CLASSPATH=$far/capture.jar:$far/scrcpy.jar timeout $((secs + 8)) app_process / SoundCapture $kind $uid $secs 1000" < /dev/null |
   judge record "$how" "$secs" || rc=${PIPESTATUS[1]}
-if [ "$rc" != 0 ]; then
-  [ -z "$play" ] || as_app tail -n 5 files/gui/cmd.log 2>/dev/null | sed 's/^/   우분투: /' || true
-fi
 exit "$rc"

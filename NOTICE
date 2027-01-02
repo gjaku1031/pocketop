@@ -15,8 +15,7 @@ open questions, is in docs/third-party.md. License texts are next to the files
 or in licenses/.
 
 DroidDeck (https://gitlab.com/droiddeck/DroidDeck) - GPL-3.0, modified
-  The child-process limit commands (childlimit/ChildProcessLimit.java) and the
-  structure of the input method daemon (guest/assets/linux/pocketop-ime).
+  The structure of the input method daemon (guest/assets/linux/pocketop-ime).
 
 Artemis (https://github.com/ClassicOldSong/moonlight-android) and
 moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)

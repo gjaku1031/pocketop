@@ -138,31 +138,6 @@ class WorkerDoorTest {
         }
     }
 
-    @Test void 앞_판_일꾼_상주는_닿지_않은_것이고_옛_토큰으로_끝낼_수_있다() throws Exception {
-        // ADR-0074 올라오는 폰: 앞 판 상주의 첫 줄은 POCKETOPWORK1 이다
-        String token = TestDoorKeys.legacyToken();
-        try (ServerSocket ss = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
-            CompletableFuture<String> old = CompletableFuture.supplyAsync(() -> {
-                String last = "";
-                for (int i = 0; i < 2; i++) {
-                    try (Socket c = ss.accept()) {
-                        c.setSoTimeout(3000);
-                        if (TestDoorKeys.serveLegacy(c.getInputStream(), c.getOutputStream(), token, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND) == null) {
-                            last = DoorAuth.readLine(c.getInputStream());
-                        }
-                    } catch (IOException e) { last = "끊김"; }
-                }
-                return last;
-            });
-            WorkerDoor.Reply r = WorkerDoor.call(ss.getLocalPort(), TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO));
-            assertFalse(r.reached(), "새 앱은 옛 문과 말하지 않는다: 셸 길로 간다");
-            assertEquals(io.github.gjaku1031.pocketop.door.LegacyResident.Outcome.QUIT,
-                    io.github.gjaku1031.pocketop.door.LegacyResident.retire(ss.getLocalPort(), token, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND,
-                            out -> DoorAuth.writeLine(out, WorkerRequest.of(WorkerVerb.QUIT).line())));
-            assertEquals("quit", old.get(5, TimeUnit.SECONDS));
-        }
-    }
-
     @Test void 상주가_없으면_닿지_않음() throws Exception {
         assertFalse(WorkerDoor.call(-1, TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO)).reached(), "포트 파일 없음");
         int closed;

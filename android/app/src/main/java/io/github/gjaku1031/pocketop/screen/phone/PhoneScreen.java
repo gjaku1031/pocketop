@@ -704,7 +704,6 @@ public class PhoneScreen implements TileGrid.Listener {
             case RATES: showRates(); break;
             case ONLY: new DesktopOnlyApps(act, this, (name, args, then) -> command(name, () -> args, null, then != null, then)).open(); break;
             case CABLE_HELP: showCableHelp(); break;
-            case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
             case BACKUP: if (free()) act.pickBackup(false); break;
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
@@ -783,11 +782,10 @@ public class PhoneScreen implements TileGrid.Listener {
      */
     private void nowOrLater(SettingsPage.Row r, String command, android.net.Uri picked) {
         QuitLater later = QuitLater.of(act);
-        // 갱신은 떠 있는 데스크탑을 내리고 할 뿐이고, 복원은 우분투의 프로그램을 모두 끝낸다
-        boolean open = SettingsUbuntu.REFRESH.equals(command) ? act.desktopOpen() : act.monitorOpen(), waiting = later.command() != null;
+        boolean open = act.monitorOpen(), waiting = later.command() != null;
         if (command != null && !free()) return;
         Runnable now = command == null ? () -> act.pickBackup(true)
-                : () -> command(command, () -> command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(act.desktopOpen()) : java.util.Map.of(), picked);
+                : () -> command(command, java.util.Map::of, picked);
         if (!open && !waiting) { now.run(); return; }
         java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
         what.put(Texts.get(R.string.later_now), () -> { later.clear(); now.run(); });

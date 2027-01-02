@@ -41,7 +41,7 @@ pocketop remote close
 
 | 묶음 | 명령 |
 |---|---|
-| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `second-screen status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
+| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `second-screen status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list` |
 | 알림·통로 | `notify`(제목 앞에 "서버 dev:"), `remote close` |
 | 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `second-screen off`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
 
@@ -51,16 +51,16 @@ pocketop remote close
 
 | 명령 | 까닭 |
 |---|---|
-| 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `ubuntu replace`, `ubuntu desktop remove`, `backup export`·`backup import`·`backup packages`, `remote open`, `camera on`·`mic on`, `phone-files on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
-| `settings export`·`settings import`, `tile icon`, `appimage open` | 폰 우분투의 아무 파일을 쓰거나 읽거나 돌린다 |
-| `appimage list`·`appimage remove`, `phone-files status`·`phone-files off` | 폰에 있는 프로그램과 파일의 일이다: 목록은 사람이 연 프로그램을 드러내고, 제거와 끄기는 쓰던 것을 멈춘다 |
+| 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `ubuntu replace`, `backup export`·`backup import`·`backup packages`, `remote open`, `camera on`·`mic on`, `phone-files on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
+| `settings export`·`settings import`, `tile icon` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
+| `phone-files status`·`phone-files off` | 폰에 있는 파일의 일이다: 끄기는 쓰던 것을 멈춘다 |
 | `log read`·`log export`, `notices list`·`notices clear`, `backup check`, `backup result`, `debug` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
 | `vm status`·`vm start`·`vm stop`·`vm swap`·`vm gpu`·`vm log` | 통로가 지나는 우분투를 켜고 끄고 그 메모리를 바꾸고, 그 콘솔을 내보낸다 |
 | `port status`·`port open`·`port close` | 폰에 다른 문을 열고 닫고, 폰의 주소를 내보낸다 |
 | `only status`·`only list`·`only on`·`only off`·`only keep`·`only unkeep` | 폰에 깔린 앱의 이름을 내보내고, 폰의 다른 앱을 끈다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
-| `ubuntu refresh`·`ubuntu desktop install` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
+| `ubuntu desktop install` | 오래 도는 설치다 |
 | `video-decode status` | 켜고 끄는 설정(`videoDecode`)이 서버에서 안 된다: 폰 앞의 사람이 본다 |
 | `cursor-blur status`·`cursor-blur measure` | 모니터 앞에서 마우스를 움직이는 사람이 본다 |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |

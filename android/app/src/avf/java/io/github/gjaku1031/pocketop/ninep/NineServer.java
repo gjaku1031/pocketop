@@ -523,7 +523,7 @@ public final class NineServer {
 
     private void setattr(Message q) throws IOException {
         with(q.i32(), f -> {
-            // 권한과 주인은 폰의 저장소에 없다. 지금 판처럼 되었다고 답한다: 안 된다고 하면 cp -p 와 tar 가 실패로 끝난다
+            // 권한과 주인은 폰의 저장소에 없다. 되었다고 답한다: 안 된다고 하면 cp -p 와 tar 가 실패로 끝난다
             int what = q.i32();
             q.data(12);
             long size = q.i64(), atime = q.i64(), atimeNs = q.i64(), mtime = q.i64(), mtimeNs = q.i64();

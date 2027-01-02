@@ -13,7 +13,7 @@ import android.view.Display;
  * <li>화면: DisplayManager 리스너 하나. Activity 가 없어도 듣는다. Presentation 화면 목록을 묻는 곳은 앱에서 여기 하나다.</li>
  * <li>기준 화면: {@link MonitorPacesetter} 의 관찰자 ({@link #follow}).</li>
  * </ul>
- * 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (게스트에는 메인이 바인더로 넘긴다).
+ * 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :gpu} 프로세스에서는 만들지 않는다 (게스트에는 메인이 바인더로 넘긴다).
  */
 public final class MonitorFeed {
     public static final String TAG = "PocketopMonitor";

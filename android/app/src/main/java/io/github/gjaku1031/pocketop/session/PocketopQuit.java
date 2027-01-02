@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * <li>꺼둠 표시 ({@link PocketopOff}): 도중에 프로세스가 죽어도 감시 작업·재부팅·업데이트가 다시 띄우지 않게 맨 먼저.</li>
  * <li>연결 순간 경주 상주(셸 uid, ADR-0030) 내리기 → SF 기준 화면 풀기. 문라이트 끊기와 PC 세션 끝내기는 adb 가 필요 없어 이 둘과
  *     함께 돌고, 데스크탑을 끄기 전에 합친다 (PC 가 꺼져 답을 기다려도 전체가 늦지 않게).</li>
- * <li>데스크탑(:wayland) 정상 종료와 로컬 터미널 셸 멈춤 → 우분투가 가상 머신인 판이면 그것을 끄고 기다림({@link Device#guestOff}) → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
+ * <li>데스크탑(:gpu) 정상 종료와 로컬 터미널 셸 멈춤 → 가상 머신을 끄고 기다림({@link Device#guestOff}) → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
  * <li>무선 디버깅 끄기 (시험용 디버그 인텐트는 건너뜀: VM 의 adb 가 끊기지 않게).</li>
  * <li>Pocketop 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
  * </ol>
@@ -159,7 +159,7 @@ public final class PocketopQuit {
      *
      * @param pid  프로세스 번호
      * @param uid  실제 uid
-     * @param name 명령 줄 첫 인자 (안드로이드 프로세스는 프로세스 이름, 예: {@code …:wayland})
+     * @param name 명령 줄 첫 인자 (안드로이드 프로세스는 프로세스 이름, 예: {@code …:gpu})
      * @param deaf SIGTERM 을 막거나 무시하고 있다 ({@link #deaf}): SIGTERM 차례에 빼고 SIGKILL 로만
      */
     public record Proc(int pid, int uid, String name, boolean deaf) { }
@@ -167,7 +167,7 @@ public final class PocketopQuit {
     /**
      * 시그널을 보낼 Pocketop uid 의 프로세스들 (pid 차례): 나(self)와 이름이 spare 인 것은 뺀다.
      * 게스트(우분투 프로그램·게스트 adb 서버)는 Pocketop 과 같은 uid 로 돈다 (ADR-0003): 부모를 죽여도 init 으로 옮겨 살아남으므로 하나씩 보낸다.
-     * SIGTERM 때는 컴포지터(:wayland)를 뺀다 — 제가 데스크탑을 정상 종료한 뒤 내려간다. SIGKILL 때는 나만 뺀다.
+     * SIGTERM 때는 컴포지터(:gpu)를 뺀다 — 제가 데스크탑을 정상 종료한 뒤 내려간다. SIGKILL 때는 나만 뺀다.
      * 셸 uid(경주 상주)·남의 앱은 고르지 않는다 (보낼 수도 없다)
      *
      * @param all   {@code /proc} 에서 읽은 프로세스

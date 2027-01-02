@@ -148,14 +148,6 @@ public final class Command {
      */
     public Command integer(String name, String desc) { return param(name, "integer", desc, true, null); }
     /**
-     * 안 줘도 되는 참·거짓 인자 (차례로 준 낱말로도 받는다. 이름으로만 받으려면 {@link #optFlag}).
-     *
-     * @param name 인자 이름
-     * @param desc 설명 (앱의 언어)
-     * @return 이 선언 (이어 적기)
-     */
-    public Command optBool(String name, String desc) { return param(name, "boolean", desc, false, null); }
-    /**
      * 꼭 줘야 하는 참·거짓 인자.
      *
      * @param name 인자 이름

@@ -14,9 +14,7 @@ class MonitorNoticeTest {
 
     /** 우분투·데스크탑이 깔리고 아직 뜨지 않은 처음 상태 */
     private static MonitorNotice.State installed() {
-        MonitorNotice.State s = new MonitorNotice.State();
-        s.desktopInstalled = true;
-        return s;
+        return new MonitorNotice.State();
     }
 
     @Test
@@ -69,14 +67,6 @@ class MonitorNoticeTest {
         s.desktopUp = true;
         s.installing = true;
         assertEquals(MonitorNotice.Kind.NONE, MonitorNotice.of(s).kind);
-    }
-
-    @Test
-    void 데스크탑이_깔리지_않으면_설정의_우분투로() {
-        MonitorNotice n = MonitorNotice.of(new MonitorNotice.State());
-        assertEquals(MonitorNotice.Kind.NO_DESKTOP, n.kind);
-        assertTrue(n.message.contains("설정 > 우분투"), n.message);
-        assertFalse(n.progress());
     }
 
     @Test

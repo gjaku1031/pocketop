@@ -10,7 +10,7 @@ package io.github.gjaku1031.pocketop.capability;
  * @param dex     삼성 DeX 가 있는 폰
  * @param wifi    무선 디버깅은 와이파이로만 붙는다
  * @param layouts 키의 자리로 그 키보드의 배열을 묻는 API (안드로이드 13 부터, {@code input.KeyLocations})
- * @param videoDecode 영상 하드웨어 해독을 실기로 확인한 모델. 가상 머신 판에서는 영상 칩이 있는 폰 ({@link Gpu#videoDecode})
+ * @param videoDecode 영상 칩이 있는 폰 ({@link VideoChip})
  * @param localNetwork 로컬 네트워크를 쓸 수 있다 ({@link LocalNetwork}). 도는 중에 바뀐다
  */
 record Readings(Found sfdo, Found hal, Found kgsl, boolean metaKey, boolean dex, boolean wifi, boolean layouts, boolean videoDecode, boolean localNetwork) {

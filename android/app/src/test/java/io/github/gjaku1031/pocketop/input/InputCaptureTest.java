@@ -59,6 +59,13 @@ class InputCaptureTest {
         @Override public boolean button(int btn, boolean down) { return guest.add(down ? "↓" : "↑"); }
     };
 
+    /** 커서가 그 자리로 갔다 (모니터 px) */
+    private void point(float x, float y) {
+        mouse.x = x;
+        mouse.y = y;
+        mouse.updateCursor();
+    }
+
     /** 키 누름 하나 (반복 0) */
     private static KeyRoute.Input down(int code) {
         KeyRoute.Input in = new KeyRoute.Input();
@@ -270,26 +277,26 @@ class InputCaptureTest {
         assertEquals(List.of("pointer", "keys on"), log);
     }
 
-    @Test void 문라이트_PC_커서_모드에서_pointAt_뒤에도_Pocketop_커서가_안_보인다() {
+    @Test void 문라이트_PC_커서_모드에서_커서를_옮겨도_Pocketop_커서가_안_보인다() {
         moonlight = true;
         pcCursor = true;
-        mouse.pointAt(100, 200);   // 디버그 gui click (#281)
+        point(100, 200);
         assertFalse(mouse.visible(), "보이는 커서는 영상 속 PC 커서 하나 (#400)");
         assertEquals(100, mouse.x, 0);
 
         moonlight = false;
         pcCursor = false;
-        mouse.pointAt(300, 400);
+        point(300, 400);
         assertTrue(mouse.visible(), "데스크탑에서는 보인다");
     }
 
     @Test void 마우스_잡기를_끄면_Pocketop_커서가_숨고_다시_잡으면_보인다() {
-        mouse.pointAt(10, 10);
+        point(10, 10);
         assertTrue(mouse.visible());
         capture.toggleMouse(InputCapture.Cause.TILE);
         assertFalse(mouse.visible());
-        mouse.pointAt(20, 20);
-        assertFalse(mouse.visible(), "마우스를 놓았으면 pointAt 도 커서를 켜지 않는다");
+        point(20, 20);
+        assertFalse(mouse.visible(), "마우스를 놓았으면 옮겨도 커서를 켜지 않는다");
         capture.toggleMouse(InputCapture.Cause.TILE);
         assertTrue(mouse.visible());
     }

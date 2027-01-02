@@ -26,7 +26,7 @@ vm/kit.sh build      # 커널, 모듈, Venus, RADV, 영상 해독, KWin 효과, 
 vm/kit.sh test       # QEMU 시험 25분쯤. /dev/vhost-vsock 과 /dev/udmabuf 가 있어야 한다
 ```
 
-`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. `build.yml` 의 `apk-avf` 가 avf 판의 APK 에 담고 `tools/ci/avf-vm-check.py` 가 지은 그대로인지 본다. 손으로 앱을 지을 때는 `cp -R vm/out/assets vm/out/jniLibs android/app/src/avf/`. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 돌고, 바뀌지 않은 조각은 캐시에서 꺼낸다. 지은 것으로 QEMU 시험도 돌린다(우분투의 옛 Mesa 를 보는 `gl-ubuntu` 만 빼고).
+`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. `build.yml` 의 `apk-avf` 가 APK 에 담고 `tools/ci/avf-vm-check.py` 가 지은 그대로인지 본다. 손으로 앱을 지을 때는 `cp -R vm/out/assets vm/out/jniLibs android/app/src/avf/`. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 돌고, 바뀌지 않은 조각은 캐시에서 꺼낸다. 지은 것으로 QEMU 시험도 돌린다(우분투의 옛 Mesa 를 보는 `gl-ubuntu` 만 빼고).
 
 `vm/out/kit.json` 에 판과 해시가 있다. `venus_proto` 는 앱의 렌더러와 게스트의 모듈이 말하는 통로의 판이고, 둘이 다르면 `kit.sh` 가 실패한다. 판을 올릴 때는 `venus/include/pocketop_venus_proto.h` 의 `PV_VERSION`.
 
@@ -39,7 +39,7 @@ vm/kit.sh test       # QEMU 시험 25분쯤. /dev/vhost-vsock 과 /dev/udmabuf �
 - 커널에 적히는 때와 기계는 `kernel/SOURCE` 의 `KERNEL_DATE` 와 정해 둔 이름이다.
 - 묶음(cpio, tar)은 이름 순서로 담고 시각과 주인을 지운다.
 
-avf 판의 Release 에 붙는 소스 묶음에는 상류의 소스가 `vm/dl/` 에 들어 있어, 받지 않고 짓는다. `VM_OFFLINE=1` 이면 짓는 컨테이너의 망을 끊는다. Release 를 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 길로 지어 `kit.json` 을 견준다.
+Release 에 붙는 소스 묶음에는 상류의 소스가 `vm/dl/` 에 들어 있어, 받지 않고 짓는다. `VM_OFFLINE=1` 이면 짓는 컨테이너의 망을 끊는다. Release 를 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 길로 지어 `kit.json` 을 견준다.
 
 ```sh
 vm/venus/build.sh ndk && VM_OFFLINE=1 vm/kit.sh build
@@ -55,7 +55,7 @@ vm/venus/build.sh ndk && VM_OFFLINE=1 vm/kit.sh build
 | Mesa, virglrenderer, NDK | `venus/SOURCE` | `docs/third-party.md` 의 줄. NDK 는 앱의 `ndkVersion` 과 같은 판 |
 | RADV | `radv/SOURCE` | 상류의 `subprojects/*.wrap` 이 바뀌었으면 `RADV_WRAPS` 도. `docs/third-party.md` 의 줄, `licenses/radv-xclipse.txt` (상류의 `android/NOTICE.txt`) |
 | v4l2loopback | `module/SOURCE` | `docs/third-party.md` 의 줄 |
-| 영상 해독의 Mesa, xdesk, termux-va | `tools/video-decode-build/build.sh` 의 `MESA=` `XDESK=` `TERMUX_VA=` | 두 판이 함께 쓴다. `vm/video/build.sh` 와 그 시험도 함께. `docs/third-party.md` 의 두 줄 |
+| 영상 해독의 Mesa, xdesk, termux-va | `tools/video-decode-build/build.sh` 의 `MESA=` `XDESK=` `TERMUX_VA=` | `vm/video/build.sh` 와 그 시험도 함께. `docs/third-party.md` 의 두 줄 |
 | 우분투의 KWin 이 갱신됨 | `kwin/SOURCE` | 줄을 더하고 앞의 줄은 남긴다. `vm/kwin/test.sh screen <판>`. 새 앱을 내야 커서 모션 블러가 돌아온다 |
 | 처음 받는 우분투 | `system/SOURCE` | `vm/system/test.sh full` 로 받을 양과 자리를 다시 잰다 |
 | 컴파일러와 시험의 우분투 | `Dockerfile` 의 snapshot 날짜 | 산출물이 모두 바뀐다 |

@@ -31,7 +31,7 @@ exit 0
 """
 
 
-# 가상 머신의 우분투: 세션의 환경은 systemd 에 묻고, 앱은 세션의 묶음에서 띄운다
+# 세션의 환경은 systemd 에 묻고, 앱은 세션의 묶음에서 띄운다
 BUSCTL = r"""#!/bin/bash
 [ -e "$FAKE/no-desktop" ] && { echo '{"type":"as","data":["HOME=/x"]}'; exit; }
 echo '{"type":"as","data":["WAYLAND_DISPLAY=wayland-0","FROM_SESSION=yes","POCKETOP_FAVOURITE=session","NAME=a = 한글"]}'
@@ -54,10 +54,9 @@ class FavouriteTest(unittest.TestCase):
         self.top = os.path.realpath(tmp.name)
         for d in ("bin", "run", "home", "fake", "share/applications", "mine/applications", "share/icons/hicolor/128x128/apps", "share/pixmaps"):
             os.makedirs(os.path.join(self.top, d))
-        for name, text in (("gdbus", GDBUS), ("gio", GIO)):
+        for name, text in (("gdbus", GDBUS), ("gio", GIO), ("busctl", BUSCTL), ("systemd-run", SYSTEMD_RUN)):
             self.put("bin/" + name, text)
             os.chmod(os.path.join(self.top, "bin", name), 0o755)
-        self.put("run/pocketop-session-env", 'declare -x FROM_SESSION="yes"\ndeclare -x POCKETOP_FAVOURITE="session"\n')
         self.env = {"PATH": os.path.join(self.top, "bin") + ":/usr/bin:/bin", "HOME": os.path.join(self.top, "home"), "FAKE": os.path.join(self.top, "fake"),
                     "XDG_RUNTIME_DIR": os.path.join(self.top, "run"), "XDG_DATA_HOME": os.path.join(self.top, "mine"), "XDG_DATA_DIRS": os.path.join(self.top, "share"),
                     "LANG": "ko_KR.UTF-8", "POCKETOP_WINDOW_WAIT": "1", "POCKETOP_SESSION_WAIT": "0.3", "POCKETOP_FAVOURITE": "mark"}
@@ -112,7 +111,7 @@ class FavouriteTest(unittest.TestCase):
         self.entry("org.kde.dolphin")
         r = self.run_it("open", "org.kde.dolphin")
         self.assertEqual((r.returncode, r.stderr), (0, ""))
-        self.assertEqual(self.log(), "gio launch %s/share/applications/org.kde.dolphin.desktop session=yes\n" % self.top)
+        self.assertEqual(self.log(), "systemd-run\ngio launch %s/share/applications/org.kde.dolphin.desktop session=yes\n" % self.top)
 
     def test_떠_있으면_띄우지_않고_앞뒤를_바꾼다(self):
         self.entry("org.kde.dolphin", "StartupWMClass=Dolphin")
@@ -131,13 +130,13 @@ class FavouriteTest(unittest.TestCase):
         self.assertEqual(self.run_it("open", "app").returncode, 5)
         self.put("fake/broken", "")
         self.assertEqual(self.run_it("open", "app").returncode, 4)
-        os.remove(os.path.join(self.top, "run/pocketop-session-env"))
+        self.put("fake/no-desktop", "")
         self.assertEqual(self.run_it("open", "app").returncode, 6)
 
     # ---- 명령 ----
     def test_명령은_적은_그대로_돌고_끝_코드와_출력이_남는다(self):
         r = self.run_it("command", "echo \"a  b\" | tr a c; echo '$HOME' >&2; exit 7")
-        self.assertEqual((r.returncode, r.stdout, r.stderr), (7, "c  b\n", "$HOME\n"))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (7, "c  b\n$HOME\n", ""))   # 오류도 한 줄기로 온다 (with_reader)
         self.assertEqual(self.run_it("command", "no-such-command-x").returncode, 127)
 
     def test_데스크탑이_떠_있을_때만_세션의_환경을_입고_표시는_지킨다(self):
@@ -151,26 +150,11 @@ class FavouriteTest(unittest.TestCase):
                              env=self.env, stdout=subprocess.PIPE, text=True, check=True).stdout
         self.assertEqual(int(out.split()[1], 16), 0)
 
-    def vm(self):
-        for name, text in (("busctl", BUSCTL), ("systemd-run", SYSTEMD_RUN)):
-            self.put("bin/" + name, text)
-            os.chmod(os.path.join(self.top, "bin", name), 0o755)
-        os.remove(os.path.join(self.top, "run/pocketop-session-env"))
-        self.env["POCKETOP_RELAY"] = SCRIPT   # 있기만 하면 되는 파일
-
-    def test_가상_머신에서는_systemd_의_환경으로_묶음_안에_띄운다(self):
-        self.vm()
-        self.entry("app")
-        r = self.run_it("open", "app")
-        self.assertEqual((r.returncode, r.stderr), (0, ""))
-        self.assertEqual(self.log(), "systemd-run\ngio launch %s/share/applications/app.desktop session=yes\n" % self.top)
+    def test_명령도_systemd_의_환경을_입고_주소를_앱에_보내는_BROWSER_는_뺀다(self):
         show = 'echo "${FROM_SESSION:-no} $POCKETOP_FAVOURITE ${BROWSER:-none} $NAME"'
         self.assertEqual(self.run_it("command", show, POCKETOP_DESKTOP_UP="1", BROWSER="ours").stdout, "yes mark none a = 한글\n")
-        self.put("fake/no-desktop", "")
-        self.assertEqual(self.run_it("open", "app").returncode, 6)
 
-    def test_가상_머신에서_남긴_프로그램은_명령이_끝난_뒤에도_글을_찍을_수_있다(self):
-        self.vm()
+    def test_남긴_프로그램은_명령이_끝난_뒤에도_글을_찍을_수_있다(self):
         alive = os.path.join(self.top, "fake/alive")
         p = subprocess.Popen([sys.executable, SCRIPT, "command", "(sleep 1; echo late; echo late; echo yes > '%s') & echo first; exit 7" % alive],
                              env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)

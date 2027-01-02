@@ -17,7 +17,7 @@ class GitHubReleasesTest {
         assertEquals(repo + "/releases/latest", GitHubReleases.url(Channel.STABLE));
         // 개발판은 prerelease 가 든 목록에서 가장 큰 번호를 고른다 (그대로)
         assertEquals(repo + "/releases?per_page=30", GitHubReleases.url(Channel.DEV));
-        // 지금 판의 릴리스가 훨씬 자주 나온다: 마지막 avf 판이 첫 쪽에서 밀려나지 않게 길게 묻는다
+        // 옛 판의 릴리스가 많이 쌓여 있다: 마지막 avf-N 이 첫 쪽에서 밀려나지 않게 길게 묻는다
         assertEquals(repo + "/releases?per_page=100", GitHubReleases.url(Channel.AVF));
     }
 

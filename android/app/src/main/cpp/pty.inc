@@ -104,6 +104,5 @@ JNIEXPORT jint JNICALL POCKETOP_JNI(vt_Pty_waitFor)(JNIEnv *, jclass, jint pid) 
   return 0;
 }
 
-JNIEXPORT void JNICALL POCKETOP_JNI(vt_Pty_close)(JNIEnv *, jclass, jint fd) { close(fd); }
 
 }  // extern "C"

@@ -225,7 +225,7 @@ class PocketopImeTest(unittest.TestCase):
     def test_청하지_않은_연결에는_표시가_가지_않는다(self):
         self.control()
         self.activate()
-        self.assertIsNone(self.reply(0.2), "지금 판의 앱은 답을 'k' 로만 안다")
+        self.assertIsNone(self.reply(0.2), "옛 판의 앱은 답을 'k' 로만 안다")
 
 
 class FakeBus:

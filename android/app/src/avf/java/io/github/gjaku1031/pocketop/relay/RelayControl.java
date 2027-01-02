@@ -100,13 +100,6 @@ public final class RelayControl implements Closeable {
     public boolean inUbuntu() { return Boolean.TRUE.equals(hello.opt("ubuntu")); }
 
     /**
-     * 이번 부팅의 이름. 게스트가 다시 켜졌는지 견준다.
-     *
-     * @return 리눅스의 boot id
-     */
-    public String bootId() { return hello.optString("boot"); }
-
-    /**
      * 요청 하나를 하고 답을 기다린다.
      *
      * @param what      요청의 이름 ({@code status}, {@code grow} …)

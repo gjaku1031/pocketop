@@ -25,7 +25,6 @@ class ReportTest {
     @Test void 머리와_제목과_줄이_모두_가려진다() {
         Report r = Report.of("Pocketop\n지어낸방송 폰", List.of(new Report.Section("지어낸방송 로그", List.of("password=hunter two", "192.0.2.4 에 붙음"))), redactor);
         assertFalse(r.text().contains("지어낸방송") || r.text().contains("two") || r.text().contains("192.0.2.4"), r.text());
-        assertFalse(r.summary().contains("지어낸방송"));
         assertEquals(String.join("\n", r.lines()) + "\n", r.text());
     }
 
@@ -65,21 +64,6 @@ class ReportTest {
         Report r = Report.of("p", List.of(new Report.Section("s", Collections.nCopies(2000, "y".repeat(500))), new Report.Section("t", List.of("끝줄"))), redactor);
         assertTrue(r.text().length() < Report.SECTION_CHARS + 2000);
         assertTrue(r.lines().contains("끝줄"));
-    }
-
-    @Test void 넘치면_10초_줄부터_뺀다() {
-        String every = "12-13 08:40:37.775  1 2 I DroidDeckWayland: [pace] 최근 10초: " + "y".repeat(400), event = "12-13 08:40:37.775  1 2 I PocketopGui : 일 ";
-        List<String> log = new java.util.ArrayList<>();
-        for (int n = 0; n < 1000; n++) {
-            log.add(every + n);
-            if (n % 100 == 0) log.add(event + n);
-        }
-        List<String> r = Report.of("p", List.of(new Report.Section("s", log)), redactor).lines();
-        assertTrue(String.join("\n", r).length() < Report.SECTION_CHARS + 2000);
-        for (int n = 0; n < 1000; n += 100) assertTrue(r.contains(event + n), "일이 일어난 줄은 남는다: " + n);
-        assertTrue(r.contains(every + 999) && !r.contains(every + 0), "10초 줄은 새것이 남는다");
-        assertTrue(r.stream().filter(l -> l.startsWith(every)).count() > 300, "넘치는 만큼만 뺀다");
-        assertEquals(List.of(every + 1), Report.of("p", List.of(new Report.Section("s", List.of(every + 1))), redactor).lines().subList(3, 4), "넘치지 않으면 그대로");
     }
 
     @Test void 설정은_표에_있는_값만() {

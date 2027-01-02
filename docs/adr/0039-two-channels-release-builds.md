@@ -28,7 +28,7 @@
 12. **우분투 설치·백업·가져오기가 도는 동안에는 깔지 않는다** (`guest/GuestWork`). 깔리면 안드로이드가 앱을 내려 그 일이 끊긴다. 알림에서 설치를 눌렀으면 받아 두고 일이 끝난 뒤 다시 묻고, 명령은 무엇이 도는지 답한다. 시스템 확인 창이 이미 떠 있을 때 시작한 일은 막지 못한다.
 
 **배포와 서명 (옛 0022)**
-12. **GitHub Release 로만 낸다.** `targetSdk 28` 이라 Play 에는 올릴 수 없다. 앱은 인증 없이 공개 Release 를 묻는다. 비공개 동안 폰에 붙여 넣던 토큰(옛 0013)은 없앴고, 올라온 폰에 남은 것은 앱이 뜰 때 지운다 (`update/RetiredUpdateToken`).
+12. **GitHub Release 로만 낸다.** `targetSdk 28` 이라 Play 에는 올릴 수 없다. 앱은 인증 없이 공개 Release 를 묻는다. 비공개 동안 폰에 붙여 넣던 토큰(옛 0013)은 없앴다.
 13. **versionCode 는 2026-01-01 UTC 부터 지난 분이다** (`tools/ci/version-code.sh`). Actions 의 run number 는 워크플로나 저장소가 바뀌면 1 부터 다시 세서 덮어 깔 수 없게 된다.
 14. **릴리스 키는 저장소 밖에 둔다.** CI 는 시크릿 `POCKETOP_RELEASE_*` 넷을 임시 파일로 풀어 쓰고 지운다. 시크릿이 없으면 안드로이드의 debug 키로 서명한다. 처음부터 키 하나로 모든 CI 빌드를 서명한다: 키가 바뀌면 이미 깔린 앱 위에 깔리지 않는다. 키를 잃으면 업데이트를 다시는 낼 수 없으니 두 곳 넘게 보관한다. fork PR 에는 시크릿이 가지 않아, 그 빌드는 공식 앱 위에 깔리지 않는다.
 15. **공개 저장소에서는 모든 잡이 GitHub-hosted 로 간다** ("공개 전환 절차"). self-hosted runner 는 저장소에서 떼어 둔다: fork PR 은 워크플로 파일을 고쳐 낼 수 있어, 파일 안의 조건만으로는 남의 코드가 우리 기계에서 도는 것을 막지 못한다. 워크플로의 기본 권한은 읽기이고, Release 를 올리는 잡만 쓰기를 갖는다.
@@ -38,8 +38,6 @@
 |---|---|---|
 | `tools/debug/gui.sh`, `desktop-count.sh`, `shot.sh` | 그대로 | 그대로 (`run-as` 를 쓰지 않는다. `gui.sh` 만 개발자 옵션이 필요하다) |
 | `tools/debug/logs.sh`, `moon-frames.sh`, `monitor-jank.sh` | `run-as` 로 읽는다 | 앱이 정해진 로그만 `Android/data/<패키지>/files/debug` 로 복사하고(`debug files`) 도구가 그것을 읽는다. 복사본은 640 이라 셸의 그룹까지만 읽는다 |
-| `tools/debug/sound-test.sh` | 그대로 | 우분투에 시험음을 넣지 못한다. 소리를 다른 데서 틀고 `--no-play` 나 `--any` 로 잰다 |
-| `tools/debug/key-count.sh` | 그대로 | 안 된다 (우분투에 기록하는 프로그램을 넣어야 한다) |
 | `vt.VtTestActivity`, 손으로 하는 `run-as … cat` | 된다 | 안 된다. debug 종류를 깐다 |
 | `tools/dev/deploy.sh` | `app-debug` 를 깐다 | 아티팩트가 없으면 개발판 Release 를 깐다. 번호가 낮은 빌드로는 되돌아가지 못한다 |
 

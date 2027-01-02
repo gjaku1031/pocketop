@@ -61,7 +61,7 @@ public final class Terminal {
 
     private static final class Ubuntu extends RelayGuest {
         Ubuntu(Machine m) { super(new GuestLine(m)); }
-        @Override public GuestState state() { return new GuestState(true, null, 0, 0, null, true, false); }
+        @Override public GuestState state() { return GuestState.READY; }
     }
 
     /** 터미널 하나와 그것이 찍은 것 */
@@ -219,7 +219,7 @@ public final class Terminal {
     }
 
     private static void commands(Guest g, Path direct) throws Exception {
-        String now = "POCKETOP_RELAY=/none POCKETOP_SOCKET=" + direct + "/pocketop.sock ";
+        String now = "POCKETOP_SOCKET=" + direct + "/pocketop.sock ";
         List<String> all = new ArrayList<>(List.of("status", "help", "help settings", "", "nope", "settings", "settings get", "settings get mouseSpeed",
                 "settings get mouseSpeed --json", "nope --json", "settings set mouseSpeed 2", "settings set mouseSpeed 999", "settings reset-all",
                 "settings reset-all --json", "developer on", "notify 빌드 '끝났음 모두' --group ci", "log read app", "settings get '한글 이름'"));
@@ -234,7 +234,7 @@ public final class Terminal {
             if (want.equals(got)) same++;
             else check("pocketop " + words, got, want);
         }
-        check("명령의 답, 오류, 끝 코드가 지금 판과 같다 (코드 " + codes + ")", same, all.size());
+        check("명령의 답, 오류, 끝 코드가 옛 판과 같다 (코드 " + codes + ")", same, all.size());
         check("토큰이 틀리면", sh(g, "echo bad > /tmp/bad; POCKETOP_TOKEN=/tmp/bad pocketop status"), sh(g, "echo bad > /tmp/bad; " + now + "POCKETOP_TOKEN=/tmp/bad pocketop status"));
         check("토큰의 권한", sh(g, "stat -c '%a %U' /run/pocketop/pocketop.token"), "600 ubuntu\n||0");
         check("한꺼번에 60개", sh(g, "for i in $(seq 60); do pocketop status > /dev/null & done; r=0; for j in $(jobs -p); do wait $j || r=$?; done; exit $r"), "||0");

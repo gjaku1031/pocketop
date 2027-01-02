@@ -44,7 +44,6 @@ Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font Name). 글꼴�
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
 | `.../pocketop/panel/WakeKeys.java`, `PanelPowerMain.java` | [OpalDesk](https://github.com/lengsukq/OpalDesk) `c1c397f1` 의 `DoubleTapWakeDetector`·`VolumeKeyWakeDetector` (두드림의 잣대), `IsolatedDisplayControl` (따로 띄우는 꼴)을 옮기고 고침 | MIT (`licenses/opaldesk.txt`) | 그대로 |
 | `.../pocketop/panel/PanelPowerMain.java` | [scrcpy](https://github.com/Genymobile/scrcpy) `3d624f8b` 의 `DisplayControl`·`SurfaceControl` (화면 토큰을 얻고 전원을 바꾸는 길)을 옮기고 고침 | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | `.../pocketop/evdev/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |

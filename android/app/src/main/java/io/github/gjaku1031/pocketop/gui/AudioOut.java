@@ -15,8 +15,8 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 게스트 소리 재생: 우분투의 소리(48kHz float32 스테레오)를 AudioTrack 으로 내보낸다. 받아 오는 길은 판마다 다르다
- * (지금 판은 파이프 {@code PipeSound}, avf 판은 가상 머신과의 연결 {@code DesktopSound}). 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
+ * 게스트 소리 재생: 우분투의 소리(48kHz float32 스테레오)를 AudioTrack 으로 내보낸다. 받아 오는 길은 가상 머신과의 연결이다
+ * ({@code DesktopSound}). 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
  * 게스트 출력 음량만큼 깎인 소리는 되돌린다 ({@link GuestGain}): 음량은 폰 미디어 음량 하나다 ({@code media.VolumeSync}).
  * 소리를 float 로 받는 까닭이 이것이다: 16비트로 깎았다 되돌리면 작은 음량에서 잡음이 커진다.
  */

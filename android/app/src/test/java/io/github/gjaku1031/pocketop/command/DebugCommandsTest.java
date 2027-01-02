@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,6 @@ class DebugCommandsTest {
     final List<String> replies = new ArrayList<>();
     final List<Runnable> later = new ArrayList<>();
     MonitorApp app = MonitorApp.DESKTOP;
-    boolean guiConnected = true;
     boolean circling, captureOn = true;
     boolean open = true;
     /** 가짜 종료의 막은 까닭 (null = 끄는 중) */
@@ -35,18 +33,12 @@ class DebugCommandsTest {
     final List<java.util.function.Consumer<String>> pocketopAnswers = new ArrayList<>();
     final List<java.util.function.Consumer<String>> raceAnswers = new ArrayList<>();
 
-    final GuiCommands gui = new GuiCommands() {
-        @Override public boolean cmd(String c) { did.add("cmd " + c); return guiConnected; }
-        @Override public String pace(String setting) { did.add("pace " + setting); return "보냄: " + setting; }
-    };
-
     /** 가짜 startExport 의 거절 까닭 (null = 시작함) */
     boolean wirelessOn = true;
 
     final DebugCommands debug = new DebugCommands(later::add, replies::add, () -> open);
 
     {
-        debug.attach(DebugCommands.GUICMD, DebugWords.guicmd(gui));
         debug.attach(DebugCommands.MOON, DebugWords.moon(() -> app, this::open, c -> { did.add("moon " + c); return "가짜 답"; }));
         debug.attach(DebugCommands.FONT, c -> { did.add("font " + c); return "가짜 글꼴 답"; });
         debug.pocketop((c, answer) -> { did.add("pocketop " + c); pocketopAnswers.add(answer); });
@@ -54,7 +46,6 @@ class DebugCommandsTest {
 
         debug.attach("pocketopquit", DebugWords.pocketopQuit(() -> { did.add("pocketopquit"); return quitBlocked; }));
         debug.attach("wireless", DebugWords.wireless(() -> wirelessOn, () -> { did.add("wireless"); return wirelessAfter; }, s -> did.add("back " + s)));
-        debug.attach("pace", gui::pace);
         debug.attach("guest", DebugWords.guest(s -> { did.add("guest " + s); return "가짜 설치 답"; }));
         debug.attach("mouse", DebugWords.mouse(new DebugWords.MouseMeasure() {
             @Override public boolean circle(io.github.gjaku1031.pocketop.input.MouseCircle c) { circling = true; did.add("circle " + c.describe()); return captureOn; }
@@ -127,7 +118,7 @@ class DebugCommandsTest {
         assertEquals("moon status → Pocketop 화면 없음", run(bare, "moon", "status"));
         assertEquals("race on → Pocketop 화면 없음", run(bare, "race", "on"), "늦게 답하는 낱말도 주인이 없으면 바로 답한다");
         assertEquals("pocketop settings → Pocketop 화면 없음", bare.run("settings"), "pocketop 키도 받을 곳이 없으면 바로 답한다");
-        assertTrue(run(bare, "gui", "hello").startsWith("gui hello → 모르는 명령: hello (guicmd·"));
+        assertTrue(run(bare, "gui", "hello").startsWith("gui hello → 모르는 명령: hello ("));
         assertEquals("pocketop settings → " + DebugCommands.CLOSED,
                 new DebugCommands(later::add, replies::add, () -> false).run("settings"), "관문이 주인 없음보다 먼저");
     }
@@ -180,10 +171,7 @@ class DebugCommandsTest {
     @Test
     void 답_줄은_키_첫_낱말_화살표_답() {
         assertEquals("moon status → 가짜 답", run("moon", "  status "));
-        assertEquals("gui pace → 보냄: on 2000", run("gui", "pace  on 2000"));
-        assertEquals("guicmd bash → 보냄 (결과는 files/gui/cmd.log)", run("guicmd", "bash /tmp/x.cmd"));
-        guiConnected = false;
-        assertEquals("guicmd bash → 연결되면 보냄 (결과는 files/gui/cmd.log)", run("guicmd", "bash /tmp/x.cmd"));
+        assertEquals("gui guest → 가짜 설치 답", run("gui", "guest  free 100"));
         assertTrue(replies.isEmpty(), "낱말의 답은 명령 debug 가 돌려준다: 이 등록표는 줄을 남기지 않는다");
     }
 
@@ -194,18 +182,12 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 박자_값은_GuiClient_에_그대로_넘긴다() {
-        run("gui", "pace raw 30 8");
-        assertEquals(List.of("pace raw 30 8"), did);
-    }
-
-    @Test
     void 모르는_명령은_아는_명령을_알려_준다() {
         String line = run("gui", "hello");
         assertTrue(line.startsWith("gui hello → 모르는 명령: hello"));
-        assertTrue(line.contains("pace"));
+        assertTrue(line.contains("guest"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
-        assertEquals("gui hello → 모르는 명령: hello (guicmd·moon·font·race·pocketopquit·wireless·pace·guest·guide"
+        assertEquals("gui hello → 모르는 명령: hello (moon·font·race·pocketopquit·wireless·guest·guide"
                 + "·mouse·usage·headline·toast·mic·page·monitor·clip·camera·notice·keyboard·files·shellinput·widget·crash)", line);
         for (String gone : List.of("app", "quit", "move", "click", "rclick", "key", "combo", "capture", "web"))
             assertTrue(run("gui", gone + " 1 2").startsWith("gui " + gone + " → 모르는 명령: "), gone + " 는 같은 명령(desktop·capture·input·open)으로 옮겼다");
@@ -390,28 +372,13 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 옛_키는_돌리지_않고_옮긴_곳을_답한다() {
-        // 결정 110: adb 입구는 pocketop 하나. 옛 키 일곱은 명령 코어 밖에서 개발자 옵션만 보고 돌았다 (등급·관문 없음)
-        Map<String, String> m = new HashMap<>(Map.of("gui", "app ubuntu", "guicmd", "rm -rf ~", "moon", "pair", "web", "open https://example.com",
-                "font", "thicken 1", "mouse", "move 1 2", "race", "on"));
-        assertTrue(debug.take(extras(m)));
-        runLater();
-        assertTrue(m.isEmpty(), "extra 는 지운다");
-        assertTrue(did.isEmpty(), "아무것도 돌지 않는다: " + did);
-        assertEquals(7, replies.size());
-        for (String r : replies) assertTrue(r.contains("→ 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \""), r);
-        assertTrue(replies.contains("web open → 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \"open <주소>\""), replies.toString());
-        assertTrue(replies.contains("mouse move → 실패: 0.6.0 에서 없앤 키 (돌리지 않음). 옮긴 곳: pocketop \"input move <x> <y>\""), replies.toString());
-    }
-
-    @Test
     void 명령_debug_의_낱말은_메인_스레드에서_돌고_답을_돌려준다() {
         List<String> got = new ArrayList<>();
-        debug.ask("pace", "raw 30 8", got::add);
+        debug.ask("guest", "free 100", got::add);
         assertTrue(did.isEmpty(), "메인 스레드 다음 차례에 돈다");
         runLater();
-        assertEquals(List.of("pace raw 30 8"), did);
-        assertEquals(List.of("보냄: raw 30 8"), got);
+        assertEquals(List.of("guest free 100"), did);
+        assertEquals(List.of("가짜 설치 답"), got);
         debug.ask(DebugCommands.RACE, "on 120", got::add);
         runLater();
         assertEquals("race on 120", did.get(1));
@@ -423,7 +390,6 @@ class DebugCommandsTest {
     @Test
     void 등급_없이_도는_길이_없다() throws Exception {
         // 결정 110·ADR-0070: 진단 낱말은 명령 debug(개발자 옵션, adb 에서만)로만 닿는다. 인텐트가 직접 낱말을 돌리는 길이 다시 생기지 않게
-        assertEquals(java.util.Set.of("gui", "guicmd", "moon", "web", "font", "mouse", "race"), DebugCommands.RETIRED.keySet());
         Command c = new TestCatalog().commands.find("debug");
         assertTrue(c != null && c.grade() == Grade.DEVELOPER && c.isAdbOnly() && !c.isFromServer());
         // 등록표에서 낱말을 돌리는 길은 ask(명령 debug 의 몸통)와 answer(그 안)뿐이다: 운영 코드에서 answer·ask 를 부르는 곳을 센다

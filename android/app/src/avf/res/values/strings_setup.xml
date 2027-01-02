@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 우분투를 까는 글. 뒤의 묶음은 두 판이 쓰는 글(src/main)을 avf 판에서 바꾼 것이다: 여기서는 우분투와 데스크탑이 한 번에 깔리고 무선 디버깅이 먼저다.
+<!-- 우분투를 까는 글. 뒤의 묶음은 src/main 의 글을 덮는 것이다: 우분투와 데스크탑이 한 번에 깔리고 무선 디버깅이 먼저다.
      글 안의 700 MB 는 vm/system/SOURCE 의 DOWNLOAD_MB 와 같이 고친다 -->
 <resources>
     <string name="setup_preparing">Getting ready</string>
@@ -41,26 +41,7 @@
     <string name="setup_grant_later">Try again in a minute</string>
     <string name="setup_alone">Don’t run other virtual machines, such as the Linux terminal, along with Pocketop: this phone can freeze</string>
     <string name="setup_already">Ubuntu is already installed</string>
-    <string name="setup_not_here">Not available here: Ubuntu runs in a virtual machine</string>
     <string name="setup_installed">installed</string>
     <string name="cut_todo_terminal">Continue with: pocketop ubuntu desktop install</string>
 
-    <string name="guide_intro">Pocketop runs Ubuntu in a virtual machine on your phone so you can use a monitor like a computer. This guide covers permissions, wireless debugging and Ubuntu.</string>
-    <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and installs it with the desktop (KDE Plasma) in a virtual machine.</string>
-    <string name="guide_ubuntu_ready">Ubuntu is ready. Connect a monitor and tap the Ubuntu desktop tile on the home screen</string>
-    <string name="guide_ubuntu_cut">The install was interrupted. Only the rest will run</string>
-    <string name="guide_wireless_intro">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too. Pairing also keeps your keyboard and mouse on the monitor while another phone app is open. Pocketop reads that input, and text you copy in the other app goes to Ubuntu. Ctrl+Alt+Shift+K sends the keyboard to the phone.</string>
-    <string name="guide_wireless_intro_developer">Starting virtual machines takes a permission that can’t be granted in Android settings. Once paired with wireless debugging, Pocketop gets it by itself. High refresh rates need pairing too. Pairing also keeps your keyboard and mouse on the monitor while another phone app is open. Pocketop reads that input, and text you copy in the other app goes to Ubuntu. Ctrl+Alt+Shift+K sends the keyboard to the phone.</string>
-    <string name="guide_wireless_skip_text">Without this you can’t install Ubuntu. Game streaming still works.</string>
-    <string name="guide_wireless_skip_text_developer">Without this you can’t install Ubuntu. Game streaming still works.</string>
-    <string name="ubuntu_status_desc">Whether Ubuntu is installed in the virtual machine, and any install running now with its progress.</string>
-    <string name="ubuntu_desktop_desc">Install what is missing from Ubuntu and its desktop (KDE Plasma): continues an interrupted install. Installs from the start if there is no Ubuntu (downloads about 700 MB).</string>
-    <string name="ubuntu_desktop_old">The desktop is part of Ubuntu here and can’t be removed on its own</string>
-    <string name="ubuntu_replace_desc">Install Ubuntu again on a new system disk (downloads about 700 MB, desktop included). With keep_home=true the home disk (files, ssh keys, program settings) is left as it is, and installed packages and system settings are lost. keep_home=false also makes a new home disk: everything is erased. The virtual machine is shut down first, so this session ends too.</string>
-    <string name="ubuntu_replace_warn_none">Downloads about 700 MB and installs Ubuntu with the desktop. Nothing is erased</string>
-    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu install and shut down the virtual machine. Continue it later with pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_replace_stopping">Stopping. The install can be continued later</string>
-    <string name="settings_ubuntu_stop_sub">Can be continued later</string>
-    <string name="settings_ubuntu_desktop_sub">About 700 MB in all</string>
-    <string name="settings_ubuntu_install_sub">About 700 MB, desktop included</string>
 </resources>

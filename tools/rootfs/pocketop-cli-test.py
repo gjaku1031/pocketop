@@ -202,7 +202,7 @@ class Cli(unittest.TestCase):
         self.app(lambda argv: [{"progress": "x"}])
         self.assertEqual(5, self.run_cli("status").returncode)
 
-    # ---- 가상 머신의 우분투: 소켓을 앱이 아니라 pocketop-relay 가 연다 ----
+    # ---- 소켓은 앱이 아니라 pocketop-relay 가 연다 ----
     def relayed(self, serve):
         """처음부터 살아 있는 소켓. serve(몇 번째, 연결) 이 맡는다"""
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -221,7 +221,7 @@ class Cli(unittest.TestCase):
                     serve(n, c)
                 n += 1
         threading.Thread(target=loop, daemon=True).start()
-        return {"POCKETOP_RELAY": str(SCRIPT), "POCKETOP_WAIT": "5"}   # 있기만 하면 되는 파일
+        return {"POCKETOP_WAIT": "5"}
 
     def answer(self, c, token):
         ok = read_line(c) == "pocketop 1 " + token

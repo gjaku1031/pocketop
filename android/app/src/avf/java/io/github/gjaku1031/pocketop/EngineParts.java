@@ -32,6 +32,7 @@ import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.report.AndroidCrash;
 import io.github.gjaku1031.pocketop.screen.monitor.PhoneSide;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
 import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
 import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
@@ -47,7 +48,7 @@ import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 import io.github.gjaku1031.pocketop.vm.VmStage;
 
-/** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다 */
+/** 가상 머신에서 도는 우분투의 부품을 꽂는다 */
 final class EngineParts {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static VmHints hints;
@@ -84,8 +85,8 @@ final class EngineParts {
         GuestBackup.use(AvfGuestBackup::new);
         ImportCommands.use(() -> new ImportResults(app));
         AppAdb.plugIn();
+        AndroidReport.ubuntuLogs(VmService.logs(app));
         Capabilities.use(VmFacts.ability(app));
-        PhoneSide.lead();
         VmCommands.use(vm, new GpuDriver(app.getFilesDir()));
         only = OnlyPort.of(app);
         OnlyCommands.use(only);
@@ -141,19 +142,17 @@ final class EngineParts {
     }
 
     /**
-     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽에 전한다. 메인 스레드.
+     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽(가상 머신을 쥔 프로세스)에 전한다. 메인 스레드.
      *
      * @param app     앱
      * @param setting 설정이 켜져 있는지
-     * @return 앱의 서비스가 깨워 둘지. 이 판에서는 우분투가 도는 동안 가상 머신을 쥔 프로세스가 깨워 두므로 늘 false
      */
-    static boolean keepAwake(Context app, boolean setting) {
+    static void keepAwake(Context app, boolean setting) {
         if (hints == null) hints = new VmHints(app, () -> {
             PhoneCommand.Result r = ShellWorker.of(app).orShell(WorkerVerb.MEMORY_LIMITER, String.join(" ", WorkerOutputs.memoryLimiter()), LIMITER_MS);
             return r.ran() ? r.out() : null;
         });
         hints.keepAwake(setting);
-        return false;
     }
 
     /**

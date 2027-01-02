@@ -67,7 +67,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
 
     private final Phone phone;
     private final String apk, pkg;
-    private final int appUid, sdk;
+    private final int appUid;
     private final Runnable quit;
     private final PanelDesk panel;
     private final StopDesk apps;
@@ -78,17 +78,15 @@ final class WorkerJobs implements WorkerDoor.Jobs {
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
      * @param pkg    앱의 패키지 이름 ({@link WorkerVerb#GRANT_SECURE}, 띄울 때 받아 꼴을 본 것)
      * @param appUid 앱 uid ({@link WorkerVerb#USAGE} 의 GPU 시간)
-     * @param sdk    안드로이드 API 수준 ({@link WorkerVerb#CHILD_LIMIT})
      * @param quit   {@link WorkerVerb#QUIT}: 답을 보낸 뒤 끝내는 일
      * @param panel  {@link WorkerVerb#PANEL_OFF}·{@link WorkerVerb#PANEL_ON}: 폰 패널을 끄고 켜는 자리
      * @param apps   {@link WorkerVerb#APPS_STOP} 들: 다른 앱을 끄고 되돌리는 자리. 이 판에 없으면 null
      */
-    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel, StopDesk apps) {
+    WorkerJobs(Phone phone, String apk, String pkg, int appUid, Runnable quit, PanelDesk panel, StopDesk apps) {
         this.phone = phone;
         this.apk = apk;
         this.pkg = pkg;
         this.appUid = appUid;
-        this.sdk = sdk;
         this.quit = quit;
         this.panel = panel;
         this.apps = apps;
@@ -112,7 +110,6 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case MEMORY_LIMITER: return phone.exec(WorkerOutputs.memoryLimiter());
             case CAPABILITY:
                 return new WorkerDoor.Done(0, WorkerOutputs.capabilityBlock(phone.exists(SFDO), phone.exec(WorkerOutputs.halCheck()).out()));
-            case CHILD_LIMIT: return inOrder(WorkerOutputs.childLimitOff(sdk));
             case DEX: return phone.exec(WorkerOutputs.dex());
             case DEBUG_FLAGS: return debugFlags();
             case DISPLAY_LOG: return new WorkerDoor.Done(0, DisplayLog.collect(phone));

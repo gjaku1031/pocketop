@@ -36,7 +36,6 @@ class BackupEntriesTest {
     @Test
     void 앱_파일은_정해진_것만_담는다_우분투_복사본_내려받기_진단_파일은_빼고() {
         assertTrue(BackupEntries.appFile("moonlight/client.crt"), "문라이트 페어링 키");
-        assertTrue(BackupEntries.appFile("font.ttf"), "사용자 터미널 글꼴");
         for (String skip : new String[] {"linuxfs/etc/x", "linuxfs.old/x", "linuxfs.backup-1130/usr/x", "linuxfs.test.1796023984/x",
                 "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/pocketop-ime.sock",
                 "gui/app.log", "extensions/extensions.json", "extensions/bundles/0a/install.sh",

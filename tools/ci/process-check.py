@@ -27,7 +27,7 @@ import tempfile
 sys.dont_write_bytecode = True
 from java_source import SOURCES, SRC, java_files, strip  # noqa: E402
 
-# 뒤의 것이 앞의 것을 덮는다 (avf 는 GuiService 의 프로세스를 바꾼다)
+# 뒤의 것이 앞의 것을 덮는다
 MANIFESTS = ("android/app/src/main/AndroidManifest.xml", "android/app/src/avf/AndroidManifest.xml")
 PKG = "io.github.gjaku1031.pocketop"
 # 메인이 아닌 프로세스의 일이 든 패키지 → 그 프로세스

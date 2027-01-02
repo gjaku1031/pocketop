@@ -92,15 +92,6 @@ public final class SideAlerts {
     }
 
     /**
-     * 보낸 쪽이 제 묶음의 줄을 거둔다.
-     *
-     * @param from 보낸 쪽
-     * @param tag  묶음
-     * @return 거둔 줄이 있었다
-     */
-    public boolean clear(String from, String tag) { return out(key(from, tag)) != null; }
-
-    /**
      * 줄을 누름: 빼고 돌려준다.
      *
      * @param key 줄의 열쇠

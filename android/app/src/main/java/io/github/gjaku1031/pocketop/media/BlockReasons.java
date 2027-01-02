@@ -31,8 +31,6 @@ public final class BlockReasons {
         MIC_SOURCE(MediaInUse.Kind.MIC),
         /** 녹음이 막힘: 통화 중·다른 앱이 마이크를 씀 ({@code MicIn}) */
         MIC_RECORD(MediaInUse.Kind.MIC),
-        /** 권한이 없어 게스트의 켜기를 거절함 ({@code CameraFeed}) */
-        CAMERA_DENIED(MediaInUse.Kind.CAMERA),
         /** 찍는 쪽이 막힘: 권한·찾지 못함·열지 못함·다른 앱 ({@code CameraSession}) */
         CAMERA_SESSION(MediaInUse.Kind.CAMERA);
 

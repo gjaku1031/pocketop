@@ -103,7 +103,7 @@ final class TestCatalog {
                     @Override public void set(boolean on) { devSwitch.add(on ? "켬" : "끔"); }
                 },
                 new Notifier(notifyPhone, flood), remote, phoneFiles,
-                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)), empty(AppImageCommands.Port.class));
+                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)));
     }
 
     /** 그 입구의 주고받기 */

@@ -7,7 +7,7 @@
 | `payload/bin/pocketop-camera` | 커널의 v4l2loopback 과 앱을 잇는 데몬. 소켓과 바이트는 [PROTOCOL.md](../../../docs/avf/PROTOCOL.md) 의 "카메라" |
 | `units/` | 데몬의 유닛. 모듈도 여기서 넣는다. 데스크탑이 없어도 뜬다 |
 
-앱 쪽은 두 판이 함께 쓰는 `camera/` 다. 카메라 고르기, 허용, 가로·세로, 머리줄이 지금 판과 같다.
+앱 쪽은 `camera/` 다.
 
 ## 왜 이렇게 했나
 

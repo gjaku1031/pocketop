@@ -1,4 +1,4 @@
-# 기존 방식의 앱(0.7.1 까지)이 우분투에 놓은 파일. 그 판의 저장소 guest/rootfs 에서 뽑았다 (태그 v0.7.1 과 가지 072)
+# 옛 판(0.7.1 까지)이 우분투에 놓은 파일. 그 판의 저장소 guest/rootfs 에서 뽑았다 (태그 v0.7.1 과 가지 072)
 /etc/apt/apt.conf.d/50pocketop
 /etc/apt/apt.conf.d/60pocketop-glibc
 /etc/apt/apt.conf.d/70pocketop-removed

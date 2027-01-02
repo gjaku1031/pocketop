@@ -157,7 +157,6 @@ public final class PhoneShell {
 
     /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다). 켜졌는지 모르면 상주에게 묻느라 막힐 수 있다: 뒷 스레드에서만 */
     static String unable(Context app, PairingRecord record, LocalAdb adb) {
-        if (!adb.available()) return Texts.get(R.string.shell_no_guest);
         if (!adb.installed() || !record.paired())
             return Texts.get(R.string.shell_not_paired);
         DebugFlags flags = DebugFlags.of(app);

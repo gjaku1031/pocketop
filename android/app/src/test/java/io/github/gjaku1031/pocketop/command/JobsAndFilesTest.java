@@ -331,17 +331,6 @@ class JobsAndFilesTest {
         assertTrue(phone.asked.stream().noneMatch(a -> a.startsWith("secret")));
     }
 
-    @Test void 풀_자리가_모자란_가져오기는_비밀번호를_묻고_데스크탑을_내리기_전에_알린다() throws IOException {
-        phone.allow = true;
-        phone.secret = "pw-12345".toCharArray();
-        backupPort.noRoom = true;
-        Reply r = run(backup(), "backup import /sdcard/b.pocketopbak");
-        assertTrue(r.error && r.text.contains("폰 저장 공간 부족"), r.text);
-        assertTrue(phone.asked.stream().noneMatch(a -> a.startsWith("secret")));
-        assertTrue(later.isEmpty() && backupPort.did.isEmpty(), backupPort.did.toString());
-        free();
-    }
-
     // ---- 업데이트 설치 ----
     /** 받아 둔 판이 있는 업데이트 일꾼. 긴 일의 이름은 work (글 번호, 0 이면 없음) */
     private final class ReadyUpdate implements UpdateCommands.Port {

@@ -29,16 +29,8 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (main) {
             // 안드로이드 설정에서 저장소 권한을 거뒀으면 스위치도 끈다: 거두면 앱 프로세스가 죽으므로 뜰 때 보면 된다. 껐는데 권한이 남아 있으면 또 내려놓는다
             if (io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.tidy(this)) android.util.Log.i("Pocketop", "저장소 권한이 없어 폰 파일 쓰기를 끔");
-            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시와 알림 채널 (ADR-0069), 없앤 크래시 자동 보고의 파일, 없앤 업데이트 토큰. 화면을 막지 않게 뒷 스레드에서
-            new Thread(() -> {
-                java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
-                if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
-                io.github.gjaku1031.pocketop.report.AndroidCrash.sweep(this);
-                io.github.gjaku1031.pocketop.update.RetiredUpdateToken.sweep(this);   // 앞 판의 업데이트 토큰 (결정 132)
-                android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
-                for (String ch : io.github.gjaku1031.pocketop.settings.RetiredAppFiles.CHANNELS) nm.deleteNotificationChannel(ch);   // 없앤 확장의 알림 채널
-                io.github.gjaku1031.pocketop.door.DumpableCheck.log(this);   // 문 좁히기가 기대는 것 (ADR-0074)
-            }, "pocketop-retired-app-files").start();
+            // 문 좁히기가 기대는 것 (ADR-0074). 화면을 막지 않게 뒷 스레드에서
+            new Thread(() -> io.github.gjaku1031.pocketop.door.DumpableCheck.log(this), "pocketop-dumpable-check").start();
         }
     }
 

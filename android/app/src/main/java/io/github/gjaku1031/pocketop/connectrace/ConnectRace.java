@@ -61,9 +61,6 @@ public final class ConnectRace {
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지)·모니터가 붙은 뒤(판정이 끝나기까지) 기다렸다 본다 */
     private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
     private static final long SHELL_MS = 20_000;
-    /** 클립보드 문의 토큰 ({@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
-    /** 지난 것 둘 (지운다): 앞 판의 클립보드 문 토큰, door-narrow 의 문 토큰 (상주의 제 키로 바뀜, ADR-0074) */
-    private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";   // 둘 다 지난 것: 지운다
 
     /** 물러난 모니터 기억의 세대, 알림을 띄운 물러남의 시각 ({@link HeldBack#at}) */
     private static final String BACKOFF_EPOCH = "backoffEpoch", BACKOFF_NOTICED = "backoffNoticed";
@@ -123,9 +120,6 @@ public final class ConnectRace {
      */
     public DoorAuth.App clipSide() { return DoorKeys.appSide(signer, ClipDoor.PORT_FILE); }
 
-    /** 지난 토큰들을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
-    private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN) || prefs.contains(DOOR_TOKEN)) prefs.edit().remove(CLIP_TOKEN).remove(DOOR_TOKEN).apply(); }
-
     /** 꽂는 순간 모드를 걸지 (Pocketop 설정이 60 이 아니다, 기본 120 = 켬) */
     private boolean on() { return settings.monitorHz() != PocketopSettings.MONITOR_HZ_OFF; }
     private String apk() { return app.getApplicationInfo().sourceDir; }
@@ -138,8 +132,6 @@ public final class ConnectRace {
     public void start() {
         if (started) return;
         started = true;
-        // 앞 판의 클립보드 문 토큰: 토큰을 쓰던 판의 문에는 끝내라는 말이 없어 옛 상주는 다음에 셸로 띄울 때 갈아 끼운다 (LegacyResident). 토큰은 쓸 일이 없다
-        worker.execute(this::dropLegacyToken);
         dm.registerDisplayListener(displays, main);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
         // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다

@@ -12,15 +12,22 @@ import java.util.function.Predicate;
 
 import io.github.gjaku1031.pocketop.log.LogPick;
 
-/** 보고에 담을 우분투 쪽의 글: 로그 파일의 끝. 뒷 스레드에서 */
+/** 보고에 담을 로그 파일의 끝. 뒷 스레드에서 */
 final class GuestLogs {
-    private static final int TAIL_BYTES = 192 << 10;
+    private static final int TAIL_BYTES = 1 << 20;
+    private static volatile List<File> ubuntu = List.of();
 
     private GuestLogs() { }
 
-    static List<String> install(File files) { return tail(new File(files, "guest-install.log"), TAIL_BYTES, l -> true); }
-    static List<String> desktop(File files) { return tail(new File(files, "gui/app.log"), TAIL_BYTES, LogPick::desktop); }
-    static List<String> compositor(File files) { return tail(new File(files, "gui/wayland.log"), TAIL_BYTES, LogPick::compositor); }
+    /** @param files 가상 머신의 기록 파일들, 오래된 것부터 */
+    static void ubuntu(List<File> files) { ubuntu = List.copyOf(files); }
+
+    /** 가상 머신의 기록에서 고른 줄: 앞 부팅과 이번 부팅 */
+    static List<String> ubuntu() {
+        List<String> out = new ArrayList<>();
+        for (File f : ubuntu) out.addAll(tail(f, TAIL_BYTES, LogPick::ubuntu));
+        return out;
+    }
 
     /**
      * 파일의 끝. 없으면 빈 목록. 링크를 거치는 파일은 읽지 않는다: 우분투의 프로그램이 로그 자리에 다른 파일을 가리키는 링크를 두면

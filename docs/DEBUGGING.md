@@ -13,9 +13,8 @@
 | `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다. 앱의 파일을 못 받았으면 나머지만 받고 3 으로 끝난다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
 | `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
-| `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
+| `tools/debug/sound-test.sh app\|mic` | 틀어 둔 시험음(`sound-test.sh tone`)을 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
 | `tools/debug/hardlink-check.py` | 옛 판의 우분투 안에서 돌린다: `ssh <폰> python3 -B - < tools/debug/hardlink-check.py`. 서로의 하드 링크로 보이지만 내용이나 크기가 다른 묶음의 수를 센다. 옮겨 오기 전의 백업이 성한지 볼 때 쓴다. 읽기만 하고, 파일의 이름과 내용은 찍지 않는다 |
-| `tools/debug/key-count.sh latin\|hangul\|mixed\|stuck [몇 번]` | 가상 USB 키보드로 데스크탑에 사람이 치듯 넣고, 터미널이 받은 것을 기대 글과 견줘 빠짐·더 들어감·자리 바뀜을 센다 (F-54·F-55). 터미널 대신 Qt 입력란은 `--qt`, Chrome 의 입력란은 `--chrome` |
 
 **어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.
 
@@ -63,11 +62,11 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopMoonlight`, `com.limelight.LimeLog`, `moonlight-common-c` | 스트리밍: 우리 쪽, 상류 Java, 상류 네이티브 |
 | `PocketopKeys`, `PocketopKeyGrab` | 키가 간 곳, 키 잡기 |
 | `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 상주의 시작과 끝난 까닭은 `/data/local/tmp/pocketop-input.log` 에도 남는다 (지난 실행은 `.log.prev`, 셸만 읽는다). 친 키는 남기지 않는다 |
-| `PocketopCommand`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | 명령, 우분투 설치, 백업, 업데이트 |
+| `PocketopCommand`, `PocketopBackup`, `PocketopUpdate` | 명령, 백업, 업데이트 |
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
 | `PocketopRemote`, `PocketopCapability` | 원격 통로, 기기 능력표 |
 
-폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor`·`display` 이고, 태그나 위 파일을 고른다. `ubuntu_install`·`desktop_apps`·`compositor` 는 옛 판이 쓰던 파일이라 비어 있다: 위의 우분투 쪽 기록을 본다. `display` 만 파일이 아니다: 문제 보고의 "모니터 연결 기록" 묶음을 그때 모은다 (일꾼 상주가 셸 권한으로 읽은 시스템 화면 로그, 모드 표, 상주들의 이번·지난 실행, 뽑을 때의 강제 기준 화면). 묶음이 길면 `pocketop log read display 2000`.
+폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`display` 이고, 태그나 위 파일을 고른다. `display` 만 파일이 아니다: 문제 보고의 "모니터 연결 기록" 묶음을 그때 모은다 (일꾼 상주가 셸 권한으로 읽은 시스템 화면 로그, 모드 표, 상주들의 이번·지난 실행, 뽑을 때의 강제 기준 화면). 묶음이 길면 `pocketop log read display 2000`.
 
 ## 명령줄로 보기
 
@@ -141,7 +140,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 
 **한계**
 - `input key`·`input combo`·`input click` 은 바깥 키보드·마우스와 같은 앱의 입력 입구를 탄다 (한글 조합·키 갈래·단축키). 게임 스트리밍 PC 와 모니터의 창에는 넣지 않는다. `--real` 은 폰의 셸로 안드로이드에 넣는다 (폰에서 허용). Pocketop 이 앞이고 기다리는 폰 허용 요청이 없는지를 셸에 붙은 뒤 보내기 바로 전에 다시 보지만, 셸이 키를 넣는 그 순간(수십 ms)에 다른 창이 앞에 오면 그 창이 받는다 (알려진 한계). meta 는 안드로이드의 시스템 단축키가 될 수 있어 받지 않는다.
-- `adb shell input` 은 가상 장치라 외부 키보드 길(`InputCapture`, 키 잡기)을 타지 않는다. 그 길은 `adb shell uinput` 으로 만든 가상 키보드로 시험한다 (`tools/debug/key-count.sh` 가 그렇게 넣는다).
+- `adb shell input` 은 가상 장치라 외부 키보드 길(`InputCapture`, 키 잡기)을 타지 않는다. 그 길은 `adb shell uinput` 으로 만든 가상 키보드로 시험한다.
 - 모니터 모달의 답(`PocketopNotice` 의 `모니터 모달의 답`)도 그 길로만 간다. 창이 바뀌거나 다른 키를 친 뒤 0.7초는 ⏎·Esc 를 받지 않는다. 닫힐 때 `모니터 모달 닫힘: 그동안 받은 키 N개` 가 남는다: 그만큼이 모니터 앱으로 가지 않았다.
 
 ## 끊김과 지연 재기

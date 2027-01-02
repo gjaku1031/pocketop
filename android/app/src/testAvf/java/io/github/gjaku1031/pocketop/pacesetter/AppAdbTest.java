@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,8 +53,7 @@ class AppAdbTest {
         assertTrue(f.setExecutable(true));
     }
 
-    @Test void needsNoUbuntu() throws IOException {
-        assertTrue(adb.available());
+    @Test void isReadyOnlyWhenTheApkHasTheProgram() throws IOException {
         assertFalse(adb.installed());
         install(FAKE);
         assertTrue(adb.installed());
@@ -138,11 +135,6 @@ class AppAdbTest {
         install("#!/bin/sh\nexit 1\n");
         assertThrows(IOException.class, adb::startServer);
         assertFalse(adb.serverUp());
-    }
-
-    /** APK 에 adb 가 빠졌으면 우분투가 아니라 앱을 다시 깔라고 한다 */
-    @Test void saysToReinstallTheAppWhenTheApkHasNoAdb() {
-        assertEquals(ShownText.of(R.string.pacer_app_adb_run), adb.notInstalled(adb.install()));
     }
 
     @Test void saysSoWhenThereIsNoProgram() {

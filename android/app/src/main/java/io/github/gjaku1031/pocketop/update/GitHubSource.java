@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * Context 는 들지 않는다 (Updater 가 static 싱글턴이라).
  */
 final class GitHubSource implements ReleaseSource {
-    /** 이어 쓸 수 있는 가장 옛 디스크의 꼴. avf 판의 매니페스트에만 있다 */
+    /** 이어 쓸 수 있는 가장 옛 디스크의 꼴. 매니페스트에 있다 */
     static final String OLDEST_DISK = "io.github.gjaku1031.pocketop.OLDEST_DISK";
 
     private final Supplier<Channel> channel;

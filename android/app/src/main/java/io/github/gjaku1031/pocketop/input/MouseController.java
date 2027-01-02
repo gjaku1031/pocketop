@@ -91,18 +91,6 @@ public class MouseController {
         return p != null && p.onPhone();
     }
 
-    /**
-     * 디버그 {@code gui click·rclick}: 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채).
-     *
-     * @param px 커서 x (모니터 px)
-     * @param py 커서 y (모니터 px)
-     */
-    public void pointAt(float px, float py) {
-        x = px;
-        y = py;
-        updateCursor();
-    }
-
     int lastButtons;
     /** 갈 곳이 바뀔 때 누르고 있던 버튼 ({@link #retarget}): 손을 뗄 때까지 없는 것으로 친다 */
     private int stale;

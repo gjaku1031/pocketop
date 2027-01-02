@@ -19,14 +19,14 @@ class FramePipeTest {
     private int room;
     private long now;
 
-    private FramePipe pipe(long stallMs) {
+    private FramePipe pipe() {
         return new FramePipe((b, from, len) -> {
             if (room < 0) return room;
             int n = Math.min(room, len);
             for (int i = 0; i < n; i++) guest.write(b.get(from + i));
             room -= n;
             return n;
-        }, () -> now, stallMs);
+        }, () -> now);
     }
 
     private static ByteBuffer frame(int... bytes) {
@@ -36,7 +36,7 @@ class FramePipeTest {
     }
 
     @Test void 반만_받은_장은_나머지가_다_간_뒤에_다음_장이_간다() {
-        FramePipe p = pipe(10_000);
+        FramePipe p = pipe();
         room = 3;
         assertEquals(BLOCKED, p.put(frame(1, 2, 3, 4)));
         assertEquals(BLOCKED, p.flush(), "그동안의 장은 부른 쪽이 버린다");
@@ -47,7 +47,7 @@ class FramePipeTest {
     }
 
     @Test void 잠깐_멎은_것은_봐주고_오래_멎으면_끊는다() {
-        FramePipe p = pipe(10_000);
+        FramePipe p = pipe();
         room = 1;
         assertEquals(BLOCKED, p.put(frame(1, 2, 3)));
         now = 9_999;
@@ -64,22 +64,15 @@ class FramePipeTest {
     }
 
     @Test void 끊긴_게스트() {
-        FramePipe p = pipe(10_000);
+        FramePipe p = pipe();
         room = -32;
         assertEquals(GONE, p.put(frame(1)));
         assertEquals(32, p.error());
         assertEquals(GONE, p.flush());
     }
 
-    @Test void 스스로_기다리는_소켓에서_모자라게_갔으면_바로_끊는다() {
-        FramePipe p = pipe(0);
-        room = 3;
-        assertEquals(OPEN, p.put(frame(1, 2)));
-        assertEquals(GONE, p.put(frame(3, 4)));
-    }
-
     @Test void 만들면서_보낸_만큼은_다시_보내지_않는다() {
-        FramePipe p = pipe(10_000);
+        FramePipe p = pipe();
         room = 100;
         assertEquals(BLOCKED, p.put(frame(1, 2, 3), 2));
         assertEquals(OPEN, p.flush());
@@ -87,7 +80,7 @@ class FramePipeTest {
     }
 
     @Test void 끄면_반만_간_장을_마저_보낸다() throws IOException {
-        FramePipe p = pipe(10_000);
+        FramePipe p = pipe();
         room = 1;
         p.put(frame(1, 2, 3));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -98,9 +91,11 @@ class FramePipeTest {
     }
 
     @Test void 끊긴_뒤에는_나머지를_보내지_않는다() throws IOException {
-        FramePipe p = pipe(0);
+        FramePipe p = pipe();
         room = 1;
         p.put(frame(1, 2, 3));
+        room = -32;
+        assertEquals(GONE, p.flush());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         p.finish(out);
         assertEquals(0, out.size());

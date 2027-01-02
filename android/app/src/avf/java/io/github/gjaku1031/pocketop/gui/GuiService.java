@@ -8,7 +8,7 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 
 /**
- * avf 판의 데스크탑 서비스 ({@code :gpu}): 가상 머신이 그린 화면을 모니터에 내고 입력을 넘긴다. 일은 {@link VmDesktop} 이 한다.
+ * 데스크탑 서비스 ({@code :gpu}): 가상 머신이 그린 화면을 모니터에 내고 입력을 넘긴다. 일은 {@link VmDesktop} 이 한다.
  * 이 프로세스가 죽어도 가상 머신({@code :vm})은 산다: 안드로이드가 다시 띄우면 메인이 창을 다시 주고, 화면을 다시 잇는다
  */
 public class GuiService extends Service {

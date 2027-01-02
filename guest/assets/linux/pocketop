@@ -33,8 +33,8 @@ if REMOTE:
     HERE = os.path.dirname(os.path.realpath(__file__))   # 링크로 불러도 ~/.pocketop 의 remote 를 찾게
     # 통로는 열려 있거나 닫혀 있다: 앱이 다시 뜨기를 기다릴 까닭이 없어 짧게
     TOKEN, HELLO, WAIT_SECONDS = os.path.join(HERE, "remote"), "pocketop-remote 1", 2.0
-# 가상 머신의 우분투(avf 판)에서는 소켓을 앱이 아니라 pocketop-relay 가 연다: 앱이 죽어 있어도 연결은 되고, 앱이 다시 뜨면 토큰만 바뀐다
-RELAYED = not REMOTE and os.path.exists(os.environ.get("POCKETOP_RELAY", "/run/pocketop/bin/pocketop-relay"))
+# 소켓은 앱이 아니라 pocketop-relay 가 연다: 앱이 죽어 있어도 연결은 되고, 앱이 다시 뜨면 토큰만 바뀐다
+RELAYED = not REMOTE
 
 
 def read_token():

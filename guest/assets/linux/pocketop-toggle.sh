@@ -16,7 +16,7 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
-# 옆에 있는 것: 지금 판은 /usr/local/bin, avf 판은 /run/pocketop/bin
+# 옆에 있는 것 (/run/pocketop/bin)
 BROWSER_CMD=$(dirname -- "$0")/pocketop-browser
 # 터미널 창의 이름(app id)
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock

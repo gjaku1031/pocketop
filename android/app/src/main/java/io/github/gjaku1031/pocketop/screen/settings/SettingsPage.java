@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -178,8 +177,6 @@ public final class SettingsPage {
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, null, false).explain(Texts.get(R.string.settings_update_sub)));
-                // 가상 머신의 판은 채널이 하나다 (update/Channel)
-                if (!v.ubuntu.inVm()) out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
@@ -352,7 +349,7 @@ public final class SettingsPage {
         public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
 
         /** 누름이 하는 일의 꼴. {@code COMMAND} 만 명령을 부르고 나머지는 화면이 한다. */
-        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 데스크톱 전용 모드가 끌 앱을 보이는 창 */ ONLY, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
+        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 데스크톱 전용 모드가 끌 앱을 보이는 창 */ ONLY, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, BACKUP, RESTORE,
             /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
@@ -393,7 +390,7 @@ public final class SettingsPage {
     }
 
     /**
-     * 누르기 전에 확인 창을 띄울 누름: 데스크탑이 열려 있을 때 '무선 디버깅' 을 끄는 것 (프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 닫힐 수 있다).
+     * 누르기 전에 확인 창을 띄울 누름: 데스크탑이 열려 있을 때 '무선 디버깅' 을 끄는 것 (쓰던 모니터의 주사율이 떨어진다).
      * 데스크탑이 닫혀 있으면 묻지 않는다. 명령({@code settings set})으로 끄는 길에는 창이 없다
      *
      * @param p           줄을 누른 것

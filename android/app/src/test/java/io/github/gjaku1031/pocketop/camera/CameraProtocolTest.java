@@ -8,19 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 게스트와의 소켓 규약 (#420): 요청 줄 읽기, 답 줄, 프레임 머리 */
+/** 게스트와의 소켓 규약 (#420): 요청 줄 읽기, 프레임 머리 */
 class CameraProtocolTest {
     private static InputStream in(String s) { return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8)); }
 
     @Test void 요청_줄을_차례로_읽는다() throws IOException {
-        InputStream in = in("open chrome\non\r\noff\n");
-        assertEquals("open chrome", CameraProtocol.readLine(in));
-        assertEquals("on", CameraProtocol.readLine(in), "줄 끝 공백·CR 은 뗀다");
+        InputStream in = in("stream 1280 720 chrome\nsizes\r\noff\n");
+        assertEquals("stream 1280 720 chrome", CameraProtocol.readLine(in));
+        assertEquals("sizes", CameraProtocol.readLine(in), "줄 끝 공백·CR 은 뗀다");
         assertEquals("off", CameraProtocol.readLine(in));
         assertNull(CameraProtocol.readLine(in), "연결 끝");
     }
@@ -32,21 +31,14 @@ class CameraProtocolTest {
     }
 
     @Test void 너무_긴_줄은_망가진_연결() {
-        assertThrows(IOException.class, () -> CameraProtocol.readLine(in("open " + "x".repeat(200) + "\n")));
-    }
-
-    @Test void 열기_줄의_프로그램_이름() {
-        assertEquals("chrome", CameraProtocol.openProgram("open chrome"));
-        assertEquals("?", CameraProtocol.openProgram("open"), "이름을 모르면 ?");
-        assertNull(CameraProtocol.openProgram("on"));
-        assertNull(CameraProtocol.openProgram("opener x"));
+        assertThrows(IOException.class, () -> CameraProtocol.readLine(in("stream " + "x".repeat(200) + "\n")));
     }
 
     @Test void 믿을_수_없는_이름은_보여도_되는_글자만_짧게() {
-        assertEquals("chrome", CameraProtocol.openProgram("open chr\u202eome\u0007\n"), "방향을 뒤집는 글자와 제어 문자");
-        assertEquals("a".repeat(24), CameraProtocol.openProgram("open " + "a".repeat(100)));
-        assertEquals("?", CameraProtocol.openProgram("open \u202e\u2066"));
-        assertEquals("화상 회의", CameraProtocol.openProgram("open 화상 회의"));
+        assertEquals("chrome", CameraProtocol.stream("stream 1280 720 chr\u202eome\u0007\n").program(), "방향을 뒤집는 글자와 제어 문자");
+        assertEquals("a".repeat(24), CameraProtocol.stream("stream 1280 720 " + "a".repeat(100)).program());
+        assertEquals("?", CameraProtocol.stream("stream 1280 720 \u202e\u2066").program());
+        assertEquals("화상 회의", CameraProtocol.stream("stream 1280 720 화상 회의").program());
     }
 
     @Test void 데몬의_찍기_요청() {
@@ -57,15 +49,8 @@ class CameraProtocolTest {
             assertNull(CameraProtocol.stream(bad), bad);
     }
 
-    @Test void 답_줄() throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        CameraProtocol.answer(out, CameraProtocol.size(1280, 720));
-        CameraProtocol.answer(out, "ok");
-        assertEquals("size 1280 720\nok\n", out.toString("UTF-8"));
-    }
-
-    @Test void 머리는_hook_의_dcam_head_와_같다() {
-        // struct dcam_head { uint32_t magic, width, height, size; } 작은 끝, magic = "DCAM"
+    @Test void 머리는_규약과_같다() {
+        // docs/avf/PROTOCOL.md "카메라": 표시 DCAM, 가로, 세로, 크기 (작은 끝 32비트)
         assertArrayEquals(new byte[] {'D', 'C', 'A', 'M', 0x00, 0x05, 0, 0, (byte) 0xd0, 0x02, 0, 0, 0, 0, 0, 0},
                 CameraProtocol.endHead(1280, 720), "스트림 끝은 크기 0");
         byte[] h = CameraProtocol.head(720, 1280, 720 * 1280 * 3 / 2);
