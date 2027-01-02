@@ -17,10 +17,12 @@ class GpuDriverTest {
     /** 다른 프로세스가 보는 것 */
     private GpuDriver driver() { return new GpuDriver(dir); }
 
-    @Test void 정하지_않으면_폰의_것이고_탈이_나도_적지_않는다() {
-        assertEquals(GpuDriver.Choice.SYSTEM, driver().use());
+    @Test void 정하지_않으면_RADV_이고_탈이_나면_폰의_것으로_돌아간다() throws IOException {
+        assertEquals(GpuDriver.Choice.RADV, driver().use());
+        assertTrue(driver().choose(null).startsWith("radv"));
         driver().failed(GpuDriver.Why.ENDED);
-        assertEquals(0, dir.list().length);
+        assertEquals(GpuDriver.Choice.SYSTEM, driver().use());
+        assertTrue(driver().choose(null).startsWith("system"));
     }
 
     @Test void 탈이_나면_폰의_것으로_돌아가고_다시_고르면_풀린다() throws IOException {

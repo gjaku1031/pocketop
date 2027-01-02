@@ -89,7 +89,7 @@
     <string name="cmd_vm_swap_bad">Unknown value: %1$s. Use auto, on or off</string>
     <string name="cmd_vm_gpu_title">GPU driver</string>
     <string name="cmd_vm_gpu_desc">Choose the GPU driver that draws the Ubuntu desktop. RADV is an open-source driver for phones with a Samsung Xclipse GPU. Takes effect the next time the desktop connects to the monitor. If the desktop stops while using RADV, the app goes back to the phone’s own driver. Without a value, shows the current state.</string>
-    <string name="cmd_vm_gpu_driver_arg">system is the phone’s own driver (default), radv is the one in the app</string>
+    <string name="cmd_vm_gpu_driver_arg">system is the phone’s own driver, radv is the one in the app (default)</string>
     <string name="cmd_vm_gpu_bad">Unknown value: %1$s. Use system or radv</string>
     <string name="cmd_vm_log_title">Virtual machine console</string>
     <string name="cmd_vm_log_desc">The last lines of the virtual machine’s console, with what the app did to it.</string>

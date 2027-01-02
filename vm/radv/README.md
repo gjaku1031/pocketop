@@ -1,6 +1,6 @@
 # RADV: 폰의 Vulkan 드라이버 대신 골라 쓰는 것
 
-`:gpu` 의 렌더러([`../venus/`](../venus/README.md))는 폰의 Vulkan 드라이버로 그린다. 여기서는 삼성 Xclipse 에서 돌게 고친 Mesa 의 RADV([radv-xclipse](https://github.com/JimVulkan/radv-xclipse))를 지어 앱에 담고, 고른 사람만 그것으로 돌게 한다. 기본은 폰의 것이다.
+`:gpu` 의 렌더러([`../venus/`](../venus/README.md))는 폰의 Vulkan 드라이버로 그린다. 여기서는 삼성 Xclipse 에서 돌게 고친 Mesa 의 RADV([radv-xclipse](https://github.com/JimVulkan/radv-xclipse))를 지어 앱에 담고, 고른 드라이버로 돌게 한다. 이 시험 가지(avf-next)의 기본은 RADV 다.
 
 ```sh
 pocketop vm gpu radv      # 다음에 데스크톱을 이을 때부터

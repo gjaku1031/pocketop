@@ -55,9 +55,9 @@ class VmCommandsTest {
     }
 
     @Test void GPU_드라이버를_고른다() {
-        assertTrue(run("vm", "gpu").text.startsWith("system:"));
-        assertEquals("Set to radv. Takes effect the next time the desktop connects", run("vm", "gpu", "radv").text);
         assertTrue(run("vm", "gpu").text.startsWith("radv:"));
+        assertEquals("Set to system. Takes effect the next time the desktop connects", run("vm", "gpu", "system").text);
+        assertTrue(run("vm", "gpu").text.startsWith("system:"));
         assertTrue(run("vm", "gpu", "other").error);
     }
 

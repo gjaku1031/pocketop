@@ -15,7 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
 /**
- * 렌더러가 쓸 GPU 드라이버. 정하지 않으면 폰의 것이고, 앱에 담은 RADV 는 골라야 쓴다 (vm/radv/README.md).
+ * 렌더러가 쓸 GPU 드라이버. 이 시험 가지(avf-next)에서는 정하지 않으면 앱에 담은 RADV 다 (vm/radv/README.md).
  * 고른 것으로 데스크탑이 끝나면 그 까닭을 적고 폰의 것으로 돌아간다. 다시 고르면 까닭을 지우고 또 해 본다.
  * 고르는 것은 메인 프로세스이고 쓰고 돌아가는 것은 {@code :gpu} 라 파일에 둔다
  */
@@ -43,6 +43,9 @@ public final class GpuDriver {
         PHONE_RESTARTED
     }
 
+    /** 고른 적이 없을 때 */
+    private static final Choice DEFAULT = Choice.RADV;
+
     private final File file;
     /** 있으면 마지막 이음이 RADV 로 그렸다. 고른 것은 다음 이음부터라 {@link #file} 만으로는 무엇이 돌던 중이었는지 모른다 */
     private final File radvRan;
@@ -69,7 +72,7 @@ public final class GpuDriver {
     /** 적어 둔 것: 고른 것, 돌아갔으면 그 까닭 */
     private String[] read() {
         try {
-            return file.exists() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII).split(" ") : new String[0];
+            return file.exists() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII).split(" ") : new String[] {DEFAULT.word()};
         } catch (IOException e) {
             Log.w(DesktopCodes.TAG, "고른 GPU 드라이버를 읽지 못함: 폰의 것을 씀", e);
             return new String[0];
