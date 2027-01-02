@@ -98,4 +98,47 @@ class PhoneFrontTest {
         front.focus("권한", true);
         assertEquals(List.of(true, true), heard);
     }
+
+    /** S26 의 차례 (2027-01-02 23:30:24): 쓸어 올리면 포커스부터 잃고, 맨 앞자리는 움직임이 끝나야 잃는다. 어느 때 보아도 부르지 않는다 */
+    @Test void 홈으로_쓸어_올리는_동안에는_부르지_않는다() {
+        List<Boolean> strayed = new ArrayList<>();
+        front.resumed("폰");
+        front.top("폰", true);
+        front.focus("폰", true);
+        front.watch(on -> { strayed.add(front.strayed(false, false)); strayed.add(front.strayed(false, true)); });
+        front.focus("폰", false);   // 최근 앱의 움직임이 포커스를 가져감. 아직 맨 앞이다
+        assertTrue(front.top());
+        front.top("폰", false);     // 움직임이 끝남. 아직 내려가지 않았다
+        assertTrue(front.lost());
+        front.paused("폰");
+        assertFalse(front.strayed(false, true));
+        assertEquals(List.of(false, false, false, false), strayed);
+    }
+
+    @Test void 홈으로_나간_뒤에는_키가_모니터로_가도_부르지_않는다() {
+        front.resumed("폰");
+        front.top("폰", true);
+        front.focus("폰", false);
+        front.top("폰", false);
+        front.paused("폰");
+        assertFalse(front.strayed(true, true));
+    }
+
+    @Test void 맨_앞인데_키가_모니터로_가면_부른다() {
+        front.resumed("권한");
+        front.top("권한", true);
+        front.paused("권한");       // 권한 화면을 닫으면 DeX 의 홈이 깨어나 키를 가져간다 (F-200)
+        front.resumed("폰");
+        front.top("폰", true);
+        front.focus("폰", false);
+        assertTrue(front.strayed(true, false));
+    }
+
+    @Test void 맨_앞자리까지_잃었으면_모니터를_막_꽂거나_눌렀을_때만_부른다() {
+        front.resumed("폰");
+        front.top("폰", true);
+        front.top("폰", false);
+        assertTrue(front.strayed(true, true));
+        assertFalse(front.strayed(true, false), "사람이 DeX 를 쓰는 중이다");
+    }
 }
