@@ -887,7 +887,7 @@
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
     <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor. Needs wireless debugging</string>
-    <string name="settings_pacesetter_again">Set reference display again</string>
+    <string name="settings_pacesetter_again">Set again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
     <string name="settings_change">Change ▾</string>
