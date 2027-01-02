@@ -1,9 +1,9 @@
-# avf 판을 GitHub Release 로 낸다 (docs/avf/DESIGN.md 의 "내보내기"). 지금 판의 내보내기는 build.yml 이고 서로 건드리지 않는다.
+# avf 판을 GitHub Release 로 낸다 (docs/avf/DESIGN.md 의 "내보내기").
 # 내는 법: avf 에 있는 커밋에 태그 avf-N 을 올린다. 번호는 `tools/ci/release.sh avf-next` 가 말한다.
 #   버전 이름은 X.Y.Z-avf.N, versionCode 는 그 커밋의 시각이다. 늘 prerelease 이고 latest 가 아니다.
 # 손으로 돌리거나 이 파일들을 고친 PR 에서는 예행이다: 다 짓고 다 보되 Release 를 만들지 않고, 정식 열쇠 대신 그 자리에서 만든 열쇠로 서명한다.
 #   tools/gh workflow run avf-release.yml --ref <브랜치>
-# 열쇠는 지금 판과 같은 시크릿 POCKETOP_RELEASE_* 넷이다. 태그 실행만 쓴다.
+# 열쇠는 시크릿 POCKETOP_RELEASE_* 넷이다. 태그 실행만 쓴다.
 name: avf-release
 
 permissions:
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 소스 묶음 만들기
-        run: tools/ci/source-bundle.sh --avf "$GITHUB_SHA" "$RUNNER_TEMP/source.tar.gz"
+        run: tools/ci/source-bundle.sh "$GITHUB_SHA" "$RUNNER_TEMP/source.tar.gz"
 
       - uses: actions/download-artifact@v4
         with:
