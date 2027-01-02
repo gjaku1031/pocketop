@@ -132,7 +132,7 @@ vm_part() {
   echo "$sha" > "$top/COMMIT"   # relay 의 버전에 들어간다 (vm/relay/build.sh)
   get_vm
   cat > "$top/SOURCES.md" <<EOF
-# Pocketop AVF 소스 묶음
+# Pocketop 소스 묶음
 
 같은 Release 에 있는 APK 를 만든 소스다. 커밋 $sha
 

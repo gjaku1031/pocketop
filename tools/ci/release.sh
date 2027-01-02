@@ -171,7 +171,7 @@ publish() {
   cp "$apk" "$asset"; cp "$bundle" "$source"
   local title="Pocketop $CODE ($short)"
   [ "$kind" != stable ] || title="Pocketop $NAME"
-  [ "$kind" != avf ] || title="Pocketop AVF ${AVF_TAG#avf-} ($NAME)"
+  [ "$kind" != avf ] || title="Pocketop ${NAME%-avf.*} (${AVF_TAG#avf-})"
   if [ -n "${DRY_RUN:-}" ]; then echo "예행: 여기까지. 만들지 않음: $tag ${flags[*]} $title"; ls -l "$asset" "$source"; return 0; fi
   gh release create "$tag" "$asset" "$source" --target "$GITHUB_SHA" \
     --title "$title" --notes-file "$notes" "${flags[@]}"
@@ -222,7 +222,7 @@ selftest_publish() (
   # avf 판: 늘 prerelease 이고, 나온 것보다 새것만, 같은 열쇠로만. 다시 만들 때 태그를 남긴다
   oldest_disk() { echo 3; }; same_signer() { [ -z "${OTHER_KEY-}" ] || exit 3; }
   avf() { STABLES=0.2.0 BUILDS=90 CODE=${CODE-100} NAME=0.3.0-avf.${AVF_TAG#avf-} try; }
-  AVF_TAG=avf-1 avf; want 'create avf-1 '; want '/pocketop-avf-1.apk '; want '/pocketop-avf-1-source.tar.gz --target'; want '--prerelease --latest=false'
+  AVF_TAG=avf-1 avf; want 'create avf-1 '; want '/pocketop-avf-1.apk '; want '/pocketop-avf-1-source.tar.gz --target'; want '--title Pocketop 0.3.0 (1) --notes-file'; want '--prerelease --latest=false'
   [ "$(grep -A2 -m1 '^versionCode: 100$' "$t/out" | tail -n 1)" = 'oldestDisk: 3' ] || { echo "selftest: 본문에 디스크의 꼴이 없음: $(cat "$t/out")" >&2; exit 1; }
   AVFS=$'9\n10' LAST_CODE=99 AVF_TAG=avf-11 avf; want 'create avf-11 '
   refused() { if avf || [ -e "$t/create" ]; then echo "selftest: $1 올림" >&2; exit 1; fi; }
