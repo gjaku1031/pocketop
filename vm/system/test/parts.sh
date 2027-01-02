@@ -1,7 +1,7 @@
 #!/bin/bash
 # 이미 깐 우분투가 앱을 갱신한 뒤 desktop.list 에 더한 것을 얻는지와, 그것으로 정말 되는지를 도커에서 본다 (docs/FINDINGS.md F-213).
 #   vm/system/test/parts.sh              아래의 update 와 taken
-#   vm/system/test/parts.sh before       갱신하기 전. 모두 실패해야 맞다: 이 시험이 빠진 것을 알아본다는 뜻이다
+#   vm/system/test/parts.sh before       갱신하기 전. gwenview-png 밖은 모두 실패해야 맞다: 이 시험이 빠진 것을 알아본다는 뜻이다
 #   vm/system/test/parts.sh update       지난 목록으로 깐 우분투를 갱신한 것
 #   vm/system/test/parts.sh taken        같은 꾸러미와 같은 이름의 파일을 사람이 먼저 넣어 둔 우분투를 갱신한 것
 # arm64 에서 돈다. 처음에는 데스크탑의 꾸러미로 이미지(3GB)를 만드느라 5분, 그 뒤로는 상태마다 1분.
