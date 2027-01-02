@@ -13,7 +13,8 @@
               tags    새 판이 나왔는지와 알려진 취약점만 본다. url 의 태그에서 판을 찾는다
               maven   tags 와 같고 판을 Maven Central 에서 찾는다
               sdk     안드로이드 SDK 의 꾸러미(package). 새 판만 본다
-              reference  코드를 쓰지 않고 방식만 보는 저장소(github). 본 데(seen, issue)와 license 를 여기 적고, 그 뒤의 것만 알린다
+              reference  코드를 쓰지 않고 방식만 보는 저장소(GitHub 나 GitLab). 본 판(seen), 본 이슈(issue, GitHub 만), license(그 사이트가 부르는 이름)를
+                         여기 적고, 그 뒤의 것만 알린다
               hand    받을 곳이 없다. 사람이 볼 곳(see)만 알린다
   pin       (파일, 정규식): 첫 괄호가 고정한 판이나 커밋
   url       git 저장소
@@ -176,14 +177,21 @@ UPSTREAMS = [
      "pin": ("android/app/build.gradle", r"ndkVersion '([0-9.]+)'")},
 
     # 코드를 가져오지 않고 방식만 본다. 본 뒤에는 seen 과 issue 를 그때의 것으로 고친다
-    {"key": "podroid", "name": "Podroid (AVF 로 리눅스를 돌리는 앱)", "kind": "reference", "github": "ExTV/Podroid",
+    {"key": "podroid", "name": "Podroid (AVF 로 리눅스를 돌리는 앱)", "kind": "reference", "url": "https://github.com/ExTV/Podroid.git",
      "seen": "v1.3.1-dev1", "license": "GPL-2.0"},
-    {"key": "hyperwin", "name": "HyperWin (AVF 로 윈도우를 돌리는 앱)", "kind": "reference", "github": "nanofuxion/hyperwin",
+    {"key": "hyperwin", "name": "HyperWin (AVF 로 윈도우를 돌리는 앱)", "kind": "reference", "url": "https://github.com/nanofuxion/hyperwin.git",
      "seen": "v0.1.4-issue11-test", "license": "MIT"},
-    {"key": "radv-issues", "name": "radv-xclipse 의 이슈 (같은 드라이버를 쓰는 사람들의 증상)", "kind": "reference", "github": "JimVulkan/radv-xclipse",
+    # 2026-12-28 에 GitHub 에서 옮겨 왔고 이력은 이어진다. 가지 072 는 여기서 온 코드를 쓴다
+    {"key": "droiddeck", "name": "DroidDeck (가상 머신 없이 리눅스와 데스크탑을 돌리는 앱)", "kind": "reference",
+     "url": "https://gitlab.com/droiddeck/DroidDeck.git", "seen": "0.9.2", "license": "gpl-3.0"},
+    {"key": "droiddeck-components", "name": "DroidDeck 의 부품 (우분투 묶음과 그 Mesa)", "kind": "reference",
+     "url": "https://gitlab.com/droiddeck/DroidDeck-Components.git", "seen": "fex-2612-r43", "license": "gpl-3.0+"},
+    {"key": "droiddeck-drivers", "name": "DroidDeck 의 드라이버 (Turnip, 퀄컴의 GPU)", "kind": "reference",
+     "url": "https://gitlab.com/droiddeck/Drivers.git", "seen": "DD-Turnip-v2.0.0", "license": "gpl-3.0+"},
+    {"key": "radv-issues", "name": "radv-xclipse 의 이슈 (같은 드라이버를 쓰는 사람들의 증상)", "kind": "reference", "url": "https://github.com/JimVulkan/radv-xclipse.git", "repo": "mesa",
      "seen": "v2.0.0", "license": "MIT", "issue": 62},
-    {"key": "sunshine", "name": "Sunshine (스트림 PC 의 서버)", "kind": "reference", "github": "SunshineStream/Sunshine",
+    {"key": "sunshine", "name": "Sunshine (스트림 PC 의 서버)", "kind": "reference", "url": "https://github.com/SunshineStream/Sunshine.git",
      "seen": "v2026.914.233613", "license": "GPL-3.0"},
-    {"key": "apollo", "name": "Apollo (스트림 PC 의 서버)", "kind": "reference", "github": "ClassicOldSong/Apollo",
+    {"key": "apollo", "name": "Apollo (스트림 PC 의 서버)", "kind": "reference", "url": "https://github.com/ClassicOldSong/Apollo.git",
      "seen": "v0.4.7-alpha.1", "license": "GPL-3.0"},
 ]
