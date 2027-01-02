@@ -545,11 +545,15 @@ static void end_screen(struct pv_host *host, uint32_t index, bool closed)
 {
 	struct pv_screen *screen = &host->screens[index];
 	struct pv_display *old;
-	uint64_t direct, copied;
+	uint64_t direct = 0, copied = 0, more_direct, more_copied;
 
 	pthread_mutex_lock(&screen->end);
 	pthread_mutex_lock(&screen->mutex);
 	old = screen->display;
+	if (old) /* 없애는 동안에 물어도 셈이 줄지 않게 */
+		pv_display_count(old, &direct, &copied);
+	screen->direct += direct;
+	screen->copied += copied;
 	screen->display = NULL;
 	screen->closed |= closed;
 	pthread_mutex_unlock(&screen->mutex);
@@ -558,9 +562,9 @@ static void end_screen(struct pv_host *host, uint32_t index, bool closed)
 		pthread_mutex_lock(&screen->mutex);
 		while (screen->writers)
 			pthread_cond_wait(&screen->no_writers, &screen->mutex);
-		pv_display_count(old, &direct, &copied);
-		screen->direct += direct;
-		screen->copied += copied;
+		pv_display_count(old, &more_direct, &more_copied);
+		screen->direct += more_direct - direct;
+		screen->copied += more_copied - copied;
 		/* 떼어 낸 사이에 건너뛴 장의 번호를 옛 화면이 더 작은 것으로 되돌려 놓았을 수 있다 */
 		skip_frames(host, index);
 		pthread_mutex_unlock(&screen->mutex);

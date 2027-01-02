@@ -170,11 +170,13 @@ screen_check() {
 # 모니터를 바꾸는 동안에도, 바꾼 뒤에도 보인 장은 모두 게스트가 그린 무늬 그대로여야 한다
 resize_check() {
     grep -aq "^MARK resize-end$" "$work/$log"host.log || return 0
-    sed -n '/^MARK resize$/,$p' "$work/$log"host.log | grep -a -A3 '^MARK resize\(-end\)\?$' | sed -n 's/^SCREEN.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\) direct=\([0-9]*\) jumped=\([0-9]*\).*/\1 \2 \3 \4 \5 \6 \7/p' |
-        awk -v log_name="$log" 'NR == 1 { l = $1; o = $2; g = $3; b = $4; t = $5; d = $6; next } {
-        ok = $1 - l >= 200 && $2 == o && $3 - g == $1 - l && $4 == b && $5 == t
-        print "PT|" log_name "host-resize|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " $1 - l ", 무늬가 맞는 장 " $3 - g ", 틀린 장 " $4 - b ", 순서가 틀린 장 " $2 - o ", 보이는 동안 바뀐 장 " $5 - t ", 복사 없이 낸 장 " $6 - d; done = 1; exit }
-        END { exit !(done && ok) }' || bad=1
+    # 복사 없이 낸 장은 렌더러의 셈으로 본다: 장마다의 기록은 화면이 갈릴 때 함께 사라진다
+    sed -n '/^MARK resize$/,$p' "$work/$log"host.log | grep -a -A3 '^MARK resize\(-end\)\?$' | sed -n -e 's/^STATS.* direct_frames=\([0-9]*\) .*/direct \1/p' \
+        -e 's/^SCREEN.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\).*/\1 \2 \3 \4 \5/p' |
+        awk -v log_name="$log" '/^direct/ { d[++m] = $2; next } ++n > 2 { next } n == 1 { l = $1; o = $2; g = $3; b = $4; t = $5; next } {
+        l = $1 - l; o = $2 - o; g = $3 - g; b = $4 - b; t = $5 - t } END {
+        ok = n >= 2 && m >= 2 && l >= 200 && !o && g == l && !b && !t && (log_name == "direct-" ? d[2] - d[1] >= 200 : d[2] == d[1])
+        print "PT|" log_name "host-resize|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " l ", 무늬가 맞는 장 " g ", 틀린 장 " b ", 순서가 틀린 장 " o ", 보이는 동안 바뀐 장 " t ", 복사 없이 낸 장 " d[2] - d[1]; exit !ok }' || bad=1
     resize_leak
 }
 
