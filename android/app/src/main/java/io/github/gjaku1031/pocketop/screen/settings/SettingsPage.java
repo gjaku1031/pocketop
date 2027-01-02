@@ -266,10 +266,7 @@ public final class SettingsPage {
         String info = Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_sub_vm : R.string.settings_video_decode_sub);
         if (!v.ubuntu.videoDecode())
             return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(v.ubuntu.inVm() ? R.string.settings_video_decode_no_chip : R.string.settings_video_decode_unable), null, false).explain(info);
-        UbuntuSetup.Note note = r.on ? v.ubuntu.videoNote() : null;
-        if (note == null) return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
-        String sub = Texts.get(note.checking() ? R.string.settings_video_decode_checking : R.string.settings_video_decode_waiting);
-        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(note.text() + "\n\n" + info);
+        return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
     }
 
     private static void connection(List<Row> out, Values v) {

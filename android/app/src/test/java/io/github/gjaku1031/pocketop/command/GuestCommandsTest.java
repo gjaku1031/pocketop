@@ -36,7 +36,6 @@ class GuestCommandsTest {
     private String busy, before;
     /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
     Supplier<String> refused, failure;
-    boolean wineHolding;
     {
         GuestCommands.add(cs, new GuestCommands.Port() {
             /** 제 끝을 쥔 일 */
@@ -50,8 +49,6 @@ class GuestCommandsTest {
             @Override public GuestRun startDesktop(Plan agreed) { return start("desktop"); }
             @Override public GuestRun startReplace(boolean keepHome, Plan agreed) { return start("replace " + keepHome); }
             @Override public GuestRun startDesktopRemove() { return start("remove"); }
-            @Override public GuestRun startWineFinish() { return start("wine finish"); }
-            @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
             @Override public String videoDecode() { return "해독 상태"; }
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }

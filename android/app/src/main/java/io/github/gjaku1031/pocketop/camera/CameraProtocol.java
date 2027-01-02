@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * 게스트의 카메라와 앱 사이 소켓 규약의 글·머리. {@link CameraFeed} 가 쓴다. 게스트 쪽은 판마다 다르다.
  * <ul>
- * <li>지금 판: 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c). 요청 줄 {@code open <프로그램>}·{@code on}·{@code off},
+ * <li>기존 방식: 훅의 가짜 V4L2 장치(태그 v0.7.1 의 tools/hook-build/pocketop/camera.c). 요청 줄 {@code open <프로그램>}·{@code on}·{@code off},
  *     답 줄 {@code size W H}·{@code ok}·{@code busy}·{@code denied}.</li>
  * <li>avf 판: 데몬 {@code pocketop-camera}(vm/session/camera). 요청 줄 {@code sizes}·{@code stream W H <프로그램>}·{@code off},
  *     답은 머리뿐이다 (docs/avf/PROTOCOL.md "카메라").</li>

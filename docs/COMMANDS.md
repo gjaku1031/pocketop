@@ -43,9 +43,23 @@
 | `ubuntu refresh [close_desktop]` | 개발자 옵션 |  | 오래 | 우분투 갱신 |
 | `ubuntu desktop install` | 개발자 옵션 |  | 오래 | 우분투 데스크톱 설치 |
 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
-| `wine finish` | 개발자 옵션 |  | 오래 | Windows 프로그램 다시 준비 |
-| `wine later` | 개발자 옵션 |  |  | Windows 프로그램 준비 전에 데스크톱 열기 |
+| `vm status` | 늘 |  |  | 가상 머신 상태 |
+| `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
+| `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |
+| `vm swap [use]` | 개발자 옵션 |  |  | 폰 메모리를 스왑으로 사용 |
+| `vm log [lines] [--previous]` | 개발자 옵션 |  |  | 가상 머신 콘솔 |
 | `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
+| `port status` | 늘 |  |  | 열린 포트 |
+| `port open <port> [phone]` | 개발자 옵션 + 폰에서 허용 |  |  | 다른 기기에 SSH 포트 열기 |
+| `port close [port]` | 늘 |  |  | 다른 기기에 연 포트 닫기 |
+| `only status` | 늘 |  |  | 데스크톱 전용 모드 상태 |
+| `only list` | 개발자 옵션 |  |  | 데스크톱 전용 모드의 앱 |
+| `only on` | 개발자 옵션 + 폰에서 허용 |  |  | 데스크톱 전용 모드 |
+| `only off` | 개발자 옵션 |  |  | 데스크톱 전용 모드 끄기 |
+| `only keep <app>` | 개발자 옵션 |  |  | 앱 남기기 |
+| `only unkeep <app>` | 개발자 옵션 |  |  | 앱 남기기 취소 |
+| `backup result` | 개발자 옵션 |  |  | 백업에서 가져온 결과 |
+| `backup packages [--skip <skip>]` | 개발자 옵션 + 폰에서 허용 |  | 오래 | 백업의 패키지 설치 |
 | `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 다시 설치 |
 | `ubuntu replace stop` | 개발자 옵션 | 됨 |  | 우분투 다시 설치 멈추기 |
 | `backup export` | 개발자 옵션 + 폰에서 허용 |  | 오래 | Pocketop 백업 내보내기 |

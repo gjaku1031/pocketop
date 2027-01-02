@@ -47,14 +47,6 @@ class GuestCursorTest {
     }
 
     @Test
-    void 너무_큰_그림은_넘기지_않고_숨김은_늘_넘긴다() {
-        assertTrue(GuestCursor.sendable(new int[]{1, 0, 128, 128, 0, 0}, 6));
-        assertFalse(GuestCursor.sendable(new int[]{1, 0, 256, 256, 0, 0}, 6));
-        assertTrue(GuestCursor.sendable(new int[]{1, 1, 256, 256, 0, 0}, 6));
-        assertFalse(GuestCursor.sendable(new int[]{1, 0}, 2));
-    }
-
-    @Test
     void 알파가_곱해진_픽셀을_되돌린다() {
         assertEquals(0, GuestCursor.unpremultiply(0x00123456), "다 투명하면 색은 버린다");
         assertEquals(0xff102030, GuestCursor.unpremultiply(0xff102030));

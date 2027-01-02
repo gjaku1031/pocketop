@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 게스트 훅 camera.c 와의 소켓 규약 (#420): 요청 줄 읽기, 답 줄, 프레임 머리 */
+/** 게스트와의 소켓 규약 (#420): 요청 줄 읽기, 답 줄, 프레임 머리 */
 class CameraProtocolTest {
     private static InputStream in(String s) { return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8)); }
 

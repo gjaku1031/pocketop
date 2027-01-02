@@ -89,7 +89,7 @@ class SettingsUbuntuTest {
 
     @Test void 가상_머신에서_도는_판은_통째로_깔고_마저_깐다() {
         for (boolean cut : new boolean[]{false, true}) {
-            Ubuntu u = new Ubuntu(true, "", 0, cut, !cut, !cut, false, null, false, null, SIZE, "오늘", null, false, null, true);
+            Ubuntu u = new Ubuntu(true, "", 0, cut, !cut, !cut, false, null, false, null, SIZE, "오늘", null, false, true);
             assertNull(row("ubuntu_refresh", u));
             assertNull(row("ubuntu_desktop_remove", u));
             assertEquals(cut ? "끊김" : "Ubuntu", row("ubuntu_state", u).value());
@@ -100,7 +100,7 @@ class SettingsUbuntuTest {
     }
 
     @Test void 멈춘_설치는_어디까지_왜인지_상태_줄에_보인다() {
-        Ubuntu u = new Ubuntu(true, "", 0, true, false, false, false, null, false, null, SIZE, "오늘", null, false, null, true, null,
+        Ubuntu u = new Ubuntu(true, "", 0, true, false, false, false, null, false, null, SIZE, "오늘", null, false, true, null,
                 io.github.gjaku1031.pocketop.headline.PhoneHeadline.State.fake("cut").cut);
         assertEquals("끊김", row("ubuntu_state", u).value());
         assertEquals("6/7(우분투 설치) · 저장 공간 부족", row("ubuntu_state", u).sub());
@@ -108,12 +108,12 @@ class SettingsUbuntuTest {
 
     @Test void 데스크톱_전용_모드는_켤_때_앱을_보이고_끌_때는_바로_끈다() {
         for (boolean on : new boolean[]{false, true}) {
-            Row r = row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true, new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(on, null)));
+            Row r = row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, true, new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(on, null)));
             assertEquals(on, r.on());
             assertEquals(Press.What.ONLY, SettingsPage.press(r).what(), "줄을 누르면 늘 창이다");
             assertEquals(on ? Press.What.COMMAND : Press.What.ONLY, SettingsPage.press(r.flip()).what());
         }
-        assertEquals("only_off", SettingsPage.press(row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, null, true,
+        assertEquals("only_off", SettingsPage.press(row("desktop_only", new Ubuntu(true, "", 0, false, true, true, false, null, false, null, SIZE, "오늘", null, false, true,
                 new io.github.gjaku1031.pocketop.appstop.DesktopOnly.Look(true, null))).flip()).command());
         assertNull(row("desktop_only", full(true, null, null, null)), "지금 판에는 없다");
     }

@@ -351,33 +351,33 @@ class MonitorAppsTest {
 
     @Test
     void 데스크탑을_띄우기_전에_미뤄_둔_일이_있으면_그쪽이_붙잡는다() {
-        int wine = io.github.gjaku1031.pocketop.R.string.notice_wine_preparing;
+        int other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
         apps.quitDesktop();
-        apps.beforeDesktop(() -> { apps.hold(wine, io.github.gjaku1031.pocketop.R.string.notice_wine_preparing_hint); return true; });
-        apps.open(MonitorApp.DESKTOP);   // 꺼 둔 데스크탑을 다시 고름 → Windows 프로그램 준비가 먼저
-        assertEquals(Integer.valueOf(wine), apps.hold());
+        apps.beforeDesktop(() -> { apps.hold(other, io.github.gjaku1031.pocketop.R.string.notice_changing_ubuntu); return true; });
+        apps.open(MonitorApp.DESKTOP);   // 꺼 둔 데스크탑을 다시 고름 → 미뤄 둔 일이 먼저
+        assertEquals(Integer.valueOf(other), apps.hold());
         assertFalse(apps.guiSurface());
-        apps.release(wine);
+        apps.release(other);
         assertTrue(apps.guiSurface());
     }
 
-    /** 리뷰 B1 의 재현: 우분투 갱신이 데스크탑을 내린 채 Windows 프로그램 준비가 겹쳐도, 각자 제 까닭만 풀고 갇히지 않는다 */
+    /** 리뷰 B1 의 재현: 우분투 갱신이 데스크탑을 내린 채 다른 일이 겹쳐도, 각자 제 까닭만 풀고 갇히지 않는다 */
     @Test
     void 두_주인의_까닭이_겹쳐도_각자_풀면_데스크탑이_돌아온다() {
-        int changing = io.github.gjaku1031.pocketop.R.string.notice_changing_ubuntu, wine = io.github.gjaku1031.pocketop.R.string.notice_wine_preparing;
+        int changing = io.github.gjaku1031.pocketop.R.string.notice_changing_ubuntu, other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
         apps.hold(changing, null);   // 설정 › 우분투 › 갱신 (데스크톱을 닫고)
-        apps.hold(wine, null);       // 갱신이 끝나는 순간 미뤄 둔 Windows 프로그램 준비가 시작
-        assertEquals(Integer.valueOf(wine), apps.hold());
-        apps.release(changing);      // 갱신 명령이 데스크톱을 되돌림: 준비가 아직 쥐고 있다
-        assertEquals(Integer.valueOf(wine), apps.hold());
+        apps.hold(other, null);       // 갱신이 끝나는 순간 미뤄 둔 다른 일이 시작
+        assertEquals(Integer.valueOf(other), apps.hold());
+        apps.release(changing);      // 갱신 명령이 데스크톱을 되돌림: 다른 일이 아직 쥐고 있다
+        assertEquals(Integer.valueOf(other), apps.hold());
         assertFalse(apps.guiSurface());
-        apps.release(wine);          // 준비 끝: 남이 이미 푼 까닭을 되살리지 않는다
+        apps.release(other);          // 그 일의 끝: 남이 이미 푼 까닭을 되살리지 않는다
         assertNull(apps.hold());
         assertTrue(apps.guiSurface());
 
         apps.hold(changing, null);   // 차례가 반대여도
-        apps.hold(wine, null);
-        apps.release(wine);
+        apps.hold(other, null);
+        apps.release(other);
         assertEquals(Integer.valueOf(changing), apps.hold(), "남은 주인의 안내로 돌아간다");
         apps.release(changing);
         assertTrue(apps.guiSurface());
@@ -398,14 +398,14 @@ class MonitorAppsTest {
 
     @Test
     void 데스크탑을_끈_채_다른_일이_내리면_그_일이_끝날_때_데스크탑이_돌아온다() {
-        int wine = io.github.gjaku1031.pocketop.R.string.notice_wine_preparing;
+        int other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
         apps.quitDesktop();
-        apps.hold(wine, null);
-        apps.release(wine);
+        apps.hold(other, null);
+        apps.release(other);
         assertNull(apps.hold(), "전처럼: 다른 까닭이 걸리면 데스크탑 끄기는 빠진다");
-        apps.hold(wine, null);
+        apps.hold(other, null);
         apps.quitDesktop();
-        apps.release(wine);
+        apps.release(other);
         assertEquals(Integer.valueOf(MonitorNotice.QUIT), apps.hold(), "일 도중에 끈 것은 남는다");
     }
 

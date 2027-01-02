@@ -54,7 +54,7 @@ class LogPickTest {
         assertFalse(LogPick.desktop("kwin_core: window caption 지어낸 문서"));
     }
 
-    /** 줄의 꼴은 tools/hook-build/test/crash-test.sh 가 지킨다 (#150) */
+    /** 기존 방식의 훅이 남기던 줄의 꼴 (#150) */
     @Test
     void 터미널이_죽은_자리는_데스크탑의_로그에서_그대로_담는다() {
         String[] lines = {"pocketop-crash: ghostty 신호 11 (코드 1) 주소 0x7ba8443980, 스레드 renderer, 뜬 지 122초, UTC 09:07:52",
