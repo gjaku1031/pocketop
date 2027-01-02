@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop;
 
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,7 +18,6 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
-import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
@@ -41,13 +39,11 @@ import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
-import io.github.gjaku1031.pocketop.setup.DesktopStep;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.screen.guide.GuideViews;
 import io.github.gjaku1031.pocketop.screen.guide.PermissionRows;
 import io.github.gjaku1031.pocketop.setup.UbuntuStep;
 import io.github.gjaku1031.pocketop.setup.WirelessStep;
-import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
@@ -216,13 +212,12 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
                 para(Texts.get(R.string.guide_permissions_intro));
                 new PermissionRows(this).addTo(body, guide.holdsNotices() ? () -> { askNotices(); draw(); } : null);
                 // 켠 뒤에 거두면 가상 머신까지 꺼지므로 우분투를 켜기 전에 고르게 한다
-                if (installer.inVm()) new PermissionRows(this).addPhoneFiles(body);
+                new PermissionRows(this).addPhoneFiles(body);
                 nextButton(R.string.guide_next);
                 break;
             case UBUNTU: ubuntu(); break;
             case DEX: dex(); break;
             case WIRELESS: wireless(); break;
-            case DESKTOP: desktop(); break;
             case EXTRAS: extras(); break;
         }
     }
@@ -233,7 +228,6 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
             case PERMISSIONS: return Texts.get(R.string.setup_title);
             case DEX: return Texts.get(R.string.guide_dex);
             case WIRELESS: return Texts.get(R.string.home_wireless);
-            case DESKTOP: return Texts.get(R.string.home_desktop);
             case EXTRAS: return Texts.get(R.string.guide_extras);
             default: return Texts.get(R.string.settings_group_ubuntu);
         }
@@ -272,9 +266,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
     // ================= 우분투 =================
     private UbuntuStep look() {
         GuestState g = GuestState.read();
-        // 데스크탑은 다음 단계의 일이다: 까는 동안 돌아와도 우분투는 다 된 것으로 보인다
-        boolean desktop = installer.running() && installer.job() == UbuntuSetup.Job.DESKTOP;
-        return UbuntuStep.of(GuestWork.PROCESS.now() != null && !desktop, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), installer.baseFree());
+        return UbuntuStep.of(GuestWork.PROCESS.now() != null, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), installer.baseFree());
     }
 
     private void ubuntu() {
@@ -282,15 +274,15 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         UbuntuSetup.Before before = installer.before();
         if (before != null && look != UbuntuStep.WORKING) {
             warn(before.text());
-            if (before.wireless()) pill(R.string.guide_desktop_to_wireless, true, () -> go(Guide.Step.WIRELESS));
+            if (before.wireless()) pill(R.string.guide_to_wireless, true, () -> go(Guide.Step.WIRELESS));
             button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
             return;
         }
         if (installer.caution() != null) para(installer.caution());
         if (look == UbuntuStep.READY) {
             para(Texts.get(R.string.guide_ubuntu_ready));
-            // 데스크탑 단계가 없는 판이다: 거기서 말하던 케이블을 여기서 말한다
-            if (installer.inVm()) { cable(); restorePart(); }
+            cable();
+            restorePart();   // 백업에서는 홈만 가져온다: 우분투를 깐 뒤에 보인다
             nextButton(R.string.guide_next);
             return;
         }
@@ -315,8 +307,6 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         if (look == UbuntuStep.SHORT)
             warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(installer.baseFree(), installer.freeBytes()))));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
-        // 가상 머신 판은 백업에서 홈만 가져온다: 우분투를 깐 뒤에 보인다
-        if (!installer.inVm()) restorePart();
     }
 
     private void restorePart() {
@@ -346,7 +336,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         }
         askingLoss = false;
         // 끊긴 마무리도 패키지를 받는다
-        if (!guide.meteredAgreed(now) && (installer.inVm() ? plan.metered() > 0 : getSystemService(ConnectivityManager.class).isActiveNetworkMetered())) {
+        if (!guide.meteredAgreed(now) && plan.metered() > 0) {
             askingMetered = true;
             draw();
             return;
@@ -374,9 +364,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         para(Texts.get(R.string.guide_ubuntu_leave));
         stoppableDrawn = installer.replaceStoppable();
         if (stoppableDrawn) pill(R.string.settings_ubuntu_stop, false, () -> { installer.cancelReplace(); draw(); });
-        // 데스크탑 뒤의 단계는 설치를 기다리지 않는다
-        if (now == Guide.Step.DESKTOP) nextButton(R.string.guide_next);
-        else button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
+        button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
         fill();
     }
 
@@ -391,14 +379,14 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
 
     /** 멈출 수 있는지까지 그대로면 줄만 고친다: 통째로 다시 그리면 누르던 단추가 사라진다 */
     private void progressed() {
-        if (now != Guide.Step.UBUNTU && now != Guide.Step.DESKTOP) return;
-        boolean working = now == Guide.Step.UBUNTU ? look() == UbuntuStep.WORKING : desktopLook() == DesktopStep.WORKING;
+        if (now != Guide.Step.UBUNTU) return;
+        boolean working = look() == UbuntuStep.WORKING;
         if (doing == null && !working) return;
         if (doing == null || !working || installer.replaceStoppable() != stoppableDrawn) draw();
         else fill();
     }
 
-    // ================= DeX · 무선 디버깅 · 데스크탑 =================
+    // ================= DeX · 무선 디버깅 =================
     private void dex() {
         boolean renewed = DexWatch.renewed(this);
         para(Texts.get(renewed ? R.string.guide_dex_intro_renewed : R.string.guide_dex_intro));
@@ -424,7 +412,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         MonitorPacesetter p = MonitorPacesetter.of(this);
         Known developer = DebugFlags.of(this).known(DebugFlag.DEVELOPER);
         WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), PocketopSettings.wirelessUse(this),
-                p.pairing() == MonitorPacesetter.Pairing.PAIRED, installer.inVm() || GuestState.read().stage1Done(), PermissionRows.notificationsOn(this),
+                p.pairing() == MonitorPacesetter.Pairing.PAIRED, PermissionRows.notificationsOn(this),
                 developer, p.status()));
         return new Wireless(step, p.status(), p.detail(), WirelessDebugging.known(this), developer, ChildProcessLimitKeeper.of(this).status().limited(),
                 checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED);
@@ -442,8 +430,6 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         // 안드로이드 14 이상은 개발자 옵션의 스위치가 첫째 길, 페어링은 둘째 (사용자 12-20). 13 이하에는 스위치가 없다
         boolean developerWay = Api.android14();
         para(Texts.get(developerWay ? R.string.guide_wireless_intro_developer : R.string.guide_wireless_intro));
-        // 개발자 옵션이 숨어 있으면 열 화면이 없다: 그때는 아래 DEVELOPER 칸이 먼저 켜는 법을 보인다
-        if (developerWay && !installer.inVm() && look.developer != Known.OFF && look.limited && look.step != WirelessStep.DONE) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
         switch (look.step) {
             case IMPOSSIBLE: warn(Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).why()); break;
             case NOT_USED:
@@ -451,7 +437,6 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
                 pill(R.string.setting_wireless_use, true, this::useWireless);
                 break;
             case DONE: wirelessDone(look); return;
-            case NO_UBUNTU: warn(PacesetterStatus.NO_GUEST.message()); break;
             case PREPARING: para(PacesetterStatus.INSTALLING.message()); break;
             case NO_NOTICES:
                 warn(Texts.get(R.string.guide_wireless_notices));
@@ -522,58 +507,10 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         });
     }
 
-    private DesktopStep desktopLook() {
-        GuestState g = GuestState.read();
-        // 페어링했으면 모니터를 꽂을 때 셸로 풀린다. 아니면 이미 풀렸다고 읽힐 때만 연다 (개발자 옵션의 스위치, 받아 둔 권한으로 쓴 값)
-        boolean paired = PocketopSettings.wirelessUse(this) && MonitorPacesetter.of(this).pairing() == MonitorPacesetter.Pairing.PAIRED;
-        ChildProcessLimit.Gate gate = ChildProcessLimit.gate(ChildProcessLimitKeeper.of(this).status(), paired);
-        return DesktopStep.of(GuestWork.PROCESS.now() != null, g.desktopUsable(), g.stage1Done(), gate, g.desktopInterrupted(), installer.freeBytes(), installer.desktopFree());
-    }
-
-    private void desktop() {
-        DesktopStep look = desktopLook();
-        para(Texts.get(R.string.guide_desktop_intro));
-        cable();
-        switch (look) {
-            case WORKING: working(); return;
-            case READY:
-                body(views.heading(Texts.get(R.string.guide_desktop_ready)));
-                nextButton(R.string.guide_next);
-                return;
-            case NO_UBUNTU: warn(Texts.get(R.string.install_need_ubuntu)); break;
-            case LIMITED:
-            case UNCONFIRMED:
-                // "안 풀림" 과 "풀렸는지 모름" 을 가른다: 개발자 옵션의 스위치를 켰는데 읽지 못하는 폰이면 뒤의 것이 보인다
-                warn(Texts.get(look == DesktopStep.LIMITED ? R.string.guide_desktop_limit_on : R.string.guide_desktop_limit_unknown));
-                para(Texts.get(Api.android14() ? R.string.guide_desktop_blocked_developer : R.string.guide_desktop_blocked));
-                pill(R.string.ubuntu_desktop_title, true, null);
-                // 개발자 옵션의 스위치가 먼저, 무선 디버깅 페어링이 둘째 (안드로이드 14 이상, 사용자 12-20)
-                if (Api.android14()) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
-                pill(R.string.guide_desktop_to_wireless, false, () -> go(Guide.Step.WIRELESS));
-                break;
-            default: installDesktop(look); break;
-        }
-        para(Texts.get(R.string.guide_desktop_later));
-        button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
-    }
-
     private void cable() {
         cable = views.para(Texts.get(R.string.guide_cable));
         body(cable);
         monitorLook.run();
-    }
-
-    /** 개발자 옵션 화면 ('자식 프로세스 제한 사용 중지' 스위치가 있는 곳) */
-    private void openDeveloperOptions() { open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
-
-    private void installDesktop(DesktopStep look) {
-        if (installer.error() != null && installer.job() == UbuntuSetup.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));
-        if (askingMetered && look != DesktopStep.SHORT) { askMetered(installer.desktopDownload(GuestLanguage.code()), UbuntuSetup.Job.DESKTOP); return; }
-        long need = installer.desktopFree(), free = installer.freeBytes();
-        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(installer.desktopDownload(GuestLanguage.code()))));
-        if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(need, free))));
-        pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
-                look == DesktopStep.SHORT ? null : () -> start(UbuntuSetup.Job.DESKTOP));
     }
 
     /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */

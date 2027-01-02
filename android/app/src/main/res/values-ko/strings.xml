@@ -1233,16 +1233,8 @@
     <string name="guide_pair_notice">알림 › Pocketop 무선 디버깅 페어링</string>
     <string name="guide_pair_tap_code">6자리 코드 넣기</string>
     <string name="guide_pair_again">알림 다시 띄우기</string>
-    <string name="guide_desktop_intro">모니터에서 컴퓨터처럼 쓰는 화면(KDE Plasma)</string>
     <string name="guide_cable">모니터에는 영상 지원 USB-C 케이블 필요. 제품 설명의 ‘영상 출력’ 또는 ‘DP Alt Mode’ 확인 (충전용 케이블은 안 됨)</string>
-    <string name="guide_desktop_ready">데스크톱 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
-    <string name="guide_desktop_blocked">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 무선 디버깅으로 풀 수 있습니다.</string>
-    <string name="guide_desktop_blocked_developer">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜거나, 무선 디버깅으로 풀면 됩니다.</string>
-    <string name="guide_desktop_limit_on">프로그램 수 한도 켜짐</string>
-    <string name="guide_desktop_limit_unknown">프로그램 수 한도 해제를 확인하지 못함. 개발자 옵션의 스위치를 켰어도 Pocketop이 읽지 못하는 폰이 있음</string>
-    <string name="guide_desktop_open_developer">개발자 옵션 열기</string>
-    <string name="guide_desktop_to_wireless">무선 디버깅 단계로</string>
-    <string name="guide_desktop_later">설정 › 우분투에서도 설치 가능</string>
+    <string name="guide_to_wireless">무선 디버깅 단계로</string>
     <string name="guide_extras">해 두면 좋은 것</string>
     <string name="guide_extras_intro">선택 사항. 설정 › 연결과 권한에서 변경 가능</string>
     <string name="settings_guide">설치 가이드 다시 보기</string>

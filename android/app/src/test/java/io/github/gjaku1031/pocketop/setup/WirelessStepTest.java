@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /** 무선 디버깅 단계가 사람이 다음에 할 일 하나를 고르는지 (#26) */
 class WirelessStepTest {
     private static WirelessStep step(boolean paired, boolean notices, Known developer, PacesetterStatus pacer) {
-        return WirelessStep.of(new WirelessStep.Phone(true, true, paired, true, notices, developer, pacer));
+        return WirelessStep.of(new WirelessStep.Phone(true, true, paired, notices, developer, pacer));
     }
 
     @Test void 처음이면_알림_개발자_옵션_페어링_차례다() {
@@ -30,9 +30,8 @@ class WirelessStepTest {
     }
 
     @Test void 쓸_수_없으면_페어링을_권하지_않는다() {
-        assertEquals(WirelessStep.IMPOSSIBLE, WirelessStep.of(new WirelessStep.Phone(false, true, false, true, true, Known.ON, PacesetterStatus.NOT_PAIRED)));
-        assertEquals(WirelessStep.NOT_USED, WirelessStep.of(new WirelessStep.Phone(true, false, true, true, true, Known.ON, PacesetterStatus.NOT_USED)));
-        assertEquals(WirelessStep.NO_UBUNTU, WirelessStep.of(new WirelessStep.Phone(true, true, false, false, true, Known.ON, PacesetterStatus.NO_GUEST)));
+        assertEquals(WirelessStep.IMPOSSIBLE, WirelessStep.of(new WirelessStep.Phone(false, true, false, true, Known.ON, PacesetterStatus.NOT_PAIRED)));
+        assertEquals(WirelessStep.NOT_USED, WirelessStep.of(new WirelessStep.Phone(true, false, true, true, Known.ON, PacesetterStatus.NOT_USED)));
     }
 
     @Test void 개발자_옵션이_켜졌는지_모르면_막지_않고_페어링으로_간다() {

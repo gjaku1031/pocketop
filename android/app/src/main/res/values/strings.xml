@@ -1233,16 +1233,8 @@
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>
     <string name="guide_pair_tap_code">Enter the 6-digit code</string>
     <string name="guide_pair_again">Show the notification again</string>
-    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma)</string>
     <string name="guide_cable">A monitor needs a USB-C cable with video support (“video output” or “DP Alt Mode”). Charging cables don’t work</string>
-    <string name="guide_desktop_ready">The desktop is ready. Connect a monitor and tap the Ubuntu desktop tile</string>
-    <string name="guide_desktop_blocked">Unless the limit is lifted, Android closes the desktop’s programs. Wireless debugging lifts it.</string>
-    <string name="guide_desktop_blocked_developer">Unless the limit is lifted, Android closes the desktop’s programs. Turn on “Disable child process restrictions” in developer options, or lift it with wireless debugging.</string>
-    <string name="guide_desktop_limit_on">Program limit on</string>
-    <string name="guide_desktop_limit_unknown">Couldn’t confirm the program limit is lifted. Some phones don’t let Pocketop read the developer options switch</string>
-    <string name="guide_desktop_open_developer">Open developer options</string>
-    <string name="guide_desktop_to_wireless">Go to the wireless debugging step</string>
-    <string name="guide_desktop_later">You can also install it later in Settings › Ubuntu</string>
+    <string name="guide_to_wireless">Go to the wireless debugging step</string>
     <string name="guide_extras">Good to have</string>
     <string name="guide_extras_intro">Optional. Change it any time in Settings › Connections and permissions</string>
     <string name="settings_guide">View the setup guide again</string>
