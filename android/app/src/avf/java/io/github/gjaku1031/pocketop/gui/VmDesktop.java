@@ -23,7 +23,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,9 +39,6 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
      */
     private static final long QUIT_MS = 45_000;
 
-    /** 두 화면의 배치. 메인의 {@code screen.phone.PhoneOutput} 이 읽는다 */
-    private static final String LAYOUT = "phone-output.layout";
-
     private final ActivityManager phone;
     private final Context app;
     private final GuestVideo video;
@@ -56,8 +52,6 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final DesktopClip clip;
     private final DesktopMarks marks;
     private final DesktopLayout layout;
-    /** 메인이 읽는 표시를 두는 폴더 */
-    private final Path notes;
     private final SecondScreen<Surface> second;
     private final LayoutFeed screens;
     /** 꽂아 둔 둘째 화면의 {너비, 높이}. 없으면 둘 다 0 */
@@ -78,10 +72,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void text(String s, boolean secret) { reports.clipboard(s, secret); }
             @Override public void movedOn() { reports.clipboardMovedOn(); }
         });
-        File notes = new File(c.getFilesDir(), ".wayland-rt");
-        this.notes = notes.toPath();
-        marks = new DesktopMarks(machine, notes);
-        DesktopMarks.mark(this.notes, LAYOUT, "");   // 앞 프로세스의 배치
+        marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
         screens = new LayoutFeed(machine, this::arranged);
         second = new SecondScreen<>(new SecondScreen.Port() {
             @Override public void state(int state) { reports.phone(state); }
@@ -229,7 +220,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     /** 뺄 때도 KWin 이 정말 거둘 때까지는 듣는다: 그때까지 마우스는 두 화면의 셈으로 가야 한다 */
     private void secondPlugged(int w, int h) {
         secondSize = new int[] {w, h};
-        DesktopMarks.mark(notes, LAYOUT, "");   // 앞 배치로 마우스가 넘어가지 않게
+        reports.phoneLayout(null);   // 앞 배치로 마우스가 넘어가지 않게
         if (w != 0) screens.on(true);
         else if (!up) oneScreen();
     }
@@ -243,7 +234,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         }
         Log.i(DesktopCodes.TAG, "배치: " + l);
         input.screens(l, size[0], size[1]);
-        DesktopMarks.mark(notes, LAYOUT, l.line());
+        reports.phoneLayout(l.line());
     }
 
     private void oneScreen() {

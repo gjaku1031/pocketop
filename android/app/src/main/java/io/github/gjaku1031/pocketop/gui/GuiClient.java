@@ -13,6 +13,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.media.GuestPulse;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
@@ -77,6 +78,11 @@ public class GuiClient implements GuiCommands {
                 main.post(() -> phoneState(st));
                 return true;
             }
+            if (code == DesktopCodes.T_PHONE_LAYOUT) {
+                PhoneOutputLayout l = PhoneOutputLayout.parse(data.readString());
+                main.post(() -> phoneLayout(l));
+                return true;
+            }
             if (code != DesktopCodes.T_GUEST_CURSOR) return false;
             int[] snap = data.createIntArray();
             GuestCursor g = snap == null ? null : GuestCursor.parse(snap, snap.length);
@@ -103,7 +109,7 @@ public class GuiClient implements GuiCommands {
             link.disconnected();
             wire = null;
             Log.w(TAG, "서비스 끊김");
-            phoneState(DesktopCodes.PHONE_ABSENT);
+            phoneGone();
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
@@ -181,6 +187,9 @@ public class GuiClient implements GuiCommands {
 
         /** {@link #phoneState()} 가 바뀌었다 */
         void phoneState();
+
+        /** {@link #phoneLayout()} 이 바뀌었다 */
+        void phoneLayout();
     }
 
     /** 폰 출력 (screen.phone.PhoneOutput). 없으면 null */
@@ -191,9 +200,26 @@ public class GuiClient implements GuiCommands {
     private Surface phoneSurface;
     private int phoneSurfaceW, phoneSurfaceH;
     private int phoneState = DesktopCodes.PHONE_ABSENT;
+    private PhoneOutputLayout phoneLayout;
 
     /** @return 폰 출력의 상태 ({@code DesktopCodes.PHONE_*}) */
     public int phoneState() { return phoneState; }
+
+    /** @return KWin 이 모니터와 폰 출력을 놓은 배치. 폰 출력이 없거나 아직 모르면 null */
+    public PhoneOutputLayout phoneLayout() { return phoneLayout; }
+
+    private void phoneLayout(PhoneOutputLayout l) {
+        if (java.util.Objects.equals(l, phoneLayout)) return;
+        phoneLayout = l;
+        Log.i(TAG, "두 화면의 배치: " + l);
+        if (phoneOutput != null) phoneOutput.phoneLayout();
+    }
+
+    /** 데스크탑 서비스가 없어졌다 */
+    private void phoneGone() {
+        phoneLayout(null);
+        phoneState(DesktopCodes.PHONE_ABSENT);
+    }
 
     private void phoneState(int st) {
         if (st == phoneState) return;
@@ -475,7 +501,7 @@ public class GuiClient implements GuiCommands {
     public void quit() {
         link.quit();
         wire = null;
-        phoneState(DesktopCodes.PHONE_ABSENT);
+        phoneGone();
         micGone();
         setCursor(null);
         browserUp = false;

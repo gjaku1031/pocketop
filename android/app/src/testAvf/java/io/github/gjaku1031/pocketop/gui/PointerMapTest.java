@@ -2,9 +2,12 @@ package io.github.gjaku1031.pocketop.gui;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,5 +39,19 @@ class PointerMapTest {
         assertEquals("374,0", at(m.monitor(1, 1), 1334, 910));
         assertEquals("1333,539", at(m.monitor(1919, 1079), 1334, 910));
         assertEquals("373,909", at(m.phone(999, 999), 1334, 910));
+    }
+
+    @Test void 마우스를_아래로_밀면_배율이_있는_폰으로_넘어가_거기서_움직인다() {
+        PhoneOutputLayout l = PhoneOutputLayout.parse("0 0 2560 1440 760 1440 1040 480 1");   // 폰은 2340x1080, 225%
+        PhoneOutputPointer mouse = new PhoneOutputPointer();
+        mouse.pixels(2560, 1440, 2340, 1080);
+        mouse.layout(l);
+        PointerMap m = new PointerMap(new ScreenFit(2560, 1440, 2560, 1440), l, 2340, 1080);
+        PhoneOutputPointer.Spot s = mouse.move(1280, 1430, 0, 110);
+        assertTrue(s.phone);
+        assertEquals("1280,1540", at(m.phone((int) s.x, (int) s.y), 2560, 1920));
+        s = mouse.move(1280, 1430, 90, 0);   // 모니터의 90 픽셀만큼
+        assertEquals("1370,1540", at(m.phone((int) s.x, (int) s.y), 2560, 1920));
+        assertFalse(mouse.move(1280, 1430, 0, -200).phone);
     }
 }

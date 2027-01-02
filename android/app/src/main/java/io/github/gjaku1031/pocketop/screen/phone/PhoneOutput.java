@@ -2,18 +2,14 @@ package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
 import android.view.ViewGroup;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.DesktopCodes;
 import io.github.gjaku1031.pocketop.gui.GuestCursor;
-import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -24,15 +20,13 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <ol>
  * <li>언제 켜지고 꺼지는지는 {@link PhoneOutputLife} 가 정한다.</li>
  * <li>켜면 폰 화면에 {@link PhoneOutputView} 를 덮고, 게스트의 폰 출력을 켠다.</li>
- * <li>게스트가 적는 배치({@code phone-output.layout})를 읽어 마우스가 넘어갈 자리를 맞춘다 ({@link PhoneOutputPointer}).
+ * <li>KWin 이 두 화면을 놓은 배치를 들어({@link GuiClient#phoneLayout}) 마우스가 넘어갈 자리를 맞춘다 ({@link PhoneOutputPointer}).
  *     배치는 쓰는 사람이 KDE 의 디스플레이 설정에서 정한다.</li>
  * </ol>
  * 켜지 않으면 데스크탑 서비스와 게스트에 아무것도 보내지 않는다. Activity 에 하나, 메인 스레드 전용.
  */
 public final class PhoneOutput {
     private static final String TAG = "PocketopPhoneOutput";
-    /** 배치 파일을 다시 읽는 간격. 게스트는 바뀔 때만 고쳐 쓴다 */
-    private static final long POLL_MS = 500;
 
     /** 이 기능이 Activity 에 묻고 시키는 것 */
     public interface Host {
@@ -58,7 +52,6 @@ public final class PhoneOutput {
 
     private final Host host;
     private final PhoneOutputPointer pointer = new PhoneOutputPointer();
-    private final Handler main = new Handler(Looper.getMainLooper());
     private PhoneOutputView view;
     /** 덮기 전의 화면 방향 */
     private int orientation;
@@ -68,7 +61,6 @@ public final class PhoneOutput {
     private int monitorW, monitorH;
     /** 폰 출력의 크기: 폰 화면의 픽셀 그대로다. 글자의 크기는 KDE 의 배율이 맞춘다 (게스트의 {@code pocketop-screens}). 모르면 0 */
     private int phoneW, phoneH;
-    private PhoneOutputLayout layout;
 
     private final PhoneOutputLife life = new PhoneOutputLife(new PhoneOutputLife.Port() {
         @Override public boolean desktopFront() { return host().desktopFront(); }
@@ -104,6 +96,8 @@ public final class PhoneOutput {
             @Override public void desktopChanged() { life.changed(); }
 
             @Override public void phoneState() { say(); }
+
+            @Override public void phoneLayout() { applyLayout(); }
         };
     }
 
@@ -180,13 +174,10 @@ public final class PhoneOutput {
         // 폰을 돌린 대로 가로·세로 (폰 터미널과 같다). 돌리면 Surface 의 크기가 바뀌고 새 크기가 간다
         act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         say();
-        main.removeCallbacks(poll);
-        main.postDelayed(poll, POLL_MS);
         Log.i(TAG, "켬");
     }
 
     private void uncover() {
-        main.removeCallbacks(poll);
         host.gui().phoneSurface(null, 0, 0);
         size(0, 0);   // 잊는다: 다음에 켤 때 폰을 돌려 쥐었으면 옛 크기로 꽂았다가 바꾸게 된다
         Activity act = host.activity();
@@ -198,7 +189,6 @@ public final class PhoneOutput {
         act.setRequestedOrientation(orientation);
         host.covered(false);
         visible = false;
-        layout = null;
         applyLayout();
         Log.i(TAG, "끔");
     }
@@ -240,33 +230,10 @@ public final class PhoneOutput {
     }
 
     // ================= 배치 =================
-    /** 게스트가 적은 배치를 읽는다. 바뀌었으면 마우스 쪽에 알린다 */
-    private final Runnable poll = new Runnable() {
-        @Override public void run() {
-            if (!shown()) return;
-            PhoneOutputLayout l = read();
-            if (l != null && !l.equals(layout)) {
-                layout = l;
-                Log.i(TAG, "배치: " + l);
-                applyLayout();
-            }
-            main.postDelayed(this, POLL_MS);
-        }
-    };
-
     /** 마우스가 넘어갈 자리를 다시 정한다. 폰 화면이 보이지 않으면 넘어가지 않는다 */
     private void applyLayout() {
-        pointer.layout(visible ? layout : null);
+        pointer.layout(visible ? host.gui().phoneLayout() : null);
         host.cursorChanged();
         cursorMoved();
-    }
-
-    private static PhoneOutputLayout read() {
-        String said = Guest.get().note("phone-output.layout");
-        try {
-            return said == null ? null : PhoneOutputLayout.parse(said);
-        } catch (Exception e) {
-            return null;
-        }
     }
 }

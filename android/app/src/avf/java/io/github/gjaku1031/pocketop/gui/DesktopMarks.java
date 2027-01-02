@@ -54,24 +54,16 @@ final class DesktopMarks implements SessionLink.Daemon, AutoCloseable {
         mark(MENU, "");
     }
 
-    private void mark(String name, String number) { mark(marks, name, number); }
-
-    /**
-     * 메인이 읽는 표시 하나를 적거나 지운다. 메인은 아무 때나 읽으므로 이름을 바꿔 한 번에 놓는다.
-     *
-     * @param marks 표시를 두는 폴더
-     * @param name  파일의 이름
-     * @param text  적을 것. 비었으면 지운다
-     */
-    static void mark(Path marks, String name, String text) {
+    /** 표시를 적거나 (번호가 비었으면) 지운다. 메인은 아무 때나 읽으므로 이름을 바꿔 한 번에 놓는다 */
+    private void mark(String name, String number) {
         try {
-            if (text.isEmpty()) {
+            if (number.isEmpty()) {
                 Files.deleteIfExists(marks.resolve(name));
                 return;
             }
             Files.createDirectories(marks);
             Path part = marks.resolve(name + ".tmp");
-            Files.write(part, text.getBytes(StandardCharsets.UTF_8));
+            Files.write(part, number.getBytes(StandardCharsets.UTF_8));
             Files.move(part, marks.resolve(name), StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             Log.w(DesktopCodes.TAG, "표시 " + name + " 를 적지 못함", e);
