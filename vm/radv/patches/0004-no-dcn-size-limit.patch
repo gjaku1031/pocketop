@@ -1,0 +1,33 @@
+2560 을 넘는 압축된 그림도 들일 수 있다고 답한다.
+
+RADV 는 64B 블록이 독립이 아닌 DCC 수정자의 한도를 2560x2560 이라고 답한다. AMD 의 화면 장치(DCN)가 압축된 그림을 바로 읽을 때의
+한도인데, 만들 때는 보지 않는다. 그래서 게스트의 zink 은 목록의 첫 수정자(DCC)로 큰 그림을 만들어 놓고, 그 그림을 들일 때는 한도를 묻고
+LINEAR 로 바꿔 부른다. 면의 수와 줄 길이가 안 맞아 VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT 가 되고, 세 번이면 크롬이
+GPU 를 포기한다. Xclipse 의 화면은 DCN 이 아니라 이 한도가 걸릴 자리가 없다.
+없앨 조건과 시험은 docs/UPSTREAM.md U-54.
+
+diff --git a/src/amd/common/ac_surface.c b/src/amd/common/ac_surface.c
+--- a/src/amd/common/ac_surface.c
++++ b/src/amd/common/ac_surface.c
+@@ -3,6 +3,8 @@
+  * Copyright © 2017 Advanced Micro Devices, Inc.
+  *
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "ac_surface.h"
+@@ -2571,6 +2573,12 @@
+     */
+    *width = 16384;
+    *height = 16384;
++
++   /* Pocketop: 아래의 2560 은 AMD 의 화면 장치(DCN)가 압축된 그림을 바로 읽을 때의 한도다. Xclipse 의 화면은 DCN 이 아니고,
++    * 게스트의 화면 장치는 LINEAR 만 받는다. 한도를 답하면 zink 이 그보다 큰 그림을 만들고도 다시 들이지 못한다.
++    */
++   if (info->xclipse_model != AC_XCLIPSE_NONE)
++      return;
+ 
+    if (info->gfx_level < GFX12 && ac_modifier_has_dcc(modifier)) {
+       bool independent_64B_blocks = AMD_FMT_MOD_GET(DCC_INDEPENDENT_64B, modifier);
