@@ -108,6 +108,7 @@ class SettingsPageTest {
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
             if (java.util.Set.of(PocketopSettings.SHELL_INPUT, PocketopSettings.VIDEO_DECODE, PocketopSettings.CURSOR_BLUR).contains(i.key)) continue;   // 위와 같다 (늘_켜_둘_셋은)
+            if (i.key.equals(PocketopSettings.UPDATE_CHANNEL)) continue;   // 고를 채널이 하나뿐이다
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
         }
     }

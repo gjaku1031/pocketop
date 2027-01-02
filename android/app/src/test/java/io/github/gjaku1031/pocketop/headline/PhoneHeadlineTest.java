@@ -130,7 +130,7 @@ class PhoneHeadlineTest {
     }
 
     @Test void 새_업데이트는_머리줄에_넣지_않는다() {
-        // 사용자 12-02: 머리줄은 명령 대기 > 우분투 없음 > 기준 화면 > 우분투 갱신 만
+        // 사용자 12-02: 머리줄은 명령 대기 > 우분투 없음 > 기준 화면 만
         for (String l : lines(State.fake("all"))) assertFalse(l.contains("업데이트"), l);
     }
 
@@ -138,7 +138,6 @@ class PhoneHeadlineTest {
         assertEquals(List.of(COMMAND_WAITING), lines(State.fake("claude")));
         assertEquals(1, lines(State.fake("pacer")).size());
         assertEquals(1, lines(State.fake("ubuntu")).size());
-        assertEquals(1, lines(State.fake("refresh")).size());
         assertEquals(List.of(KEYBOARD_OFF), lines(State.fake("keyboard")));
         assertNull(State.fake("update"));
         assertEquals(List.of(WIFI_NAP), lines(State.fake("wifi")));

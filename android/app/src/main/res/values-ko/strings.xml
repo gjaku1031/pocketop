@@ -45,8 +45,6 @@
     <string name="pacer_todo_code">알림에 페어링 코드 입력</string>
     <string name="pacer_todo_pair">설정 > 연결과 권한에서 페어링</string>
     <string name="pacer_todo_on">설정 &gt; 모니터에서 켜기</string>
-    <string name="pacer_todo_guest">우분투 필요</string>
-    <string name="pacer_why_guest">우분투 설치됨</string>
     <string name="pacer_todo_working">바꾸는 중</string>
     <string name="pacer_todo_retry">설정 &gt; 모니터에서 다시 걸기</string>
 
@@ -76,7 +74,6 @@
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">연결 중</string>
-    <string name="shell_no_guest">우분투 없음</string>
     <string name="shell_not_used">설정에서 ‘무선 디버깅’ 꺼짐</string>
     <string name="shell_not_paired">셸 권한 없음 — 설정 &gt; 연결과 권한에서 ‘무선 디버깅’</string>
     <string name="shell_wireless_off">무선 디버깅 꺼짐</string>
@@ -471,12 +468,8 @@
     <string name="pacer_off_text">꺼져 있으면 모니터를 연결해도 기준 화면을 바꾸지 않음. 켜면 기준 화면을 모니터로 바꿔 모니터의 지연·끊김을 줄임</string>
     <string name="pacer_not_used">무선 디버깅 쓰지 않음</string>
     <string name="pacer_not_used_text">설정 &gt; 연결과 권한의 ‘무선 디버깅’이 꺼져 있음. 모니터를 기준 화면으로 쓰려면 켜기</string>
-    <string name="pacer_no_guest">우분투 없음</string>
-    <string name="pacer_no_guest_text">우분투 설치 후 사용 가능 (우분투의 adb가 무선 디버깅에 연결)</string>
     <string name="pacer_not_paired">페어링 필요</string>
     <string name="pacer_not_paired_text">무선 디버깅에 한 번 페어링 필요. 그 뒤로는 모니터를 연결할 때마다 자동</string>
-    <string name="pacer_installing">adb 설치 중</string>
-    <string name="pacer_installing_text">우분투에 adb 설치 중 (한 번만)</string>
     <string name="pacer_pairing">코드 기다림</string>
     <string name="pacer_pairing_text">개발자 옵션 &gt; 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’을 연 채로, Pocketop 알림의 ‘코드 입력’에 6자리 코드 입력. 보이지 않으면 알림 펼치기</string>
     <string name="pacer_paired">페어링됨</string>
@@ -982,7 +975,6 @@
     <string name="pacer_releasing">푸는 중</string>
     <string name="pacer_unplugged">모니터 연결 해제됨 (기준 화면: 폰)</string>
     <string name="pacer_wait_other">진행 중인 작업이 끝난 뒤 다시 시도</string>
-    <string name="pacer_no_adb">우분투에 adb를 설치할 수 없습니다 (%1$s). 연결을 확인하고 설정 &gt; 연결과 권한에서 다시 페어링하십시오</string>
     <string name="pacer_note_ask">무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’을 연 채로 6자리 코드 입력</string>
     <string name="pacer_note_six">6자리 코드 입력 (페어링 창의 ‘Wi-Fi 페어링 코드’)</string>
     <string name="pacer_note_busy">앞의 작업이 끝나지 않음. 잠시 뒤 다시 입력</string>

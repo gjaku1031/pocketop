@@ -432,7 +432,6 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
                 pill(R.string.setting_wireless_use, true, this::useWireless);
                 break;
             case DONE: wirelessDone(look); return;
-            case PREPARING: para(PacesetterStatus.INSTALLING.message()); break;
             case NO_NOTICES:
                 warn(Texts.get(R.string.guide_wireless_notices));
                 pill(R.string.guide_wireless_notices_open, true, () -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));

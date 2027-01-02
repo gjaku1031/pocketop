@@ -624,7 +624,7 @@ public final class PocketopCommands {
         @Override public boolean busy() {
             return onMain(() -> {
                 PacesetterStatus s = pace().status();
-                return s == PacesetterStatus.WORKING || s == PacesetterStatus.INSTALLING || s == PacesetterStatus.PAIRING;
+                return s == PacesetterStatus.WORKING || s == PacesetterStatus.PAIRING;
             });
         }
 
@@ -637,8 +637,8 @@ public final class PocketopCommands {
             return onMainText(() -> {
                 MonitorPacesetter p = pace();
                 PacesetterStatus s = p.status();
-                // 시작됐으면 코드 기다림(또는 adb 설치 중)이다. 아니면 그 상태의 안내가 까닭이다 (우분투 없음, 앞의 일이 안 끝남)
-                return s == PacesetterStatus.PAIRING || s == PacesetterStatus.INSTALLING ? null
+                // 시작됐으면 코드 기다림이다. 아니면 그 상태의 안내가 까닭이다 (앞의 일이 안 끝남)
+                return s == PacesetterStatus.PAIRING ? null
                         : Texts.get(R.string.pace_pair_not_started, s.sub(), p.detail().isEmpty() ? s.message() : p.detail());
             });
         }

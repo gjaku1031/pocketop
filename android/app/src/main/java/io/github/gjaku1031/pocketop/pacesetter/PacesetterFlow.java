@@ -45,12 +45,12 @@ final class PacesetterFlow {
 
     /**
      * 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다).
-     * guest = adb 가 놓일 자리가 있다 ({@link LocalAdb#available}: 우분투가 깔려 있거나, 앱에 담긴 adb 다).
+     * adb = 앱에 담긴 adb 를 띄울 수 있다 ({@link LocalAdb#installed}).
      * wireless = 무선 디버깅에 붙어 볼 만하다 ({@link DebugFlags#mayReach}).
      * worker = 일꾼 상주가 살아 있다고 본다 (ADR-0073): 그러면 adb·페어링·무선 디버깅 없이 상주에게 맡긴다
      */
-    record Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless, boolean worker) {
-        Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless) { this(guest, adb, paired, monitor, wireless, false); }
+    record Conditions(boolean adb, boolean paired, boolean monitor, boolean wireless, boolean worker) {
+        Conditions(boolean adb, boolean paired, boolean monitor, boolean wireless) { this(adb, paired, monitor, wireless, false); }
     }
 
     /** 일꾼 상주 (ADR-0073, 운영은 {@code shellworker.ShellWorker}, 시험은 가짜) */
@@ -97,25 +97,18 @@ final class PacesetterFlow {
     static PacesetterStatus turnedOff(boolean on, boolean use) { return !use ? PacesetterStatus.NOT_USED : on ? null : PacesetterStatus.OFF; }
 
     /**
-     * 걸기 전에 막는 것 (null = 건다). off 는 {@link #turnedOff}. 게스트가 없으면(1단계 설치 전) 아무것도 하지 않는다.
+     * 걸기 전에 막는 것 (null = 건다). off 는 {@link #turnedOff}.
      * 모니터가 없으면 무선 디버깅이 꺼져 있어도 조르지 않는다: 걸 일이 없다.
      */
     static PacesetterStatus applyBlocker(PacesetterStatus off, Conditions c) {
         if (off != null) return off;
-        // 상주가 살아 있으면 셸 길의 조건(우분투·adb·페어링·무선 디버깅)이 필요 없다. 닿지 않으면 걸기가 셸 길로 간다
+        // 상주가 살아 있으면 셸 길의 조건(adb·페어링·무선 디버깅)이 필요 없다. 닿지 않으면 걸기가 셸 길로 간다
         if (c.worker()) return c.monitor() ? null : PacesetterStatus.NO_MONITOR;
-        if (!c.guest()) return PacesetterStatus.NO_GUEST;
         if (!c.adb() || !c.paired()) return PacesetterStatus.NOT_PAIRED;
         if (!c.monitor()) return PacesetterStatus.NO_MONITOR;
         if (!c.wireless()) return PacesetterStatus.WIRELESS_OFF;
         return null;
     }
-
-    /**
-     * 우분투가 없어 걸지 못하던 것을 다시 볼 때인지. 다른 상태에서는 보지 않는다: 걸려 있는데 우분투를 다시 깔면 adb 가 잠깐 없어,
-     * 다시 걸기가 걸려 있는 것을 '페어링 안 됨' 으로 바꿔 버린다
-     */
-    static boolean guestArrived(PacesetterStatus status, boolean guest) { return status == PacesetterStatus.NO_GUEST && guest; }
 
     /** 일이 도는 사이 기준 화면을 껐을 때 끝에서 할 일 ({@link #offWhileBusy}) */
     enum OffWhileBusy { NONE, RESET, MARK_OFF }
@@ -145,7 +138,7 @@ final class PacesetterFlow {
 
     /** 끌 때 풀 일이 있고 풀 수 있는지. 모니터가 없으면 뺄 때 풀었다 ({@link #canRelease}) */
     static boolean canReset(Conditions c) {
-        return c.worker() && c.monitor() || c.guest() && c.adb() && c.paired() && c.monitor() && c.wireless();
+        return c.worker() && c.monitor() || c.adb() && c.paired() && c.monitor() && c.wireless();
     }
 
     /**
@@ -153,7 +146,7 @@ final class PacesetterFlow {
      * (12-05 실기: 뽑은 뒤에도 pacesetterDisplayId·forcedPacesetterDisplayId 가 모니터 id)
      */
     static boolean canRelease(Conditions c) {
-        return c.worker() || c.guest() && c.adb() && c.paired() && c.wireless();
+        return c.worker() || c.adb() && c.paired() && c.wireless();
     }
 
     // ================= 걸기 · 풀기 · 페어링 =================

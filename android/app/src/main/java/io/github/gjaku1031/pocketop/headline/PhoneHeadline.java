@@ -504,8 +504,7 @@ public final class PhoneHeadline {
             case PAIRING: return Texts.get(R.string.pacer_todo_code);
             case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로
             case OFF: return Texts.get(R.string.pacer_todo_on);
-            case NO_GUEST: return Texts.get(R.string.pacer_todo_guest);
-            case INSTALLING: case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);
+            case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);
             default: return Texts.get(R.string.pacer_todo_retry);   // IGNORED · FAILED (APPLIED·NO_MONITOR 는 여기 오지 않는다)
         }
     }

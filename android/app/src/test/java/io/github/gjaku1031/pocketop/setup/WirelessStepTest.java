@@ -20,7 +20,6 @@ class WirelessStepTest {
     }
 
     @Test void 페어링하는_동안은_일꾼의_상태를_따른다() {
-        assertEquals(WirelessStep.PREPARING, step(false, true, Known.ON, PacesetterStatus.INSTALLING));
         assertEquals(WirelessStep.CODE, step(false, true, Known.ON, PacesetterStatus.PAIRING));
         assertEquals(WirelessStep.PAIR, step(false, true, Known.ON, PacesetterStatus.FAILED), "실패하면 다시 누를 수 있다");
     }

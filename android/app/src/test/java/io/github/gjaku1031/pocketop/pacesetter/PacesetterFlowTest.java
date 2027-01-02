@@ -507,45 +507,36 @@ class PacesetterFlowTest {
 
     @Test
     void 걸기_전에_막는_것의_순서() {
-        PacesetterFlow.Conditions all = new PacesetterFlow.Conditions(true, true, true, true, true);
+        PacesetterFlow.Conditions all = new PacesetterFlow.Conditions(true, true, true, true);
         assertNull(PacesetterFlow.applyBlocker(null, all));
         assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(PacesetterStatus.OFF, all));
         assertNull(PacesetterFlow.turnedOff(true, true));
         assertEquals(PacesetterStatus.OFF, PacesetterFlow.turnedOff(false, true));
         assertEquals(PacesetterStatus.NOT_USED, PacesetterFlow.turnedOff(true, false), "무선 디버깅을 쓰지 않는다 (#18)");
         assertEquals(PacesetterStatus.NOT_USED, PacesetterFlow.turnedOff(false, false));
-        assertEquals(PacesetterStatus.NO_GUEST, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, false)));
-        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, false, true, true, true)));
-        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, false, true, true)));
+        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, true, true, true)));
+        assertEquals(PacesetterStatus.NOT_PAIRED, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, false, true, true)));
         // 모니터가 없으면 무선 디버깅이 꺼져 있어도 조르지 않는다
-        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, true, false, false)));
-        assertEquals(PacesetterStatus.WIRELESS_OFF, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, true, true, false)));
-    }
-
-    @Test
-    void 우분투가_깔리면_없어서_못_걸던_때만_다시_본다() {
-        assertTrue(PacesetterFlow.guestArrived(PacesetterStatus.NO_GUEST, true));
-        assertFalse(PacesetterFlow.guestArrived(PacesetterStatus.NO_GUEST, false), "아직 까는 중");
-        for (PacesetterStatus s : PacesetterStatus.values())
-            if (s != PacesetterStatus.NO_GUEST) assertFalse(PacesetterFlow.guestArrived(s, true), s + ": 다시 깔아도 걸린 것을 건드리지 않는다");
+        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, false, false)));
+        assertEquals(PacesetterStatus.WIRELESS_OFF, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(true, true, true, false)));
     }
 
     @Test
     void 풀기는_모니터가_있고_붙을_수_있을_때만() {
-        assertTrue(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, true, true)));
+        assertTrue(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, true)));
         // 모니터가 없으면 끌 때 풀 일이 없다: 뺄 때 풀었다 (canRelease)
-        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, false, true)));
-        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, true, false)));
-        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, false, true, true)));
+        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, false, true)));
+        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, true, true, false)));
+        assertFalse(PacesetterFlow.canReset(new PacesetterFlow.Conditions(true, false, true, true)));
     }
 
     @Test
     void 모니터를_뺀_뒤의_풀기는_모니터를_보지_않는다() {
         // #383: SF 는 화면이 빠져도 강제 지정을 지우지 않아 뽑은 모니터가 기준 화면으로 남는다
-        assertTrue(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, true, false, true)));
-        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, true, false, false)), "무선 디버깅이 꺼졌으면 못 붙는다");
-        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, false, false, true)));
-        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, false, true)));
+        assertTrue(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, false, true)));
+        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, false, false)), "무선 디버깅이 꺼졌으면 못 붙는다");
+        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, false, false, true)));
+        assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, true)));
     }
 
     // ================= 일꾼 상주 (ADR-0073) =================
@@ -618,7 +609,7 @@ class PacesetterFlowTest {
         assertEquals(PacesetterStatus.OFF, o.status());
         assertEquals(List.of("scheduler", "reset", "scheduler"), resident.asked);
         assertEquals(List.of(), adb.calls);
-        assertTrue(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, false, false, true)));
+        assertTrue(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, false, true)));
     }
 
     @Test
@@ -629,9 +620,9 @@ class PacesetterFlowTest {
 
     @Test
     void 상주가_살아_있으면_셸_길의_조건을_보지_않는다() {
-        PacesetterFlow.Conditions noShell = new PacesetterFlow.Conditions(false, false, false, true, false, true);
+        PacesetterFlow.Conditions noShell = new PacesetterFlow.Conditions(false, false, true, false, true);
         assertNull(PacesetterFlow.applyBlocker(null, noShell));
-        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, false, true)));
+        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, true)));
         assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(PacesetterStatus.OFF, noShell), "사람이 끈 것이 먼저");
         assertTrue(PacesetterFlow.canReset(noShell));
     }

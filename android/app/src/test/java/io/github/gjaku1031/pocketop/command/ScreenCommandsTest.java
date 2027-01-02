@@ -209,10 +209,10 @@ class ScreenCommandsTest {
     }
 
     @Test void debug_는_adb_입구에서만_개발자_옵션으로_돈다() {
-        Reply r = run(Entrance.ADB, "debug", "pace", "raw", "30", "8").reply();
+        Reply r = run(Entrance.ADB, "debug", "mouse", "circle", "30", "8").reply();
         assertEquals(Exit.OK, r.exit, r.text);
         assertEquals("가짜 답", r.text);
-        assertEquals(List.of("debug pace [raw 30 8]"), did, "낱말 뒤 글은 그대로 넘긴다");
+        assertEquals(List.of("debug mouse [circle 30 8]"), did, "낱말 뒤 글은 그대로 넘긴다");
         did.clear();
         assertEquals(Exit.NOT_A_COMMAND, run(Entrance.GUEST, "debug", "crash", "native").reply().exit, "게스트(우분투의 프로그램)는 부르지 못한다");
         assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "debug", "crash", "native").reply().exit);

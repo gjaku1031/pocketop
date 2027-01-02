@@ -45,8 +45,6 @@
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
     <string name="pacer_todo_on">turn it on in Settings &gt; Monitor</string>
-    <string name="pacer_todo_guest">Ubuntu is required</string>
-    <string name="pacer_why_guest">Ubuntu installed</string>
     <string name="pacer_todo_working">switching now</string>
     <string name="pacer_todo_retry">set it again in Settings &gt; Monitor</string>
 
@@ -76,7 +74,6 @@
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
-    <string name="shell_no_guest">Ubuntu not installed</string>
     <string name="shell_not_used">“Wireless debugging” is off in Settings</string>
     <string name="shell_not_paired">none — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
@@ -471,12 +468,8 @@
     <string name="pacer_off_text">Off: the reference display stays on the phone. On: it switches to the monitor to reduce lag and stutter</string>
     <string name="pacer_not_used">wireless debugging not used</string>
     <string name="pacer_not_used_text">“Wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
-    <string name="pacer_no_guest">no Ubuntu</string>
-    <string name="pacer_no_guest_text">Available after Ubuntu is installed (uses Ubuntu’s adb)</string>
     <string name="pacer_not_paired">pairing needed</string>
     <string name="pacer_not_paired_text">Pair with wireless debugging once. After that it’s automatic</string>
-    <string name="pacer_installing">installing adb</string>
-    <string name="pacer_installing_text">Installing adb in Ubuntu (once)</string>
     <string name="pacer_pairing">waiting for the code</string>
     <string name="pacer_pairing_text">Keep Developer options &gt; Wireless debugging &gt; “Pair device with pairing code” open and enter the 6-digit code in the Pocketop notification</string>
     <string name="pacer_paired">paired</string>
@@ -982,7 +975,6 @@
     <string name="pacer_releasing">Releasing</string>
     <string name="pacer_unplugged">Monitor unplugged (the phone is the reference display)</string>
     <string name="pacer_wait_other">Try again when the current job is done</string>
-    <string name="pacer_no_adb">Couldn’t install adb in Ubuntu (%1$s). Check the connection and pair again in Settings &gt; Connections and permissions</string>
     <string name="pacer_note_ask">Keep “Pair device with pairing code” open and enter the 6-digit code here</string>
     <string name="pacer_note_six">Enter the 6-digit code (“Wi-Fi pairing code”)</string>
     <string name="pacer_note_busy">The last job isn’t done. Enter it again in a moment</string>

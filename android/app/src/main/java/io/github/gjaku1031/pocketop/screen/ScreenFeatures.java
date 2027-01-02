@@ -484,7 +484,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
             PocketopActivity a = activity;
             if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) lines.add(Texts.get(R.string.cmd_job_stream_pairing));
             PacesetterStatus p = MonitorPacesetter.of(app).status();
-            if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.INSTALLING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
+            if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
             return null;
         });
         return String.join("\n", lines);

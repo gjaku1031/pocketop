@@ -14,8 +14,6 @@ public enum WirelessStep {
     NOT_USED,
     /** 페어링했다 */
     DONE,
-    /** 우분투에 adb 를 까는 중 */
-    PREPARING,
     /** 알림이 꺼져 있다: 코드를 넣을 답장 칸이 뜨지 않는다 */
     NO_NOTICES,
     /** 개발자 옵션이 아직 없다 (확실히 알 때만: 모르면 페어링을 막지 않고 여는 법을 곁들인다, ADR-0076) */
@@ -47,7 +45,6 @@ public enum WirelessStep {
         if (!p.possible) return IMPOSSIBLE;
         if (!p.use) return NOT_USED;
         if (p.paired) return DONE;
-        if (p.pacer == PacesetterStatus.INSTALLING) return PREPARING;
         if (!p.notices) return NO_NOTICES;
         if (p.developer == Known.OFF) return DEVELOPER;
         return p.pacer == PacesetterStatus.PAIRING ? CODE : PAIR;
