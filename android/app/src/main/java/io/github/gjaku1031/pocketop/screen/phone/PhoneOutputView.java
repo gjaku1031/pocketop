@@ -15,8 +15,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 /**
- * 폰 출력이 켜져 있는 동안 폰 화면을 덮는 것: 컴포지터가 그릴 Surface, 그 위의 마우스 커서, 터치.
- * 컴포지터는 이 Surface 의 자식 레이어에 폰 출력의 그림을 화면 가득 편다 (sc_layer 의 "폰 출력" 절).
+ * 폰 출력이 켜져 있는 동안 폰 화면을 덮는 것: 렌더러가 그릴 Surface, 그 위의 마우스 커서, 터치.
+ * 렌더러는 이 Surface 의 자식 레이어에 폰 출력의 그림을 화면 가득 편다 (avf/cpp/screen.cpp).
  * 커서는 Pocketop 화살표 하나만 그린다: 게스트가 정한 커서 그림을 폰에서도 쓰려면 모니터의 커서 레이어({@code CursorSprite})를
  * 이 Surface 에도 붙여야 한다 (아직 안 함). 메인 스레드.
  */
@@ -36,7 +36,7 @@ public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.
         /**
          * 손가락으로 눌렀다.
          *
-         * @param action 0 누름, 1 뗌, 2 움직임 (컴포지터의 pocketop_wayland_send_phone_touch 와 같은 값)
+         * @param action 0 누름, 1 뗌, 2 움직임
          * @param x      폰 출력 안의 가로 자리 (게스트 픽셀)
          * @param y      세로 자리
          */

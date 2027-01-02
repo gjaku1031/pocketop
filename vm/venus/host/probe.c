@@ -12,6 +12,7 @@
 #include <vulkan/vulkan_core.h>
 
 #include "host.h"
+#include "vkr_library.h"
 
 #define HOST_HANDLE VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT
 #define DMABUF_HANDLE VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT
@@ -255,6 +256,8 @@ static uint32_t probe_device(struct probe *p)
 	       VK_API_VERSION_MAJOR(d->apiVersion), VK_API_VERSION_MINOR(d->apiVersion),
 	       VK_API_VERSION_PATCH(d->apiVersion), d->driverVersion, d->limits.maxMemoryAllocationCount,
 	       d->limits.timestampPeriod);
+	if (!p->host->device[0])
+		snprintf(p->host->device, sizeof(p->host->device), "%s", d->deviceName);
 	check_extensions(p);
 	list_memory(p);
 	if (!p->has_host_import)
@@ -269,19 +272,24 @@ static uint32_t probe_device(struct probe *p)
 	return align < 4096 ? 4096 : align;
 }
 
-PFN_vkGetInstanceProcAddr pv_vulkan_entry(struct pv_host *host)
+/* 첫 함수를 준다. 없으면 까닭을 적고 NULL. driver 가 NULL 이면 폰의 로더다 */
+static PFN_vkGetInstanceProcAddr open_vulkan(struct pv_host *host, const char *driver)
 {
 	/* 닫지 않는다: 드라이버가 내려간 뒤에 스레드가 끝나면 사라진 코드의 TLS 소멸자가 불린다 */
-	void *lib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+	void *lib = dlopen(driver ? driver : "libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
 
-	if (!lib)
+	if (!lib && !driver)
 		lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
-	if (!lib)
+	if (!lib) {
 		pv_log(host, "Vulkan 을 열지 못함: %s", dlerror());
-	return lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
+		return NULL;
+	}
+	/* 드라이버를 로더 없이 부른다. 창(VkSurfaceKHR)을 만들지 않아 로더가 해 주는 일이 없어도 된다 */
+	return (PFN_vkGetInstanceProcAddr)dlsym(lib, driver ? "vk_icdGetInstanceProcAddr" : "vkGetInstanceProcAddr");
 }
 
-uint32_t pv_probe_alignment(struct pv_host *host)
+/* 이 드라이버로 들이기의 정렬. 못 쓰면 0 */
+static uint32_t probe_driver(struct pv_host *host, const char *driver)
 {
 	const VkApplicationInfo app = {
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_1,
@@ -293,7 +301,8 @@ uint32_t pv_probe_alignment(struct pv_host *host)
 	VkPhysicalDevice devs[8];
 	uint32_t count = 8, align = 0;
 
-	p.get_proc = pv_vulkan_entry(host);
+	host->device[0] = '\0';
+	p.get_proc = host->vulkan = open_vulkan(host, driver);
 	if (!p.get_proc)
 		return 0;
 	LOAD(&p, vkCreateInstance);
@@ -316,4 +325,19 @@ uint32_t pv_probe_alignment(struct pv_host *host)
 	if (!align)
 		pv_log(host, "창을 들일 수 있는 Vulkan 장치가 없음");
 	return align;
+}
+
+uint32_t pv_probe_alignment(struct pv_host *host)
+{
+	const char *driver = host->config.vulkan_driver;
+	uint32_t align = 0;
+
+	if (driver) {
+		align = probe_driver(host, driver);
+		pv_log(host, align ? "VK|고른 드라이버로 돈다: %s" : "VK|고른 드라이버를 쓸 수 없어 폰의 것으로 돈다: %s", driver);
+	}
+	/* virglrenderer 는 NULL 이면 스스로 폰의 것을 연다 */
+	host->own_driver = align != 0;
+	vkr_library_use(align ? host->vulkan : NULL);
+	return align ? align : probe_driver(host, NULL);
 }

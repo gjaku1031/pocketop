@@ -26,16 +26,25 @@ struct drm_pending_vblank_event;
 struct pv_stats {
 	atomic64_t requests, kicks_sent, wakes, fences, submits, submit_bytes;
 	atomic64_t allocs, alloc_bytes, waits;
-	atomic64_t flips, late_vblanks, flip_timeouts;
-	atomic64_t missed_idle, missed_fence, missed_app;
 	/* mm_lock: 창에서 잡힌 양, 그 꼭대기, 여태 건드린 데까지, 자리가 없어 못 준 횟수 */
 	u64 window_used, window_peak, window_reach, alloc_fails;
 	/* mm_lock: 창 밖에 앱이 잡아 준 양, 그 꼭대기, 한도를 넘어 창으로 돌린 횟수 */
 	u64 outside_used, outside_peak, outside_fails;
 };
 
+/* 화면 하나가 내고 놓친 장 */
+struct pv_beats {
+	atomic64_t flips, late_vblanks, flip_timeouts;
+	atomic64_t missed_idle, missed_fence, missed_app;
+};
+
 /* 화면 하나. 뜻은 display.c 의 머리에. */
 struct pv_pipe {
+	struct pv_dev *pv;
+	u32 index; /* PV_SCREEN_* */
+	struct pv_disp *disp;
+	struct pv_beats beats;
+
 	struct drm_plane plane;
 	struct drm_crtc crtc;
 	struct drm_encoder encoder;
@@ -65,20 +74,23 @@ struct pv_pipe {
 	ktime_t event_deadline;
 	ktime_t done_at; /* 앞 장이 끝난 vblank */
 	u64 done_seq; /* 그 번호 */
-
-	pid_t painter; /* 마지막으로 모니터를 물은 프로그램 = 컴포지터 */
 };
 
 struct pv_dev {
 	struct drm_device drm;
-	struct pv_pipe pipe;
+	struct pv_pipe pipes[PV_SCREENS];
+	pid_t painter; /* 마지막으로 모니터를 물은 프로그램 = 컴포지터 */
+
+	/* 둘째 화면을 꽂고 빼기. second_seq 는 앱과 잇는 스레드만 만진다 */
+	struct pv_mode *second_mode;
+	struct work_struct second_work;
+	u32 second_seq;
 
 	void *win;
 	phys_addr_t win_phys;
 	size_t win_size;
 	struct pv_ctrl *ctrl;
 	struct pv_ctx_slot *slots;
-	struct pv_disp *disp;
 	u64 outside_max; /* 앱이 창 밖에 잡아 줄 가장 큰 총량. 이을 때 정해진다 */
 	bool direct; /* 앱이 화면의 버퍼를 앞세운다. 이을 때 정해진다 */
 	bool share; /* 앱이 영상 해독과 나눠 쓸 자원을 안다. 이을 때 정해진다 */
@@ -178,6 +190,7 @@ struct pv_fence *pv_to_fence(struct pv_dev *pv, struct dma_fence *f);
 /* display.c */
 int pv_display_init(struct pv_dev *pv);
 void pv_display_set(struct pv_dev *pv, u32 width, u32 height, u32 refresh_mhz);
+void pv_second_check(struct pv_dev *pv, bool linked);
 void pv_flip_check(struct pv_dev *pv);
 bool pv_is_scanout(struct pv_dev *pv, u32 blob_flags);
 int pv_dumb_create(struct drm_file *file, struct drm_device *drm, struct drm_mode_create_dumb *args);

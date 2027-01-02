@@ -172,9 +172,10 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `이음 1920x1080` | 게스트가 그리는 크기. `창` 과 다르면 늘려 보이는 것이다 |
 | `그리는 동안 …fps (박자 …ms)` | 움직임이 있던 동안의 장 수와 모니터의 박자. 가만히 있던 때는 빼고 센다 |
 | `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
+| `GPU 메모리: Samsung Xclipse 960, 창 …` | 렌더러가 쓰는 드라이버. `pocketop vm gpu radv` 로 바꿨으면 `RADV` 가 들어 있다 |
 | `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
 
-렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
+렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 화면이 스스로 돌아와야 한다 (S26 에서 5~6초, [F-211](FINDINGS.md#f-211)). 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
@@ -303,8 +304,8 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
 | 가상 머신이 살아 있나 | `pocketop vm status`(개발 컴퓨터에서는 `tools/debug/gui.sh "vm status"`), logcat `PocketopVm` | 꺼졌으면 까닭이 나온다. 메모리가 모자라 끈 것인지도 여기서 본다 ([설계](avf/DESIGN.md#기준-폰과-메모리)) |
-| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않으면 그것만 다시 띄운다 ([F-203](FINDINGS.md#f-203)) |
-| 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 몇 초 뒤 화면이 돌아온다 |
+| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않거나([F-203](FINDINGS.md#f-203)) 렌더러가 바뀌면([F-211](FINDINGS.md#f-211)) 그것만 다시 띄운다. 어느 쪽인지 적혀 있다 |
+| 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 화면이 스스로 돌아온다 ([F-211](FINDINGS.md#f-211)) |
 
 ## 기기 능력표와 DeX
 

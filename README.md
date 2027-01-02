@@ -90,7 +90,7 @@ Pocketop does four things: the desktop, notifications, the phone screen, and the
 
 <!-- To add: the desktop with a few windows, an approval dialog, the phone terminal -->
 
-Windows programs (Wine) and using the phone as a second screen are only in the previous version. What comes next is in the [product requirements](docs/PRD.md) and the [open items of the design](docs/avf/DESIGN.md#남은-일) (Korean).
+Windows programs (Wine) are only in the previous version. What comes next is in the [product requirements](docs/PRD.md) and the [open items of the design](docs/avf/DESIGN.md#남은-일) (Korean).
 
 ## What you do in Ubuntu
 

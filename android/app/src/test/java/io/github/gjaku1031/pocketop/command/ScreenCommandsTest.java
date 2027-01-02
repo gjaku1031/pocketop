@@ -46,7 +46,7 @@ class ScreenCommandsTest {
         @Override public String closeStream() { return say("stream close"); }
         @Override public String openTerminal() { return say("terminal open"); }
         @Override public String closeTerminal() { return say("terminal close"); }
-        @Override public String secondScreenOn(boolean restart) { return say("second on" + (restart ? " restart" : "")); }
+        @Override public String secondScreenOn() { return say("second on"); }
         @Override public String secondScreenOff() { return say("second off"); }
         @Override public String secondScreen() { return "켜짐"; }
         @Override public String capture(boolean keyboard, Boolean on) { return say("capture " + (keyboard ? "keyboard" : "mouse") + " " + on); }
@@ -499,9 +499,8 @@ class ScreenCommandsTest {
 
     @Test void 둘째_화면을_켜고_끄고_본다() {
         assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on").reply().exit);
-        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on", "--restart").reply().exit);
         assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "off").reply().exit);
-        assertEquals(List.of("second on", "second on restart", "second off"), did);
+        assertEquals(List.of("second on", "second off"), did);
         assertEquals("켜짐", run(Entrance.GUEST, "second-screen", "status").reply().text);
         refuse = "데스크톱 없음";
         assertEquals("데스크톱 없음", run(Entrance.GUEST, "second-screen", "on").reply().text);

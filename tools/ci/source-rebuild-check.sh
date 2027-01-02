@@ -15,6 +15,7 @@ kernel/build.sh
 module/build.sh
 venus/build.sh android
 venus/build.sh mesa
+radv/build.sh
 video/build.sh
 system/build.sh
 ./kit.sh collect > /dev/null

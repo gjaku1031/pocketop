@@ -26,10 +26,12 @@ public:
 
     const std::vector<AHardwareBuffer*>& buffers() const;
 
-    // 그림을 창의 어디에 둘지: 왼쪽 위 (left, top) 픽셀, scale 배. wantedHz 는 안드로이드에 청할 주사율.
+    // 그림을 창의 어디에 둘지: 왼쪽 위 (left, top) 픽셀, scale 배. wantedHz 는 안드로이드에 청할 주사율이고 0 이면 청하지 않는다.
+    // scaleY 는 세로의 배율이 다를 때만. 0 이면 scale 과 같다.
     struct Place {
         int32_t left, top;
         float scale, wantedHz;
+        float scaleY = 0;
     };
 
     // 모니터 창이 생기거나 사라졌다 (null). 돌아온 뒤에는 앞의 창에 올리지 않는다.

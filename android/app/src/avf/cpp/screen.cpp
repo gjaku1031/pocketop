@@ -111,12 +111,13 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
     void showLocked(const Frame& f) {
         ASurfaceTransaction* t = ASurfaceTransaction_create();
         if (fresh) {
-            ASurfaceTransaction_setScale(t, control, place.scale, place.scale);
+            ASurfaceTransaction_setScale(t, control, place.scale, place.scaleY > 0 ? place.scaleY : place.scale);
             ASurfaceTransaction_setPosition(t, control, place.left, place.top);
             ASurfaceTransaction_setVisibility(t, control, ASURFACE_TRANSACTION_VISIBILITY_SHOW);
             ASurfaceTransaction_setBufferTransparency(t, control, ASURFACE_TRANSACTION_TRANSPARENCY_OPAQUE);
-            ASurfaceTransaction_setFrameRateWithChangeStrategy(t, control, place.wantedHz, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                                                               ANATIVEWINDOW_CHANGE_FRAME_RATE_ALWAYS);
+            if (place.wantedHz > 0)
+                ASurfaceTransaction_setFrameRateWithChangeStrategy(t, control, place.wantedHz, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                                                                   ANATIVEWINDOW_CHANGE_FRAME_RATE_ALWAYS);
         }
         const auto context = [&] { return new Context{shared_from_this(), f.buffer, f.number, f.flip, static_cast<uint64_t>(now())}; };
         setBufferWithRelease()(t, control, buffers[f.buffer], f.fd, context(), onRelease);

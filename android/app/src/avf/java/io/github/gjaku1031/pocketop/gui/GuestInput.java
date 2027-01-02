@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.gui;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.relay.InputRecord;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
@@ -39,7 +40,13 @@ final class GuestInput implements AutoCloseable {
     private RelayLink link;
     /** 게스트가 마지막으로 알아야 할 마우스의 자리. 모르면 null: 새로 붙은 게스트의 마우스는 딴 데 있어 버튼보다 먼저 옮긴다 */
     private int[] pointer;
+    /** 그 자리의 {폰이면 1, 가로 픽셀, 세로 픽셀}. 화면의 배치가 바뀌면 다시 센다 */
+    private int[] spot;
     private ScreenFit fit;
+    private PhoneOutputLayout layout;
+    private int phoneW, phoneH;
+    /** 위의 넷으로 만든다. fit 이 없으면 null */
+    private PointerMap map;
     /** 물은 수와 마지막으로 답이 온 물음. 이음이 바뀌어도 이어 센다 */
     private int asked, answered;
 
@@ -62,19 +69,43 @@ final class GuestInput implements AutoCloseable {
     }
 
     /** 창의 픽셀을 게스트의 자리로 옮기는 셈. 정해지기 전의 움직임은 버린다 */
-    synchronized void fit(ScreenFit fit) { this.fit = fit; }
+    synchronized void fit(ScreenFit fit) {
+        this.fit = fit;
+        map = new PointerMap(fit, layout, phoneW, phoneH);
+    }
+
+    /**
+     * KWin 이 놓은 배치와 둘째 화면의 크기. 배치가 바뀐 뒤에 부른다: 마우스가 보이던 자리에 그대로 있게 다시 알린다.
+     *
+     * @param layout 배치. 둘째가 없으면 null
+     * @param w      둘째 화면의 너비 (px)
+     * @param h      높이
+     */
+    synchronized void screens(PhoneOutputLayout layout, int w, int h) {
+        this.layout = layout;
+        phoneW = w;
+        phoneH = h;
+        if (fit == null) return;
+        map = new PointerMap(fit, layout, w, h);
+        if (spot != null && !move(spot[0], spot[1], spot[2])) spot = pointer = null;   // 폰에 있었는데 폰이 없어졌다
+    }
 
     /**
      * 키나 마우스 하나를 줄에 넣는다 ({@link InputOrder.Desktop}).
      *
      * @param code {@link DesktopCodes#T_MOVE} 창의 자리 · {@link DesktopCodes#T_BUTTON}·{@link DesktopCodes#T_KEY} evdev 번호와 1 누름 0 뗌 ·
-     *             {@link DesktopCodes#T_AXIS} 세로와 가로. 한 칸이 120 이고 양수는 아래·오른쪽이다
+     *             {@link DesktopCodes#T_AXIS} 세로와 가로. 한 칸이 120 이고 양수는 아래·오른쪽이다 ·
+     *             {@link DesktopCodes#T_PHONE_MOVE}·{@link DesktopCodes#T_PHONE_DOWN}·{@link DesktopCodes#T_PHONE_UP} 둘째 화면의 자리.
+     *             손가락은 그 자리의 왼쪽 버튼이다
      * @param a    그 종류의 첫 값
      * @param b    그 종류의 둘째 값
      */
     void input(int code, int a, int b) {
         switch (code) {
-            case DesktopCodes.T_MOVE: move(a, b); break;
+            case DesktopCodes.T_MOVE: move(0, a, b); break;
+            case DesktopCodes.T_PHONE_MOVE: move(1, a, b); break;
+            case DesktopCodes.T_PHONE_DOWN: finger(a, b); break;
+            case DesktopCodes.T_PHONE_UP: put(InputRecord.BUTTON, GuiClient.BTN_LEFT, 0, 0); break;
             case DesktopCodes.T_BUTTON: put(InputRecord.BUTTON, a, b, 0); break;
             case DesktopCodes.T_AXIS: put(InputRecord.WHEEL, 0, b, -a); break;   // 게스트의 세로는 위가 양수다
             case DesktopCodes.T_KEY: put(InputRecord.KEY, a, b, 0); break;
@@ -82,11 +113,19 @@ final class GuestInput implements AutoCloseable {
         }
     }
 
-    private synchronized void move(int px, int py) {
-        if (fit == null) return;
-        pointer = new int[] {fit.x(px), fit.y(py)};
+    private synchronized void finger(int px, int py) {
+        if (!move(1, px, py)) return;   // 둘째 화면이 어디에 놓였는지 아직 모른다: 모니터의 마우스 자리를 누르면 안 된다
+        put(InputRecord.BUTTON, GuiClient.BTN_LEFT, 1, 0);
+    }
+
+    private synchronized boolean move(int phone, int px, int py) {
+        int[] to = map == null ? null : phone == 0 ? map.monitor(px, py) : map.phone(px, py);
+        if (to == null) return false;
+        spot = new int[] {phone, px, py};
+        pointer = to;
         if (queued > 0 && queue[queued - 1][0] == InputRecord.MOVE) queued--;
         put(InputRecord.MOVE, 0, pointer[0], pointer[1]);
+        return true;
     }
 
     /**

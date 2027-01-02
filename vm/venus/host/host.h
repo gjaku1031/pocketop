@@ -96,6 +96,11 @@ struct pv_ctx {
 struct pv_host {
 	struct pocketop_venus_config config;
 	struct pv_display *display; /* 화면이 없으면 NULL */
+	pthread_mutex_t second_end;   /* 둘째를 떼어 없애는 동안. second_mutex 보다 먼저 잡는다 */
+	pthread_mutex_t second_mutex; /* 아래 셋. 이것을 쥔 채 화면의 잠금을 잡는다 */
+	struct pv_display *second;    /* 폰의 화면. 도는 동안 생기고 없어진다 */
+	uint64_t second_seen;	      /* 게스트가 둘째 화면에 낸 마지막 장 */
+	bool second_closed;	      /* 렌더러가 끝나는 중이라 더 만들지 않는다 */
 	uint64_t spin_ns;
 	uint8_t *win;
 	struct pv_ctrl *ctrl;
@@ -103,6 +108,9 @@ struct pv_host {
 	int fd;
 	int stop_fd;
 	uint32_t align;
+	PFN_vkGetInstanceProcAddr vulkan; /* 쓰는 드라이버의 첫 함수. pv_probe_alignment 가 고른다 */
+	char device[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];
+	bool own_driver; /* config.vulkan_driver 로 돈다 */
 
 	pthread_t thread;
 	uint32_t req_head;
@@ -163,10 +171,12 @@ uint64_t pv_ctx_fence_done_ns(struct pv_ctx *ctx, uint64_t fence); /* 잊었거�
  * display.c: 화면. create 는 인사 전에(버퍼를 못 들이면 시작하지 않는다), start 는 인사 뒤에.
  * stop 은 스레드를 끝내고 쥔 자원을 놓는다. 그 뒤에도 앱이 부르는 셋은 불려도 된다.
  */
-struct pv_display *pv_display_create(struct pv_host *host);
+struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop_venus_display *config,
+				     uint32_t shared /* pv_disp 의 자리 */);
 bool pv_display_start(struct pv_display *d);
 void pv_display_stop(struct pv_display *d);
 void pv_display_destroy(struct pv_display *d);
+bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info);
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
 			    uint64_t render_ns);
 void pv_display_forget(struct pv_display *d, struct pv_res *res);
@@ -184,10 +194,8 @@ bool pv_display_read(struct pv_display *d, uint32_t index, void *rgba);
 /*
  * probe.c: 창을 들일 수 있는 드라이버인지 보고 정렬을 얻는다. 못 쓰면 0.
  * 기기마다 다른 것(메모리 종류, 들이기 조합, 빠진 확장)을 VK| 줄로 한 번에 적는다.
+ * config.vulkan_driver 를 먼저 보고, 그것을 못 쓰면 폰의 것을 본다. 고른 것이 host->vulkan 이고 virglrenderer 도 그것을 쓴다.
  */
 uint32_t pv_probe_alignment(struct pv_host *host);
-
-/* 이 기기의 Vulkan 의 첫 함수. 없으면 까닭을 적고 NULL */
-PFN_vkGetInstanceProcAddr pv_vulkan_entry(struct pv_host *host);
 
 #endif

@@ -47,6 +47,7 @@
 | `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
 | `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |
 | `vm swap [use]` | 개발자 옵션 |  |  | 폰 메모리를 스왑으로 사용 |
+| `vm gpu [driver]` | 개발자 옵션 |  |  | GPU 드라이버 |
 | `vm log [lines] [--previous]` | 개발자 옵션 |  |  | 가상 머신 콘솔 |
 | `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
 | `port status` | 늘 |  |  | 열린 포트 |
@@ -89,7 +90,7 @@
 | `stream close` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 끊기 |
 | `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
 | `terminal close` | 개발자 옵션 | 됨 |  | 폰 터미널 닫기 |
-| `second-screen on [--restart]` | 개발자 옵션 |  |  | 폰을 둘째 화면으로 |
+| `second-screen on` | 개발자 옵션 |  |  | 폰을 둘째 화면으로 |
 | `second-screen off` | 개발자 옵션 | 됨 |  | 둘째 화면 끄기 |
 | `second-screen status` | 늘 | 됨 |  | 둘째 화면 상태 |
 | `capture status` | 늘 | 됨 |  | 입력 잡기 상태 |

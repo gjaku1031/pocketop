@@ -4,7 +4,8 @@
 #   place     파일 관리자의 옆 목록에 폰 폴더를 넣는다. 사람이 지웠으면 다시 넣지 않는다 (사용자의 것이라 ubuntu 로 부른다)
 #   wallet    지갑이 없는 홈에 비밀번호가 빈 기본 지갑을 둔다 (사용자의 것이라 ubuntu 로 부른다)
 #   ready     KWin 이 그리고 plasmashell 이 바탕 화면을 그리면 앱에 알린다. 안 그리면 plasmashell 을 한 번 다시 띄우고, 그래도 안 되면 그렇다고 알린다
-#   watch     뜬 뒤로 KWin 이 답하는지 본다. 멎었으면 KWin 만 죽인다: kwin_wayland_wrapper 가 소켓을 쥔 채 다시 띄워 Plasma 와 Qt 프로그램은 남는다
+#   watch     앱의 렌더러가 새것으로 바뀌었거나, 뜬 뒤로 KWin 이 답하지 않으면 KWin 만 죽인다: kwin_wayland_wrapper 가 소켓을 쥔 채 다시 띄워
+#             Plasma 와 Qt 프로그램은 다시 붙는다
 #   stop      사용자의 systemd 아래에서 도는 KWin, Plasma, 거기서 연 프로그램까지 끝낸다. 안 그러면 메모리가 돌아오지 않는다
 #   stopped   끝난 뒤에 늘 불린다. 스스로 죽은 것이면 stop 이 불리지 않았으므로 남은 것을 여기서 내린다. 앱에 알린다
 #   unit-failed   systemd 가 위의 어느 것도 부르지 못하고 실패했다
@@ -15,6 +16,21 @@ WALLET='S1dBTExFVAoNAA0KAAEDAgAAAABgAkLNnPZK6PF2YkzIRw5r89goAtzrl77rcV840nlq2Abt
 WALLET_SALT='MHWxemtQCxcqgwjkCquzf54fbhVKEejGOqC1ajAZ1PKupINnkFpW7SZklVPdu0XvdIRGOg2DdS0='
 tell() { echo "desktop $*"; echo "$1" > $last; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
 flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
+# "<이어져 있으면 1> <마지막 렌더러가 몇 번째인가>"
+renderer() { sed -n 's/^link=\([01]\) gen=\([0-9]*\).*/\1 \2/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null; }
+# watch 의 것: 5초 뒤의 KWin 을 pid 에 적는다. KWin 이 없거나 방금 죽였으면(killed) 5초까지 0.2초마다 보고, 뜨는 대로 돌아온다.
+# 못 보던 KWin 이면 그것이 쓸 렌더러의 번호를 on 에 적는다. 뜨기 전에 읽어 둔 것이라야 한다: 보고 나서 읽으면 그 사이에 바뀐 것을 모른다.
+# 이어져 있지 않을 때 뜨는 KWin 은 기다렸다가 다음 것을 쓴다
+look() {
+    local old=$pid step=5 left=1 up gen
+    [ -n "$pid" ] && [ -z "${1:-}" ] || step=0.2 left=25
+    while [ $((left--)) -gt 0 ]; do
+        read -r up gen <<< "$(renderer)"
+        nap $step
+        pid=$(pgrep -o -u $user -x kwin_wayland)
+        [ -z "$pid" ] || [ "$pid" = "$old" ] || { on=$((${gen:-0} + (${up:-1} == 0))); return; }
+    done
+}
 as_user() { setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; }
 # plasmashell 이 바탕 화면을 불러왔는가. 버스에 이름만 올린 때는 화면이 아직 검다
 shell_up() {
@@ -100,14 +116,26 @@ case ${1:-} in
         echo "$main" > $shown
         tell state=up up_ms="$(awk '{ print int($1 * 1000) }' /proc/uptime)" ;;
     watch)
-        # GPU 메모리를 못 받거나 앱의 렌더러가 다시 뜨면 KWin 이 장치를 잃는데, Mesa 의 Zink 가 그 장치를 치우다 끝나지 않는 고리에
-        # 든다 (UPSTREAM.md U-33). 죽지도 않으므로 아무도 다시 띄우지 않는다.
-        # 여섯 번 잇달아 답이 없을 때만 죽인다 (5초 쉬고 5초까지 기다리므로 30~60초). 폰이 통째로 멎었다 깨면 한 번만 놓친다
-        main=$(systemctl show -P MainPID pocketop-desktop.service) missed=0 kills=''
+        # 1. 앱의 렌더러가 죽고 새것이 이어졌다. 앞의 렌더러에 만든 GPU 장치는 돌아오지 않는데, KWin 은 다시 그릴 일이 생길 때까지 모른다:
+        #    답은 잘 하면서 새 화면에는 한 장도 내지 않는다 (F-211). 기다릴 것이 없으니 바로 다시 띄운다. 렌더러 하나에 한 번뿐이고,
+        #    렌더러가 잇달아 죽으면 앱이 잇기를 그만둔다 (gui/LinkEnds)
+        # 2. GPU 메모리를 못 받으면 KWin 이 장치를 잃는데, Mesa 의 Zink 가 그 장치를 치우다 끝나지 않는 고리에 든다 (UPSTREAM.md U-33).
+        #    죽지도 않으므로 아무도 다시 띄우지 않는다.
+        #    여섯 번 잇달아 답이 없을 때만 죽인다 (5초 쉬고 5초까지 기다리므로 30~60초). 폰이 통째로 멎었다 깨면 한 번만 놓친다.
+        #    바탕 화면이 그려지기 전에는 보지 않는다: 뜨는 동안의 KWin 은 느리다
+        main=$(systemctl show -P MainPID pocketop-desktop.service) missed=0 kills='' pid='' on=0
         tries=$((${POCKETOP_DESKTOP_WAIT:-60} / 10))
         while :; do
-            nap 5
-            pid=$(pgrep -o -u $user -x kwin_wayland)
+            look
+            read -r up now <<< "$(renderer)"
+            if [ -n "$pid" ] && [ "${up:-0}" = 1 ] && [ "$now" -gt "$on" ]; then
+                echo "the app's renderer was replaced ($on -> $now): restarting KWin ($pid)"
+                kill -KILL "$pid"
+                look killed
+                missed=0
+                continue
+            fi
+            [ "$main" = "$(cat $shown 2> /dev/null)" ] || continue
             if kwin_answers; then missed=0; continue; fi
             [ "$pid" = "${was:-}" ] || missed=0
             was=$pid missed=$((missed + 1))
@@ -139,5 +167,5 @@ case ${1:-} in
         # 그 사이 다시 뜨는 중이면 그쪽이 알린다
         case $(systemctl show -P SubState pocketop-desktop.service) in failed | auto-restart*) ;; *) exit 0 ;; esac
         [ "$(cat $last 2> /dev/null)" = state=failed ] || tell state=failed error=unit ;;
-    *) sed -n '3,11p' "$0"; exit 2 ;;
+    *) sed -n '3,12p' "$0"; exit 2 ;;
 esac

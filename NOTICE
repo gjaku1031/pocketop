@@ -30,9 +30,10 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   (AudioBacklog.java) follow Nightjar
   (https://github.com/RamazanKara/nightjar, GPL-3.0), commits 6c48bc70 and
   2e5434b1a.
-  Key code and decoder recovery fixes follow moonlight-android
+  Key code, decoder recovery and HTTP client fixes follow moonlight-android
   (https://github.com/moonlight-stream/moonlight-android, GPL-3.0), commits
-  8974dcda and b9c5eddd and pull requests #1618, #1650 and #1651.
+  8974dcda, b9c5eddd, 65abc3b8, 2566159a and fc6140a9 and pull requests #1618,
+  #1650 and #1651.
   The audio packet reordering fixes (RtpAudioQueue.c) come from
   alantian/moonlight-common-c (https://github.com/alantian/moonlight-common-c,
   GPL-3.0), commits 5fd607d and a484026.
@@ -90,6 +91,11 @@ For the virtual machine (vm/)
                       Copyright 2019-2026 Google LLC and the Mesa authors
                       (licenses/mesa-MIT.txt). The changes are in
                       vm/venus/patches.
+  RADV-Xclipse 2.0.0, a Vulkan driver, MIT and others, modified
+                      Copyright 2026 JimVulkan and the Mesa authors, with
+                      libdrm (MIT) and zlib (Zlib) linked in
+                      (licenses/radv-xclipse.txt). The changes are in
+                      vm/radv/patches.
   Video decoding (vm/video): the VA-API driver pocketop_drv_video.so, built
                       from Mesa (MIT and others) as published in
                       n2ray/mesa-for-android-container with the patches of
@@ -107,8 +113,9 @@ For the virtual machine (vm/)
                       (licenses/initrd.txt, licenses/GPL-2.0.txt,
                       licenses/LGPL-2.1.txt)
   They run as separate programs in the virtual machine, except virglrenderer,
-  which is linked into libpocketop_venus.so of the app, and
-  libpocketopvideo.so, which the app loads in a process of its own. The complete
+  which is linked into libpocketop_venus.so of the app, libvulkan_radeon.so,
+  which the app loads only when it is chosen, and libpocketopvideo.so, which
+  the app loads in a process of its own. The complete
   corresponding source of all of them is in the file
   pocketop-avf-<number>-source.tar.gz of the same release (vm/ and vm/dl/).
 

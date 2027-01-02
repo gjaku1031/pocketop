@@ -3,11 +3,14 @@ package io.github.gjaku1031.pocketop.phoneoutput;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 두 출력의 배치: 게스트 KWin 의 전체 좌표에서 모니터 출력(WL-0)과 폰 출력(WL-1)이 차지하는 사각형.
- * 게스트의 {@code pocketop-phone-output} 이 적는 한 줄을 읽는다
+ * 두 출력의 배치: 게스트 KWin 의 전체 좌표에서 모니터 출력(Virtual-1)과 폰 출력(Virtual-2)이 차지하는 사각형.
+ * 게스트의 {@code pocketop-screens} 이 적는 한 줄을 읽는다
  * ("모니터x 모니터y 모니터너비 모니터높이 폰x 폰y 폰너비 폰높이 켜짐"). 자리는 쓰는 사람이 KDE 의 디스플레이 설정에서 정한다. 순수 값.
  */
 public final class PhoneOutputLayout {
+    /** 처음 놓을 때 두 출력 사이에 두는 틈 (논리 픽셀, 게스트의 {@code pocketop-screens} 와 같은 값. 까닭은 FINDINGS F-214). 마우스는 건너뛴다 */
+    static final int GAP = 2;
+
     public final int monitorX, monitorY, monitorW, monitorH;
     public final int phoneX, phoneY, phoneW, phoneH;
     /** 폰 출력이 켜져 있다 (KWin 이 그 출력을 쓴다) */
@@ -53,6 +56,11 @@ public final class PhoneOutputLayout {
         return new PhoneOutputLayout(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0);
     }
 
+    /** @return {@link #parse} 가 읽는 한 줄 */
+    public String line() {
+        return monitorX + " " + monitorY + " " + monitorW + " " + monitorH + " " + phoneX + " " + phoneY + " " + phoneW + " " + phoneH + " " + (enabled ? 1 : 0);
+    }
+
     /**
      * @param x 전체 좌표의 가로 자리
      * @param y 세로 자리
@@ -70,6 +78,22 @@ public final class PhoneOutputLayout {
     public boolean inPhone(float x, float y) {
         return x >= phoneX && y >= phoneY && x < phoneX + phoneW && y < phoneY + phoneH;
     }
+
+    /**
+     * @param x 전체 좌표의 가로 자리
+     * @param y 세로 자리
+     * @return 모니터 출력 안이거나 {@link #GAP} 안쪽으로 가까우면 true
+     */
+    boolean nearMonitor(float x, float y) { return near(x - monitorX, monitorW) && near(y - monitorY, monitorH); }
+
+    /**
+     * @param x 전체 좌표의 가로 자리
+     * @param y 세로 자리
+     * @return 폰 출력 안이거나 {@link #GAP} 안쪽으로 가까우면 true
+     */
+    boolean nearPhone(float x, float y) { return near(x - phoneX, phoneW) && near(y - phoneY, phoneH); }
+
+    private static boolean near(float v, int size) { return v >= -GAP && v < size + GAP; }
 
     @Override public boolean equals(Object o) {
         if (!(o instanceof PhoneOutputLayout)) return false;

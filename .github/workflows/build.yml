@@ -190,6 +190,10 @@ jobs:
       - name: 가상 머신의 클립보드 데몬 시험
         run: python3 vm/session/clip/test.py
 
+      # 두 화면의 배치를 앱에 알리는 pocketop-screens: 가짜 KWin 에 붙여 꽂고, 옮기고, 뺀다. 1초
+      - name: 가상 머신의 화면 배치 알림 시험
+        run: python3 vm/session/phone/test/test.py
+
       # 안드로이드 없이 도는 네이티브 코드(카메라의 장, 화면 내기, 문라이트의 암호 #9)의 시험: 호스트 cc + ASan/UBSan, 몇 초.
       # 암호 시험이 쓰는 OpenSSL 은 build.sh 가 바뀌었을 때만 짓는다 (한두 분)
       - name: 시험용 OpenSSL 캐시
@@ -298,7 +302,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
-      # release 종류의 단위 시험(testRelease)은 판을 낼 때 avf-release.yml 에서. :moonlight 의 lint 는 apk-avf job 에서.
+      # release 종류의 단위 시험(testRelease)도 여기서는 컴파일만 하고, 판을 낼 때 avf-release.yml 에서 돌린다 (apk-avf job 도 같다). :moonlight 의 lint 는 apk-avf job 에서.
       # :app:mergeAvfDebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native)
       - name: 컴파일 · 단위 시험 · lint
         id: check
@@ -307,7 +311,7 @@ jobs:
           NATIVE: ${{ needs.preflight.outputs.native }}
         run: |
           # 작업 이름에 모듈을 적는다: 맨 이름은 그 작업이 있는 모듈만 돌고 없는 모듈을 조용히 건너뛴다
-          tasks=(:app:testAvfDebugUnitTest :app:compileAvfReleaseJavaWithJavac :app:lintAvfDebug :moonlight:testDebugUnitTest)
+          tasks=(:app:testAvfDebugUnitTest :app:compileAvfReleaseUnitTestJavaWithJavac :app:lintAvfDebug :moonlight:testDebugUnitTest)
           if [ "$NATIVE" != false ]; then tasks+=(:app:mergeAvfDebugNativeLibs); echo "네이티브도 컴파일한다"; fi
           # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
           ../tools/ci/gradle-retry.sh "${tasks[@]}" --continue --no-daemon
@@ -364,7 +368,7 @@ jobs:
       - name: assemble · 단위 시험 · lint
         id: check
         working-directory: android
-        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:lintAvfDebug :moonlight:testDebugUnitTest :moonlight:lint --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:compileAvfReleaseUnitTestJavaWithJavac :app:lintAvfDebug :moonlight:testDebugUnitTest :moonlight:lint --continue --no-daemon
 
       - name: APK 검사 (담긴 adb·커널·렌더러, 라이선스, .so 의 16KB 정렬)
         run: |

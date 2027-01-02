@@ -1,9 +1,10 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms second kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   stall 은 앱이 죽지 않고 멎었을 때 커널이 이음을 끊는지, kms-off 는 화면을 끄고 켜는 커밋이 바로 끝나는지 본다.
+#   second 는 도는 동안 둘째 화면을 꽂고, 크기를 바꾸고, 뺀다. 두 화면이 제 박자로 나오고 그림이 섞이지 않는지 본다.
 #   close 는 창을 닫을 때 프로그램이 컴포지터에게 끊기지 않는지 본다.
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
@@ -16,6 +17,7 @@
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SCENES 는 GL 의 메모리가 더
 # 늘지 않는 것을 보는 장면의 수다(기본 20. 장면 하나는 150장).
+# PV_VULKAN=<ICD 의 경로> 면 렌더러가 로더 대신 그것을 바로 쓴다. 열 수 없는 것을 주면 로더로 돌아온다. 앱이 드라이버를 고르는 길이다.
 # PT_DRIVER, PT_ARGS 는 커널 인자(test/phone-tests.sh. 나머지 단계는 pt.module=<모듈 인자,…>), PV_* 는 렌더러의 설정(host/venus-host.c).
 # 화면: 앱의 AHardwareBuffer 대신 보통 Vulkan 그림에 옮긴다(host/fake-screen.c). SCREEN 으로 크기와 박자를 바꾼다.
 # 에뮬레이션이라 빠르기는 뜻이 없다. 깨우기와 베낀 바이트를 대신 센다.
@@ -26,7 +28,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
+all_stages=(kernel vulkan multi fill churn restart stall kms second kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -36,7 +38,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
         --env GL_SCENES="${GL_SCENES:-20}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
-        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US --env PV_VULKAN \
         -- venus/test-qemu.sh "$@"
     exit
 fi
@@ -99,6 +101,7 @@ answer() {
             dump) gdb -q -batch -p $host_pid -x "$here/test/rings.py" 2>/dev/null | grep -E '^(THREAD|RING)' | tee -a "$work/$log"host.log ;;
             # 표시 뒤의 첫 STATS 가 그때의 값이다
             restart-host) kill -KILL $host_pid; wait $host_pid 2>/dev/null || true; start_host ;;
+            second\ *) echo "${ask#second }" > "$work/second"; kill -HUP $host_pid ;;
             shoot) kill -USR2 $host_pid ;;
             stop-host) kill -STOP $host_pid ;;
             cont-host) kill -CONT $host_pid ;;
@@ -142,6 +145,15 @@ screen_check() {
         END { exit fail || !NR || NR % 2 }' || bad=1
 }
 
+# 둘째 화면에 보인 장도 모두 게스트가 그린 무늬 그대로여야 한다
+second_check() {
+    grep -aq "^MARK second-end$" "$work/$log"host.log || return 0
+    sed -n '/^MARK second-end$/,$p' "$work/$log"host.log | sed -n 's/^SECOND.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\).*/\1 \2 \3 \4 \5/p' | head -1 |
+        awk '{ ok = $1 >= 60 && !$2 && $3 == $1 && !$4 && !$5
+        print "PT|host-second|" (ok ? "PASS" : "FAIL") "|둘째 화면이 집은 장 " $1 ", 무늬가 맞는 장 " $3 ", 틀린 장 " $4 ", 순서가 틀린 장 " $2 ", 보이는 동안 바뀐 장 " $5 }
+        END { exit !ok }' || bad=1
+}
+
 # disk_boot <기록의 앞이름> <단계>...  우분투 디스크로 띄워 단계들을 돌리고 끝나기를 기다린다
 disk_boot() {
     local prefix=$1; shift
@@ -177,6 +189,7 @@ if [ ${#rest[@]} -gt 0 ]; then
     screen=$SCREEN
     disk_boot '' "${rest[@]}"
     screen_check ''
+    second_check
     host_result
 fi
 

@@ -8,7 +8,7 @@ permissions:
 
 on:
   pull_request:
-    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/video/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'tools/video-decode-build/**', 'tools/video-decode-test/fake-ndk/**', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
+    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/radv/**', 'vm/video/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'tools/video-decode-build/**', 'tools/video-decode-test/fake-ndk/**', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
   push:
     branches: [avf, main]
     paths: *paths
@@ -41,7 +41,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 스크립트 검사
-        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/video/*.sh vm/video/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/video/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/radv/*.sh vm/video/*.sh vm/video/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/video/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+      - run: vm/system/test/watch.sh
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
       - name: 커널 캐시
@@ -72,6 +73,18 @@ jobs:
       - name: 모듈과 Venus
         if: steps.venus.outputs.cache-hit != 'true'
         run: vm/module/build.sh && vm/venus/build.sh
+
+      - name: RADV 캐시
+        id: radv
+        if: ${{ !inputs.scratch }}
+        uses: actions/cache@v4
+        with:
+          path: vm/radv/out
+          key: vm-radv-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/venus/SOURCE', 'vm/radv/SOURCE', 'vm/radv/build.sh', 'vm/radv/patches/**') }}
+
+      - name: RADV
+        if: steps.radv.outputs.cache-hit != 'true'
+        run: vm/radv/build.sh
 
       - name: 영상 해독 캐시
         id: video
@@ -139,7 +152,16 @@ jobs:
       # gl-ubuntu 만 뺀다: 우분투의 옛 Mesa 를 보는 단계라 알려진 결함으로 멈추고 우리 것의 시험이 아니다
       - name: QEMU 시험 (커널 설정, Vulkan, 화면, GL)
         if: ${{ !inputs.build_only }}
-        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy crowd phone
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy second crowd phone
+
+      # 앱이 드라이버를 고르는 길: 로더를 거치지 않고 바로 연 것과, 열 수 없어 로더로 돌아온 것
+      - name: QEMU 시험 (고른 드라이버)
+        if: ${{ !inputs.build_only }}
+        run: |
+          PV_VULKAN=/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so vm/venus/test-qemu.sh phone kms-gl
+          grep -q '고른 드라이버로 돈다' vm/build/test-venus/*host.log
+          PV_VULKAN=libvulkan_none.so vm/venus/test-qemu.sh phone
+          grep -q '폰의 것으로 돈다' vm/build/test-venus/*host.log
 
       # chrome 단계는 손으로 돌린다: 브라우저를 받아야 하고 30분쯤 걸린다
       - name: QEMU 시험 (영상 해독)
