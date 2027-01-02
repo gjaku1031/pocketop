@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "beat.h"
+#include "frame_log.h"
 #include "shown.h"
 
 namespace pocketop {
@@ -31,6 +32,8 @@ SetBufferWithRelease setBufferWithRelease() {
 }
 
 constexpr uint32_t kBuffers = 4;
+// 바로 그리는 길: KWin 이 셋까지 쥐고, 렌더러가 둘은 남긴다
+constexpr uint32_t kDirectBuffers = 6;
 // 보이지 않는 동안의 한 박자: 게스트가 아무도 보지 않는 그림을 1초에 120장씩 그리지 않게
 constexpr int64_t kHiddenBeat = 100'000'000;
 
@@ -62,6 +65,7 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
     Sink* sink = nullptr;
     std::vector<std::pair<uint32_t, int>> returns;  // sink 가 없을 때 돌아온 것
     Shown shown;
+    FrameLog frames;
 
     ASurfaceControl* control = nullptr;
     Place place{0, 0, 1, 60};
@@ -121,6 +125,10 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
         const auto context = [&] { return new Context{shared_from_this(), f.buffer, f.number, f.flip, static_cast<uint64_t>(now())}; };
         setBufferWithRelease()(t, control, buffers[f.buffer], f.fd, context(), onRelease);
         ASurfaceTransaction_setOnCommit(t, context(), onCommit);
+        if (frames.on()) {
+            frames.queued(f.number, f.buffer, static_cast<int64_t>(f.flip), now());
+            ASurfaceTransaction_setOnComplete(t, context(), onComplete);
+        }
         ASurfaceTransaction_apply(t);
         ASurfaceTransaction_delete(t);
         fresh = false;
@@ -129,7 +137,14 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
     static void onRelease(void* context, int fd) {
         std::unique_ptr<Context> c(static_cast<Context*>(context));
         std::lock_guard lock(c->core->mutex);
+        c->core->frames.released(c->frame, fd, now());
         c->core->giveBackLocked(c->buffer, fd);
+    }
+
+    static void onComplete(void* context, ASurfaceTransactionStats* stats) {
+        std::unique_ptr<Context> c(static_cast<Context*>(context));
+        std::lock_guard lock(c->core->mutex);
+        c->core->frames.shown(c->frame, ASurfaceTransactionStats_getPresentFenceFd(stats));
     }
 
     static void onCommit(void* context, ASurfaceTransactionStats* stats) {
@@ -139,6 +154,7 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
         Core& core = *c->core;
         std::lock_guard lock(core.mutex);
         core.shown.add(static_cast<int64_t>(c->flip), static_cast<int64_t>(c->queued), at);
+        core.frames.latched(c->frame, at);
         if (core.sink) core.sink->latched(c->frame, static_cast<uint64_t>(at));
     }
 
@@ -169,7 +185,7 @@ struct Screen::Core : std::enable_shared_from_this<Core> {
     }
 };
 
-std::unique_ptr<Screen> Screen::open(uint32_t width, uint32_t height, std::string& why) {
+std::unique_ptr<Screen> Screen::open(uint32_t width, uint32_t height, std::string& why, bool direct) {
     if (!setBufferWithRelease()) {
         why = "이 안드로이드에 ASurfaceTransaction_setBufferWithRelease 가 없음";
         return nullptr;
@@ -184,9 +200,10 @@ std::unique_ptr<Screen> Screen::open(uint32_t width, uint32_t height, std::strin
     d.height = height;
     d.layers = 1;
     d.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
-    // CPU 용도는 넣지 않는다: 배치가 한 줄씩으로 바뀌어 느려진다
+    // CPU 용도는 바로 그릴 때만 넣는다: 배치가 한 줄씩으로 바뀐다. 게스트의 그림이 그 꼴이다
     d.usage = AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY;
-    for (uint32_t i = 0; i < kBuffers; i++) {
+    if (direct) d.usage |= AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
+    for (uint32_t i = 0; i < (direct ? kDirectBuffers : kBuffers); i++) {
         AHardwareBuffer* b = nullptr;
         if (const int e = AHardwareBuffer_allocate(&d, &b); e != 0) {
             why = "화면 버퍼 " + std::to_string(width) + "x" + std::to_string(height) + " 를 만들지 못함: " + std::to_string(e);
@@ -257,6 +274,22 @@ void Screen::present(uint32_t buffer, int readyFd, uint64_t frame, uint64_t flip
 std::string Screen::shown() {
     std::lock_guard lock(core_->mutex);
     return core_->shown.take(core_->period);
+}
+
+void Screen::startLog() {
+    std::lock_guard lock(core_->mutex);
+    core_->frames.start();
+}
+
+void Screen::input(int64_t ns) {
+    std::lock_guard lock(core_->mutex);
+    core_->frames.input(ns);
+}
+
+std::string Screen::log(const std::vector<pocketop_venus_display_frame>& rendered, bool last) {
+    std::lock_guard lock(core_->mutex);
+    for (const auto& f : rendered) core_->frames.rendered(f);
+    return core_->frames.take(now(), last);
 }
 
 }  // namespace pocketop

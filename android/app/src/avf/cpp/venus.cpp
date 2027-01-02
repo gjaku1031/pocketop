@@ -4,6 +4,7 @@
 
 #include <cerrno>
 #include <type_traits>
+#include <string_view>
 #include <utility>
 
 namespace pocketop {
@@ -19,6 +20,7 @@ struct Library {
     decltype(&pocketop_venus_describe) describe = nullptr;
     decltype(&pocketop_venus_set_spare) spare = nullptr;
     decltype(&pocketop_venus_share) share = nullptr;
+    decltype(&pocketop_venus_take_display_frames) frames = nullptr;
     std::string problem;
 };
 
@@ -33,7 +35,8 @@ const Library& library() {
         const auto find = [h](auto& f, const char* name) { return (f = reinterpret_cast<std::remove_reference_t<decltype(f)>>(dlsym(h, name))) != nullptr; };
         if (!(find(l.start, "pocketop_venus_start") && find(l.stop, "pocketop_venus_stop") && find(l.released, "pocketop_venus_released") &&
               find(l.latched, "pocketop_venus_latched") && find(l.vsync, "pocketop_venus_vsync") && find(l.stats, "pocketop_venus_get_stats") &&
-              find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share")))
+              find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share") &&
+              find(l.frames, "pocketop_venus_take_display_frames")))
             l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
         return l;
     }();
@@ -60,6 +63,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
     d.refresh_mhz = v->display_.refreshMhz;
     d.buffer_count = static_cast<uint32_t>(v->display_.buffers.size());
     d.buffers = v->display_.buffers.data();
+    d.direct = v->display_.direct;
     d.present = [](void* self, uint32_t buffer, int ready, uint64_t frame, uint64_t flip) {
         static_cast<Venus*>(self)->display_.present(buffer, ready, frame, flip);
     };
@@ -72,6 +76,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
         auto* v = static_cast<Venus*>(self);
         v->log_(line);
         std::lock_guard lock(v->mutex_);
+        if (const std::string_view l = line, mark = "VK|장치 "; l.starts_with(mark)) v->driver_ = l.substr(mark.size());
         if (!v->venus_) v->lines_ += (v->lines_.empty() ? "" : " / ") + std::string(line);
     };
     c.stopped = [](void* self, const char* reason) { static_cast<Venus*>(self)->display_.stopped(reason); };
@@ -106,6 +111,17 @@ std::string Venus::describe() {
     char text[4096];
     library().describe(venus_, text, sizeof(text));
     return text;
+}
+
+std::vector<pocketop_venus_display_frame> Venus::frames() {
+    std::vector<pocketop_venus_display_frame> f(1024);
+    f.resize(library().frames(venus_, f.data(), static_cast<uint32_t>(f.size())));
+    return f;
+}
+
+std::string Venus::driver() {
+    std::lock_guard lock(mutex_);
+    return driver_;
 }
 
 }  // namespace pocketop

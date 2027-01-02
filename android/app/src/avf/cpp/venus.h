@@ -19,6 +19,7 @@ public:
     struct Display {
         uint32_t width, height, refreshMhz;
         std::vector<AHardwareBuffer*> buffers;
+        bool direct;  // 게스트가 buffers 에 바로 그린다
         // 새 장. fd 는 받은 쪽이 닫는다. start 가 돌아오기 전에도 온다.
         std::function<void(uint32_t buffer, int fd, uint64_t frame, uint64_t flipNs)> present;
         // 렌더러가 스스로 멈췄다. 이 안에서 이 객체를 없애지 않는다.
@@ -47,6 +48,10 @@ public:
     int share(uint32_t resource, uint64_t& size);
     // GPU 메모리를 무엇이 얼마나 쓰는지. 여러 줄
     std::string describe();
+    // 지난번 뒤로 낸 장들의 때
+    std::vector<pocketop_venus_display_frame> frames();
+    // 폰의 드라이버. 렌더러가 시작하며 적은 줄 그대로
+    std::string driver();
 
 private:
     Venus() = default;
@@ -56,7 +61,7 @@ private:
     pocketop_venus* venus_ = nullptr;
     // 시작하는 동안의 글: 안 되면 까닭이 여기에 있다
     std::mutex mutex_;
-    std::string lines_;
+    std::string lines_, driver_;
 };
 
 }  // namespace pocketop

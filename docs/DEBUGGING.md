@@ -192,6 +192,17 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.
 
+#### 화면의 길 견주기
+
+게스트의 그림을 모니터에 올리는 길은 둘이다 ([vm/venus](../vm/venus/README.md#화면)). 정식은 복사 길이고, 바로 그리는 길은 견줄 때만 켠다. 둘 다 `adb shell setprop` 으로만 바뀌고 폰을 다시 켜면 사라진다.
+
+| 속성 | 값 | 듣는 때 |
+|---|---|---|
+| `debug.pocketop.screen` | `direct`, 비우면 복사 | 데스크탑을 껐다 켤 때 |
+| `debug.pocketop.frames` | 장면의 이름(소문자, 숫자, `-`), 비우면 끔 | 1초 안에 |
+
+둘째를 주면 낸 장마다의 때가 앱의 `files/frames/<이름>.csv` 에 쌓인다(CLOCK_MONOTONIC 의 ns, 모르면 0): 게스트가 그리라고 한 때, 낸 때, 다 그려진 때, 안드로이드가 집은 때, 화면에 나타난 때, 화면이 놓은 때, 복사에 든 GPU 시간, 기다린 시간. `input` 으로 시작하는 줄은 입력을 게스트에 보낸 때다. 첫 줄에 길과 폰의 드라이버가 적힌다.
+
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
 `집음→표시 한 박자 N장 · 두 박자 넘게 M장 (밀림) · 줄에 선 장 K` 줄이 데스크탑의 밀린 장과, 보낸 뒤 한 박자 넘게 못 집힌 장을 10초마다 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).

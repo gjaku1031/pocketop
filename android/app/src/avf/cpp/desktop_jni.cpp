@@ -4,17 +4,22 @@
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 
+#include "frame_log.h"
 #include "pocketop_jni.h"
 #include "screen.h"
 #include "venus.h"
@@ -26,6 +31,13 @@ namespace {
 
 void log(const char* line) { __android_log_write(ANDROID_LOG_INFO, "PocketopVenus", line); }
 
+// 시험할 때 adb 로만 바꾸는 것 (docs/DEBUGGING.md "화면의 길 견주기")
+std::string property(const char* name) {
+    char value[PROP_VALUE_MAX] = {};
+    __system_property_get(name, value);
+    return value;
+}
+
 struct ToVenus : Screen::Sink {
     Venus* venus = nullptr;
     void released(uint32_t buffer, int fd) override { venus->released(buffer, fd); }
@@ -36,6 +48,7 @@ struct ToVenus : Screen::Sink {
 // 자바가 쥐는 것. 없애는 차례가 뜻이 있다: 렌더러(stop) → 화면 → 공유 메모리
 struct Link {
     uint32_t width, height, refreshMhz;
+    bool direct = false;
     std::unique_ptr<Screen> screen;
     ToVenus sink;
     std::unique_ptr<Venus> venus;
@@ -49,7 +62,12 @@ struct Link {
     std::set<int> lends;  // lend 가 읽고 있는 소켓
     bool lent = false;    // 더 빌려주지 않는다
 
+    // 장마다의 때를 적는 파일. 자바의 watch 스레드만 만진다
+    FILE* log = nullptr;
+    std::string scene;
+
     ~Link() {
+        if (log) fclose(log);
         screen.reset();
         if (window) munmap(window, size);
     }
@@ -72,7 +90,7 @@ struct Link {
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
         size = bytes;
-        Venus::Display d{width, height, refreshMhz, screen->buffers(), nullptr, nullptr};
+        Venus::Display d{width, height, refreshMhz, screen->buffers(), direct, nullptr, nullptr};
         d.present = [this](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             screen->present(buffer, fd, frame, flip);
             if (frame == 1) set([this] { painted = true; });
@@ -124,6 +142,35 @@ struct Link {
         set([&] { lends.erase(socket); });
     }
 
+    std::string way() { return std::string(direct ? "바로" : "복사") + ", 드라이버 " + venus->driver(); }
+
+    // 1초에 한 번쯤. debug.pocketop.frames 가 장면의 이름이면 folder/<이름>.csv 에 적는다. 적고 있으면 참
+    bool record(const std::string& folder) {
+        const std::string want = property("debug.pocketop.frames");
+        drain(want != scene);
+        if (want == scene) return log;
+        scene = want;
+        if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
+        mkdir(folder.c_str(), 0700);
+        log = fopen((folder + "/" + scene + ".csv").c_str(), "we");
+        if (!log) return false;
+        fprintf(log, "# %ux%u, %u.%03uHz, 버퍼 %zu, 길 %s\n%s", width, height, refreshMhz / 1000, refreshMhz % 1000, screen->buffers().size(), way().c_str(),
+                pocketop::FrameLog::kColumns);
+        venus->frames();   // 켜기 전의 것은 버린다
+        screen->startLog();
+        return true;
+    }
+
+    void drain(bool last) {
+        if (!log) return;
+        const std::string lines = screen->log(venus->frames(), last);
+        fwrite(lines.data(), 1, lines.size(), log);
+        fflush(log);
+        if (!last) return;
+        fclose(log);
+        log = nullptr;
+    }
+
     template <typename F>
     void set(F change) {
         std::lock_guard lock(mutex);
@@ -152,7 +199,8 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     l->height = static_cast<uint32_t>(height);
     l->refreshMhz = static_cast<uint32_t>(hz * 1000);
     std::string why = Venus::problem();
-    if (why.empty()) l->screen = Screen::open(l->width, l->height, why);
+    l->direct = property("debug.pocketop.screen") == "direct";
+    if (why.empty()) l->screen = Screen::open(l->width, l->height, why, l->direct);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
     env->SetObjectArrayElement(outWhy, 0, bytes(env, why));
     return 0;
@@ -205,10 +253,25 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+        s += ", 길 " + l->way() + ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
              ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
+}
+
+// 장마다의 때를 적는다. 적고 있으면 참
+JNI(jboolean, nativeRecord)(JNIEnv* env, jclass, jlong handle, jstring folder) {
+    const char* f = env->GetStringUTFChars(folder, nullptr);
+    const bool on = link(handle)->record(f);
+    env->ReleaseStringUTFChars(folder, f);
+    return on;
+}
+
+// 게스트에 입력을 보낸 때
+JNI(void, nativeInput)(JNIEnv*, jclass, jlong handle) {
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    link(handle)->screen->input(t.tv_sec * 1'000'000'000LL + t.tv_nsec);
 }
 
 // 렌더러를 멈추고 빌려주던 것을 끊는다. 거짓이면 렌더러가 멈추지 않으니 nativeFree 를 부르지 않고 프로세스를 끝낸다

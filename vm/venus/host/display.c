@@ -85,7 +85,7 @@ struct source {
 struct flip {
 	struct pv_res *res; /* 참조 하나. NULL 이면 빈 칸 */
 	struct pv_flip info;
-	uint64_t guest_frame, read_ns, render_ns;
+	uint64_t guest_frame, submit_ns, read_ns, render_ns;
 };
 
 struct pv_display {
@@ -1141,7 +1141,7 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 		next_frame(d, flip);
 		d->front = index;
 		push_frame(d, &(struct pocketop_venus_display_frame){
-			.frame = d->frame, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
+			.frame = d->frame, .submit_ns = flip->submit_ns, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
 			.ready_ns = flip->render_ns ? flip->render_ns : flip->read_ns,
 			.wait_us = (uint32_t)((now - flip->read_ns + held_back_ns) / 1000),
 		});
@@ -1200,8 +1200,8 @@ static void show(struct pv_display *d, struct flip *flip, uint32_t index, int re
 		d->front = d->busy = (int)index;
 		d->busy_fd = ready_fd >= 0 ? dup(ready_fd) : -1;
 		d->busy_frame = (struct pocketop_venus_display_frame){
-			.frame = d->frame, .flip_ns = flip->read_ns, .render_ns = flip->render_ns, .wait_us = wait_us,
-			.ready_ns = signaled(ready_fd) ? pv_now_ns() : 0,
+			.frame = d->frame, .submit_ns = flip->submit_ns, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
+			.wait_us = wait_us, .ready_ns = signaled(ready_fd) ? pv_now_ns() : 0,
 		};
 	}
 	if (ok)
@@ -1301,7 +1301,7 @@ static void *display_thread(void *arg)
 
 /* 배차 스레드가 부른다. 틀리면 까닭을 돌려준다. */
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			    uint64_t render_ns)
+			    uint64_t submit_ns, uint64_t render_ns)
 {
 	const uint64_t row = (uint64_t)info->width * 4;
 	const uint64_t now = pv_now_ns();
@@ -1315,7 +1315,7 @@ const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const stru
 	pv_res_ref(res);
 	pthread_mutex_lock(&d->mutex);
 	old = d->next.res;
-	d->next = (struct flip){ res, *info, frame, now, render_ns };
+	d->next = (struct flip){ res, *info, frame, submit_ns, now, render_ns };
 	pthread_mutex_unlock(&d->mutex);
 	wake(d);
 	if (old)
