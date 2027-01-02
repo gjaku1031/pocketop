@@ -94,6 +94,19 @@ class SecondScreenTest {
         quiet();
     }
 
+    @Test void 크기를_잊고_끄면_다시_켤_때_새_크기로_한_번에_꽂는다() throws Exception {
+        shown();
+        second.surface(null, 0, 0);
+        then("a -");
+        second.size(0, 0);
+        then("상태 " + PHONE_WAITING, "꽂음 0x0", "a 0x0");
+        second.on(false);
+        second.on(true);
+        quiet();
+        second.size(200, 300);
+        then("꽂음 200x300", "a 200x300", "a -");
+    }
+
     @Test void 데스크탑이_다시_뜨면_새_이음에_꽂는다() throws Exception {
         shown();
         second.desktop(null);

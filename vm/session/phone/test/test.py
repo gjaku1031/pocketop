@@ -25,7 +25,7 @@ class KWin:
     """화면을 꽂고 빼고 옮기는 쪽. 붙은 것은 하나다"""
 
     def __init__(self, path, outputs):
-        self.outputs = outputs                # 이름 번호 → [이름, x, y, w, h]
+        self.outputs = outputs                # 이름 번호 → [이름, x, y, w, h] 와, 배율이 있으면 픽셀 w, h
         self.server = socket.socket(socket.AF_UNIX)
         self.server.bind(path)
         self.server.listen(1)
@@ -63,6 +63,8 @@ class KWin:
                 return
             self.bound[new] = name
             self.send(new, 4, text(self.outputs[name][0]))
+            self.send(new, 1, struct.pack("<Iiii", 2, 640, 480, 60000))    # 쓰지 않는 꼴
+            self.send(new, 1, struct.pack("<Iiii", 1, *(self.outputs[name][5:] or self.outputs[name][3:5]), 60000))
             self.send(new, 2)
         elif obj == self.manager:
             new, output = struct.unpack("<II", payload)
@@ -70,7 +72,7 @@ class KWin:
             self.tell(self.bound[output])
 
     def tell(self, name):
-        _, x, y, w, h = self.outputs[name]
+        _, x, y, w, h = self.outputs[name][:5]
         self.send(self.places[name], 0, struct.pack("<ii", x, y))
         self.send(self.places[name], 1, struct.pack("<ii", w, h))
 
@@ -121,21 +123,32 @@ class Screens(unittest.TestCase):
     def test_follows_the_screens(self):
         p, lines = self.start()
         self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 0 0 1 1 0")
-        self.kwin.plug(2, "Virtual-2", 1920, 0, 810, 374)
-        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 1920 0 810 374 1")
-        self.assertEqual((self.home / "asked").read_text(), "wayland wayland-0 output.Virtual-2.position.555,1080\n")
-        self.kwin.move(2, 555, 1080, 810, 374)
-        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 555 1080 810 374 1")
-        self.kwin.move(2, 555, 1080, 810, 374)
+        self.kwin.plug(2, "Virtual-2", 1920, 0, 2340, 1080)
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 1920 0 2340 1080 1")
+        self.assertEqual((self.home / "asked").read_text(), "wayland wayland-0 output.Virtual-2.scale.2.25 output.Virtual-2.position.440,1080\n")
+        self.kwin.move(2, 440, 1080, 1040, 480)
+        self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 440 1080 1040 480 1")
+        self.kwin.move(2, 440, 1080, 1040, 480)
         self.quiet(lines)
         self.kwin.unplug(2)
         self.assertEqual(lines.get(timeout=5), "0 0 1920 1080 0 0 1 1 0")
         self.kwin.conn.shutdown(socket.SHUT_RDWR)
         self.assertEqual(p.wait(5), 1)
 
+    def test_scale_fits_the_screen(self):
+        for pixels, scale in (((1080, 2340), "2.25"), ((720, 1600), "1.5"), ((800, 400), "1"), ((2184, 1968), "3")):
+            (self.home / "asked").unlink(missing_ok=True)
+            (self.home / ".config/pocketop/phone-output-set").unlink(missing_ok=True)
+            self.kwin.server.close()
+            os.unlink(self.home / "wayland-0")
+            self.kwin = KWin(str(self.home / "wayland-0"), {1: ["Virtual-1", 0, 0, 1920, 1080], 2: ["Virtual-2", 1920, 0, *pixels]})
+            _, lines = self.start()
+            lines.get(timeout=5)
+            self.assertIn(" output.Virtual-2.scale.%s output" % scale, (self.home / "asked").read_text())
+
     def test_leaves_a_placed_phone_alone(self):
         (self.home / ".config/pocketop").mkdir(parents=True)
-        (self.home / ".config/pocketop/phone-output-placed").touch()
+        (self.home / ".config/pocketop/phone-output-set").touch()
         self.kwin.outputs[2] = ["Virtual-2", 0, 0, 810, 374]
         self.kwin.outputs[1][1:3] = 810, 0
         _, lines = self.start()

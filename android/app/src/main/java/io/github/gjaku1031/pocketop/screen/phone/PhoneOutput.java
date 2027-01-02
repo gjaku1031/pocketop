@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Surface;
 import android.view.ViewGroup;
@@ -17,7 +16,6 @@ import io.github.gjaku1031.pocketop.gui.GuestCursor;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
-import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputSize;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 
@@ -68,6 +66,8 @@ public final class PhoneOutput {
     private boolean visible;
     /** 모니터 출력의 크기 (픽셀). 모니터 화면이 생길 때 받는다 */
     private int monitorW, monitorH;
+    /** 폰 출력의 크기: 폰 화면의 픽셀 그대로다. 글자의 크기는 KDE 의 배율이 맞춘다 (게스트의 {@code pocketop-screens}). 모르면 0 */
+    private int phoneW, phoneH;
     private PhoneOutputLayout layout;
 
     private final PhoneOutputLife life = new PhoneOutputLife(new PhoneOutputLife.Port() {
@@ -93,7 +93,7 @@ public final class PhoneOutput {
             @Override public void monitorSize(int w, int h) {
                 monitorW = w;
                 monitorH = h;
-                if (life.shown()) sendSize();
+                pointer.pixels(monitorW, monitorH, phoneW, phoneH);
             }
 
             @Override public void desktopUp() {
@@ -162,7 +162,7 @@ public final class PhoneOutput {
         view = new PhoneOutputView(act, new PhoneOutputView.Listener() {
             @Override public void surface(Surface s, int w, int h) {
                 visible = s != null;
-                if (visible) sendSize();   // 크기가 먼저: 새 Surface 에 옛 비율로 올리지 않게
+                if (visible) size(w, h);   // 크기가 먼저: 새 Surface 에 옛 비율로 올리지 않게
                 host.gui().phoneSurface(s, w, h);
                 applyLayout();
             }
@@ -179,7 +179,6 @@ public final class PhoneOutput {
         orientation = act.getRequestedOrientation();
         // 폰을 돌린 대로 가로·세로 (폰 터미널과 같다). 돌리면 Surface 의 크기가 바뀌고 새 크기가 간다
         act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
-        sendSize();   // 켜라는 말보다 먼저
         say();
         main.removeCallbacks(poll);
         main.postDelayed(poll, POLL_MS);
@@ -189,6 +188,7 @@ public final class PhoneOutput {
     private void uncover() {
         main.removeCallbacks(poll);
         host.gui().phoneSurface(null, 0, 0);
+        size(0, 0);   // 잊는다: 다음에 켤 때 폰을 돌려 쥐었으면 옛 크기로 꽂았다가 바꾸게 된다
         Activity act = host.activity();
         if (view != null) {
             ViewGroup parent = (ViewGroup) view.getParent();
@@ -225,22 +225,18 @@ public final class PhoneOutput {
     }
 
     /**
-     * 폰 출력의 크기를 정해 데스크탑 서비스에 넘긴다. 켜져 있는 동안 폰을 돌리면 새 크기가 가고 KWin 이 그 출력을 다시 맞춘다.
-     * 같은 크기는 {@link GuiClient} 가 거른다
+     * 폰 출력의 크기를 데스크탑 서비스에 넘긴다. 폰 화면의 Surface 가 생겨야 알 수 있고, 그때까지 둘째 모니터는 꽂히지 않는다. 켜져 있는 동안
+     * 폰을 돌리면 새 크기가 가고 KWin 이 그 출력을 다시 맞춘다. 같은 크기는 {@link GuiClient} 가 거른다
+     *
+     * @param w 너비 (px). 0 이면 모른다
+     * @param h 높이
      */
-    private void sendSize() {
-        if (view == null || monitorW <= 0 || monitorH <= 0) return;
-        int w = view.getWidth(), h = view.getHeight();
-        if (w <= 0 || h <= 0) {
-            DisplayMetrics dm = host.activity().getResources().getDisplayMetrics();
-            w = dm.widthPixels;
-            h = dm.heightPixels;
-        }
-        int[] size = PhoneOutputSize.of(monitorW, monitorH, w, h, PhoneOutputSize.PERCENT);
-        if (size == null) return;
-        view.guestSize(size[0], size[1]);
-        pointer.pixels(monitorW, monitorH, size[0], size[1]);
-        host.gui().phoneSize(size[0], size[1]);
+    private void size(int w, int h) {
+        phoneW = w;
+        phoneH = h;
+        if (view != null) view.guestSize(w, h);
+        pointer.pixels(monitorW, monitorH, w, h);
+        host.gui().phoneSize(w, h);
     }
 
     // ================= 배치 =================

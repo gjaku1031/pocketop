@@ -204,7 +204,7 @@ public class GuiClient implements GuiCommands {
     /**
      * 폰 출력의 크기를 컴포지터에 넘긴다. 연결 전이면 연결될 때 간다. 같은 크기는 다시 보내지 않는다.
      *
-     * @param w 너비 (게스트 픽셀)
+     * @param w 너비 (게스트 픽셀). 0 이면 아직 모른다: 켜져 있어도 꽂지 않는다
      * @param h 높이
      */
     public void phoneSize(int w, int h) {

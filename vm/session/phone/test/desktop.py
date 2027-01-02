@@ -18,7 +18,8 @@ import machine  # noqa: E402
 
 WORK = f"{VM}/build/test-phone"
 SLOW = float(os.environ.get("SLOW", "1"))
-ONE, WIDE, TALL = "0 0 1280 800 0 0 1 1 0", "0 0 1280 800 235 800 810 374 1", "0 0 1280 800 235 800 374 810 1"
+# 폰은 1440x720 이고 배율이 150% 다
+ONE, WIDE, TALL = "0 0 1280 800 0 0 1 1 0", "0 0 1280 800 160 800 960 480 1", "0 0 1280 800 160 800 480 960 1"
 ENV = "export XDG_RUNTIME_DIR=/run/user/1000; "
 # 커서의 자리와, 창마다 있는 화면을 로그에 적는 KWin 스크립트
 LOOK = 'print("LOOK " + workspace.cursorPos.x + "," + workspace.cursorPos.y + workspace.windowList().filter(w => w.normalWindow).map(w => " " + w.resourceClass + "@" + w.output.name).join(""));'
@@ -104,17 +105,30 @@ def main():
     keys = machine.Link(vm.cid, 7002)
     keys.exactly(12)
 
-    def mouse(x, y, height=1174):
-        """gui/PointerMap 노릇: 두 화면을 담는 1280x1174 의 한 픽셀. 하나면 1280x800"""
+    def point(x, y, height=1280):
+        """gui/PointerMap 노릇: 두 화면을 담는 1280x1280 의 한 픽셀. 하나면 1280x800"""
         keys.s.sendall(struct.pack("<BBHii", 2, 0, 0, int((x + 0.5) * 65536 / 1280), int((y + 0.5) * 65536 / height)) + bytes(12))
+
+    def mouse(x, y, height=1280):
+        point(x, y, height)
         time.sleep(3 * SLOW)
+
+    def wiggle(x, y):
+        """그 자리에서 3초 동안 움직이는 사이에 {모니터, 둘째} 가 낸 장"""
+        a = flips()
+        for i in range(150):
+            point(x + i % 20 * 5, y)
+            time.sleep(0.02)
+        time.sleep(1)
+        return [n - m for m, n in zip(a, flips())]
 
     mouse(0, 0, 800)
     corner = look().split()[1]   # KWin 은 구석에서 커서를 조금 민다
     print(f"     모니터 하나의 0,0: {corner}", flush=True)
 
-    second("810x374@60")
-    check("꽂으면 모니터의 아래 가운데에 놓인다", until(lambda: screens.now() == [WIDE], 60), screens.said)
+    second("1440x720@60")
+    check("꽂으면 배율이 맞춰지고 모니터의 아래 가운데에 놓인다", until(lambda: screens.now() == [WIDE], 60), screens.said)
+    print("     " + re.sub(r"\x1b\[[0-9;]*m", "", vm.sh(ENV + "QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0 kscreen-doctor -o | grep -a -e Output -e Scale -e Geometry", user="ubuntu")[1]).replace("\n", " | "), flush=True)
     time.sleep(20 * SLOW)
     print(f"     우분투가 쓰는 메모리: 꽂기 전 {before}MB, 꽂은 뒤 {used()}MB", flush=True)
     check("둘째에 그림이 나온다", flips()[1] > 0, flips())
@@ -122,6 +136,12 @@ def main():
     for x, y in ((1279, 799), (1, 1), (300, 1000)):
         mouse(x, y)
         check(f"마우스가 {x},{y} 에 간다", (got := look()).split()[1] == f"{x},{y}", got)
+
+    got = wiggle(600, 300)
+    check("모니터에서 커서가 움직이면 모니터에만 새 장이 나온다", got[0] > 10 and got[1] <= 2, got)
+    got = wiggle(600, 1000)
+    check("둘째에서 커서가 움직이면 둘째에 새 장이 나온다", got[1] > 10, got)
+    print(f"     둘째에서 움직인 3초에 낸 장: {got}", flush=True)
 
     mouse(0, 0)
     check("구석은 모니터가 하나일 때와 같다", look().split()[1] == corner, (look(), corner))
@@ -135,19 +155,19 @@ def main():
     print(f"     가만히 둔 10초에 낸 장: 모니터와 둘째 {[y - x for x, y in zip(a, flips())]}", flush=True)
     vm.shoot("phone-window")
 
-    second("374x810@60")
+    second("720x1440@60")
     check("돌려도 자리와 창이 그대로다", until(lambda: screens.now() == [TALL], 60) and "konsole@Virtual-2" in look(), (screens.said, look()))
     second("off")
     check("빼면 창이 모니터로 온다", until(lambda: screens.now() == [ONE], 60) and "konsole@Virtual-1" in look(), (screens.said, look()))
     kwin = vm.sh("pgrep -x kwin_wayland")[1]
-    second("810x374@60")
+    second("1440x720@60")
     check("다시 꽂으면 그 자리에 놓이고 창도 돌아간다", until(lambda: screens.now() == [WIDE], 60) and "konsole@Virtual-2" in look(), (screens.said, look()))
 
     vm.host.kill()   # 렌더러가 죽었다. 앱은 다시 잇고, 사람이 둘째를 다시 켠다
     time.sleep(3)
     vm.start_screen()
     check("렌더러를 다시 이으면 둘째는 빠져 있다", until(lambda: vm.sh("cat /sys/class/drm/card*-Virtual-2/status")[1] == "disconnected", 60))
-    second("810x374@60")
+    second("1440x720@60")
 
     def again():
         fresh = Screens(vm)   # KWin 이 아직 없으면 곧 끝난다
