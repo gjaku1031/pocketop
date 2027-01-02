@@ -26,6 +26,7 @@
 #include "screen.h"
 #include "venus.h"
 
+using pocketop::MemoryLimits;
 using pocketop::Screen;
 using pocketop::Venus;
 
