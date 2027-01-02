@@ -51,6 +51,10 @@ public final class MonitorNotice {
         public boolean otherApp;
         /** 그만둔 까닭이 누가 우분투를 끈 것이다 */
         public boolean ubuntuOff;
+        /** 그만둔 까닭이 켜기에 모자란 폰의 메모리면 모자란 양 (MB). 아니면 0 */
+        public int shortMb;
+        /** 그만둔 까닭이 돌다가 모자라진 폰의 메모리다 */
+        public boolean ranOut;
         /** 되풀이해 죽은 것이 아니라 띄우지 못했다 */
         public boolean failed;
         /** 떠 있던 데스크탑이 스스로 끝났다: 열려 있던 프로그램이 닫혔다 */
@@ -66,10 +70,15 @@ public final class MonitorNotice {
     public final String title, message;
     /** 이 안내가 뜰 때 폰 화면에도 잠깐 알릴 한 줄. 없으면 null */
     public final String phone;
+    /** {@link Kind#FAILED} 일 때 폰의 우분투 데스크탑 타일에 적을 글 ({@code R.string}) */
+    final int tile;
 
     private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }
 
-    private MonitorNotice(Kind kind, String title, String message, String phone) {
+    private MonitorNotice(Kind kind, String title, String message, String phone) { this(kind, title, message, phone, R.string.home_desktop_failed); }
+
+    private MonitorNotice(Kind kind, String title, String message, String phone, int tile) {
+        this.tile = tile;
         this.kind = kind;
         this.title = title;
         this.message = message;
@@ -93,6 +102,10 @@ public final class MonitorNotice {
         if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && s.otherApp)
             return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_other_app), Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app));
+        if (!s.desktopUp && s.shortMb > 0)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_no_room), Texts.get(R.string.notice_no_room_hint, s.shortMb), Texts.get(R.string.notice_no_room_phone, s.shortMb), R.string.home_desktop_no_room);
+        if (!s.desktopUp && s.ranOut)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ran_out), Texts.get(LOST_HINT) + "\n" + Texts.get(QUIT_HINT), Texts.get(R.string.notice_ran_out), R.string.home_desktop_no_room);
         if (!s.desktopUp && s.ubuntuOff) return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_ubuntu_off), Texts.get(QUIT_HINT));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
             return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp && !s.failed ? R.string.notice_stopped : R.string.notice_failed),

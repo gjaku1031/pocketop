@@ -143,8 +143,8 @@ class VmInstallTest {
     @Test void 켜지_않는다고_하면_앞에_꺼진_까닭과_헷갈리지_않는다() {
         remote.now = Remote.status(State.DIED, VmWhy.of(VmWhy.Kind.PANIC), 5);
         remote.script.clear();
-        remote.script.add(() -> remote.say(State.OFF, VmWhy.of(VmWhy.Kind.MEMORY, 3000, 4096), 6));
-        assertTrue(fails().contains("4096"));
+        remote.script.add(() -> remote.say(State.OFF, VmWhy.of(VmWhy.Kind.MEMORY, 3000, 1096), 6));
+        assertTrue(fails().contains("1096"));
     }
 
     @Test void 앱만_죽었다_뜨면_돌던_설치를_이어_듣는다() throws Exception {

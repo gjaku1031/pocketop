@@ -89,9 +89,9 @@ final class EngineParts {
         PortCommands.use(AndroidPorts.start(app));
         only.start();
         if (spare != null) return;   // 서비스만 다시 떴다
-        spare = new PhoneSpare(app);
+        spare = new PhoneSpare(app, MemoryKeeper.of(app)::makeRoom);
         MemoryKeeper.use(new MemoryHost() {
-            @Override public long spareMb() { return spare.mb(); }
+            @Override public boolean elsewhere() { return spare.live(); }
             @Override public boolean clearing() { return only.clearing(); }
         });
     }

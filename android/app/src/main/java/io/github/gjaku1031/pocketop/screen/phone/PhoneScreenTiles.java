@@ -187,7 +187,7 @@ public final class PhoneScreenTiles {
         else if (s.headline.guest == PhoneHeadline.Guest.INSTALLING) { t.sub = installing(s.walk); t.dim = true; }   // 누르면 진행이 보이는 설정 › 우분투
         else if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
-        else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일
+        else if (s.desktopTrouble != null) { t.sub = s.desktopTrouble; t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일
         else if (s.desktopLimit.gate() != ChildProcessLimit.Gate.OPEN) t.sub = limitSub(s.desktopLimit);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
         // 둘째 화면 타일은 사람이 홈의 빈칸을 눌러 넣은 것만 선다 (FavouriteDesk.add): 쓰던 사람의 홈에 저절로 끼어들지 않는다

@@ -202,4 +202,17 @@ class StopDeskTest {
         assertTrue(desk.restore(List.of()).ok());
         assertEquals("allow", phone.ops.get(GAME));
     }
+
+    @Test void 끄는_동안의_정리는_쉬는_앱만_아이콘이_없어도_하고_남길_앱은_둔다() throws InterruptedException {
+        assertEquals("trimmed 0", desk.trim(), "무엇을 남길지 아직 모른다");
+        desk.start(List.of(GAME));
+        until("한 바퀴", () -> says("swept"));
+        phone.running.put("com.example.sys.hidden", 950);
+        phone.running.put(GAME, 950);
+        phone.running.put("com.example.keys", 950);
+        phone.running.put("com.example.store", 200);
+        assertEquals("trimmed 1", desk.trim());
+        assertEquals(1, phone.count("cmd activity kill --user 0 com.example.sys.hidden"));
+        assertEquals(1, phone.count("cmd activity kill "));
+    }
 }

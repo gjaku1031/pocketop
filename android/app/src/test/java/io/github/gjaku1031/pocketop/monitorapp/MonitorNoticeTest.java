@@ -124,6 +124,29 @@ class MonitorNoticeTest {
     }
 
     @Test
+    void 폰의_메모리가_모자라면_얼마가_모자라고_무엇을_할지_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = true;
+        s.shortMb = 596;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
+        assertEquals("폰 메모리가 부족하여 우분투를 켜지 못함", n.title);
+        assertEquals(true, n.message.startsWith("596MB가 더 필요함\n"));
+        assertEquals(true, n.phone.contains("596MB"));
+        assertEquals(R.string.home_desktop_no_room, n.tile);
+    }
+
+    @Test
+    void 돌다가_메모리가_모자라_껐으면_모니터와_폰에서_까닭을_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = s.ranOut = s.lost = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals("폰 메모리가 부족하여 우분투를 껐습니다", n.title);
+        assertEquals(n.title, n.phone);
+        assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n폰의 우분투 데스크톱 타일로 다시 시작", n.message);
+    }
+
+    @Test
     void 우분투를_껐으면_죽었다고_하지_않고_켜는_법을_말한다() {
         MonitorNotice.State s = installed();
         s.gaveUp = s.ubuntuOff = true;

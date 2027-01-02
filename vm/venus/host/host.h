@@ -107,6 +107,16 @@ struct pv_screen {
 	uint64_t direct, copied;   /* 없어진 화면들이 낸 장 */
 };
 
+/* 한 프로그램(이름이 같은 것을 모두 더한다)이 바로 잡아 쥐고 있는 GPU 메모리 */
+struct pv_own {
+	char name[PV_NAME_MAX + 1];
+	uint64_t bytes, peak, made, freed;
+	uint64_t by_size[4]; /* 1MB, 8MB, 64MB 이하, 그 위 */
+	uint64_t mappable;   /* CPU 로 볼 수 있는 종류 */
+	uint64_t images, pixels; /* 그림을 묶은 것과 그 그림들의 화소 수 */
+};
+#define PV_OWN_MAX 16 /* 마지막 자리에는 넘친 것을 모은다 */
+
 struct pv_host {
 	struct pocketop_venus_config config;
 	bool has_screens; /* 앱이 화면을 줬다 */
@@ -150,6 +160,16 @@ struct pv_host {
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
 	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes, outside_bytes;
+	/* 프로그램이 자원 없이 바로 잡은 GPU 메모리(vkAllocateMemory)와 그 꼭대기 */
+	_Atomic uint64_t own_bytes, own_peak;
+	_Atomic uint64_t own_waited_ns, own_refused; /* 남은 메모리가 모자라 기다린 시간과 거절한 번 */
+	pthread_mutex_t own_mutex;
+	uint64_t own_pending;	  /* 허락했고 드라이버가 아직 잡는 중인 것. own_mutex */
+	uint64_t own_mark, own_keep; /* own_floor 아래에서 얼마나 늘었는지 세기 시작하는 값과, 드라이버가 쥔 것 가운데 지금 폰의 몫으로 치는 것 (own_fits). own_mutex */
+	struct pv_own own[PV_OWN_MAX]; /* 프로그램의 이름마다. own_mutex */
+	uint64_t own_base, own_base_ns; /* 얼마나 빨리 느는지 재기 시작한 때의 own_bytes. own_mutex */
+	uint64_t own_told, own_told_ns; /* 마지막으로 나눠 적은 때의 own_bytes. own_mutex */
+	uint64_t own_short_until; /* 이때까지는 기다려 보지 않고 거절한다. own_mutex */
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };
 

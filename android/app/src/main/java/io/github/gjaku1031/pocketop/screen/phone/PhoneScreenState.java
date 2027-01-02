@@ -65,8 +65,8 @@ public final class PhoneScreenState {
     final boolean mouse, keyboard;
     /** 우분투에 데스크탑이 깔려 있음 ({@code GuestState.desktopUsable}) */
     final boolean desktopInstalled;
-    /** 데스크탑이 뜨지 않는다: 타일을 누르면 다시 띄운다 ({@link MonitorApps#desktopFailed}) */
-    final boolean desktopFailed;
+    /** 데스크탑이 뜨지 않으면 타일에 적을 글이고, 타일을 누르면 다시 띄운다 ({@link MonitorApps#desktopTrouble}). 아니면 null */
+    final String desktopTrouble;
     /** 도는 우분투 설치의 걸음. 없거나 모르면 null */
     final io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk;
     /** 고른 소리 출력 ("auto" 또는 장치 열쇠) */
@@ -105,7 +105,7 @@ public final class PhoneScreenState {
         mouse = b.mouse;
         keyboard = b.keyboard;
         desktopInstalled = b.desktopInstalled;
-        desktopFailed = b.desktopFailed;
+        desktopTrouble = b.desktopTrouble;
         walk = b.walk;
         audioTarget = b.audioTarget;
         audioNow = b.audioNow;
@@ -153,7 +153,7 @@ public final class PhoneScreenState {
     Builder toBuilder() {
         Builder b = new Builder();
         b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
-        b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.walk = walk; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
+        b.desktopInstalled = desktopInstalled; b.desktopTrouble = desktopTrouble; b.walk = walk; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
         b.desktopLimit = desktopLimit;
         b.side = side;
@@ -172,7 +172,8 @@ public final class PhoneScreenState {
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
         MonitorApp app = MonitorApp.DESKTOP;
         String moonLabel;
-        boolean mouse = true, keyboard = true, desktopInstalled = true, desktopFailed;
+        boolean mouse = true, keyboard = true, desktopInstalled = true;
+        String desktopTrouble;
         io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk;
         String audioTarget = AUTO, audioNow;
         List<Output> outputs = new ArrayList<>();
@@ -211,7 +212,7 @@ public final class PhoneScreenState {
          * @return 이 빌더
          */
         public Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
-        Builder desktopFailed(boolean f) { desktopFailed = f; return this; }
+        Builder desktopTrouble(String t) { desktopTrouble = t; return this; }
         Builder walk(io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk w) { walk = w; return this; }
         Builder audio(String target, String now) { audioTarget = target == null ? AUTO : target; audioNow = now; return this; }
         Builder output(String key, String label) { outputs.add(new Output(key, label)); return this; }

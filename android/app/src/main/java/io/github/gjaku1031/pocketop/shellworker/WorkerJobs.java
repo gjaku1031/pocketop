@@ -158,7 +158,8 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private WorkerDoor.Done trim() {
         StringBuilder b = new StringBuilder();
         b.append(memAvailable(phone.read("/proc/meminfo")));
-        WorkerDoor.Done kill = phone.exec(List.of(AM, "kill-all"));
+        // 다른 앱 끄기가 도는 동안에는 사람이 남긴 앱을 가려야 한다: kill-all 은 쉬고 있으면 그것까지 죽인다
+        WorkerDoor.Done kill = apps != null && apps.clearing() ? new WorkerDoor.Done(0, apps.trim()) : phone.exec(List.of(AM, "kill-all"));
         b.append(kill.out());
         if (!kill.out().isEmpty() && !kill.out().endsWith("\n")) b.append('\n');
         phone.sleep(SETTLE_MS);

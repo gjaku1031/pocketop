@@ -97,6 +97,8 @@ static void list_memory(struct probe *p)
 	char buf[96];
 
 	vkGetPhysicalDeviceMemoryProperties(p->phys, &p->mem);
+	for (uint32_t i = 0; i < p->mem.memoryHeapCount; i++)
+		pv_log(p->host, "VK|메모리 힙 %u: %llu MB", i, (unsigned long long)p->mem.memoryHeaps[i].size >> 20);
 	for (uint32_t i = 0; i < p->mem.memoryTypeCount; i++)
 		pv_log(p->host, "VK|메모리 종류 %u: 힙 %u, %s", i, p->mem.memoryTypes[i].heapIndex,
 		       type_flags(p->mem.memoryTypes[i].propertyFlags, buf, sizeof(buf)));

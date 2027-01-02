@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "vkr_device_memory.h"
 #include "vkr_renderer.h"
 #include "vkr_ring.h"
 
@@ -597,6 +598,310 @@ static void wait_writable(void *data, uint32_t scanouts)
 	pthread_mutex_unlock(&screen->mutex);
 }
 
+/* 이 스레드가 배차 스레드다 */
+static _Thread_local bool t_dispatch;
+
+/* 모자랄 때 자리가 나기를 기다리는 시간과, 거절한 뒤 기다려 보지 않고 거절하는 동안 */
+#define OWN_WAIT_NS 1500000000ull
+#define OWN_SHORT_NS 5000000000ull /* 몰아 잡는 것은 3~5초 이어졌다(S26). 그동안 잡을 때마다 기다리면 프로그램이 멎어 보인다 */
+
+/* 바로 잡은 것이 1초에 이만큼 늘면 무엇이 느는지 나눠 적는다. 이어서 늘면 이만큼 더 늘 때마다, 아니면 이만큼 쉬고 나서 다시 */
+#define OWN_BURST (512ull << 20)
+#define OWN_TELL_NS 10000000000ull
+
+/* 폰의 메모리 (바이트) */
+struct phone_memory {
+	uint64_t left; /* MemAvailable */
+	uint64_t pool, gpu; /* 그래픽 드라이버가 다시 쓰려고 쥔 것과 GPU 가 쓰는 것. 삼성만 적고, 없으면 0 */
+};
+
+static uint64_t meminfo(const char *text, const char *name)
+{
+	const char *at = strstr(text, name);
+
+	return at ? strtoull(at + strlen(name), NULL, 10) << 10 : 0;
+}
+
+/* 읽지 못하면 거짓 */
+static bool read_phone_memory(struct phone_memory *out)
+{
+	char text[8192];
+	const int fd = open("/proc/meminfo", O_RDONLY | O_CLOEXEC);
+	size_t len = 0;
+	ssize_t got;
+
+	if (fd < 0)
+		return false;
+	while (len < sizeof(text) - 1 && (got = read(fd, text + len, sizeof(text) - 1 - len)) > 0)
+		len += (size_t)got;
+	close(fd);
+	text[len] = '\0';
+	out->left = meminfo(text, "\nMemAvailable:");
+	out->pool = meminfo(text, "\nGpuFreePagePool:");
+	out->gpu = meminfo(text, "\nGpuTotal:");
+	return out->left;
+}
+
+/* 프로그램들이 쓰는 것과, 그래픽 드라이버가 쥔 것 가운데 폰의 몫을 뺀 것의 합 */
+static uint64_t own_held(const struct pv_host *host, uint64_t used, uint64_t pool)
+{
+	return used + (pool > host->own_keep ? pool - host->own_keep : 0);
+}
+
+/*
+ * own_mutex 를 쥐고 부른다. 줘도 되는지.
+ *
+ * 드라이버는 놓은 것을 쥐었다가(pool) 다시 준다. 거기서 나오는 것은 폰의 메모리를 더 쓰지 않는다(S26 의 기록: GPU 가 1994MB 느는 동안 pool 이
+ * 2123MB 줄고 남은 것은 164MB 줄었다). 그래서 선 아래에서는 프로그램들이 쓰는 것에 pool 을 더한 것이 얼마나 느는지로 센다. 놓았다 다시 잡거나
+ * 넉넉한 pool 에서 잡으면 그대로다. 선 아래로 들어올 때 있던 pool 의 마지막 config.own_keep 은 더하지 않아, 그것을 쓰는 만큼은 는 것이 된다
+ */
+static bool own_fits(struct pv_host *host, uint64_t bytes)
+{
+	const uint64_t want = host->own_pending + bytes, used = atomic_load(&host->own_bytes);
+	struct phone_memory phone;
+	uint64_t fresh, now, then, before, after;
+
+	if (!read_phone_memory(&phone))
+		return true;
+	fresh = want > phone.pool ? want - phone.pool : 0;
+	now = phone.pool > host->own_pending ? phone.pool - host->own_pending : 0;
+	then = phone.pool > want ? phone.pool - want : 0;
+	if (phone.left >= host->config.own_floor + fresh) {
+		host->own_keep = then < host->config.own_keep ? then : host->config.own_keep;
+		host->own_mark = own_held(host, used + bytes, then);
+		return true;
+	}
+	/* 둘 다 가장 적었던 때의 값이다: 놓은 것도 쥔 것도 그 사이 폰의 다른 것이 썼을 수 있다 */
+	if (now < host->own_keep)
+		host->own_keep = now;
+	before = own_held(host, used, now);
+	after = own_held(host, used + bytes, then);
+	if (before < host->own_mark)
+		host->own_mark = before;
+	return (!fresh || phone.left >= host->config.own_hard + fresh) && (after <= before || after <= host->own_mark + host->config.own_extra);
+}
+
+/* own_mutex 를 쥐고 부른다 */
+static void own_grant(struct pv_host *host, uint64_t bytes)
+{
+	const uint64_t now = atomic_fetch_add(&host->own_bytes, bytes) + bytes;
+
+	host->own_pending += bytes;
+	if (now > atomic_load(&host->own_peak))
+		atomic_store(&host->own_peak, now);
+}
+
+static bool own_ask(struct pv_host *host, uint64_t bytes)
+{
+	const uint64_t from = pv_now_ns();
+	bool fits, waited = false;
+
+	pthread_mutex_lock(&host->own_mutex);
+	/* 배차 스레드를 세우면 다른 프로그램도 선다. Mesa 는 메모리를 링에서만 잡는다 */
+	while (!(fits = own_fits(host, bytes)) && !t_dispatch && !atomic_load(&host->stopping)) {
+		const uint64_t now = pv_now_ns();
+
+		if (now - from >= OWN_WAIT_NS || now < host->own_short_until)
+			break;
+		waited = true;
+		pthread_mutex_unlock(&host->own_mutex);
+		usleep(20 * 1000);
+		pthread_mutex_lock(&host->own_mutex);
+	}
+	if (fits)
+		own_grant(host, bytes);
+	else if (waited)
+		host->own_short_until = pv_now_ns() + OWN_SHORT_NS;
+	pthread_mutex_unlock(&host->own_mutex);
+	if (waited)
+		atomic_fetch_add(&host->own_waited_ns, pv_now_ns() - from);
+	return fits;
+}
+
+struct share {
+	uint32_t owner, count;
+	char name[PV_NAME_MAX + 1];
+	uint64_t inside, outside;
+};
+
+struct span {
+	uint64_t at, size;
+};
+
+#define SHARES 64
+
+/* own_mutex 를 쥐고 부른다. 그 이름의 자리. 없으면 만든다 */
+static uint8_t own_slot(struct pv_host *host, const char *name)
+{
+	uint8_t i;
+
+	for (i = 0; i < PV_OWN_MAX - 1 && host->own[i].name[0]; i++)
+		if (!strcmp(host->own[i].name, name))
+			return i;
+	snprintf(host->own[i].name, sizeof(host->own[i].name), "%s", i < PV_OWN_MAX - 1 ? name : "그 밖");
+	return i;
+}
+
+/* own_mutex 를 쥐고 부른다 */
+static void own_count(struct pv_host *host, const struct vkr_own_memory_info *info, bool made)
+{
+	struct pv_own *own = &host->own[info->owner];
+	const uint64_t mb = info->bytes >> 20, sign = made ? 1 : -1ull;
+
+	own->bytes += sign * info->bytes;
+	own->by_size[info->bytes <= 1 << 20 ? 0 : mb <= 8 ? 1 : mb <= 64 ? 2 : 3] += sign * info->bytes;
+	if (info->mappable)
+		own->mappable += sign * info->bytes;
+	if (made) {
+		own->made++;
+		if (own->bytes > own->peak)
+			own->peak = own->bytes;
+		return;
+	}
+	own->freed++;
+	own->pixels -= info->pixels;
+	if (info->pixels)
+		own->images -= info->bytes;
+}
+
+/* own_mutex 를 쥐고 부른다. bytes 를 막 잡았다. 지금 나눠 적을 만큼 빨리 느는지 */
+static bool own_bursts(struct pv_host *host, uint64_t bytes)
+{
+	const uint64_t now = pv_now_ns(), all = atomic_load(&host->own_bytes);
+
+	if (now - host->own_base_ns > 1000000000 || all < host->own_base) {
+		host->own_base = all > bytes ? all - bytes : 0;
+		host->own_base_ns = now;
+	}
+	if (all - host->own_base < OWN_BURST)
+		return false;
+	host->own_base = all;
+	host->own_base_ns = now;
+	if (all < host->own_told + OWN_BURST && now - host->own_told_ns < OWN_TELL_NS)
+		return false;
+	host->own_told = all;
+	host->own_told_ns = now;
+	return true;
+}
+
+static uint32_t gather(struct pv_host *host, struct share *shares, struct span *spans, uint32_t *span_count);
+
+static int by_own(const void *a, const void *b)
+{
+	const struct pv_own *x = a, *y = b;
+
+	return x->bytes > y->bytes ? -1 : x->bytes < y->bytes;
+}
+
+#define MB(bytes) ((bytes) / 1048576.0)
+
+/*
+ * 무엇이 GPU 메모리를 쓰는지 나눠 적는다. 바로 잡은 것과 창 밖을 더한 것이 폰의 GpuTotal 보다 한참 적으면 나머지는 드라이버가 따로 잡거나 늦게 놓는 것이다.
+ * 창은 가상 머신의 메모리라 더하지 않는다. 정렬과 압축 정보로 커진 몫은 바로 잡은 것에 들어 있어, 그림의 화소 수와 견줘야 보인다.
+ * 무엇이 솟는지 폰의 기록으로 가르고 나면(docs/avf/DESIGN.md "S26 에서 꺼진 일") own_tell, own_bursts, own_count, pv_own 과 VKR_OWN_MEMORY_IMAGE 를 함께 뺀다
+ */
+static void own_tell(struct pv_host *host, const char *why)
+{
+	struct share *shares = calloc(SHARES, sizeof(*shares));
+	struct pv_own own[PV_OWN_MAX];
+	struct phone_memory phone = { 0 };
+	const uint64_t all = atomic_load(&host->own_bytes), outside = atomic_load(&host->outside_bytes);
+	uint64_t inside = 0, screen = 0;
+	uint32_t no_spans = PV_RES_MAX;
+
+	pthread_mutex_lock(&host->own_mutex);
+	memcpy(own, host->own, sizeof(own));
+	pthread_mutex_unlock(&host->own_mutex);
+	for (uint32_t i = 0, n = shares ? gather(host, shares, NULL, &no_spans) : 0; i < n; i++) {
+		inside += shares[i].inside;
+		if (!shares[i].owner)
+			screen += shares[i].inside + shares[i].outside;
+	}
+	free(shares);
+	read_phone_memory(&phone);
+	pv_log(host, "GPU 메모리 (%s): 바로 잡은 것 %.0fMB, 창 밖 %.0fMB, 창 %.0fMB, 뒤의 둘 가운데 화면의 버퍼 %.0fMB, 폰에 남은 것 %.0fMB",
+	       why, MB(all), MB(outside), MB(inside), MB(screen), MB(phone.left));
+	if (phone.gpu)
+		pv_log(host, "GPU 메모리   폰의 GpuTotal %.0fMB (바로 잡은 것과 창 밖을 뺀 나머지 %.0fMB), 드라이버가 놓고 쥔 것 %.0fMB",
+		       MB(phone.gpu), MB(phone.gpu) - MB(all + outside), MB(phone.pool));
+	qsort(own, PV_OWN_MAX, sizeof(*own), by_own);
+	for (uint32_t i = 0; i < 4 && own[i].bytes; i++)
+		pv_log(host, "GPU 메모리   %s: %.0fMB (가장 많을 때 %.0fMB), 잡음 %llu 놓음 %llu, 크기 1MB 이하 %.0f, 8MB 이하 %.0f, 64MB 이하 %.0f, 그 위 %.0fMB, CPU 로 보는 종류 %.0fMB, 그림 %.0fMB (화소마다 4바이트면 %.0fMB)",
+		       own[i].name, MB(own[i].bytes), MB(own[i].peak), (unsigned long long)own[i].made, (unsigned long long)own[i].freed,
+		       MB(own[i].by_size[0]), MB(own[i].by_size[1]), MB(own[i].by_size[2]), MB(own[i].by_size[3]), MB(own[i].mappable),
+		       MB(own[i].images), MB(own[i].pixels * 4));
+}
+
+/*
+ * virglrenderer 의 링 스레드가 부른다 (vkr_own_memory): 프로그램이 자원을 거치지 않고 잡는 GPU 메모리다. 게스트의 커널은 이것을 모르므로
+ * outside_max 로 막지 못하고, 초마다 수백 MB 로 늘기도 해 앱이 1초마다 알려 주는 것으로는 늦다. 그래서 잡을 때마다 폰에 남은 메모리를 읽는다.
+ * 모자라면 잠깐 기다리고(앱이 쉬는 앱을 정리하고, 드라이버가 쥔 것이 돌아온다) 그래도 모자라면 거절한다: 그 프로그램만 메모리가 모자란다.
+ * 컴포지터는 거절하지 않는다: 한 번 못 받으면 화면을 잃는다. 어느 프로그램인지는 이름으로만 안다. 모니터를 쥐었는지는 게스트의 커널만 알고, 이름을 속여도
+ * 얻는 것은 자기 우분투의 메모리뿐이며 앱의 끄는 선은 그대로다
+ */
+static bool own_memory(void *data, const char *name, enum vkr_own_memory_event event, struct vkr_own_memory_info *own)
+{
+	struct pv_host *host = data;
+	const uint64_t bytes = own->bytes;
+	uint64_t now;
+	bool tell;
+
+	switch (event) {
+	case VKR_OWN_MEMORY_ASK:
+		if (!host->config.own_floor || (name && !strcmp(name, "kwin_wayland"))) {
+			pthread_mutex_lock(&host->own_mutex);
+			own_grant(host, bytes);
+			pthread_mutex_unlock(&host->own_mutex);
+		} else if (!own_ask(host, bytes)) {
+			const uint64_t n = atomic_fetch_add(&host->own_refused, 1) + 1;
+
+			if (!(n & (n - 1))) /* 1, 2, 4, 8번째만 적는다 */
+				pv_log(host, "폰의 메모리가 모자라 %s 에 GPU 메모리 %.1fMB 를 주지 않음 (%llu번째, 프로그램들이 쓰는 것 %.1fMB)",
+				       name ? name : "?", bytes / 1048576.0, (unsigned long long)n, atomic_load(&host->own_bytes) / 1048576.0);
+			now = pv_now_ns();
+			pthread_mutex_lock(&host->own_mutex);
+			tell = now - host->own_told_ns >= OWN_TELL_NS;
+			if (tell)
+				host->own_told_ns = now;
+			pthread_mutex_unlock(&host->own_mutex);
+			if (tell)
+				own_tell(host, "거절");
+			return false;
+		}
+		return true;
+	case VKR_OWN_MEMORY_MADE:
+		pthread_mutex_lock(&host->own_mutex);
+		host->own_pending -= bytes;
+		own->owner = own_slot(host, name && *name ? name : "?");
+		own_count(host, own, true);
+		tell = own_bursts(host, bytes);
+		pthread_mutex_unlock(&host->own_mutex);
+		if (tell)
+			own_tell(host, "빨리 늚");
+		return true;
+	case VKR_OWN_MEMORY_IMAGE:
+		pthread_mutex_lock(&host->own_mutex);
+		if (!own->pixels)
+			host->own[own->owner].images += bytes;
+		host->own[own->owner].pixels += own->new_pixels;
+		pthread_mutex_unlock(&host->own_mutex);
+		return true;
+	case VKR_OWN_MEMORY_FAILED:
+		pthread_mutex_lock(&host->own_mutex);
+		host->own_pending -= bytes;
+		atomic_fetch_sub(&host->own_bytes, bytes);
+		pthread_mutex_unlock(&host->own_mutex);
+		return true;
+	case VKR_OWN_MEMORY_FREED:
+		pthread_mutex_lock(&host->own_mutex);
+		own_count(host, own, false);
+		atomic_fetch_sub(&host->own_bytes, bytes);
+		pthread_mutex_unlock(&host->own_mutex);
+		return true;
+	}
+	return true;
+}
+
 static void *dispatch_thread(void *arg)
 {
 	struct pv_host *host = arg;
@@ -604,6 +909,7 @@ static void *dispatch_thread(void *arg)
 	const char *reason = body ? NULL : "메모리가 모자람";
 	uint64_t last = pv_now_ns();
 
+	t_dispatch = true;
 	pthread_setname_np(pthread_self(), "pv-dispatch");
 	while (!reason && !atomic_load(&host->stopping)) {
 		const uint32_t tail = load_tail(host);
@@ -737,6 +1043,7 @@ static void free_host(struct pv_host *host)
 	}
 	pthread_mutex_destroy(&host->freed_mutex);
 	pthread_mutex_destroy(&host->live_mutex);
+	pthread_mutex_destroy(&host->own_mutex);
 	pthread_mutex_destroy(&host->frame_mutex);
 	pthread_mutex_destroy(&host->ended_mutex);
 	pthread_cond_destroy(&host->ended_cond);
@@ -784,6 +1091,9 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	}
 	pthread_mutex_init(&host->freed_mutex, NULL);
 	pthread_mutex_init(&host->live_mutex, NULL);
+	pthread_mutex_init(&host->own_mutex, NULL);
+	host->own_mark = UINT64_MAX;
+	host->own_keep = host->config.own_keep;
 	pthread_mutex_init(&host->frame_mutex, NULL);
 	pthread_mutex_init(&host->ended_mutex, NULL);
 	pthread_condattr_init(&monotonic);
@@ -813,6 +1123,8 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 		goto err_host;
 	vkr_wait_scanouts = wait_writable;
 	vkr_wait_scanouts_data = host;
+	vkr_own_memory = own_memory;
+	vkr_own_memory_data = host;
 	error = say_hello(host);
 	if (error)
 		goto err_host;
@@ -915,16 +1227,6 @@ void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)
 	__atomic_store_n(&host->ctrl->outside_max, used < most && bytes < most - used ? used + bytes : most, __ATOMIC_RELAXED);
 }
 
-struct share {
-	uint32_t owner, count;
-	char name[PV_NAME_MAX + 1];
-	uint64_t inside, outside;
-};
-
-struct span {
-	uint64_t at, size;
-};
-
 static int by_place(const void *a, const void *b)
 {
 	const struct span *x = a, *y = b;
@@ -939,8 +1241,6 @@ static int by_bytes(const void *a, const void *b)
 
 	return p > q ? -1 : p < q;
 }
-
-#define SHARES 64
 
 /* 자원의 줄을 훑어 몫마다 더하고, 창 안의 자리를 spans 에 적는다. 돌려주는 값은 몫의 수 */
 static uint32_t gather(struct pv_host *host, struct share *shares, struct span *spans, uint32_t *span_count)
@@ -997,9 +1297,11 @@ void pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t siz
 		}
 	}
 	qsort(shares, n, sizeof(*shares), by_bytes);
-	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", host->device, used / 1048576.0,
+	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB, 프로그램이 바로 잡은 것 %.1fMB (가장 많을 때 %.1fMB, 기다린 시간 %llums, 거절 %llu번)", host->device, used / 1048576.0,
 			       (host->config.window_size - PV_OFF_DATA) >> 20, hole / 1048576.0,
-			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20));
+			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20),
+			       atomic_load(&host->own_bytes) / 1048576.0, atomic_load(&host->own_peak) / 1048576.0,
+			       (unsigned long long)atomic_load(&host->own_waited_ns) / 1000000, (unsigned long long)atomic_load(&host->own_refused));
 	for (uint32_t i = 0; i < n && len < size; i++)
 		len += (size_t)snprintf(out + len, size - len, "\n  %s#%u 창 %.1fMB, 밖 %.1fMB, 자원 %u",
 					shares[i].owner ? shares[i].name : "화면", shares[i].owner,
