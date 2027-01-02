@@ -303,6 +303,7 @@ public final class AvfSetup extends NoSetup {
         return mine;
     }
 
+    @Override public GuestRun lastRun(Job j) { return last; }
 
     @Override public boolean cancelReplace() {
         if (!replaceStoppable()) return false;

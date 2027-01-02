@@ -13,7 +13,7 @@ import android.util.Log;
 import java.io.IOException;
 
 /** 데스크탑이 영상 해독을 쓰고 렌더러가 도는 동안 그 프로세스({@link VideoService})를 묶어 두고 자원을 빌려준다. 그 프로세스가 죽으면 안드로이드가 다시 띄우고 다시 잇는다 */
-final class VideoLink implements ServiceConnection, AutoCloseable {
+final class VideoLink implements ServiceConnection, VideoUse.Held {
     private final Context app;
     private final RendererLink renderer;
     private final String codecs;

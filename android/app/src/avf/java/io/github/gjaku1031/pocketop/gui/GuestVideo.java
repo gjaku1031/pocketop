@@ -59,7 +59,7 @@ final class GuestVideo {
     /**
      * 켜거나 끈다. 정하지 못해도 데스크탑은 뜬다: 영상만 우분투의 CPU 로 푼다.
      *
-     * @return 이 데스크탑이 쓰는 코덱 (사이를 띄운 글). 쓰지 않으면 빈 글
+     * @return 이 데스크탑이 쓰는 코덱 (사이를 띄운 글). 쓰지 않으면 빈 글, 우분투의 프로그램이 답하지 못해 모르면 null
      * @throws IOException 우분투에 아직 붙지 못함. 세션을 켜는 쪽이 조금 뒤 다시 한다
      */
     String settle() throws IOException {
@@ -69,7 +69,7 @@ final class GuestVideo {
         try {
             p = relay.start(new RelayCommand(argv.toArray(new String[0])).user("root").mergeErrors());
         } catch (RelayException e) {
-            return off(e);
+            return unknown(e);
         }
         try {
             if (!p.waitFor(SECONDS, TimeUnit.SECONDS)) throw new IOException("still running");
@@ -77,17 +77,17 @@ final class GuestVideo {
             if (p.exitValue() != 0) throw new IOException(line);
             return line == null ? "" : line.trim();
         } catch (IOException e) {
-            return off(e);
+            return unknown(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return "";
+            return null;
         } finally {
             p.destroy();
         }
     }
 
-    private static String off(IOException why) {
-        Log.w(DesktopCodes.TAG, "영상 해독을 정하지 못함: 이 데스크탑은 영상을 CPU 로 푼다", why);
-        return "";
+    private static String unknown(IOException why) {
+        Log.w(DesktopCodes.TAG, "영상 해독을 정하지 못함: 새로 켜는 데스크탑은 영상을 CPU 로 푼다", why);
+        return null;
     }
 }

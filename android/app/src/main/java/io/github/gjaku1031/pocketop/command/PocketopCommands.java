@@ -602,6 +602,11 @@ public final class PocketopCommands {
         @Override public String busy() {
             return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
+        /** 가상 머신에서 도는 판의 설치는 하나뿐이다: 우분투와 데스크탑을 한 번에 깐다 */
+        @Override public GuestRun installing() {
+            GuestRun now = gi().inVm() && gi().running() ? gi().lastRun(UbuntuSetup.Job.BASE) : null;
+            return now != null && now.running() ? now : null;
+        }
         /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
         @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
         @Override public UbuntuSetup.Plan plan(UbuntuSetup.Job j, boolean keepHome) { return gi().plan(j, keepHome); }

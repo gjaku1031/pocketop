@@ -69,6 +69,7 @@ class VmEngineTest {
         volatile long zramFree = 9000;
         volatile long pinned = -1;
         volatile int page = 4096;
+        volatile int cores = 10;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
@@ -76,7 +77,7 @@ class VmEngineTest {
         @Override public long zramFreeMb() { return zramFree; }
         @Override public long pinnedMb() { return pinned; }
         @Override public int pageBytes() { return page; }
-        @Override public int cores() { return 8; }
+        @Override public int cores() { return cores; }
         @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
         @Override public long availableMb() { return available; }
@@ -171,12 +172,22 @@ class VmEngineTest {
         until(State.UP);
         VmStatus s = engine.status();
         assertEquals(2048, s.memMb());
-        assertEquals(6, s.cpus());
+        assertEquals(8, s.cpus());
         assertTrue(s.network() && s.answers());
         VmSpec spec = vm.started.get(0);
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
-        assertTrue(log().contains("started: 2048 MB, 6 cores, network on"), log());
+        assertTrue(log().contains("started: 2048 MB, 8 cores, network on"), log());
+    }
+
+    @Test void 폰의_몫으로_코어_둘을_남긴다() throws Exception {
+        for (int[] c : new int[][] {{12, 8}, {8, 6}, {4, 2}, {2, 1}, {1, 1}}) {
+            phone.cores = c[0];
+            on();
+            assertEquals(c[1], engine.status().cpus(), "코어가 " + c[0] + "개인 폰");
+            engine.stop(false);
+            until(State.OFF);
+        }
     }
 
     @Test void 붙이는_쪽이_던져도_우분투는_돈다() throws Exception {
@@ -398,6 +409,48 @@ class VmEngineTest {
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
         assertEquals(State.OFF, engine.status().state());
         assertEquals(1, vm.started.size());
+    }
+
+    @Test void 껐다_곧바로_켜도_앞의_것이_쓰던_메모리가_돌아오기를_기다린다() throws Exception {
+        on();
+        phone.available = 3900;
+        engine.stop(false);
+        until(State.OFF);
+        engine.start(0);
+        Thread.sleep(100);
+        assertEquals(State.STARTING, engine.status().state());
+        assertEquals(1, vm.started.size(), "모자란 채 켜지 않는다");
+        phone.available = 4096;
+        until(State.UP);
+        assertEquals(2, vm.started.size());
+    }
+
+    @Test void 끄는_중에_켜라고_한_것도_메모리가_돌아오기를_기다린다() throws Exception {
+        times.powerOff = 100;
+        vm.deaf = true;
+        on();
+        phone.available = 3900;
+        engine.stop(false);
+        engine.start(0);
+        vm.deaf = false;
+        until(State.STARTING);
+        Thread.sleep(100);
+        assertEquals(State.STARTING, engine.status().state());
+        phone.available = 4096;
+        until(State.UP);
+    }
+
+    @Test void 끈_지_오래면_메모리를_기다리지_않고_모자란다고_한다() throws Exception {
+        times.room = 300;
+        on();
+        engine.stop(false);
+        until(State.OFF);
+        Thread.sleep(320);
+        phone.available = 3900;
+        long from = System.nanoTime();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertTrue(System.nanoTime() - from < 250_000_000L, "기다리지 않는다");
     }
 
     @Test void 메모리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {

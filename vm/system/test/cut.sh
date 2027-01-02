@@ -198,6 +198,16 @@ EOF
     docker exec -d "$c" sh -c 'sleep 25; sed -i /comment/d /root/way; sleep 20; rm /root/way'
     finish system states/no-way-out 'grep -q "state=retrying.*error=held" /root/told && grep -q "state=retrying.*error=blocked" /root/told && ! grep -q error=network /root/told'
 
+    # 받는 가운데 길이 막힌 때. apt 가 포기할 때까지(1분 남짓) 말없이 있지 않고 까닭을 알린다. 열리면 받던 것이 이어지고, 알리던 쪽은 남지 않는다
+    start base
+    run 'printf "#!/bin/sh\ncat /root/way 2> /dev/null\n" > /usr/local/sbin/nft; cat > /usr/local/sbin/apt-get; chmod +x /usr/local/sbin/nft /usr/local/sbin/apt-get' << 'EOF'
+#!/bin/sh
+case " $* " in *" --download-only "*) if [ ! -e /root/was ]; then
+    : > /root/was; printf 'table inet pocketop_out {\n\tcomment "held"\n}\n' > /root/way; sleep 15; : > /root/open; rm /root/way; sleep 12; fi ;; esac
+exec /usr/bin/apt-get "$@"
+EOF
+    finish system states/way-lost-while-downloading '[ -e /root/open ] && grep -A1 "state=retrying.*error=held" /root/told | grep -q state=running && ! grep -q error=network /root/told && ! pgrep -f "[p]ocketop-install system"'
+
     # 저장소에 없는 것이 그렇게 끊긴 때. 네트워크가 안 된다며 끝없이 기다리지 않는다
     start system
     local_deb mine; run ': > /var/lib/pocketop/doing-desktop'

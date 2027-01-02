@@ -371,6 +371,14 @@ public interface UbuntuSetup {
     default GuestRun begin(Job j, boolean keepHome, Plan agreed) { return begin(j, keepHome); }
 
     /**
+     * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
+     *
+     * @param j 일
+     * @return 도는 중이거나 끝난 일, 이 프로세스에서 시작한 적이 없으면 null
+     */
+    GuestRun lastRun(Job j);
+
+    /**
      * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
      *
      * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
