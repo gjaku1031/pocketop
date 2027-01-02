@@ -10,7 +10,7 @@ set -euo pipefail
 VERSION=37.0.1
 TOOLS_SHA=bf9647dd9cdfebf9540765c075c002b4a562bae911d226ef47be4db38a37cc03
 PROTOBUF_SHA=4eab9b524aa5913c6fffb20b2a8abf5ef7f95a80bc0701f3a6dbb4c607f73460   # 우분투의 protoc 3.21.12 와 같은 판이어야 한다
-BROTLI_SHA=816c96e8e8f193b40151dad7e8ff37b1221d019dbcb9c35cd3fadbfe6477dfec
+BROTLI_SHA=98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
 LZ4_SHA=537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
 ZSTD_SHA=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
 NDK=android-ndk-r29
@@ -44,7 +44,7 @@ get() { curl -fsSL --retry 3 -o "$1" "$3"; echo "$2  $1" | sha256sum -c --quiet 
 unpack() { mkdir "$2"; tar -xf "$1" -C "$2" --strip-components=1; }
 get tools.txz "$TOOLS_SHA" "https://github.com/nmeum/android-tools/releases/download/$VERSION/android-tools-$VERSION.tar.xz"
 get protobuf.tgz "$PROTOBUF_SHA" https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-cpp-3.21.12.tar.gz
-get brotli.tgz "$BROTLI_SHA" https://github.com/google/brotli/archive/refs/tags/v1.2.0.tar.gz
+get brotli.tgz "$BROTLI_SHA" https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz
 get lz4.tgz "$LZ4_SHA" https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz
 get zstd.tgz "$ZSTD_SHA" https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
 get ndk.zip "$NDK_SHA" "https://dl.google.com/android/repository/$NDK-linux.zip"

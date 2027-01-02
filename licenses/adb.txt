@@ -63,7 +63,7 @@ of the input file used when generating it.  This code is not
 standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
-==== Brotli 1.2.0 ====
+==== Brotli 1.2.1 ====
 
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
 
