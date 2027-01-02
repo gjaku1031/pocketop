@@ -47,6 +47,7 @@
 | `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
 | `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |
 | `vm swap [use]` | 개발자 옵션 |  |  | 폰 메모리를 스왑으로 사용 |
+| `vm gpu [driver]` | 개발자 옵션 |  |  | GPU 드라이버 |
 | `vm log [lines] [--previous]` | 개발자 옵션 |  |  | 가상 머신 콘솔 |
 | `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
 | `port status` | 늘 |  |  | 열린 포트 |

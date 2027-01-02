@@ -709,6 +709,7 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	if (host->display && !pv_display_start(host->display))
 		goto err_host;
 	host->config.display = NULL; /* 앱의 것은 이 함수가 돌아간 뒤 없어질 수 있다 */
+	host->config.vulkan_driver = NULL;
 	if (pthread_create(&host->thread, NULL, dispatch_thread, host))
 		goto err_host;
 	pv_log(host, "게스트와 이어짐: 창 %zu MB", config->window_size >> 20);
@@ -782,6 +783,7 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.resource_bytes = atomic_load(&host->resource_bytes),
 		.outside_bytes = atomic_load(&host->outside_bytes),
 		.outside_max = host->config.outside_max,
+		.own_driver = host->own_driver,
 	};
 }
 
@@ -875,7 +877,7 @@ void pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t siz
 		}
 	}
 	qsort(shares, n, sizeof(*shares), by_bytes);
-	len = (size_t)snprintf(out, size, "창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", used / 1048576.0,
+	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", host->device, used / 1048576.0,
 			       (host->config.window_size - PV_OFF_DATA) >> 20, hole / 1048576.0,
 			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20));
 	for (uint32_t i = 0; i < n && len < size; i++)

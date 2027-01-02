@@ -19,6 +19,7 @@ PLACES = {
     "assets/vm/initrd": "assets/vm/initrd",
     "assets/vm/system.json": "assets/vm/system.json",
     "jniLibs/arm64-v8a/libpocketop_venus.so": "lib/arm64-v8a/libpocketop_venus.so",
+    "jniLibs/arm64-v8a/libvulkan_radeon.so": "lib/arm64-v8a/libvulkan_radeon.so",
     "jniLibs/arm64-v8a/libpocketopvideo.so": "lib/arm64-v8a/libpocketopvideo.so",
 }
 
@@ -66,4 +67,4 @@ if __name__ == "__main__":
     elif wrong := check(sys.argv[1], sys.argv[2]):
         sys.exit("\n".join("::error::" + w for w in wrong))
     else:
-        print("avf-vm-check: APK 의 커널, initrd, 렌더러, 영상 해독이 지은 것과 같음")
+        print("avf-vm-check: APK 의 커널, initrd, 렌더러, RADV, 영상 해독이 지은 것과 같음")

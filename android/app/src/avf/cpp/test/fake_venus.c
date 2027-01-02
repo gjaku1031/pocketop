@@ -37,6 +37,8 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	v->display = *c->display;
 	v->notes = (char *)c->window + 1;
 	note(v, "start", c->fd, v->display.buffer_count);
+	if (c->vulkan_driver)
+		note(v, c->vulkan_driver, 0, 0);
 	/* 돌아가기 전에도 장이 올 수 있다 */
 	v->display.present(c->user, 2, -1, 1, 1000);
 	return v;

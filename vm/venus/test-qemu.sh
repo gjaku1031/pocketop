@@ -16,6 +16,7 @@
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SCENES 는 GL 의 메모리가 더
 # 늘지 않는 것을 보는 장면의 수다(기본 20. 장면 하나는 150장).
+# PV_VULKAN=<ICD 의 경로> 면 렌더러가 로더 대신 그것을 바로 쓴다. 열 수 없는 것을 주면 로더로 돌아온다. 앱이 드라이버를 고르는 길이다.
 # PT_DRIVER, PT_ARGS 는 커널 인자(test/phone-tests.sh. 나머지 단계는 pt.module=<모듈 인자,…>), PV_* 는 렌더러의 설정(host/venus-host.c).
 # 화면: 앱의 AHardwareBuffer 대신 보통 Vulkan 그림에 옮긴다(host/fake-screen.c). SCREEN 으로 크기와 박자를 바꾼다.
 # 에뮬레이션이라 빠르기는 뜻이 없다. 깨우기와 베낀 바이트를 대신 센다.
@@ -36,7 +37,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
         --env GL_SCENES="${GL_SCENES:-20}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
-        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US --env PV_VULKAN \
         -- venus/test-qemu.sh "$@"
     exit
 fi

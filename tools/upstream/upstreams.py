@@ -53,6 +53,11 @@ UPSTREAMS = [
      "patches": ["vm/venus/patches/virglrenderer-*.patch"], "apply": True,
      "scope": ["src/venus", "src/mesa", "src/virglrenderer.c", "src/proxy"]},
 
+    {"key": "radv", "name": "radv-xclipse (앱의 Vulkan 드라이버로 골라 쓰는 RADV)", "kind": "git",
+     "url": "https://github.com/JimVulkan/radv-xclipse.git", "repo": "mesa",
+     "pin": ("vm/radv/SOURCE", r"(?m)^RADV_COMMIT=(\S+)"),
+     "patches": ["vm/radv/patches/*.patch"], "apply": True, "scope": ["src/amd", "src/android_stub"]},
+
     {"key": "venus-protocol", "name": "venus-protocol (게스트와 렌더러 사이의 규약)", "kind": "git",
      "url": "https://gitlab.freedesktop.org/virgl/venus-protocol.git",
      "pin": ("vm/venus/SOURCE", r"(?m)^VENUS_PROTOCOL_COMMIT=(\S+)")},
