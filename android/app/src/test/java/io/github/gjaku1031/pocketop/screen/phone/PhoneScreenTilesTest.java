@@ -130,24 +130,10 @@ class PhoneScreenTilesTest {
         assertFalse(tile(tiles(noGuest(PhoneHeadline.Guest.MISSING)).home(), "pocketopquit").dim);
     }
 
-    private static final PhoneScreenGather.DesktopLimit LIMIT_UNKNOWN = new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.UNCONFIRMED, false);
-
-    @Test void 한도가_풀리지_않았으면_데스크탑_타일이_알리고_그대로_열린다() {
-        TileGrid.Tile t = tiles(new PhoneScreenState.Builder().desktopLimit(LIMIT_UNKNOWN)).home().get(1);
-        assertEquals("프로그램 수 한도 확인 안 됨 — 무선 디버깅 필요", t.sub);
-        assertFalse(t.dim);
-        assertEquals("프로그램 수 한도 켜짐 — 개발자 옵션 또는 무선 디버깅 필요", tiles(new PhoneScreenState.Builder().desktopLimit(new PhoneScreenGather.DesktopLimit(
-                io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.LIMITED, true))).home().get(1).sub, "14 이상은 개발자 옵션 길도");
-        assertEquals("KDE Plasma", tiles(new PhoneScreenState.Builder()).home().get(1).sub);
-        // 더 급한 까닭이 먼저
-        PhoneHeadline.State missing = new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
-        assertEquals("우분투 없음 — 누르면 설치로", tiles(new PhoneScreenState.Builder().headline(missing).desktopLimit(LIMIT_UNKNOWN)).home().get(1).sub);
-    }
-
     // ================= 우분투 없음 (#303) =================
-    /** 머리줄의 우분투 값이 g 이고 데스크탑이 안 깔린 묶음 */
+    /** 머리줄의 우분투 값이 g 인 묶음 */
     private static PhoneScreenState.Builder noGuest(PhoneHeadline.Guest g) {
-        return new PhoneScreenState.Builder().desktopInstalled(false)
+        return new PhoneScreenState.Builder()
                 .headline(new PhoneHeadline.State(false, g, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false));
     }
 
@@ -163,7 +149,7 @@ class PhoneScreenTilesTest {
 
     @Test void 설치가_멈췄으면_타일이_까닭과_할_일을_말하고_누르면_잇는다() {
         PhoneHeadline.State h = PhoneHeadline.State.fake("cut");
-        List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().desktopInstalled(false).headline(h)).home();
+        List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().headline(h)).home();
         assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 이어서 설치", hs.get(1).sub);
         assertTrue(hs.get(1).dim);
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_CONTINUE, press(hs, "ubuntu").kind());
@@ -173,7 +159,7 @@ class PhoneScreenTilesTest {
 
     @Test void 가상_머신을_끄지_못했으면_멈췄다고도_이어서_하라고도_하지_않는다() {
         PhoneHeadline.State h = PhoneHeadline.State.fake("cut").cut(cut(io.github.gjaku1031.pocketop.guest.InstallCut.Why.STILL_ON));
-        List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().desktopInstalled(false).headline(h)).home();
+        List<TileGrid.Tile> hs = tiles(new PhoneScreenState.Builder().headline(h)).home();
         assertEquals("가상 머신을 끌 수 없음 — 폰 다시 시작", hs.get(1).sub);
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(h, true).kind());
@@ -202,7 +188,7 @@ class PhoneScreenTilesTest {
 
     @Test void 머리줄은_우분투가_없다고_말할_때만_눌린다() {
         assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake("ubuntu"), true).kind());
-        for (String what : List.of("claude", "refresh", "pacer")) assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake(what), true), what);
+        for (String what : List.of("claude", "pacer")) assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(PhoneHeadline.State.fake(what), true), what);
         PhoneHeadline.State installing = new PhoneHeadline.State(false, PhoneHeadline.Guest.INSTALLING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
         assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.pressHeadline(installing, true));
     }
@@ -213,13 +199,7 @@ class PhoneScreenTilesTest {
         assertTrue(t.dim);
     }
 
-    @Test void 우분투는_있고_데스크탑이_없으면_데스크탑_타일만_흐림() {
-        List<TileGrid.Tile> hs = tiles(noGuest(PhoneHeadline.Guest.REFRESH)).home();
-        assertEquals(null, hs.get(0).sub);
-        assertFalse(hs.get(0).dim);
-        assertEquals("데스크톱 없음 — 눌러서 설치", hs.get(1).sub);
-        assertTrue(hs.get(1).dim);
-        assertEquals(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS, press(hs, "ubuntu").kind());
+    @Test void 우분투가_있으면_데스크탑_타일이_밝다() {
         List<TileGrid.Tile> ok = tiles(new PhoneScreenState.Builder()).home();
         assertEquals("KDE Plasma", ok.get(1).sub);
         assertFalse(ok.get(1).dim);
@@ -405,7 +385,7 @@ class PhoneScreenTilesTest {
 
     @Test void 우분투가_없어_흐린_데스크탑_타일은_설치하는_곳으로() {
         List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().headline(new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING,
-                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false)).desktopLimit(LIMIT_UNKNOWN)).home();
+                io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false))).home();
         assertEquals(PhoneScreenTiles.Action.of(PhoneScreenTiles.Action.Kind.UBUNTU_SETTINGS), press(home, "ubuntu"));
     }
 
@@ -440,9 +420,8 @@ class PhoneScreenTilesTest {
         assertEquals("앱이 없음", tile(home, "fav:2").sub);
         assertTrue(tile(home, "fav:2").alert);
         assertTrue(tile(home, "fav:4").dim, "PC 를 지웠다");
-        home = tiles(new PhoneScreenState.Builder().desktopInstalled(false).mine(mine(FavouriteRuns.State.NONE, java.util.Set.of()))).home();
-        assertTrue(tile(home, "fav:2").dim);
-        assertFalse(tile(home, "fav:3").dim, "명령은 데스크탑 없이도 돈다");
+        home = tiles(noGuest(PhoneHeadline.Guest.MISSING).mine(mine(FavouriteRuns.State.NONE, java.util.Set.of()))).home();
+        assertTrue(tile(home, "fav:2").dim && tile(home, "fav:3").dim, "우분투가 없다");
     }
 
     @Test void 새_타일은_누른_빈칸에_서고_지우면_그_칸만_빈다() {

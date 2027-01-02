@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2027-01). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.http;
 
 import androidx.annotation.NonNull;
@@ -20,7 +22,7 @@ public class ComputerDetails {
             if (address == null) {
                 throw new IllegalArgumentException("Address cannot be null");
             }
-            if (port <= 0) {
+            if (port <= 0 || port > 65535) { // Pocketop: 본가 fe34100a
                 throw new IllegalArgumentException("Invalid port");
             }
 

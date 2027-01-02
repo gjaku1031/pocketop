@@ -543,9 +543,9 @@ def stage_swap():
     check("swap/full-keeps-everything", stuck <= before + 4 and refused > 0 and told == 1 and "same" in same.split(), f"앱 {before}MB → {stuck}MB, 거절 {refused} {same}")
     race = lambda least, what: "rc=0" in what[0] and what[1]["reused"] >= least and what[1]["freed"] > 1000
 
-    def racing(secs=40, before="true"):
+    def racing(secs=40, before="true", how=""):
         old = stat()
-        got = vm.sh(f"{before}; /run/swap_race 4 2 {secs}; echo rc=$?")[1]
+        got = vm.sh(f"{before}; /run/swap_race 4 2 {secs} {how}; echo rc=$?")[1]
         return got, {k: v - old[k] for k, v in stat().items() if k in ("reads", "writes", "freed", "free_ops", "reused", "refused", "held")}
     vm.swap.send_signal(signal.SIGUSR2)
     time.sleep(1)
@@ -553,12 +553,18 @@ def stage_swap():
     time.sleep(3)
     after, same = held(), vm.sh(verify)[1]
     check("swap/again-after-full", host("full") == 0 and after > 120 and "same" in same.split(), f"앱 {after}MB {same}")
+    # 16MB(4096쪽)를 통째로 내보냈다 되찾는 폴트의 수: 16KB 씩이면 1024번, 4KB 씩이면 4096번. 스왑이 제 크기일 때 본다: 작고 조각나면 이어진 자리가 없다
+    got = vm.sh("/run/swap_race 1 1 1 big")[1]
+    check("swap/back-four-pages-at-once", 0 < int((re.findall(r" back=(\d+)", got) or [0])[0]) <= 1100 and "bad=0" in got, got)
     # 놓는 사이에 다시 쓰인 자리가 지워지지 않는 것. 스왑을 작게 해 같은 자리가 자꾸 다시 쓰이게 한다. 늦출수록 되쓰임이 표시보다 앞서는 일이 잦다
     vm.sh("swapoff /dev/pswap0; mkswap -q /dev/pswap0 12288 && swapon -p 50 /dev/pswap0")
     # 0 과 10 은 폰에서 쓰는 빠르기라 값만 본다: 에뮬레이션에서는 되쓰임이 한 번도 앞서지 않는 때가 있다
     for delay, least in (0, 0), (10, 0), (1000, 100):
         got = racing(before=f"echo {delay} > /sys/module/pocketop_swap/parameters/free_delay_ms")
         check(f"swap/race-{delay}ms", race(least, got), got)
+    # 여러 쪽을 한 번에 내보내고 되찾는 것이 놓기와 섞일 때
+    got = racing(how="big")
+    check("swap/race-large", race(0, got), got)
     # 받았다 말았다 하는 동안에도. 어쩌다 짧게 막히면(3초까지) 기다리기만 하고 하나도 돌려보내지 않는다: 돌려보낸 쪽은 자리를 쥔다. 오래 막히면 돌려보낸다
     vm.sh("echo 10 > /sys/module/pocketop_swap/parameters/free_delay_ms")
 
@@ -1012,7 +1018,12 @@ def stage_desktop():
         said = [blur(do) for do in ("off", "on", "status")]
         check("desktop/cursor-blur-stops", out.split() == ["stopped", "stopped"] and said == ["off", "on", "on"], (out, said))
         said = [blur(do) for do in ("off", "status")]
-        check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("pgrep -f 'cursor-blur kee[p]'")[1], said)
+        check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("ls /run/user/1000/pocketop-cursor-blur 2> /dev/null")[1], said)
+        # 검색창은 KWin 과 함께 죽어 유닛이 failed 로 남지만, 단축키를 누르면 KDE 가 다시 띄운다 (F-218)
+        code, out = vm.sh("""export XDG_RUNTIME_DIR=/run/user/1000
+            for i in $(seq 60); do busctl --user call org.kde.kglobalaccel /component/org_kde_krunner_desktop org.kde.kglobalaccel.Component invokeShortcut s _launch && break; sleep 5; done
+            for i in $(seq 60); do [ "$(systemctl --user show -P ActiveState plasma-krunner)" = active ] && break; sleep 5; done; pgrep -x krunner | wc -l""", user="ubuntu", timeout=900)
+        check("desktop/search-after-kwin-restarts", out.split("\n")[-1] == "1", out)
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
         vm.events.clear()
         old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]

@@ -27,9 +27,7 @@ public final class MonitorNotice {
         HELD,
         /** (a) 우분투가 없거나 1단계가 끊김: 설정 › 우분투로 */
         NO_UBUNTU,
-        /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
-        NO_DESKTOP,
-        /** (c) 깔렸는데 뜨지 않음: 너무 오래 걸리거나, 잇달아 끝나거나, 켜지 못했거나, 우분투가 꺼짐. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
+        /** (b) 깔렸는데 뜨지 않음: 너무 오래 걸리거나, 잇달아 끝나거나, 켜지 못했거나, 우분투가 꺼짐. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
         FAILED,
         /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 */
         BROWSER
@@ -65,8 +63,6 @@ public final class MonitorNotice {
         public boolean noUbuntu, ubuntuInterrupted, installing;
         /** 멈춰 있는 설치. 없거나 이 판이 가리지 못하면 null */
         public io.github.gjaku1031.pocketop.guest.InstallCut cut;
-        /** 데스크탑을 띄울 수 있게 깔렸다 ({@code GuestState.desktopUsable}) */
-        public boolean desktopInstalled;
         /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
@@ -130,7 +126,6 @@ public final class MonitorNotice {
         if (s.installing && (s.noUbuntu || s.ubuntuInterrupted)) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_installing), Texts.get(R.string.notice_installing_hint));
         if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(UBUNTU_HINT));
         if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, s.cut == null ? Texts.get(R.string.notice_interrupted) : s.cut.title(), cutHint(s.cut));
-        if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
         if (!s.desktopUp && s.diskBroken)
             return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_disk_broken), Texts.get(R.string.notice_reopen_hint), Texts.get(R.string.notice_disk_broken), R.string.home_desktop_disk);
         if (!s.desktopUp && s.gaveUp) return stopped(s);
@@ -180,7 +175,6 @@ public final class MonitorNotice {
     static final int QUIT = R.string.notice_quit;
     static final int QUIT_HINT = R.string.notice_quit_hint;
     static final int UBUNTU_HINT = R.string.notice_ubuntu_hint;
-    static final int DESKTOP_HINT = R.string.notice_desktop_hint;
     static final int LOST_HINT = R.string.notice_lost_hint;
     static final int FAILED_CRASH_HINT = R.string.notice_crash_hint;
     static final int FAILED_SLOW_HINT = R.string.notice_slow_hint;

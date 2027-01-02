@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.Locale;
 
 /**
- * 연결 순간 경주의 순서 (조사 4.1·4.3). 안드로이드 API 를 쓰지 않는다: HAL 은 {@link Hal}, SurfaceFlinger 의 눈은 {@link Sf},
+ * 연결 순간 경주의 순서 (조사 4.1·4.3, UPSTREAM.md U-63). 안드로이드 API 를 쓰지 않는다: HAL 은 {@link Hal}, SurfaceFlinger 의 눈은 {@link Sf},
  * 시계는 {@link Clock} 뒤에 있다 (운영은 {@link ConnectRaceMain}, 시험은 가짜). 스레드 하나에서 {@link #tick} 을 되풀이해 부른다.
  * <p>
  * <b>틈을 잡는 법.</b> 모니터를 꽂으면 HWC 가 화면을 만들고(이때부터 {@code isDisplayConnected} 가 참), 폰 화면의 커밋 한 번을

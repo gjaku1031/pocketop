@@ -4,7 +4,7 @@
 # vm/system/out/system.json 은 앱이 켜기 전에 읽는 것: 처음에 받을 양과 디스크에 차지할 자리 (MB)
 # 먼저: vm/kernel, vm/module, vm/venus, vm/video, vm/kwin 의 build.sh (vm/kit.sh build 가 차례로 한다). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>)
 # 뒤 카드가 세션에 더하는 것은 vm/session/<기능>/ 에 이 폴더와 같은 이름으로 둔다: payload, units, user-units, disk, udev, packages/desktop.list.
-# 지금 판과 같은 파일을 쓰면 사본 대신 저장소 안을 가리키는 링크를 둔다: 담을 때 내용으로 바뀐다. .wants 의 링크는 쓰지 못하니 드롭인의 Wants= 로
+# guest/ 와 같은 파일을 쓰면 사본 대신 저장소 안을 가리키는 링크를 둔다: 담을 때 내용으로 바뀐다. .wants 의 링크는 쓰지 못하니 드롭인의 Wants= 로
 set -euo pipefail
 # shellcheck source=vm/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"

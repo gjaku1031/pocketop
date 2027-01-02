@@ -1,6 +1,6 @@
 # Venus: 게스트의 Vulkan 을 앱에서 실행하기
 
-게스트의 Mesa Venus 드라이버(상류의 안정판에 고침 셋: 창을 닫을 때의 둘, 창 밖의 메모리 하나)가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
+게스트의 Mesa Venus 드라이버(상류의 안정판에 고침 몇: 창을 닫을 때, 창 밖의 메모리, 무시되는 그림의 offset, X11 창. 목록은 [UPSTREAM](../../docs/UPSTREAM.md))가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
 
 | 자리 | 무엇 |
 |---|---|
@@ -52,7 +52,7 @@ KWin 이 두 장을 겹쳐 그린 장은 스크롤(5 → 30%)과 영상(4 → 19
 |---|---|---|---|
 | `spin_us` | 앱 | 200 | 배차 스레드가 자기 전에 요청 링을 지켜보는 시간. 길면 깨우는 시간이 줄고 CPU 를 더 쓴다 |
 | `ring_idle_us` | 앱 | Mesa 의 1000 | Venus 링 스레드가 자기 전에 깨어 있는 시간. 한 박자보다 길면 장마다 깨우지 않는다 |
-| `vblank_lead_us` | 앱 | 1000 | 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 늘리면 그만큼 늦게 보인다 (S26+ 에서 3000 은 놓친 박자도 늘었다) |
+| `vblank_lead_us` | 앱 | 1000 | 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 늘리면 그만큼 늦게 보인다 (S26+ 에서 3000 은 놓친 박자도 늘었다). `pocketop_venus_set_lead` 로 도는 동안 바꾼다 |
 | `wait_spin_us` | 모듈 | 0 | `vkWaitForFences` 가 자기 전에 울타리를 지켜보는 시간 |
 | `flip_on_latch` | 모듈 | 0 | flip 을 화면이 집은 때에 끝낸다. 장이 겹쳐 밀리지 않는 대신 늦다 |
 | `own_floor`, `own_hard`, `own_extra`, `own_keep` | 앱 (`vm/GpuRoom`) | 2432MB, 1664MB, 128MB, 256MB | 프로그램이 [바로 잡는 메모리](PROTOCOL.md#창-밖의-자원)를 거절하는 선과, 그 아래에서 늘어도 되는 양, 드라이버가 쥔 것 가운데 폰의 몫 |
@@ -72,7 +72,7 @@ KWin 이 두 장을 겹쳐 그린 장은 스크롤(5 → 30%)과 영상(4 → 19
 모듈의 것은 `/sys/module/pocketop_gpu/parameters/` 에 쓰면 바로 바뀐다. 폰의 시험 꾸러미에는 커널 인자 `pt.wait_spin_us=<us>` 로 준다.
 게스트의 셈은 `/sys/devices/platform/pocketop-gpu/stats` 의 `flips`, `late_vblanks`(반 박자 넘게 늦은 vblank), `flip_timeouts` 와, 놓친 박자를 까닭대로 나눈 셋이다: `missed_idle`(커밋이 없었다), `missed_fence`(커밋한 그림이 덜 그려졌다), `missed_app`(앱이 vblank 까지 가져가지 않았다).
 KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 것도 `missed_idle` 에 든다. 그 안은 KWin 을 `KWIN_LOG_PERFORMANCE_DATA=1` 로 띄워 얻은 기록을 `test/kwin-beats.py` 로 가른다.
-같은 파일의 `window_bytes`, `window_hole`(가장 큰 빈 자리), `outside_bytes`, `alloc_fails`, `outside_fails` 가 GPU 메모리이고, 옆의 `programs` 는 프로그램마다의 몫이다. 앱 쪽에서는 화면의 덤프(`pocketop_venus_describe`)에 같은 것이 나온다.
+같은 파일의 `window_bytes`, `window_hole`(가장 큰 빈 자리), `outside_bytes`, `alloc_fails`, `outside_fails` 가 GPU 메모리이고, 옆의 `programs` 는 프로그램마다의 몫이다. `compositor` 는 컴포지터의 번호와, 그것이 앞 렌더러의 것이라 다시 떠야 하면 1 이다. 앱 쪽에서는 화면의 덤프(`pocketop_venus_describe`)에 같은 것이 나온다.
 창이 모자란지는 같은 파일의 `window_peak`(한때 가장 많이 잡힌 양), `window_reach`(여태 건드린 데까지, 폰의 메모리를 실제로 쓴 양), `alloc_fails`(자리가 없어 못 준 횟수)로 본다.
 
 이 기계에서 화면만 보기: `test-qemu.sh kms kms-gl direct beat late late-copy`. `beat` 는 진짜 화면처럼 놓임이 한두 박자 늦어도, `late` 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다. `stall` 은 앱이 멎었을 때 이음이 끊기는지, `kms-off` 는 화면을 끄고 켜는 커밋이 바로 돌아오는지 본다. `late-copy` 는 복사가 두 박자 넘게 늦게 읽어도 게스트가 그 그림을 먼저 다시 그리지 않는지, 복사가 실패해도 멈추지 않는지 본다. 앱과 SurfaceFlinger 는 `host/fake-screen.c` 가 흉내 내고, 장마다 모든 픽셀을 견준다. 보인 그림은 `vm/build/test-venus/*.png`.
@@ -100,6 +100,7 @@ KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 �
 - **창에서 온 명령은 베낀 뒤 해석한다**: 게스트는 검사가 끝난 값을 바꿀 수 있다.
 - **Mesa 를 따로 싣는다**: 우분투 26.04 의 26.2.4 는 큰 명령에서 스스로를 기다리며 멈춘다. 상류가 26.2.6 에서 고쳤다. 우분투의 판이 올라오면 `gl-ubuntu` 단계의 `validate` 가 PASS 로 바뀌고, 그때 우리 것을 뺀다.
 - **창을 닫아도 죽지 않게 한다(Mesa 패치 0001, 0002)**: Venus 는 그림 내기를 스레드로 미루고, zink 은 창을 주소로 기억한다. 그래서 창을 닫거나 숨긴 Qt 프로그램이 없어진 표면에 그림을 내다 컴포지터에게 끊겼다 ([F-202](../../docs/FINDINGS.md#f-202)). 시험은 `test-qemu.sh close`.
+- **X11 프로그램의 그림을 X 서버에 그대로 넘긴다(Mesa 패치 0013, 상류의 것)**: Mesa 는 X 서버가 같은 GPU 를 쓰는지 PCI 주소로만 보았는데 우리 GPU 는 PCI 가 아니다. 다른 GPU 로 여겨 창마다 그림을 한 벌 더 쥐고 장마다 한 번 더 복사했다. 시험은 `test-qemu.sh x11`.
 - **놓친 깨우기(패치 0003)**: 상류의 Mesa 와 virglrenderer 는 알림을 서로 한 번씩 건너뛰어 프로그램이 영원히 멈출 수 있다. QEMU 에서 프로그램 50~60번에 한 번이었다.
 - **잃은 렌더러는 오류로 알린다**: Mesa 는 오류로 끝난 울타리도 성공으로 받는다. 그대로 두면 틀린 그림이 나온다. 모듈이 잃은 컨텍스트의 기다림을 `-EIO` 로 돌려준다.
 - **`-z nodelete`**: 드라이버가 내려간 뒤 스레드가 끝나면 사라진 코드의 소멸자가 불린다.

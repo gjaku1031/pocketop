@@ -268,7 +268,7 @@ public final class MonitorPacesetter {
     private PacesetterFlow.Conditions conditions() { return conditions(DebugFlags.of(app).mayReach()); }
 
     private PacesetterFlow.Conditions conditions(boolean wireless) {
-        return new PacesetterFlow.Conditions(adb.available(), adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
+        return new PacesetterFlow.Conditions(adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
     }
 
     // ================= 듣기 =================
@@ -283,11 +283,6 @@ public final class MonitorPacesetter {
         shellWorker.addObserver(() -> {
             if (shellWorker.alive() && monitor() && status.waitsForShell()) apply(ShownText.of(R.string.pacer_why_worker));
         });
-        // 우분투가 깔리면: 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
-        io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(app);
-        install.addListener(install.onGuestChanged(() -> main.post(() -> {
-            if (PacesetterFlow.guestArrived(status, adb.available())) apply(ShownText.of(R.string.pacer_why_guest));
-        })));
         schedule(ShownText.of(R.string.pacer_why_start), SETTLE_MS);
         // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다: 모니터가 없으면 SF 를 보고 푼다
         if (on() && !monitor()) release("Pocketop 시작 (모니터 없음)");
@@ -453,7 +448,7 @@ public final class MonitorPacesetter {
         if (!use()) {
             // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
             unseen("무선 디버깅 쓰지 않음");
-            if (PacesetterFlow.retireLeftover(false, prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
+            if (PacesetterFlow.retireLeftover(prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
                 worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
             return;
         }
@@ -673,38 +668,21 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 설정 화면과 Pocketop 알림의 '페어링'. 게스트에 adb 가 없으면 먼저 깐다. 그 뒤 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
+     * 설정 화면과 Pocketop 알림의 '페어링'. 코드 입력 알림을 띄우고 무선 디버깅 설정을 연다.
      * 설정의 페어링 창은 다른 앱으로 가면 닫히고 코드도 무효가 된다. 그래서 이 코드만 폰 모달이 아니라 알림의 답장 칸으로 받는다
      * ({@link PairingReceiver}, ADR-0034 의 예외).
      */
     public void startPairing() {
         pairedOk = false;
         if (!use()) { set(PacesetterStatus.NOT_USED, null); return; }
-        if (!adb.available()) { set(PacesetterStatus.NO_GUEST, null); return; }
         if (busy) { set(status, ShownText.of(R.string.pacer_wait_other)); return; }
+        if (!adb.installed()) { set(PacesetterStatus.FAILED, ShownText.of(R.string.pacer_app_adb_run)); return; }   // APK 에 adb 가 없다: 앱을 잘못 지은 것이다
         notices.withdraw(ASK_PAIR);
         // 페어링하려고 무선 디버깅을 켠다: 그동안과 조금 뒤까지 스스로 끄지 않는다
         WirelessAutoOff.of(app).pairingStarts();
         record.pairingStarted();
         DebugFlags.of(app).expectChange();
         unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
-        if (adb.installed()) { askCode(); return; }
-        busy = true;
-        set(PacesetterStatus.INSTALLING, null);
-        worker.execute(() -> {
-            String out = adb.install();
-            main.post(() -> {
-                busy = false;
-                afterWork();   // 설치하는 사이 모니터를 뺐으면
-                if (adb.installed()) { askCode(); return; }
-                record.pairingEnded(false);
-                set(PacesetterStatus.FAILED, adb.notInstalled(out));
-            });
-        });
-    }
-
-    private void askCode() {
-        if (!use()) return;   // adb 를 까는 사이에 껐다
         set(PacesetterStatus.PAIRING, null);
         notifyPairing(Texts.get(LocalNetwork.allowed(app) ? R.string.pacer_note_ask : R.string.pacer_local_network), true);
         openWirelessDebugging();

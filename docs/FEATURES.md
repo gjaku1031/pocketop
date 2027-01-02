@@ -105,13 +105,9 @@
 |---|---|---|---|---|
 | 우분투 상태·용량 | 설치 상태·버전·도는 작업·용량·마지막 백업 | 설정 › 우분투 | `ubuntu status` | 늘 |
 | 처음 설치 | 우분투를 받아 설치한다. 까는 동안 홈의 데스크톱 타일이 몇 번째 걸음인지 말한다. 끊기면 타일과 머리줄이 어디까지 됐고 왜 멈췄는지(저장 공간, 네트워크, 모바일 데이터) 말하고, 누르면 이어서 한다. 가상 머신을 끄지 못했으면 폰을 다시 시작하라고 한다 ([avf/DESIGN.md](avf/DESIGN.md)) | 설치 가이드, 설정 › 우분투 › 설치 | 없음: 화면에서만 뜻이 있음 — 설치 가이드의 단계(권한 창·저장 공간 확인)를 사람이 거친다. 우분투가 없으면 우분투의 명령줄도 없다 (adb 입구는 있다) | 명령 없음 |
-| 갱신 | 깔다 끊긴 우분투를 마저 깐다. 우분투의 Pocketop 파일은 켤 때마다 앱이 새로 놓으므로, 다 깔려 있으면 할 것이 없다고 답한다 | 설정 › 우분투 | `ubuntu refresh` | 개발자 옵션 |
-| 데스크톱 설치 | 데스크톱 패키지를 받는다. 끊긴 설치를 이어 하는 명령이기도 하다. 앱이 이미 잇고 있으면 그것에 붙어 끝까지 진행을 보인다 | 설정 › 우분투 › 데스크톱 설치 | `ubuntu desktop install` | 개발자 옵션 |
-| 데스크톱 삭제 (안 됨) | 가상 머신의 우분투에서는 데스크톱만 지우지 않는다. 명령은 안 된다고 답한다 | (명령줄) | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |
-| Windows 프로그램 (아직 안 됨) | 가상 머신에서는 아직 Wine 을 깔지 않는다. 명령은 준비되지 않았다고 답한다 | (명령줄) | `wine status` | 늘 |
+| 이어서 설치 | 깔다 끊긴 우분투를 마저 깐다. 다 깔려 있으면 할 것이 없다고 답한다. 앱이 이미 잇고 있으면 그것에 붙어 끝까지 진행을 보인다 | 설정 › 우분투 › 이어서 설치 | `ubuntu desktop install` | 개발자 옵션 |
 | 영상 하드웨어 해독 | 우분투의 프로그램이 영상을 CPU 대신 폰의 해독 칩으로 풀게 한다 (기본 켬. 하드웨어 해독기가 없는 폰은 CPU 로 푼다). 받는 것은 없고 데스크톱을 다시 열 때부터 듣는다. 상태에 켠 코덱과 요즘의 영상을 푼 해독기가 보인다. Chrome 계열도 실행 옵션 없이 쓴다. 색이 틀릴 수 있는 영상은 [UBUNTU.md](UBUNTU.md#영상-해독) | 없음: 화면 줄 없음 (늘 하는 동작, PRD 결정 143. 끄기: `settings set videoDecode off`) | `settings set` · `video-decode status` | 개발자 옵션 · 늘 |
 | 화면 공유 | 우분투 브라우저의 웹 회의에서 전체 화면이나 창 하나를 보여 준다. 무엇을 보일지는 브라우저와 KDE 의 창이 묻는다 (늘 됨, 설정 없음) | 데스크톱의 브라우저 | 없음: 화면에서만 뜻이 있음 — 무엇을 보일지 사람이 데스크톱의 창에서 고른다 | 명령 없음 |
-| AppImage 열기 (아직 안 됨) | 가상 머신의 우분투에는 AppImage 를 푸는 것이 아직 없어 명령이 실패한다 | (명령줄) | `appimage open` · `appimage list` · `appimage remove` | 개발자 옵션 · 늘 |
 | 백업 내보내기 | 홈, 꾸러미의 이름, 저장소, 고친 설정을 백업 파일로 (비밀번호는 폰 입력 창). 그동안 우분투의 프로그램이 터미널의 것까지 모두 닫힌다 | 설정 › 우분투 › 백업 | `backup export` | 개발자 옵션 + 폰에서 허용 |
 | 백업 가져오기 | 백업의 홈과 설정을 옮겨 온다. 옛 판(0.7.x 까지)의 백업도 된다. 쓰던 홈은 `~/recovered-home` 에 남고, 끊기면 같은 파일로 이어서 한다 ([avf/DESIGN.md](avf/DESIGN.md)) | 설정 › 우분투 › 복원, 설치 가이드 | `backup import` | 개발자 옵션 + 폰에서 허용 |
 | 가져온 결과 보기 | 옮긴 것, 옮기지 않은 것, 할 일. 가져온 뒤 폰 화면에도 한 번 뜬다 | 결과 화면 | `backup result` | 개발자 옵션 |
@@ -143,7 +139,7 @@
 | 주사율 | 모니터를 꽂을 때 걸 주사율 | 설정 › 모니터 › 주사율 창 | `settings set` | 개발자 옵션 |
 | 주사율 낮춤 | 고른 주사율로 붙은 연결이 이어서 두 번 금방 끊기면 그 모니터에는 절반이나 기본 주사율을 쓰고 알린다. 지금 상태, 다시 시도 | 알림, 설정 › 모니터 › 주사율, 주사율 다시 시도 | `monitor status` · `monitor retry` | 늘 · 개발자 옵션 |
 | 폰 화면 저절로 끄기 | 모니터가 붙어 있고 폰을 1분이나 5분 만지지 않으면 폰 화면만 끈다 (기본 끔) | 설정 › 모니터 › 폰 화면 저절로 끄기 | `settings set` | 개발자 옵션 |
-| 기준 화면 | 모니터를 꽂을 때 기준 화면을 모니터로 거는지, 지금 상태, 다시 걸기 | 설정 › 모니터 › 기준 화면 | `settings set` · `pacesetter status` · `pacesetter apply` | 개발자 옵션 · 늘 |
+| 기준 화면 | 모니터를 꽂을 때 기준 화면을 모니터로 거는지, 지금 상태, 다시 걸기 | 설정 › 모니터 › 모니터를 기준 화면으로 (스위치, 줄 안의 '다시 걸기' 버튼) | `settings set` · `pacesetter status` · `pacesetter apply` | 개발자 옵션 · 늘 |
 
 ## 설정 › 연결과 권한
 
@@ -176,7 +172,7 @@
 |---|---|---|---|---|
 | 도움말 | 명령 목록과 읽는 법 | (명령줄) | `help` | 늘 |
 | Pocketop 상태 | 버전·모니터 앱·우분투·업데이트·기준 화면·스트리밍·기다리는 것·마지막 예약 작업 | (명령줄) | `status` | 늘 |
-| 폰 알림 보내기 | 우분투의 프로그램이 폰에 알림을 보낸다 | (명령줄), 폰 알림·오른쪽 칸 | `notify` | 늘 |
+| 폰 알림 보내기 | 우분투의 프로그램이 폰에 알림을 보낸다. 보낸 쪽이 고른 그림(PNG)을 붙이고, 누르면 우분투에서 돌 명령을 달 수 있다 | (명령줄), 폰 알림·오른쪽 칸 | `notify` | 늘 |
 | 주소 열기 | 데스크톱 기본 브라우저의 새 탭에 주소를 연다 (`pocketop-open`) | (명령줄) | `open` | 늘 |
 | 설정 읽기 | 설정 키와 값 | (명령줄), 설정 페이지 | `settings list` · `settings get` | 늘 |
 | 설정 바꾸기 | 설정 값 하나를 바꾸거나 기본값으로. 이 폰에서 안 되는 설정은 켜기를 거절하고 끄기와 되돌리기는 받는다 | (명령줄), 설정 페이지 | `settings set` · `settings reset` | 개발자 옵션 |
@@ -200,6 +196,6 @@
 
 서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율·무선 디버깅 스스로 끄기·폰 화면 저절로 끄기·영상 하드웨어 해독과 켜려면 허용이 필요한 열쇠를 거절한다.
 
-서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `second-screen off` · `second-screen status` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
+서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `second-screen off` · `second-screen status` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop`
 
-화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`·`appimage open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7. 우분투 프로그램의 `xdg-open`(브라우저로 주소 열기)도 우분투 입구의 같은 한도를 탄다.
+화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7. 우분투 프로그램의 `xdg-open`(브라우저로 주소 열기)도 우분투 입구의 같은 한도를 탄다.

@@ -37,7 +37,7 @@ class FromServerTest {
                 "desktop open", "developer off", "help", "job list", "job stop", "mic off", "mic status", "monitor status", "notify",
                 "pacesetter apply", "pacesetter status", "remote close", "remote status", "second-screen off", "second-screen status", "settings get", "settings list", "settings reset",
                 "settings set", "side", "status", "stream close", "stream open", "stream set", "stream status", "terminal close", "tile list",
-                "ubuntu replace stop", "ubuntu status", "update status", "wine status")), got);
+                "ubuntu replace stop", "ubuntu status", "update status")), got);
     }
 
     /** 새 설정은 둘 가운데 하나에 적어야 지나간다: 서버가 바꿔도 되는지를 사람이 정한다 (docs/REMOTE.md 의 열쇠 목록과 함께) */

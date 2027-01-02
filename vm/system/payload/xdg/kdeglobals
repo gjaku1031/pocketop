@@ -1,4 +1,4 @@
-# Pocketop 의 기본 모양 (지금 판의 desktop-overlay 와 같다). 사람이 시스템 설정에서 바꾼 것이 이긴다
+# Pocketop 의 기본 모양. 사람이 시스템 설정에서 바꾼 것이 이긴다
 [KDE]
 LookAndFeelPackage=org.kde.breezedark.desktop
 SingleClick=false

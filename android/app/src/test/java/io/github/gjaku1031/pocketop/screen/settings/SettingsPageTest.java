@@ -30,15 +30,12 @@ class SettingsPageTest {
         return new Values(stored, dev, skip, "0.1", "", c, u);
     }
 
-    /** 데스크톱이 깔린 가상 머신의 판 */
-    private static final SettingsUbuntu.Ubuntu IN_VM = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, true);
-
     /** 결정 143: 기본이 켬이고 끄는 것은 명령뿐이다. 꺼 두었어도 줄은 없다 */
     @Test void 늘_켜_둘_셋은_줄이_없고_기본이_켬이다() {
         for (String key : List.of("shellInput", "videoDecode", "cursorBlur")) {
             assertEquals("on", ((PocketopSettings.Choice) PocketopSettings.ITEMS.stream().filter(i -> i.key.equals(key)).findFirst().orElseThrow()).def, key);
             for (Map<String, ?> stored : List.of(Map.<String, Object>of(), Map.of(key, "off"), Map.of(key, "on")))
-                for (SettingsUbuntu.Ubuntu u : List.of(IN_VM, UBUNTU, SettingsUbuntu.Ubuntu.NONE))
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE))
                     assertEquals(null, row(key, values(stored, false, false, SettingsPage.Connection.NONE, u)), key);
         }
     }
@@ -111,6 +108,7 @@ class SettingsPageTest {
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
             if (java.util.Set.of(PocketopSettings.SHELL_INPUT, PocketopSettings.VIDEO_DECODE, PocketopSettings.CURSOR_BLUR).contains(i.key)) continue;   // 위와 같다 (늘_켜_둘_셋은)
+            if (i.key.equals(PocketopSettings.UPDATE_CHANNEL)) continue;   // 고를 채널이 하나뿐이다
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
         }
     }
@@ -163,7 +161,7 @@ class SettingsPageTest {
 
     @Test void 모니터_묶음은_정보와_주사율과_기준_화면과_알림이다() {
         Values v = values(Map.of(), false, false, PAIRED).monitor(dell(119.998, 120));
-        assertEquals(List.of("monitor_name", "monitor_resolution", PocketopSettings.MONITOR_HZ, PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
+        assertEquals(List.of("monitor_name", "monitor_resolution", PocketopSettings.MONITOR_HZ, PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER), monitorRows(v));
         assertEquals("DELL S2725DC", row("monitor_name", v).value());
         assertEquals("2560×1440", row("monitor_resolution", v).value());
         Values waking = v.monitor(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 60, "모니터 깨어나는 중"));
@@ -174,7 +172,7 @@ class SettingsPageTest {
 
     @Test void 모니터가_없어도_모니터_묶음은_멀쩡하다() {
         Values v = values(Map.of(), false, false, PAIRED);
-        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER), monitorRows(v));
         assertEquals("연결된 모니터 없음", row("monitor_name", v).value());
     }
 
@@ -189,12 +187,14 @@ class SettingsPageTest {
         assertEquals(null, row("cable_help", v.monitor(dell(120, 120))));
     }
 
-    @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
+    @Test void 기준_화면의_지금은_스위치가_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(Known.OFF, Pairing.PAIRED, PacesetterStatus.NOT_USED));
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, "pacesetter_state"), monitorRows(notUsed));
         assertTrue(row("pacesetter_state", notUsed).info().contains("‘무선 디버깅’"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.NOT_PAIRED));
-        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER), monitorRows(notPaired));
+        assertEquals("기준 화면: 페어링 필요", row(PocketopSettings.PACESETTER, notPaired).sub());
+        assertTrue(row(PocketopSettings.PACESETTER, notPaired).info().contains("한 번 페어링 필요"), "무엇을 하면 되는지");
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER), monitorRows(off), "끈 것은 스위치가 말한다");
     }
@@ -239,7 +239,7 @@ class SettingsPageTest {
     }
 
 
-    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null);
+    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, false, null, false, null, null, "", null);
 
     @Test void 무선_디버깅을_끄면_페어링_줄이_없고_따로_된_타일도_없다() {
         Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED));
@@ -364,13 +364,13 @@ class SettingsPageTest {
     private static final int LABEL_KO = 20, LABEL_EN = 44, SUB_KO = 30, SUB_EN = 66;
 
     @Test void 설정_줄의_제목과_작은_글은_한도_안이고_긴_설명은_설명_단추_뒤에_있다() {
-        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, true, true, false, true, "설치 중 3/7", true, null, null, "3일 전", null);
+        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, true, "설치 중 3/7", true, null, null, "3일 전", null);
         for (String lang : List.of("ko", "en")) {
             TestTexts.use(lang);
             boolean ko = lang.equals("ko");
             for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, files(PhoneFilesSwitch.State.ENDING), files(PhoneFilesSwitch.State.ALLOWED), new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
                     new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.WIRELESS_UNKNOWN)))
-                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy, IN_VM)) {
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
                     Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
                         int label = ko ? LABEL_KO : LABEL_EN;
@@ -403,15 +403,42 @@ class SettingsPageTest {
         assertFalse(ids(Group.ABOUT, values(Map.of(PocketopSettings.DEVELOPER, true), true, false)).contains("token"));
     }
 
-    @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {
-        SettingsPage.Connection paired = new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.FAILED);
-        Values v = values(Map.of(), false, false, paired);
-        assertEquals(SettingsPage.set(PocketopSettings.PACESETTER, "off"), SettingsPage.press(row(PocketopSettings.PACESETTER, v)).args());
-        assertEquals("실패", row("pacesetter_again", v).value());
-        assertEquals("pacesetter_apply", SettingsPage.press(row("pacesetter_again", v)).command());
-        assertEquals(null, row("pacesetter_again", values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, paired)));
-        assertEquals(null, row("pacesetter_again", values(Map.of(), false, false)), "페어링 전");
-        assertEquals(null, row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, paired)));
+    private static Row pacer(String on, Pairing p, PacesetterStatus s) {
+        return row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.PACESETTER, on), false, false, new SettingsPage.Connection(Known.ON, p, s)));
+    }
+
+    @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸기_단추가_있다() {
+        Row on = pacer("on", Pairing.PAIRED, PacesetterStatus.FAILED);
+        assertEquals("다시 걸기", on.button().label());
+        assertEquals(SettingsPage.Press.command("pacesetter_apply", Map.of()), SettingsPage.press(on.button()), "단추는 걸기만 하고 스위치를 바꾸지 않는다");
+        assertEquals(SettingsPage.Press.command(SettingsPage.SET, SettingsPage.set(PocketopSettings.PACESETTER, "off")), SettingsPage.press(on), "줄은 스위치다");
+        Row off = pacer("off", Pairing.PAIRED, PacesetterStatus.OFF);
+        assertEquals(null, off.button());
+        assertEquals(null, off.sub(), "끈 것은 스위치가 말한다");
+        assertEquals(SettingsPage.set(PocketopSettings.PACESETTER, "on"), SettingsPage.press(off).args());
+        assertEquals(null, pacer("on", Pairing.NONE, PacesetterStatus.NOT_PAIRED).button(), "페어링 전");
+        assertEquals(null, row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, PAIRED)));
+    }
+
+    @Test void 기준_화면을_거는_중과_결과가_그_줄에_보인다() {
+        assertEquals("기준 화면: 거는 중", pacer("on", Pairing.PAIRED, PacesetterStatus.WORKING).sub());
+        assertEquals("기준 화면: 모니터", pacer("on", Pairing.PAIRED, PacesetterStatus.APPLIED).sub());
+        Row failed = pacer("on", Pairing.PAIRED, PacesetterStatus.FAILED);
+        assertEquals("기준 화면: 실패", failed.sub());
+        assertTrue(failed.info().contains("무선 디버깅 필요") && failed.info().contains("기준 화면을 바꿀 수 없습니다"), "하는 일과 지금 상태의 설명이 한 ⓘ 에");
+    }
+
+    /** 상태가 줄의 작은 글로 들어왔다: 가장 긴 상태도 두 언어에서 한도 안이어야 한다 */
+    @Test void 기준_화면의_모든_상태가_작은_글의_길이_안이다() {
+        try {
+            for (String lang : List.of("en", "ko")) {
+                TestTexts.use(lang);
+                for (PacesetterStatus s : PacesetterStatus.values()) {
+                    String sub = pacer("on", Pairing.PAIRED, s).sub();
+                    assertTrue(sub.length() <= (lang.equals("ko") ? SUB_KO : SUB_EN), lang + ": " + sub);
+                }
+            }
+        } finally { TestTexts.use("ko"); }
     }
 
     @Test void 문제_보고는_한_줄이다() {

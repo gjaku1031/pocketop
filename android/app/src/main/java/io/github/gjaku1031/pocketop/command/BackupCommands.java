@@ -80,7 +80,6 @@ public final class BackupCommands {
                     char[] pw = null;
                     try {
                         String name = call.picked() != null ? run.findPicked(call.picked()) : run.find(call.str("path"));
-                        run.needRoom();
                         if (run.encrypted()) {
                             pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
@@ -110,7 +109,7 @@ public final class BackupCommands {
                     }
                 }));
     
-        // 시험 풀기: 마지막으로 내보낸 파일을 files/import 에 풀어 보기만 한다 (예전 디버그 인텐트 gui restoretest <비밀번호>).
+        // 시험 풀기: 마지막으로 내보낸 파일을 끝까지 읽어 보기만 한다 (예전 디버그 인텐트 gui restoretest <비밀번호>).
         // 비밀번호는 인자가 아니라 폰의 입력 창으로 받는다 (ADR-0070: 비밀값은 명령이 받지 않는다)
         cs.add(Command.of("backup_check", Texts.get(R.string.backup_check_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.backup_check_desc))
@@ -121,7 +120,6 @@ public final class BackupCommands {
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
                     try (BackupRunner.Run held = run) {
                         String name = held.findLastExport();
-                        held.needRoom();
                         char[] pw = null;
                         if (held.encrypted()) {
                             pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);

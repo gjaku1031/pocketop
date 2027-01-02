@@ -495,14 +495,14 @@ static void null_submit2(void)
 	others_live("vkQueueSubmit2 에 0번 명령 버퍼");
 }
 
-static void null_execute(void)
+/* 1번 컨텍스트에 기록하는 중인 명령 버퍼(command) 하나를 연다 */
+static void begin_command(void)
 {
 	const VkCommandPoolCreateInfo pool_info = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 	const VkCommandBufferAllocateInfo allocate = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = pool, .commandBufferCount = 1,
 	};
 	const VkCommandBufferBeginInfo start = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-	const VkCommandBuffer none = VK_NULL_HANDLE;
 	ENCODER(enc);
 
 	begin();
@@ -513,11 +513,40 @@ static void null_execute(void)
 	submit(1, &enc);
 	if (!finish(1))
 		result(false, "명령 버퍼를 만들지 못함");
-	enc.cur = enc.base;
+}
+
+static void null_execute(void)
+{
+	const VkCommandBuffer none = VK_NULL_HANDLE;
+	ENCODER(enc);
+
+	begin_command();
 	vn_encode_vkCmdExecuteCommands(&enc, 0, command, 1, &none);
 	submit(1, &enc);
 	only_it_dies(1, "vkCmdExecuteCommands 에 0번 명령 버퍼");
 	others_live("vkCmdExecuteCommands 에 0번 명령 버퍼");
+}
+
+/* 없는(0번) 파이프라인. RADV 는 이것을 읽다 죽는다. 여기의 lavapipe 는 적어만 두어 살아 있으므로 그 프로그램이 멈추는지로 본다 */
+static void null_bind(VkPipelineBindPoint point, const char *what)
+{
+	ENCODER(enc);
+
+	begin_command();
+	vn_encode_vkCmdBindPipeline(&enc, 0, command, point, VK_NULL_HANDLE);
+	submit(1, &enc);
+	only_it_dies(1, what);
+	others_live(what);
+}
+
+static void null_graphics(void)
+{
+	null_bind(VK_PIPELINE_BIND_POINT_GRAPHICS, "그리기에 0번 파이프라인");
+}
+
+static void null_compute(void)
+{
+	null_bind(VK_PIPELINE_BIND_POINT_COMPUTE, "계산에 0번 파이프라인");
 }
 
 /* 링은 컨텍스트를, 컨텍스트는 링을 기다리게 해 놓고 끝난다 */
@@ -1197,6 +1226,49 @@ static void main_changes(void)
 	       (unsigned long long)stats.copied_frames, slowest * 1000);
 }
 
+/* ---- 도는 동안 앞당김 바꾸기 ---- */
+
+static void drop_frame(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+{
+	(void)user;
+	(void)frame;
+	(void)flip_ns;
+	pocketop_venus_released(venus, buffer, fd);
+}
+
+/* 게스트에 알린 vblank 가 바꾼 만큼 당겨지고, 0 이면 기본(1ms)으로 돌아간다. 알리는 것은 vblank 하나의 때라 박자만큼 달라도 같다 */
+static void lead_changes(void)
+{
+	static const struct pocketop_venus_display main_screen = {
+		.width = 64, .height = 64, .refresh_mhz = 10000, .buffer_count = 3, .vblank_lead_us = 2000, .present = drop_frame,
+	};
+	const uint64_t beat = 100000000;
+	const struct pv_flip flip = { .width = 64, .height = 64, .stride = 256, .guest_ns = 1 };
+	const struct pv_disp *disp;
+	uint64_t at[3] = { 0 };
+	double took;
+
+	screen = &main_screen;
+	begin();
+	disp = (struct pv_disp *)(win + PV_OFF_DISP);
+	resource_create(1, 0, 1 << 16);
+	request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = 1, .body_len = sizeof(flip) }, &flip);
+	for (uint32_t i = 0; i < 2000 && __atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) < 1; i++)
+		usleep(1000);
+	pocketop_venus_vsync(venus, (uint64_t)(now() * 1e9), beat);
+	pocketop_venus_latched(venus, 1, (uint64_t)(now() * 1e9));
+	at[0] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 3000);
+	at[1] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 0);
+	at[2] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	if (!stop(&took))
+		result(false, "멈추지 못함");
+	const uint64_t earlier = (at[0] + beat - at[1] % beat) % beat, later = (at[2] + beat - at[0] % beat) % beat;
+	result(at[0] && earlier == 1000000 && later == 1000000, "2ms 에서 3ms 로 바꾸니 %lluus 당겨지고, 기본으로 바꾸니 처음보다 %lluus 늦춰짐",
+	       (unsigned long long)earlier / 1000, (unsigned long long)later / 1000);
+}
+
 /* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
 
 static atomic_bool presenting;
@@ -1272,6 +1344,8 @@ static const struct {
 	{ "null-submit", null_submit },
 	{ "null-submit2", null_submit2 },
 	{ "null-execute", null_execute },
+	{ "null-graphics", null_graphics },
+	{ "null-compute", null_compute },
 	{ "wait-for-each-other", wait_for_each_other },
 	{ "ring-only", ring_only },
 	{ "never-signaled", never_signaled },
@@ -1285,6 +1359,7 @@ static const struct {
 	{ "second-same", second_same },
 	{ "main-changes", main_changes },
 	{ "second-stop", second_stop },
+	{ "lead-changes", lead_changes },
 };
 
 int main(int argc, char **argv)

@@ -176,7 +176,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     // ================= 모니터 =================
     @Override public String openDesktop() {
-        if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
+        if (!GuestState.read().ready()) return Texts.get(R.string.ubuntu_no_desktop);
         String r = withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
         if (r == null) r = monitorProblem();
         return r;
@@ -484,7 +484,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
             PocketopActivity a = activity;
             if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) lines.add(Texts.get(R.string.cmd_job_stream_pairing));
             PacesetterStatus p = MonitorPacesetter.of(app).status();
-            if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.INSTALLING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
+            if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
             return null;
         });
         return String.join("\n", lines);
@@ -503,14 +503,6 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
         if (pairing) stopped.add(Texts.get(R.string.cmd_job_stream_pairing));   // 답 글은 부른 스레드에서
         return stopped.isEmpty() ? null : String.join(", ", stopped);
-    }
-
-    @Override public String wine() {
-        GuestState g = GuestState.read();
-        String busy = GuestWork.PROCESS.now();
-        return Texts.get(R.string.cmd_wine_off)
-                + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
-                + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy));
     }
 
     // ================= 화면 찍기 =================

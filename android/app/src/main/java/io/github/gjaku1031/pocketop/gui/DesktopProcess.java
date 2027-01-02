@@ -10,7 +10,7 @@ public final class DesktopProcess {
     private DesktopProcess() { }
 
     /**
-     * 프로세스의 이름. 판마다 다르므로(지금 판 {@code :wayland}, avf 판 {@code :gpu}) 매니페스트에 적힌 것을 읽는다.
+     * 프로세스의 이름 ({@code :gpu}). 매니페스트에 적힌 것을 읽는다.
      *
      * @param c 아무 Context
      * @return 꾸러미 이름까지 붙은 프로세스 이름. 읽지 못하면 어느 프로세스와도 같지 않은 빈 글

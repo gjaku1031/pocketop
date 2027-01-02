@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * 백업의 홈을 새 우분투로 옮기는 차례 (docs/avf/DESIGN.md "지금 판의 백업에서 옮겨 오기"). 안드로이드를 쓰지 않는다: 시험은 진짜 relay 에 잇는다.
+ * 백업의 홈을 새 우분투로 옮기는 차례 (docs/avf/DESIGN.md "옛 판의 백업에서 옮겨 오기"). 안드로이드를 쓰지 않는다: 시험은 진짜 relay 에 잇는다.
  * <ol>
  * <li>끝까지 읽어 무엇을 옮길지 정하고 자리를 본다. 여기까지는 아무것도 바꾸지 않는다.</li>
  * <li>새 홈을 옆에 만든다. 끊기면 다음에 이어서 한다.</li>

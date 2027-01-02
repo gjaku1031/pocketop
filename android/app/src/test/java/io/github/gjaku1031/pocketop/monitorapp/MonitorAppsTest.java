@@ -38,7 +38,7 @@ class MonitorAppsTest {
 
     /** 컴포지터·게스트 (처음엔 우분투·데스크탑이 깔렸고 데스크탑이 떠 있다) */
     private class FakeCompositor implements DesktopApp.Compositor {
-        boolean installed = true, interrupted, desktopInstalled = true, up = true, gaveUp;
+        boolean installed = true, interrupted, up = true, gaveUp;
         long startingMs;
         @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
         @Override public void quit() { log.add("gui quit"); }
@@ -48,7 +48,6 @@ class MonitorAppsTest {
         @Override public void readNotice(MonitorNotice.State st) {
             st.noUbuntu = !installed;
             st.ubuntuInterrupted = interrupted;
-            st.desktopInstalled = desktopInstalled;
             st.desktopUp = up;
             st.gaveUp = gaveUp;
             st.startingMs = startingMs;
@@ -300,19 +299,15 @@ class MonitorAppsTest {
     }
 
     @Test
-    void 깨짐_세_갈래가_각자의_안내_글로_간다() {
+    void 깨짐_두_갈래가_각자의_안내_글로_간다() {
         // (a) 우분투 없음·1단계 끊김 → adb
         compositor.installed = false;
         assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 없음", Texts.get(MonitorNotice.UBUNTU_HINT));
         compositor.installed = true;
         compositor.interrupted = true;
         assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치 중단됨", Texts.get(MonitorNotice.UBUNTU_HINT));
-        // (b) 데스크탑 안 깔림 → 설치 안내
+        // (b) 깔렸는데 안 뜸: 잇달아 죽음 / 90초 넘김
         compositor.interrupted = false;
-        compositor.desktopInstalled = false;
-        assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크톱 미설치", Texts.get(MonitorNotice.DESKTOP_HINT));
-        // (c) 깔렸는데 안 뜸: 잇달아 죽음 / 90초 넘김
-        compositor.desktopInstalled = true;
         compositor.up = false;
         compositor.gaveUp = true;
         assertNotice(MonitorNotice.Kind.FAILED, "데스크톱이 반복 종료되어 중지됨", Texts.get(MonitorNotice.FAILED_CRASH_HINT));
@@ -353,7 +348,7 @@ class MonitorAppsTest {
     void 데스크탑을_띄우기_전에_미뤄_둔_일이_있으면_그쪽이_붙잡는다() {
         int other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
         apps.quitDesktop();
-        apps.beforeDesktop(() -> { apps.hold(other, io.github.gjaku1031.pocketop.R.string.notice_changing_ubuntu); return true; });
+        apps.beforeDesktop(() -> { apps.hold(other, io.github.gjaku1031.pocketop.R.string.job_name_base); return true; });
         apps.open(MonitorApp.DESKTOP);   // 꺼 둔 데스크탑을 다시 고름 → 미뤄 둔 일이 먼저
         assertEquals(Integer.valueOf(other), apps.hold());
         assertFalse(apps.guiSurface());
@@ -361,14 +356,14 @@ class MonitorAppsTest {
         assertTrue(apps.guiSurface());
     }
 
-    /** 리뷰 B1 의 재현: 우분투 갱신이 데스크탑을 내린 채 다른 일이 겹쳐도, 각자 제 까닭만 풀고 갇히지 않는다 */
+    /** 리뷰 B1 의 재현: 데스크탑을 내린 일이 둘 겹쳐도, 각자 제 까닭만 풀고 갇히지 않는다 */
     @Test
     void 두_주인의_까닭이_겹쳐도_각자_풀면_데스크탑이_돌아온다() {
-        int changing = io.github.gjaku1031.pocketop.R.string.notice_changing_ubuntu, other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
-        apps.hold(changing, null);   // 설정 › 우분투 › 갱신 (데스크톱을 닫고)
-        apps.hold(other, null);       // 갱신이 끝나는 순간 미뤄 둔 다른 일이 시작
+        int changing = io.github.gjaku1031.pocketop.R.string.job_name_base, other = io.github.gjaku1031.pocketop.R.string.notice_install_title;
+        apps.hold(changing, null);
+        apps.hold(other, null);       // 앞의 일이 끝나는 순간 미뤄 둔 다른 일이 시작
         assertEquals(Integer.valueOf(other), apps.hold());
-        apps.release(changing);      // 갱신 명령이 데스크톱을 되돌림: 다른 일이 아직 쥐고 있다
+        apps.release(changing);      // 앞의 일이 데스크탑을 되돌림: 다른 일이 아직 쥐고 있다
         assertEquals(Integer.valueOf(other), apps.hold());
         assertFalse(apps.guiSurface());
         apps.release(other);          // 그 일의 끝: 남이 이미 푼 까닭을 되살리지 않는다

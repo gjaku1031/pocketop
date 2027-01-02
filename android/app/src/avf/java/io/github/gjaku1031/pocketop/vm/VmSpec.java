@@ -41,15 +41,16 @@ record VmSpec(File kernel, File initrd, List<File> disks, int memMb, int swapMb,
     long windowStart() { return RAM_START + (memMb / ALIGN_MB * ALIGN_MB - ALIGN_MB) * MB - sharedBytes(); }
 
     /**
-     * 커널 인자. {@code arm64.nompam} 은 삼성 칩에서 부팅을 멈추는 MPAM 레지스터를 건드리지 않게 하고, 콘솔 둘은 드라이버가 오르기 전과 뒤의 글을
-     * 모두 받는다. {@code panic=0} 이라 커널이 죽으면 그 자리에 서 있고, 앱이 콘솔의 글을 보고 끈다.
+     * 커널 인자. {@code arm64.nompam} 은 삼성 칩에서 부팅을 멈추는 MPAM 레지스터를 건드리지 않게 한다. 커널의 글은 드라이버가 오르기 전에는
+     * {@code earlycon} 이, 오른 뒤에는 {@code ttyS0} 이 이어받아 한 번씩 찍는다. {@code hvc0} 은 쓰지 않는다: 글마다 메모리를 얻어야 해서,
+     * 메모리가 모자라 죽는 때의 글을 잃는다. {@code panic=0} 이라 커널이 죽으면 그 자리에 서 있고, 앱이 콘솔의 글을 보고 끈다.
      * 언어와 시간대는 우분투를 까는 쪽이 읽는다. 쓸 수 없는 값이면 넣지 않는다: 고쳐 넣으면 다른 이름이 된다.
      *
      * @return 빈칸으로 나눈 인자들
      */
     List<String> params() {
         List<String> all = new ArrayList<>(List.of(String.format(Locale.ROOT, "pocketop_window=0x%x,0x%x", windowStart(), sharedBytes()) + (swapMb == 0 ? "" : String.format(Locale.ROOT, ",0x%x", swapAreaBytes())),
-                "arm64.nompam", "earlycon", "keep_bootcon", "console=ttyS0", "console=hvc0", "panic=0"));
+                "arm64.nompam", "earlycon", "console=ttyS0", "panic=0"));
         // 앱이 폰의 VPN 을 보고 길을 정해 줄 때까지 밖으로 나가지 않는다 (vm/session/net, net/Way)
         if (network) all.add("pocketop.net=held");
         if (swapMb != 0) all.add("pocketop.swap");

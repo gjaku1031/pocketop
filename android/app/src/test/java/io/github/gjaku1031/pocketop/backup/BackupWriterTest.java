@@ -97,7 +97,7 @@ class BackupWriterTest {
         Files.createDirectories(base.resolve("moonlight"));
         byte[] big = new byte[3 << 20];
         new java.util.Random(7).nextBytes(big);   // 압축이 안 돼 암호 조각·디스크 쓰기가 여러 번 돈다
-        Files.write(base.resolve("font.ttf"), big);
+        Files.write(base.resolve("moonlight/client.p12"), big);
         Files.write(base.resolve("moonlight/client.key"), new byte[] {9});
 
         ByteArrayOutputStream file = new ByteArrayOutputStream();
@@ -115,15 +115,14 @@ class BackupWriterTest {
                 BackupCipher.decrypt(new java.io.ByteArrayInputStream(file.toByteArray()), "testpass123".toCharArray()))) {
             byte[] h = new byte[512];
             while (Backup.readFully(in, h)) {
-                String name = Backup.cstr(h, 0, 100);
+                String name = new String(Backup.cbytes(h, 0, 100), StandardCharsets.UTF_8);
                 if (name.isEmpty()) break;
                 names.add(name);
                 long size = Backup.parseNumber(h, 124, 12);
                 Backup.skip(in, size + Backup.pad(size));
             }
         }
-        assertEquals(List.of(BackupEntries.MANIFEST, "files/moonlight/", "files/moonlight/client.key", "files/font.ttf"), names,
-                "담는 목록 순서 (moonlight, font.ttf)");
+        assertEquals(List.of(BackupEntries.MANIFEST, "files/moonlight/", "files/moonlight/client.key", "files/moonlight/client.p12"), names);
     }
 
     @Test

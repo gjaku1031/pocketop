@@ -16,12 +16,12 @@ import io.github.gjaku1031.pocketop.media.GuestPulse;
 import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
 
 /**
- * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
+ * 메인 프로세스 쪽: GuiService(:gpu) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
  * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
  * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.
  */
-public class GuiClient implements GuiCommands {
+public class GuiClient {
     static final String TAG = "PocketopGui";
     /** evdev 버튼 */
     public static final int BTN_LEFT = 0x110, BTN_RIGHT = 0x111, BTN_MIDDLE = 0x112;
@@ -420,16 +420,6 @@ public class GuiClient implements GuiCommands {
      */
     public void cursorBlur(boolean on) { link.cursorBlur(on); }
 
-    /**
-     * 기준 화면이 모니터로 걸렸는지 알린다: wayland.log 의 모니터 기준 끊김을 믿을지. 연결될 때마다 다시 보낸다.
-     *
-     * @param on 모니터가 기준 화면이면 true
-     */
-    public void pacesetterMonitor(boolean on) { link.pacesetter(on); }
-
-    /** 디버그: 게스트 명령 (결과는 :wayland 프로세스의 files/gui/cmd.log). 연결 전이면 연결되면 보낸다. 바로 보냈으면 true */
-    @Override public boolean cmd(String c) { return link.once(DesktopCodes.T_CMD, c); }
-
     /** 브라우저를 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" */
     private boolean browserUp;
     /** 데스크탑·브라우저를 띄우는 중 (게스트가 처음 연 주소, 데스크탑이 없을 때): 모니터가 안내 한 줄을 보인다. 메인 스레드 */
@@ -457,9 +447,6 @@ public class GuiClient implements GuiCommands {
         browserStarting = false;
         if (was && onBrowserShown != null) onBrowserShown.accept(ok);
     }
-
-    /** 디버그: 컴포지터 박자 "off" | "on [오프셋us]" | "commit [오프셋us]" | "raw [초] [기다림초]" (ADR-0019). 답 한 줄 */
-    @Override public String pace(String setting) { return link.pace(setting); }
 
     /**
      * 한글: 확정된 글자를 데스크탑에 넣는다.

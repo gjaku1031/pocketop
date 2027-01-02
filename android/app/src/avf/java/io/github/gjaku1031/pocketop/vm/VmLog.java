@@ -40,6 +40,9 @@ final class VmLog {
         this.max = max;
     }
 
+    /** @return 기록 파일들, 오래된 것부터. 아직 없는 것도 든다 */
+    List<File> files() { return List.of(lastHead, last, nowHead, now); }
+
     /** 새 부팅을 시작한다: 지금까지의 것이 앞 것이 된다 */
     synchronized void begin() {
         close();

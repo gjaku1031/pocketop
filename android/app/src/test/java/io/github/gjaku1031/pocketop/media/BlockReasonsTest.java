@@ -62,8 +62,8 @@ class BlockReasonsTest {
 
     @Test void 같은_등급이면_먼저_켜진_것() {
         BlockReasons r = new BlockReasons();
-        r.set(Source.CAMERA_DENIED, Grade.PERMISSION, CALL);
-        r.set(Source.CAMERA_SESSION, Grade.PERMISSION, TAKEN);
+        r.set(Source.MIC_PERMISSION, Grade.PERMISSION, CALL);
+        r.set(Source.MIC_SOURCE, Grade.PERMISSION, TAKEN);
         assertEquals(CALL, r.shown());
     }
 

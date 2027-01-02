@@ -151,7 +151,7 @@ public final class ImportReport {
         if (o.optBoolean("prefs")) moved.add(Texts.get(R.string.import_r_prefs));
         if (!list("installed").isEmpty()) moved.add(Texts.get(R.string.import_r_installed, list("installed").size()));
 
-        if (ubuntu()) not.add(Texts.get(o.optInt("format") >= Backup.VM_FORMAT ? R.string.import_r_system_again : R.string.import_r_system));
+        if (ubuntu()) not.add(Texts.get(o.optInt("format") >= Backup.FORMAT ? R.string.import_r_system_again : R.string.import_r_system));
         if (o.optBoolean("appLeft")) not.add(Texts.get(R.string.import_r_app_left));
         if (!left.isEmpty()) not.add(Texts.get(R.string.import_left_settings, names(left, shown)));
         if (!keyless.isEmpty()) not.add(Texts.get(R.string.import_r_keyless, names(keyless, shown)));

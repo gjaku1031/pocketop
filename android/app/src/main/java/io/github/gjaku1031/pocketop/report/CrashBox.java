@@ -20,14 +20,10 @@ final class CrashBox {
     /** 남기는 기록의 수. 넘으면 오래된 것부터 지운다: 앱이 뜨자마자 거듭 죽어도 폴더가 늘지 않고, 가장 새것이 남는다 */
     static final int RAW = 5;
 
-    /** 0.5.x 의 크래시 자동 보고가 쓰던 것 (0.6.0 에서 없앰): 보낼 보고, 장부, 묻기 표시, 시험 서버 주소 */
-    private static final String[] RETIRED = {"out", "state.json", "asked", "server"};
-
-    private final File dir, raw;
+    private final File raw;
 
     /** @param dir 앱의 {@code files/crash} */
     CrashBox(File dir) {
-        this.dir = dir;
         raw = new File(dir, "raw");
     }
 
@@ -43,7 +39,7 @@ final class CrashBox {
         for (int n = 0; n < all.size() - RAW; n++) all.get(n).delete();
     }
 
-    /** @return 남은 기록 파일. 오래된 것부터. 옛 판이 남긴 "때-pid.2"·"때-native" 꼴도 같은 기록이다 */
+    /** @return 남은 기록 파일. 오래된 것부터 */
     List<File> raw() { return files(raw); }
 
     /**
@@ -63,32 +59,12 @@ final class CrashBox {
         return out;
     }
 
-    /**
-     * 옛 판의 크래시 자동 보고가 남긴 파일을 지운다 ({@link #RETIRED}). 남은 기록({@code raw/})은 둔다.
-     *
-     * @return 지운 것이 있으면 true
-     */
-    boolean sweepRetired() {
-        boolean any = false;
-        for (String name : RETIRED) {
-            File f = new File(dir, name);
-            if (f.isDirectory()) for (File in : listed(f)) in.delete();
-            any |= f.delete();
-        }
-        return any;
-    }
-
     /** 이름 앞이 때라 이름의 차례가 때의 차례다. 쓰다 만 것은 빼고 */
     private static List<File> files(File dir) {
         File[] all = dir.listFiles((d, name) -> !name.endsWith(".tmp"));
         if (all == null) return List.of();
         Arrays.sort(all);
         return Arrays.asList(all);
-    }
-
-    private static List<File> listed(File dir) {
-        File[] all = dir.listFiles();
-        return all == null ? List.of() : Arrays.asList(all);
     }
 
     /** 반쯤 쓴 파일을 남기지 않는다 */

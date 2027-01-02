@@ -125,6 +125,14 @@ public final class VmService extends Service {
     static File dir(Context c) { return new File(c.getFilesDir(), "vm"); }
 
     /**
+     * 콘솔과 켜고 끈 차례의 기록 (명령 {@code pocketop vm log} 가 읽는 것).
+     *
+     * @param c 앱
+     * @return 앞 부팅부터 이번 부팅까지의 파일들. 아직 없는 것도 든다
+     */
+    public static java.util.List<File> logs(Context c) { return new VmLog(dir(c)).files(); }
+
+    /**
      * 우분투의 디스크. 파일만 보고 가상 머신이나 {@code :vm} 프로세스를 부르지 않는다.
      *
      * @param c 아무 Context

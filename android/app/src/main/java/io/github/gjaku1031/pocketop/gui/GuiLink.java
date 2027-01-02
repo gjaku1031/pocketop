@@ -5,9 +5,9 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.ArrayDeque;
 
 /**
- * 컴포지터(:wayland, {@link GuiService}) 와의 연결이 기억하는 것 (F-14).
- * 원하는 상태(소리 출력·모니터 Surface·박자)는 마지막 값을 쥐고 있다가 연결될 때마다 다시 보낸다.
- * 일회성 명령(게스트 명령, 박자 원시 기록)은 연결 전에 오면 줄을 세웠다 연결되면 보낸다.
+ * 컴포지터(:gpu, {@link GuiService}) 와의 연결이 기억하는 것 (F-14).
+ * 원하는 상태(소리 출력·모니터 Surface)는 마지막 값을 쥐고 있다가 연결될 때마다 다시 보낸다.
+ * 일회성 명령(주소 열기)은 연결 전에 오면 줄을 세웠다 연결되면 보낸다.
  * 키·마우스·한글 글자는 그때뿐인 입력이라 연결이 없으면 버린다 (늦게 들어가면 엉뚱한 곳을 누른다).
  * 그래서 부르는 쪽은 연결됐는지 묻지 않는다.
  * <p>
@@ -56,10 +56,6 @@ final class GuiLink<S> {
     private String keyboardLayout;
     /** 커서의 모션 블러. 끈 것도 보낸다: 켜 둔 우분투는 앱이 새로 떠도 그대로 돈다. 모르면 null */
     private Boolean cursorBlur;
-    /** 마지막으로 원한 박자 (PaceSetting 글자). 이 프로세스에서 정한 적 없으면 null: :wayland 가 저장한 값을 그대로 둔다 */
-    private String pace;
-    /** 기준 화면이 모니터로 걸렸나. 이 프로세스에서 알린 적 없으면 null */
-    private Boolean pacesetterMonitor;
     /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null. 비밀은 보낼 때까지만 쥔다 ({@link #sendClipboard}) */
     private String clipboard;
     private boolean clipboardSecret;
@@ -79,9 +75,7 @@ final class GuiLink<S> {
     private static final class Once {
         final int code;
         final String text;
-        /** 컴포지터가 떠 있어야 받는다 (박자 원시 기록: 떠 있지 않으면 GuiService 가 버린다) */
-        final boolean needsSurface;
-        Once(int code, String text, boolean needsSurface) { this.code = code; this.text = text; this.needsSurface = needsSurface; }
+        Once(int code, String text) { this.code = code; this.text = text; }
     }
 
     /** 컴포지터 프로세스가 죽었다 다시 연결될 때 (모니터 화면이 SurfaceView 를 새로 만들어야 함) */
@@ -111,10 +105,7 @@ final class GuiLink<S> {
         if (keyboardLayout != null) to.text(DesktopCodes.T_KEYBOARD_LAYOUT, keyboardLayout);
         if (cursorBlur != null) to.ints(DesktopCodes.T_CURSOR_BLUR, cursorBlur ? 1 : 0, 0, true);
         if (!desktopWanted) to.ints(DesktopCodes.T_DESKTOP, 0, 0, false);
-        // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
         if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz, dpi);
-        if (pace != null) to.text(DesktopCodes.T_PACE, pace);
-        if (pacesetterMonitor != null) to.ints(DesktopCodes.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
         // 새로 뜬 컴포지터의 클립보드는 비어 있다: 마지막 글을 다시 넣는다 (컴포지터가 아직 안 떴으면 GuiService 가 뜰 때 넣는다)
         if (clipboard != null) sendClipboard();
         flush();
@@ -127,7 +118,6 @@ final class GuiLink<S> {
         surface = s; this.w = w; this.h = h; this.wantedHz = wantedHz; this.activeHz = activeHz; this.dpi = dpi;
         if (wire == null) { bind.run(); return; }
         surfaceSent = wire.surface(s, w, h, wantedHz, activeHz, dpi);
-        flush();   // Surface 를 기다리던 박자 원시 기록
     }
 
     /**
@@ -149,12 +139,6 @@ final class GuiLink<S> {
 
     /** 설치 일이 끝났다. 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
     void desktopInstalled() { if (wire != null) wire.ints(DesktopCodes.T_INSTALLED, 0, 0, true); }
-
-    /** 기준 화면이 모니터로 걸렸는지. 연결될 때마다 다시 보낸다: 컴포지터 프로세스가 새로 뜨면 0 에서 시작한다 */
-    void pacesetter(boolean monitor) {
-        pacesetterMonitor = monitor;
-        if (wire != null) wire.ints(DesktopCodes.T_PACESETTER, monitor ? 1 : 0, 0, true);
-    }
 
     /**
      * 데스크탑 클립보드에 넣는다. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다
@@ -235,48 +219,17 @@ final class GuiLink<S> {
     }
 
     /** 일회성 명령: 보낼 수 있으면 바로, 아니면 연결을 청하고 줄을 세운다. 바로 보냈으면 true */
-    boolean once(int code, String text) { return once(new Once(code, text, false)); }
-
-    private boolean once(Once c) {
+    boolean once(int code, String text) {
+        Once c = new Once(code, text);
         once.add(c);
         if (wire == null) { bind.run(); return false; }
         flush();
         return !once.contains(c);
     }
 
-    /** 줄 선 일회성 명령을 보낸다. Surface 가 있어야 하는 것은 Surface 를 넘긴 뒤까지 남긴다. 보내다 실패하면 거기서 멈춘다 (다음 연결에서) */
+    /** 줄 선 일회성 명령을 보낸다. 보내다 실패하면 거기서 멈춘다 (다음 연결에서) */
     private void flush() {
-        ArrayDeque<Once> keep = new ArrayDeque<>();
-        while (!once.isEmpty()) {
-            Once c = once.peek();
-            if (c.needsSurface && !surfaceSent) { keep.add(once.poll()); continue; }
-            if (!wire.text(c.code, c.text)) break;
-            once.poll();
-        }
-        keep.addAll(once);
-        once.clear();
-        once.addAll(keep);
-    }
-
-    /**
-     * 디버그 명령 debug pace ... (ADR-0019). 값을 여기서 먼저 읽어 틀리면 보내지 않는다.
-     * 박자 설정은 원하는 상태로 쥐고(다시 연결돼도 같은 박자), raw 는 컴포지터가 뜬 뒤(Surface 를 넘긴 뒤) 한 번 보낸다. 답 한 줄을 준다.
-     */
-    String pace(String text) {
-        String t = text == null ? "" : text.trim();
-        if (PaceSetting.Raw.is(t)) {
-            PaceSetting.Raw r = PaceSetting.Raw.parse(t);
-            if (r == null) return "모르는 값: " + t + " (raw [초 1~" + PaceSetting.Raw.MAX_SECONDS + "] [기다림초 0~" + PaceSetting.Raw.MAX_WAIT + "])";
-            boolean sent = once(new Once(DesktopCodes.T_PACE, r.toString(), true));
-            return (sent ? "보냄: " : wire == null ? "연결되면 보냄: " : "모니터 Surface 가 생기면 보냄 (데스크탑을 띄우면): ") + r;
-        }
-        PaceSetting p = PaceSetting.parse(t);
-        if (p == null) return "모르는 값: " + t + " (off | on [오프셋us] | commit [오프셋us] | raw [초] [기다림초])";
-        pace = p.toString();
-        if (wire != null && wire.text(DesktopCodes.T_PACE, pace)) return "보냄: " + pace;
-        // 설정은 :wayland 프로세스가 저장한다: 연결해서 넘긴다 (데스크탑이 떠 있지 않아도 저장돼 뜰 때 적용된다)
-        if (wire == null) bind.run();
-        return "연결되면 보냄: " + pace;
+        while (!once.isEmpty() && wire.text(once.peek().code, once.peek().text)) once.poll();
     }
 
     /**

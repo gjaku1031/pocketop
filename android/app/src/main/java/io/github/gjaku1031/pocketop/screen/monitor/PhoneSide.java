@@ -5,7 +5,7 @@ package io.github.gjaku1031.pocketop.screen.monitor;
  * 모니터를 꽂자 DeX 가 포커스를 가져갔을 때({@link #claim}).
  * <p>
  * 모니터 쪽에서 열리는 까닭: DeX 는 모니터에도 앱을 연다: DeX 의 홈에서 아이콘을 누르거나,
- * 마지막에 만진 화면이 모니터였으면 거기서 열린다. 그 자리에서는 안드로이드 17 이 모니터 창을 거절한다 (F-200).
+ * 마지막에 만진 화면이 모니터였으면 거기서 열린다. 그 자리에서는 안드로이드 17 이 모니터 창을 거절한다 (F-200, UPSTREAM.md U-65).
  * <p>
  * 옮기기는 모니터에 올 때마다 한 번이다. 부른 것을 DeX 가 되돌리는 폰에서 둘이 끝없이 주고받지 않게,
  * {@value #WINDOW_MS}ms 안에 {@value #LIMIT}번 불렀으면 그만두고 사람의 손을 기다린다. 안드로이드 없이 돈다 (JVM 시험). 메인 스레드 전용.
@@ -22,19 +22,6 @@ public final class PhoneSide {
     static final long SOON_MS = BRING_MS + 200;
     /** 되찾자마자 잃기를 되풀이할 때 그 사이가 늘어나는 끝 (ms) */
     public static final long BRING_MAX_MS = 60_000;
-
-    private static volatile boolean leads;
-
-    /** 이 판은 모니터 화면을 띄우려고 폰의 앞자리를 챙긴다. 부르지 않은 판(매일 쓰는 지금 판)은 하던 대로다. 앱이 뜰 때 한 번 */
-    public static void lead() { leads = true; }
-
-    /**
-     * 이 판이 폰의 앞자리를 챙기는가: 모니터 쪽에서 열리면 폰에서 새로 열고, 안드로이드 17 에서 DeX 가 가져간 포커스를 되찾고 작업 표시줄을 숨기고,
-     * 모니터 화면이 뜨지 않으면 명령이 실패로 답한다 (F-200, F-201).
-     *
-     * @return {@link #lead} 를 부른 판이면 true
-     */
-    public static boolean leads() { return leads; }
 
     /** 할 일 */
     public enum Do {

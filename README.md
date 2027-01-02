@@ -149,7 +149,7 @@ Third-party code in this repository. Every file and asset, with versions and ope
 
 | Path | From | License |
 |---|---|---|
-| `.../pocketop/childlimit/ChildProcessLimit.java`; `guest/assets/linux/pocketop-ime` follows the structure of its input method daemon | [DroidDeck](https://gitlab.com/droiddeck/DroidDeck), modified | GPL-3.0 |
+| `guest/assets/linux/pocketop-ime` (the structure of its input method daemon) | [DroidDeck](https://gitlab.com/droiddeck/DroidDeck), modified | GPL-3.0 |
 | `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/pocketopvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |

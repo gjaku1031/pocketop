@@ -77,10 +77,10 @@ class ExitOfUnfinishedTest {
     }
 
     @Test void 긴_일이_끝나기를_기다려야_하면_안_됨이다() {
-        work = "우분투 갱신";
+        work = "우분투 다시 설치";
         Reply no = run("update", "install");
         assertEquals(Exit.FAILED, no.exit);
-        assertTrue(no.text.contains("우분투 갱신"), no.text);
+        assertTrue(no.text.contains("우분투 다시 설치"), no.text);
         assertEquals(List.of(), did, "설치를 시작하지 않는다");
     }
 

@@ -112,7 +112,7 @@ public final class AndroidBackupPort implements BackupRunner.Port {
             return source(u, Texts.get(R.string.backup_newest));
         }
         File f = io.github.gjaku1031.pocketop.command.GuestPath.hostFile(guestPath);
-        // 폰에서 바로 열 수 없는 자리(avf 판의 우분투 안)면 없는 것으로 친다
+        // 폰에서 바로 열 수 없는 자리(우분투 안)면 없는 것으로 친다
         Uri u = f == null ? null : io.github.gjaku1031.pocketop.phonefiles.PhoneStorage.readable(app, f);
         if (u == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_file, guestPath));
         return source(u, guestPath);
@@ -131,7 +131,6 @@ public final class AndroidBackupPort implements BackupRunner.Port {
         return new BackupRunner.Source() {
             @Override public String name() { return name; }
             @Override public boolean encrypted() throws IOException { return Backup.encrypted(app, u); }
-            @Override public void needRoom() throws IOException { Backup.needRoom(app, u); }
             @Override public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
                 return Backup.restore(app, u, password, progress::accept, swap, keepLocked);
             }

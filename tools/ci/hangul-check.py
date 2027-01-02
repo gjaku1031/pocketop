@@ -11,7 +11,7 @@ Java 에서는 Texts.get(R.string.이름) 으로 꺼낸다. 화면을 Canvas·Ja
     사용자에게 그대로 보이는 ShownFailure·BadArgs 는 지나가지 않는다.
   @NotShown("까닭") (text/NotShown) 을 붙인 선언 안, 그리고 그것을 붙인 매개변수에 같은 파일에서 넘기는 글.
 
-게스트(guest/)의 글은 guest-hangul-check.py 가 본다.
+우분투에 담기는 파일의 글은 guest-hangul-check.py 가 본다.
 
 usage: tools/ci/hangul-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/hangul-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)

@@ -12,11 +12,11 @@
 **같이 고칠 것**
 - 모든 기능은 명령 `pocketop <묶음> <동작>` 으로 닿는다 ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). 기능을 더하거나 바꾸면 명령과 `docs/FEATURES.md` 의 줄을 같이 고치고, `tools/dev/commands-doc.sh` 로 `docs/COMMANDS.md` 를 다시 만든다 (손으로 고치지 않는다).
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE`. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
-- 남의 코드에 고침·우회를 얹거나 지우면 [docs/UPSTREAM.md](docs/UPSTREAM.md) 의 표와 코드 머리의 `UPSTREAM.md U-번호` (검사: `tools/ci/upstream-ledger-check.py`). 판을 내기 전에는 `tools/upstream/watch.py` 로 상류가 바뀌었는지 본다.
+- 남의 결함이나 제약을 막아 두는 것(고쳐 싣기, 피해 가기)을 만들거나 지우면 [막아 둔 것의 장부](docs/UPSTREAM.md)와 그 코드의 `UPSTREAM.md U-번호` (검사: `tools/ci/upstream-ledger-check.py`). 판을 내기 전에는 `tools/upstream/watch.py` 로 상류가 바뀌었는지 본다.
 
 **보이는 글** (자세히: [CODING_STANDARDS.md](CODING_STANDARDS.md#사용자에게-보이는-글))
 - Java 에 박지 않는다. `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)`. 로그는 한국어 그대로.
-- 터미널에 찍히는 글은 언어 설정과 상관없이 영어만, 폰 화면의 글은 폰의 언어 (PRD 결정 128). 게스트 스크립트(`guest/`)는 `t "한국어" "English"` 로 둘 다 준다.
+- 터미널에 찍히는 글은 언어 설정과 상관없이 영어만, 폰 화면의 글은 폰의 언어 (PRD 결정 128). 우분투에 담기는 스크립트(`guest/`, `vm/system`, `vm/session`)는 `t "한국어" "English"` 로 둘 다 준다.
 - 말투와 용어는 [docs/WRITING.md](docs/WRITING.md). 검사: `tools/ci/` 의 `hangul-check.py`, `guest-hangul-check.py`, `writing-check.py`.
 
 **개인 정보와 커밋**

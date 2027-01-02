@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** 지어낸 지금 판의 백업 (암호와 압축을 벗긴 tar). 이름은 우분투의 절대 경로로 준다 */
+/** 지어낸 옛 판의 백업 (암호와 압축을 벗긴 tar). 이름은 우분투의 절대 경로로 준다 */
 final class MadeBackup {
     static final String APP = "io.example.old";
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

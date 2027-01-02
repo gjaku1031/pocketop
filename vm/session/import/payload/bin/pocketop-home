@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""홈을 들여오고 내보내는 우분투 쪽 (avf 판). 앱이 root 로 부른다 (android 의 backup/HomeTool).
+"""홈을 들여오고 내보내는 우분투 쪽. 앱이 root 로 부른다 (android 의 backup/HomeTool).
 
 들여오기: 새 홈을 /home/.pocketop-import/new 에 다 만든 뒤 이름만 바꾼다. 그 전에는 어디서 끊겨도 쓰던 홈이 그대로다.
 ID 는 백업 파일의 이름표다: 앞의 앱이 띄워 둔 것이 늦게 돌아 다른 백업의 새 홈에 손대지 못하게 낱말마다 준다.
@@ -33,7 +33,7 @@ STATE = SPOT + "/state.json"
 STALE = 7 * 86400                        # 만들던 것을 이만큼(초) 잇지 않으면 지운다. 백업 파일은 폰에 그대로 있다
 LOCK = "/run/pocketop-home.lock"
 PLACED = "/var/lib/pocketop/placed"      # 우리가 우분투에 놓은 파일의 본 (vm/system/init 의 place_files)
-KEPT = "recovered-home"                  # 지금 판의 다시 설치와 같은 이름 (guest/GuestInstall)
+KEPT = "recovered-home"                  # 옛 판의 다시 설치와 같은 이름 (guest/GuestInstall)
 ROOTS = ["/etc", "/usr/local", "/opt", "/root", "/srv", "/var/spool/cron/crontabs", "/usr/share/keyrings"]
 libc = ctypes.CDLL(None, use_errno=True)
 

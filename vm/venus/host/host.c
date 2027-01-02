@@ -1390,6 +1390,17 @@ void pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_m
 		tell_mode(host, PV_SCREEN_MAIN, width, height, refresh_mhz, direct ? PV_MODE_F_DIRECT : 0);
 }
 
+void pocketop_venus_set_lead(struct pocketop_venus *venus, int32_t lead_us)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	struct pv_screen *screen = &host->screens[PV_SCREEN_MAIN];
+
+	pthread_mutex_lock(&screen->mutex);
+	if (screen->display)
+		pv_display_lead(screen->display, lead_us);
+	pthread_mutex_unlock(&screen->mutex);
+}
+
 bool pocketop_venus_set_second(struct pocketop_venus *venus, const struct pocketop_venus_display *display)
 {
 	struct pv_host *host = (struct pv_host *)venus;

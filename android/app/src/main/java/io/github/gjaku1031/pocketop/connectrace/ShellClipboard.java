@@ -28,7 +28,7 @@ import java.lang.reflect.Method;
  * </ul>
  * 읽기({@code getPrimaryClip}·{@code getPrimaryClipDescription})와 바뀜 듣기({@code add/removePrimaryClipChangedListener})도 패키지 뒤의 모양은 같다.
  * 셸은 {@code READ_CLIPBOARD_IN_BACKGROUND} 를 가져 앞에 있지 않아도 읽는다 (AOSP {@code ClipboardService.clipboardAccessAllowed}, ADR-0079).
- * app_process 로 바로 띄운 프로세스라 숨은 API 제한이 없다 (ADR-0030 결정 3).
+ * app_process 로 바로 띄운 프로세스라 숨은 API 제한이 없다 (ADR-0030 결정 3). UPSTREAM.md U-68.
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 final class ShellClipboard implements ClipDoor.Setter, ClipWatch.Source {

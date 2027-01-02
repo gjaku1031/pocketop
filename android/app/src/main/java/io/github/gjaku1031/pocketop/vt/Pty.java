@@ -36,12 +36,6 @@ public final class Pty {
      * @return 종료 값, 시그널로 끝났으면 −(시그널 번호)
      */
     public static native int waitFor(int pid);
-    /**
-     * 마스터 fd 를 닫는다.
-     *
-     * @param fd {@link #create} 가 준 마스터 fd
-     */
-    public static native void close(int fd);
 
     private Pty() { }
 }

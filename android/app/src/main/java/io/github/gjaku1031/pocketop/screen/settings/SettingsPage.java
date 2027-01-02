@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -178,8 +177,6 @@ public final class SettingsPage {
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, null, false).explain(Texts.get(R.string.settings_update_sub)));
-                // 가상 머신의 판은 채널이 하나다 (update/Channel)
-                if (!v.ubuntu.inVm()) out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
@@ -218,14 +215,22 @@ public final class SettingsPage {
         Known usb = v.connection.usbNow;
         out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, usb == Known.ON ? null
                 : Texts.get(usb == Known.OFF ? R.string.settings_phone_screen_usb_off : R.string.settings_phone_screen_usb_unknown), v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
-        // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
-        boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
-        Row pacer = toggle(PocketopSettings.PACESETTER, v);
-        if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, null, pacer.on).explain(Texts.get(R.string.settings_pacesetter_sub)));
-        if (use && pacer.on && c.pairing == Pairing.PAIRED)
-            out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
-        else if (!use || pacer.on)
-            out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
+        // 무선 디버깅을 쓰지 않으면 기준 화면을 켜고 끌 것이 없다. 그때도 지금 상태와 할 일은 보인다
+        if (toggle(PocketopSettings.WIRELESS_USE, v).on) out.add(pacer(v));
+        else out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
+    }
+
+    /**
+     * '모니터를 기준 화면으로' 한 줄: 스위치, 지금 상태(거는 중과 결과도), '다시 걸기' 단추. 끈 것은 스위치가 말하니 상태를 적지 않는다.
+     * 페어링 전에는 다시 걸어도 걸리지 않아 단추가 없다
+     */
+    private static Row pacer(Values v) {
+        Connection c = v.connection;
+        Row use = toggle(PocketopSettings.PACESETTER, v);
+        String info = Texts.get(R.string.settings_pacesetter_sub);
+        if (!use.on) return use.explain(info);
+        Row again = c.pairing == Pairing.PAIRED ? new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), null, null, false) : null;
+        return new Row(use.id, use.kind, use.label, null, Texts.get(R.string.pace_line, c.pacesetter.sub()), true, info + "\n\n" + c.pacesetter.message(), again, null);
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -344,7 +349,7 @@ public final class SettingsPage {
         public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
 
         /** 누름이 하는 일의 꼴. {@code COMMAND} 만 명령을 부르고 나머지는 화면이 한다. */
-        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 데스크톱 전용 모드가 끌 앱을 보이는 창 */ ONLY, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
+        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 데스크톱 전용 모드가 끌 앱을 보이는 창 */ ONLY, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, BACKUP, RESTORE,
             /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
@@ -385,7 +390,7 @@ public final class SettingsPage {
     }
 
     /**
-     * 누르기 전에 확인 창을 띄울 누름: 데스크탑이 열려 있을 때 '무선 디버깅' 을 끄는 것 (프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 닫힐 수 있다).
+     * 누르기 전에 확인 창을 띄울 누름: 데스크탑이 열려 있을 때 '무선 디버깅' 을 끄는 것 (쓰던 모니터의 주사율이 떨어진다).
      * 데스크탑이 닫혀 있으면 묻지 않는다. 명령({@code settings set})으로 끄는 길에는 창이 없다
      *
      * @param p           줄을 누른 것

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pocketop 앱 토글 (#209). 원본: 저장소 guest/assets/linux/pocketop-toggle.sh (앱이 켤 때마다 덮어씀). 앱(browser front)이 부른다. 손질이 걸던 Alt+1/T/F/,·⌘⌥D 단축키는 확장으로 옮겼다가 0.6.0 에 확장과 함께 없앴다 (#199, ADR-0069)
+# Pocketop 앱 토글 (#209). 원본: 저장소 guest/assets/linux/pocketop-toggle.sh (가상 머신을 켤 때마다 새로 놓는다). 앱(browser front)이 부른다
 # usage: pocketop-toggle browser|terminal|files|settings [front] | dock
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
 #   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)
@@ -16,7 +16,7 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
-# 옆에 있는 것: 지금 판은 /usr/local/bin, avf 판은 /run/pocketop/bin
+# 옆에 있는 것 (/run/pocketop/bin)
 BROWSER_CMD=$(dirname -- "$0")/pocketop-browser
 # 터미널 창의 이름(app id)
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock

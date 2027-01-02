@@ -65,7 +65,7 @@ class BackupUnzipTest {
 
     private File open(InputStream plain, String to) throws IOException {
         File stage = Files.createDirectory(dir.resolve(to)).toFile();
-        Backup.unzip(plain, in -> Backup.unpack(in, stage, null, t -> { }));
+        Backup.unzip(plain, in -> ImportReader.read(in, stage, (n, b) -> { }));
         return stage;
     }
 

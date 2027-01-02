@@ -90,6 +90,7 @@ class DecoderStopTest {
         set("codecRecoveryMonitor", new Object());
         set("codecRecoveryType", new AtomicInteger(NONE));
         set("pocketopSurfaceLock", new Object());
+        set("hdrMetadataLock", new Object());
         set("outputBufferQueue", new LinkedBlockingQueue<Integer>());
         for (String csd : List.of("vpsBuffers", "spsBuffers", "ppsBuffers")) set(csd, new ArrayList<byte[]>());
         set("pocketopLowLatencySummary", "");
@@ -290,6 +291,17 @@ class DecoderStopTest {
             waits.join(HUNG_MS);
             assertFalse(waits.isAlive());
         }
+    }
+
+    /** PC 가 보낸 머리 정보가 디코더의 입력 버퍼보다 크면, 버퍼를 넘겨 쓰다 죽는 대신 디코더의 실패로 알린다 */
+    @Test void 머리_정보가_입력_버퍼보다_크면_디코더의_실패다() throws Exception {
+        set("nextInputBuffer", java.nio.ByteBuffer.allocate(10));
+        for (String csd : List.of("vpsBuffers", "spsBuffers")) set(csd, new ArrayList<>(List.of(new byte[6])));
+        java.lang.reflect.Method put = MediaCodecDecoderRenderer.class.getDeclaredMethod("putCsdIntoNextInputBuffer");
+        put.setAccessible(true);
+        // 던지는 것은 RendererException 이지만, 그 글을 만드는 데 진짜 디코더의 값이 있어야 해 여기서는 알림만 본다
+        org.junit.jupiter.api.Assertions.assertThrows(java.lang.reflect.InvocationTargetException.class, () -> put.invoke(renderer));
+        assertTrue(crash.get() instanceof IllegalArgumentException, "버퍼를 넘겨 쓰기 전에 알린다");
     }
 
     @Test void 멈추지_않았으면_전처럼_셋이_모여_복구한다() throws Exception {

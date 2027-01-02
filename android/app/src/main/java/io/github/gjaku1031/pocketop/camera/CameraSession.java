@@ -65,8 +65,6 @@ final class CameraSession {
     /** 게스트에서 연 프로그램 (머리줄) */
     private final String prog;
     private final FramePipe pipe;
-    /** 보통 영상의 색 범위(16~235)로 보낼까. 아니면 카메라가 준 full range 그대로 */
-    private final boolean limited;
     private final Runnable onGone;
     private final HandlerThread thread = new HandlerThread("pocketop-camera");
     private final OrientationEventListener orientation;
@@ -82,7 +80,7 @@ final class CameraSession {
     private boolean fallback, blackRunning;
     /**
      * 카메라를 열었는데 아직 진짜 프레임이 오지 않았다 (처음 열 때·바꿀 때·막힘이 풀려 다시 열 때). 그동안도 검은 프레임을 보낸다:
-     * 프레임이 {@code DCAM_WAIT_S}(5초) 없으면 게스트 훅이 끊긴 것으로 보고 EIO 를 낸다 (리뷰 지적)
+     * 게스트의 프로그램에 그림이 끊기지 않게
      */
     private boolean waitingFirst;
     /** 고른 카메라에 권한이 없어 폰에 물었다. 거절하면 같은 카메라를 두고 다시 묻지 않는다 */
@@ -102,9 +100,8 @@ final class CameraSession {
     private long openedAt, firstAt, lastAt, convertNanos, maxGapMs;
     private volatile int frames, blackFrames, dropped;
 
-    CameraSession(Context app, boolean portrait, int outW, int outH, int fd, FramePipe pipe, boolean limited, String prog, Runnable onGone) {
+    CameraSession(Context app, boolean portrait, int outW, int outH, int fd, FramePipe pipe, String prog, Runnable onGone) {
         this.pipe = pipe;
-        this.limited = limited;
         this.app = app; this.portrait = portrait; this.box = FrameGeometry.box(outW, outH, portrait);
         this.outW = outW; this.outH = outH; this.fd = fd; this.prog = prog; this.onGone = onGone;
         orientation = new OrientationEventListener(app) {
@@ -116,7 +113,7 @@ final class CameraSession {
         thread.start();
         handler = new Handler(thread.getLooper());
         out = ByteBuffer.allocateDirect(FrameSender.bufferSize(outW, outH));
-        black = blackFrame(outW, outH, limited);
+        black = blackFrame(outW, outH);
         if (!portrait && orientation.canDetectOrientation()) orientation.enable();
         handler.post(() -> {
             cm = app.getSystemService(CameraManager.class);
@@ -170,7 +167,7 @@ final class CameraSession {
         front = cur.front();
         external = cur.external();
         asked = false;
-        // 끄기에서 켜기로 바뀌면 포그라운드 서비스를 다시 건다 (화면이 꺼져 있어도 카메라를 쓰게, CameraFeed.on 과 같은 길)
+        // 끄기에서 켜기로 바뀌면 포그라운드 서비스를 다시 건다 (화면이 꺼져 있어도 카메라를 쓰게, CameraFeed.film 과 같은 길)
         io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
         MediaInUse.set(MediaInUse.Kind.CAMERA, true, prog);
         openCamera();
@@ -206,13 +203,12 @@ final class CameraSession {
     }
 
     /**
-     * 머리 + 검은 I420 (밝기 0, 색차 128). Camera2 의 YUV 는 full range(JFIF)라 검정이 0 이다: 게스트 장치도 full range 로 알린다
-     * (훅 camera.c 의 dcam_fill_pix)
+     * 머리 + 검은 I420 (밝기 16, 색차 128): 게스트에는 보통 영상의 색 범위로 보낸다
      */
-    private static ByteBuffer blackFrame(int w, int h, boolean limited) {
+    private static ByteBuffer blackFrame(int w, int h) {
         ByteBuffer b = ByteBuffer.allocateDirect(FrameSender.bufferSize(w, h)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         b.putInt(CameraProtocol.MAGIC).putInt(w).putInt(h).putInt(w * h * 3 / 2);
-        for (int i = 0; i < w * h; i++) b.put((byte) (limited ? 16 : 0));
+        for (int i = 0; i < w * h; i++) b.put((byte) 16);
         for (int i = 0; i < w * h / 2; i++) b.put((byte) 128);
         return b;
     }
@@ -367,7 +363,7 @@ final class CameraSession {
             long t0 = SystemClock.elapsedRealtimeNanos();
             int rc = FrameSender.send(p[0].getBuffer(), p[1].getBuffer(), p[2].getBuffer(),
                     p[0].getRowStride(), p[1].getRowStride(), p[1].getPixelStride(),
-                    crop[0], crop[1], crop[2], crop[3], rotation(), out, outW, outH, bx[0], bx[1], bx[2], bx[3], limited, fd);
+                    crop[0], crop[1], crop[2], crop[3], rotation(), out, outW, outH, bx[0], bx[1], bx[2], bx[3], fd);
             long t1 = SystemClock.elapsedRealtimeNanos();
             if (pipe.put(out, rc) == FramePipe.State.GONE) { lost(); return; }
             convertNanos += t1 - t0;

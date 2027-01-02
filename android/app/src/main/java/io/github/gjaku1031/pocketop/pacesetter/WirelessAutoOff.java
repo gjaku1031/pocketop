@@ -52,7 +52,6 @@ public final class WirelessAutoOff {
      * 0.7.1 까지의 같은 표시. 답이 한 번 끊기거나 사람이 스위치를 끈 것만으로도 남았고 화면에는 푸는 길이 없었다: 읽지 않고 지운다.
      * 정말 죽는 폰이면 한 번 더 끄고 되돌린 뒤 새 표시가 남는다
      */
-    private static final String WEAK_KILLS = "wirelessAutoOffKills";
     /** 상주를 띄운 뒤(또는 떠 있는 것을 본 뒤) 끄기까지, 설정을 켠 뒤 끄기까지 */
     static final long SETTLE_MS = 20_000, SWITCHED_MS = 3_000;
     /** 셸로 띄우지 못했다는 말을 듣고 상주를 다시 보기까지 (그사이 붙는 중인 것이 붙는다), 스스로 켠 뒤 다시 끌지 보기까지 */
@@ -223,10 +222,6 @@ public final class WirelessAutoOff {
     public void start() {
         if (started) return;
         started = true;
-        if (prefs().contains(WEAK_KILLS)) {
-            prefs().edit().remove(WEAK_KILLS).apply();
-            Log.i(TAG, "무선 디버깅 스스로 끄기: 앞 판이 남긴 \"끄니 죽음\" 표시를 지움 (근거가 약하다)");
-        }
         DebugFlags.of(app).watch(DebugFlag.USB, check::usbChanged);
         was = wireless();
         WirelessDebugging.watch(app, () -> {

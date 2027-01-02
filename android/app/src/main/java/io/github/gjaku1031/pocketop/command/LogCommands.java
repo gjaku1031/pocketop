@@ -67,15 +67,12 @@ public final class LogCommands {
     static {
         SOURCES.put("app", new Source(R.string.log_app, null));
         SOURCES.put("terminal", new Source(R.string.log_terminal, "Pocketop(Keys|Ghostty|Session)"));
-        SOURCES.put("desktop", new Source(R.string.log_desktop, "PocketopGui|PocketopAudio|DroidDeckWayland"));
+        SOURCES.put("desktop", new Source(R.string.log_desktop, "PocketopGui|PocketopAudio"));
         SOURCES.put("moonlight", new Source(R.string.log_moonlight, "PocketopMoonlight"));
         SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/log/"));
         SOURCES.put("update", new Source(R.string.log_update, "PocketopUpdate"));
         SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "PocketopPacesetter"));
         SOURCES.put("command", new Source(R.string.log_command, "PocketopCommand|Pocketop"));
-        SOURCES.put("ubuntu_install", new Source(R.string.log_ubuntu_install, "file:guest-install.log"));
-        SOURCES.put("desktop_apps", new Source(R.string.log_desktop_apps, "file:gui/app.log"));
-        SOURCES.put("compositor", new Source(R.string.log_compositor, "file:gui/wayland.log"));
         SOURCES.put("display", new Source(R.string.log_display, DISPLAY));
     }
 

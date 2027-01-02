@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.input.KeyRoute;
  * 모니터 안내에 쓸 데스크탑 상태(설치·떴는지)도 여기서 읽는다. Activity 마다 하나 (그 Activity 의 컴포지터 연결을 쓴다)
  */
 public final class DesktopApp implements MonitorApps.Adapter {
-    /** 컴포지터(:wayland)와 게스트 쪽. 운영은 {@code GuiClient}·{@code GuestState} */
+    /** 컴포지터(:gpu)와 게스트 쪽. 운영은 {@code GuiClient}·{@code GuestState} */
     public interface Compositor {
         /**
          * 물리 키 하나를 컴포지터로 보낸다.

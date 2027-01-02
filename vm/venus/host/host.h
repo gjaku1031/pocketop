@@ -225,6 +225,7 @@ bool pv_display_direct(const struct pv_display *d);
 uint32_t pv_display_scanouts(const struct pv_display *d, uint32_t scanouts); /* vkr_host_range.scanout 에서 이 화면의 버퍼들 */
 void pv_display_wait_writable(struct pv_display *d, uint32_t buffers);
 void pv_display_vsync(struct pv_display *d, uint64_t time_ns, uint64_t period_ns);
+void pv_display_lead(struct pv_display *d, int32_t lead_us);
 void pv_display_latched(struct pv_display *d, uint64_t frame, uint64_t time_ns);
 void pv_display_released(struct pv_display *d, uint32_t buffer, int fd);
 uint32_t pv_display_take_frames(struct pv_display *d, struct pocketop_venus_display_frame *out, uint32_t max);

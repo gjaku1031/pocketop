@@ -4,7 +4,7 @@
 > CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.
 
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 영어로 보이고 (터미널 글은 언어 설정과 상관없이 영어다), `pocketop help <명령>` 이 인자를 설명한다.
-인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
+인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
 
 다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 서버에서는 허용 목록의 명령만 된다 (아래 표의 '서버' 칸이 '됨'). 나머지는 끝 코드 8 로 거절한다.
 
@@ -17,7 +17,7 @@
 | 개발자 옵션 + 폰에서 허용 | 개발자 옵션 + 그때마다 폰 모달의 '허용'(지문·화면 잠금). 5분 안에 답이 없으면 거절 |
 | 명령 없음 (폰 화면에서만) | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |
 
-등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 앱과 같은 사용자(uid)로 돌아 앱의 파일을 직접 읽고 고칠 수 있다. 그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. adb 디버그 인텐트는 shell 만 가진 권한(DUMP)을 단 입구 `.PocketopDebug` 로만 받아, 폰의 다른 앱은 보내지 못한다.
+등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 가상 머신 안이라 앱의 파일과 메모리에 닿지 못하지만, 그 안의 프로그램은 모두 이 명령을 부를 수 있고 앱은 누가 불렀는지 가리지 못한다. 그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. adb 디버그 인텐트는 shell 만 가진 권한(DUMP)을 단 입구 `.PocketopDebug` 로만 받아, 폰의 다른 앱은 보내지 못한다.
 
 ## 명령
 
@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `help [topic]` | 늘 | 됨 |  | 명령 목록 |
 | `status` | 늘 | 됨 |  | Pocketop 상태 |
-| `notify <title> [text] [--group <group>]` | 늘 | 됨 |  | 폰 알림 보내기 |
+| `notify <title> [text] [--group <group>] [--icon <icon>] [--tap <tap>]` | 늘 | 됨 |  | 폰 알림 보내기 |
 | `settings list` | 늘 | 됨 |  | 설정 목록 |
 | `settings get <key>` | 늘 | 됨 |  | 설정 보기 |
 | `settings set <key> <value>` | 개발자 옵션 | 됨 |  | 설정 바꾸기 |
@@ -40,9 +40,7 @@
 | `update download` | 개발자 옵션 |  | 오래 | 업데이트 받기 |
 | `update install` | 개발자 옵션 |  | 예약 | 업데이트 설치 |
 | `ubuntu status` | 늘 | 됨 |  | 우분투 상태 |
-| `ubuntu refresh [close_desktop]` | 개발자 옵션 |  | 오래 | 우분투 갱신 |
 | `ubuntu desktop install` | 개발자 옵션 |  | 오래 | 우분투 데스크톱 설치 |
-| `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
 | `vm status` | 늘 |  |  | 가상 머신 상태 |
 | `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
 | `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |
@@ -125,16 +123,12 @@
 | `open <url>` | 늘 |  |  | 주소 열기 |
 | `job list` | 늘 | 됨 |  | 진행 중인 작업 |
 | `job stop` | 개발자 옵션 | 됨 |  | 진행 중인 작업 중지 |
-| `wine status` | 늘 | 됨 |  | Wine 상태 |
 | `screen shot [screen] [path]` | 개발자 옵션 + 폰에서 허용 |  |  | 화면 찍기 |
 | `input key <key> [--real]` | 개발자 옵션 |  |  | 키 넣기 |
 | `input combo <keys> [--real]` | 개발자 옵션 |  |  | 키 조합 넣기 |
 | `input click <x> <y> [button]` | 개발자 옵션 |  |  | 마우스 누르기 |
 | `input move <x> <y>` | 개발자 옵션 |  |  | 마우스 옮기기 |
 | `debug <area> [words]` | 개발자 옵션 |  |  | 진단 낱말 돌리기 (adb 에서만) |
-| `appimage open <path>` | 개발자 옵션 |  |  | AppImage 열기 |
-| `appimage list` | 늘 |  |  | 풀어 둔 AppImage |
-| `appimage remove <id>` | 개발자 옵션 |  |  | 풀어 둔 AppImage 제거 |
 
 - 서버: 원격 통로로 온 부름이다. 기본은 거절이고, '됨' 인 명령만 위의 등급 그대로 돈다. 되는 것은 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림, 통로 닫기, 그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기다. 폰 허용이 필요한 명령(개발자 옵션 + 폰에서 허용)은 서버에서 늘 안 된다. `settings set`·`settings reset` 은 열쇠에 따라 서버에서 거절한다 ([REMOTE](REMOTE.md)).
 - 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 60초에 5번까지다. 넘으면 끝 코드 7.

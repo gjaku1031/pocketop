@@ -140,9 +140,9 @@ public final class PocketopSettings {
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
      * 폰 터미널의 글자 크기 {@code phoneTextSize}·색 테마 {@code termTheme}·글꼴 {@code termFont} (늘 기본값, 결정 142),
      * 마우스 커서 크기 {@code cursorScale} (데스크탑의 커서에는 듣지 않았다: 그 크기는 KDE 의 설정이다),
-     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
-     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
-     * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
+     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20),
+     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다).
+     * 옛 백업에만 있다: 가져올 때 버린다 ({@link #portable})
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
             "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont",
@@ -379,7 +379,7 @@ public final class PocketopSettings {
     public PocketopSettings(Context c) { p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE); }
 
     /**
-     * 저장소를 이 판에 맞춘다: 처음이면 사람마다 다른 처음 값을 적고, 없앤 기능의 값을 지우고, 옛 배경색을 잇는다. 앱이 뜰 때 다른 것보다 먼저 한 번 부른다.
+     * 저장소를 이 판에 맞춘다: 처음이면 사람마다 다른 처음 값을 적고, 옛 배경색을 잇는다. 앱이 뜰 때 다른 것보다 먼저 한 번 부른다.
      * <b>메인 프로세스에서만</b> 부른다: 저장소는 파일을 통째로 다시 쓰므로, 두 프로세스가 함께 쓰면 메인이 방금 저장한 값이 사라진다.
      *
      * @param c 앱 Context
@@ -388,7 +388,6 @@ public final class PocketopSettings {
 
     static void settle(SharedPreferences p, File files) {
         firstValues(p, files);
-        dropRetired(p);
         carryPhoneColor(p);
     }
 
@@ -431,17 +430,6 @@ public final class PocketopSettings {
         return hex != null ? hex : v;
     }
 
-    /** 없앤 기능의 열쇠({@link #RETIRED})를 지운다. 없으면 아무것도 적지 않는다 */
-    static void dropRetired(SharedPreferences p) {
-        SharedPreferences.Editor e = null;
-        for (String key : new java.util.HashSet<>(p.getAll().keySet())) {
-            if (!RETIRED.contains(key)) continue;
-            if (e == null) e = p.edit();
-            e.remove(key);
-        }
-        if (e != null) e.apply();
-    }
-
     /**
      * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠를 뺀 것.
      * 가져오는 쪽도 이것을 지나 옛 파일의 없앤 열쇠(배경 사진 따위)는 버린 것으로 알리지 않고 조용히 빠지고, 옛 배경색 이름은 같은 색으로 이어진다 ({@link #carriedColor}).
@@ -476,17 +464,6 @@ public final class PocketopSettings {
      */
     public float getFloat(String key) {
         return p.getFloat(key, ((Slider) item(key)).def);
-    }
-
-    /**
-     * 슬라이더 설정에 적는다. 범위를 넘으면 자른다.
-     *
-     * @param key {@link Slider} 의 열쇠
-     * @param v   값
-     */
-    public void setFloat(String key, float v) {
-        Slider s = (Slider) item(key);
-        p.edit().putFloat(key, Math.max(s.min, Math.min(s.max, v))).apply();
     }
 
     /**

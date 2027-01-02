@@ -35,23 +35,4 @@ public final class TestDoorKeys {
 
     /** @return 문 쪽 (앱의 공개 키와 상주의 제 키) */
     public DoorAuth.Door door() { return new DoorAuth.Door(verifier(), DoorKeys.signer(resident.getPrivate())); }
-
-    /** @return 앞 판의 HMAC 토큰 꼴 (64자 hex) */
-    public static String legacyToken() {
-        StringBuilder b = new StringBuilder();
-        java.security.SecureRandom r = new java.security.SecureRandom();
-        for (int i = 0; i < 32; i++) b.append(String.format("%02x", r.nextInt(256)));
-        return b.toString();
-    }
-
-    /** 앞 판 문 쪽 (시험이 옛 상주를 흉내 낸다): 토큰을 아는지 확인하고 증명한다 */
-    public static DoorAuth.Refusal serveLegacy(java.io.InputStream in, java.io.OutputStream out, String token, String hello, String bind)
-            throws java.io.IOException {
-        String mine = "0123456789abcdef0123456789abcdef";
-        DoorAuth.writeLine(out, hello + " " + mine);
-        String[] a = DoorAuth.readLine(in).split(" ");
-        if (a.length != 2 || !a[1].equals(DoorAuth.mac(token, bind + "c" + mine))) return DoorAuth.Refusal.PROOF;
-        DoorAuth.writeLine(out, DoorAuth.mac(token, bind + "s" + a[0]));
-        return null;
-    }
 }

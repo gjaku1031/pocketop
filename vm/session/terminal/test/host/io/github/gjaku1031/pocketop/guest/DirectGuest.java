@@ -13,7 +13,7 @@ import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** 지금 판처럼 앱이 게스트의 소켓을 바로 여는 것: 같은 명령의 답을 견줄 상대 */
+/** 옛 판처럼 앱이 게스트의 소켓을 바로 여는 것: 같은 명령의 답을 견줄 상대 */
 final class DirectGuest extends NoGuest {
     private final Path dir;
 

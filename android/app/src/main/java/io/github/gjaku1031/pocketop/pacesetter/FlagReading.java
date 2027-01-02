@@ -6,7 +6,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * 디버깅 설정 셋({@link DebugFlag})을 어디까지 아는지의 규칙 (ADR-0076).
+ * 디버깅 설정 셋({@link DebugFlag})을 어디까지 아는지의 규칙 (ADR-0076, UPSTREAM.md U-69).
  * <ul>
  * <li>1 은 늘 켜짐이다: 안드로이드는 가릴 때 0 만 준다.</li>
  * <li>0 은 안드로이드 16 이하에서는 꺼짐이다. 17 이상에서는 이번에 폰을 켠 뒤 그 값이 1 로 읽힌 적이 있으면(읽히는 값이다) 꺼짐이고, 없으면 모름이다.

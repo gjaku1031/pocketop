@@ -14,8 +14,6 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 설정의 우분투 묶음이 읽는 값. 도는 일과 설치 표시는 그때그때 읽고, 오래 걸리는 용량과 마지막 백업은 뒷 스레드에서 재어 둔다.
@@ -24,7 +22,6 @@ import java.util.regex.Pattern;
 public final class UbuntuInfo {
     /** 쓰는 동안에도 용량이 바뀐다: 이보다 오래된 값은 보일 때 다시 잰다 (ms) */
     private static final long FRESH_MS = 5 * 60_000;
-    private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(\\.\\d+)?");
     @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static UbuntuInfo instance;
 
@@ -89,7 +86,6 @@ public final class UbuntuInfo {
         String doing = gi.running() ? (job == null ? "" : job.title() + " · ") + gi.progress() : backups.now();
         GuestWork.Failure f = GuestWork.PROCESS.failed();
         String failed = f == null ? null : f.title() + ": " + f.why();
-        Matcher m = g.base == null ? null : VERSION.matcher(g.base);
         GuestSize s;
         long at;
         synchronized (this) {
@@ -97,11 +93,10 @@ public final class UbuntuInfo {
             s = size;
             at = lastBackup;
         }
-        return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
-                g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
+        return new SettingsUbuntu.Ubuntu(g != GuestState.NONE, g == GuestState.CUT, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command(),
-                gi.inVm(), only == null ? null : only.look(), gi.cut());
+                only == null ? null : only.look(), gi.cut());
     }
 
     /** this 잠금 안에서 */

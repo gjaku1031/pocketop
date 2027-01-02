@@ -60,7 +60,7 @@
 
 ## 참고한 저장소와 라이선스
 
-가져올 수 있는 코드는 virglrenderer·Mesa(MIT)다. Podroid 는 [CREDITS](https://github.com/ExTV/Podroid/blob/52999c80e444/CREDITS.md)에 "v2.0 (or later)" 라고 적었지만, AVF 와 9P 파일의 머리에는 그 말이 없고 CONTRIBUTING 은 "v2.0" 이라고만 한다. 우리 GPL-3.0 에 넣을 수 있는지 분명하지 않아 방식만 보고 새로 썼다. HyperWin·Viruasior·U-AVF 도 라이선스 때문에 방식만 참고했다. 커널 모듈에는 우리 GPL-3.0 코드를 못 넣는다.
+가져올 수 있는 코드는 virglrenderer·Mesa(MIT)다. Podroid 는 [CREDITS](https://github.com/ExTV/Podroid/blob/52999c80e444/CREDITS.md)에 "v2.0 (or later)" 라고 적었지만, AVF 와 9P 파일의 머리에는 그 말이 없고 CONTRIBUTING 은 "v2.0" 이라고만 한다. 우리 GPL-3.0 에 넣을 수 있는지 분명하지 않아 방식만 보고 새로 썼다. HyperWin·Viruasior·U-AVF 도 라이선스 때문에 방식만 참고했다. HyperWin 은 2027-01-01 에 [MIT 로 바꿨지만](https://github.com/nanofuxion/hyperwin/issues/16) 코드를 보탠 사람 가운데 한 명의 동의가 확인되지 않았다. 커널 모듈에는 우리 GPL-3.0 코드를 못 넣는다.
 
 ## 남의 기록에서 본 위험
 

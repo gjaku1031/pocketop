@@ -12,13 +12,6 @@ public final class Api {
     private Api() { }
 
     /**
-     * 판마다 규칙이 다른 순수 함수에 값으로 넘길 때 (예: {@code childlimit.ChildProcessLimit}). API 를 불러도 되는지는 아래로 묻는다.
-     *
-     * @return {@code Build.VERSION.SDK_INT} (예: 안드로이드 14 는 34)
-     */
-    public static int level() { return Build.VERSION.SDK_INT; }
-
-    /**
      * API 31 이상인지. 그 판부터 있는 것: 대체 주사율, 모니터의 제품 정보, SoC 이름, 통신 장치 고르기, {@code FLAG_MUTABLE}.
      *
      * @return 이 폰의 판이 API 31 이상이면 true
@@ -41,14 +34,6 @@ public final class Api {
      */
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public static boolean android14() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE; }
-
-    /**
-     * API 35 이상인지. 그 판부터 있는 것: 트랜잭션 완료 소식.
-     *
-     * @return 이 폰의 판이 API 35 이상이면 true
-     */
-    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    public static boolean android15() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM; }
 
     /**
      * API 36 이상인지. 그 판부터 있는 것: 안드로이드가 마우스의 고해상도 휠 값을 쓴다.

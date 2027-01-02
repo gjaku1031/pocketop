@@ -16,16 +16,16 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
  * 수 GB 짜리가 생겨, 빼는 목록이면 그것까지 담아 내보내기가 끝나지 않았다 (실기 11-30). 옮겨야 할 앱 데이터를 filesDir 에 새로 두면 여기 더한다.
  */
 public final class BackupEntries {
-    /** GUEST_DIR: 우분투의 항목이 시작되는 이름. 기존 방식의 rootfs 폴더 이름과 같다 */
+    /** GUEST_DIR: 우분투의 항목이 시작되는 이름. 옛 판의 rootfs 폴더 이름과 같다 */
     public static final String GUEST_DIR = "linuxfs", APP_FILES = "files/";
     public static final String PREFS = "pocketop/prefs.json", MANIFEST = "pocketop/manifest.json";
     public static final String GUEST_ABOUT = "pocketop/guest.json", GUEST_PACKAGES = "pocketop/packages.txt";
 
     /**
      * filesDir 바로 아래에서 앱 파일로 담는 것 (폴더면 그 아래 전부). 확장을 없앤 뒤(ADR-0069) 옛 백업에 든 확장의 장부({@code extensions/})와
-     * 고른 사진의 원본({@code background/}), 배경 사진을 없앤 뒤(0.6.0) 옛 백업에 든 배경 사진의 사본({@code wallpaper/})은 여기 없어 가져오지 않는다
+     * 고른 사진의 원본({@code background/}), 배경 사진을 없앤 뒤(0.6.0) 옛 백업에 든 배경 사진의 사본({@code wallpaper/}), 폰 터미널에 가져온 글꼴({@code font.ttf}, 결정 114)은 여기 없어 가져오지 않는다
      */
-    static final String[] APP_KEEP = {"moonlight", "font.ttf", TileIcons.DIR};
+    static final String[] APP_KEEP = {"moonlight", TileIcons.DIR};
     /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (다시 만들어지는 진단 기록이라 옮길 까닭이 없다) */
     static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/"};
 

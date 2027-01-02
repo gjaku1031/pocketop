@@ -153,7 +153,7 @@ finish_system() {
 
     echo pocketop > /etc/hostname
     printf '127.0.0.1 localhost pocketop\n::1 localhost ip6-localhost ip6-loopback\n' > /etc/hosts
-    printf '# initrd 가 / 와 /home 을 붙인다 (vm/system/init)\n' > /etc/fstab
+    printf '# The initrd mounts / and /home (vm/system/init)\n' > /etc/fstab
     # 암호는 잠긴 채다. 홈은 initrd 가 만든다
     id ubuntu > /dev/null 2>&1 || useradd -M -u 1000 -U -s /bin/bash ubuntu || give_up packages "useradd"
     usermod -aG adm,sudo,video,render,input,audio ubuntu || give_up packages "usermod"

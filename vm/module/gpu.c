@@ -301,6 +301,7 @@ static void pv_link_down(struct pv_dev *pv)
 
 	mutex_lock(&pv->ring_lock);
 	WRITE_ONCE(pv->up, false);
+	smp_store_release(&pv->down_at, ktime_get_boottime_ns()); /* compositor_show */
 	pv->sock = NULL;
 	mutex_unlock(&pv->ring_lock);
 
@@ -1389,7 +1390,25 @@ static ssize_t programs_show(struct device *dev, struct device_attribute *attr, 
 }
 static DEVICE_ATTR_RO(programs);
 
-static struct attribute *pv_attrs[] = { &dev_attr_stats.attr, &dev_attr_programs.attr, NULL };
+/*
+ * 컴포지터의 번호와, 그것이 앞 렌더러의 것이면 1. 1 이면 다시 떠야만 그린다 (우분투의 pocketop-desktop watch 가 본다).
+ *
+ * GPU 장치는 렌더러 하나에 묶인다. 마지막으로 끊기기 전에 뜬 컴포지터는 새 렌더러에 이어져도 그리지 못한다. 끊긴 동안 뜬 것은
+ * 다음 렌더러를 기다렸다가 쓴다. 쥔 컨텍스트가 아니라 뜬 때로 보는 까닭: KWin 은 모니터를 묻기 전부터 GPU 를 열고, 뜨는 도중에
+ * 잃으면 그것을 놓고 CPU 로 그리기 시작한다. 이어져 있지 않은 동안은 0 이다: 다시 떠도 쓸 렌더러가 없다.
+ */
+static ssize_t compositor_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct pv_dev *pv = dev_get_drvdata(dev);
+	/* 이 차례로 읽는다. 거꾸로면 막 끊긴 것을 이어져 있다고 본다 */
+	const u64 down_at = smp_load_acquire(&pv->down_at);
+	const bool lost = READ_ONCE(pv->up) && READ_ONCE(pv->painter_born) < down_at;
+
+	return sysfs_emit(buf, "%d %d\n", READ_ONCE(pv->painter), lost);
+}
+static DEVICE_ATTR_RO(compositor);
+
+static struct attribute *pv_attrs[] = { &dev_attr_stats.attr, &dev_attr_programs.attr, &dev_attr_compositor.attr, NULL };
 ATTRIBUTE_GROUPS(pv);
 
 static int pv_probe(struct platform_device *pdev)

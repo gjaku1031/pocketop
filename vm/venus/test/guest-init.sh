@@ -55,6 +55,8 @@ wait_new_link() {
     for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$1" ] && break; sleep 0.1; done
 }
 
+wait_link_down() { local i; for i in $(seq 100); do [ "$(stat link)" = 0 ] && break; sleep 0.1; done; }
+
 stage_link() {
     # pt.module=flip_on_release=0,wait_spin_us=5000: 모듈 인자
     # shellcheck disable=SC2046
@@ -175,12 +177,23 @@ stage_churn() {
     check_empty churn-clean
 }
 
+# compositor_is <이름> <지금의 컴포지터> <앞 렌더러의 것이면 1>: 우분투의 감시(pocketop-desktop watch)가 읽는 값
+compositor_is() {
+    local i said
+    for i in $(seq 20); do said=$(cat ${stats%/*}/compositor); [ "$said" = "$2 $3" ] && { say "$1" PASS "compositor $said"; return; }; sleep 0.1; done
+    say "$1" FAIL "compositor 가 '$2 $3' 이어야 하는데 '$said'"
+}
+
 # 앱의 렌더러가 죽었다 다시 뜬다. 돌던 프로그램은 오류로 끝나고 새 프로그램은 되어야 한다.
 stage_restart() {
     local gen; gen=$(stat gen)
     PT_STEP=victim timeout 60 /pt/vktest loop 50 > /tmp/victim 2>&1 & local v=$!
+    /pt/kmstest hold 600 & local old=$!
     sleep 5
-    say restart ASK "restart-host"
+    compositor_is restart-compositor $old 0
+    say restart ASK "restart-host 10"
+    wait_link_down
+    compositor_is restart-compositor-unlinked $old 0
     wait $v; local ret=$?
     # 틀린 그림을 성공으로 받으면 안 된다: Vulkan 의 오류(= -4 …)거나 Mesa 가 스스로 멈춘 것이어야 한다
     local said; said=$(tr '\n|' '  ' < /tmp/victim | head -c 300)
@@ -190,6 +203,17 @@ stage_restart() {
         say restart-victim FAIL "끝난 값 $ret: $said"
     fi
     wait_new_link "$gen"
+    compositor_is restart-compositor-left-behind $old 1
+    kill $old; wait $old 2> /dev/null
+    # 끊긴 동안 뜬 컴포지터는 다음 렌더러를 쓴다
+    gen=$(stat gen)
+    say restart ASK "restart-host 10"
+    wait_link_down
+    /pt/kmstest info & local new=$!
+    wait $new
+    compositor_is restart-compositor-born-unlinked $new 0
+    wait_new_link "$gen"
+    compositor_is restart-compositor-of-the-next $new 0
     run restart 120 /pt/vktest triangle 3
     check_empty restart-clean
 }
@@ -379,10 +403,7 @@ gl_session() {
     fi
 
     gl_long "$name" "$w"
-    # weston 이 합성한 화면. 밖에서 그림으로 푼다
-    (cd /tmp && timeout 60 weston-screenshooter 2>&1 | head -3)
-    [ -s "$(ls /tmp/wayland-screenshot-*.png 2>/dev/null)" ] &&
-        { echo "PNG-BEGIN $name"; base64 /tmp/wayland-screenshot-*.png; echo "PNG-END"; }
+    shoot_weston "$name"
     pkill -x glmark2-es2-way; sleep 1
     gl_validate "$name"
 
@@ -426,6 +447,48 @@ stage_close() {
     esac
     kill $w; wait $w 2>/dev/null
     check_empty close-clean
+}
+
+# start_weston <드라이버의 json> [weston 인자…]: 창을 보여 줄 컴포지터. 번호는 $weston
+start_weston() {
+    local i icd=$1; shift
+    rm -rf /tmp/* /tmp/.X* /run/user/pt*
+    mkdir -m 1777 /tmp/.X11-unix
+    VK_DRIVER_FILES=$icd weston --debug --backend=headless --renderer=gl --socket=pt --width=800 --height=600 \
+        --idle-time=0 --log=/tmp/weston.log "$@" > /tmp/weston.out 2>&1 & weston=$!
+    for i in $(seq 300); do [ -S /run/user/pt ] && break; sleep 0.2; done
+}
+
+# weston 이 합성한 화면. 밖에서 <이름>.png 로 푼다
+shoot_weston() {
+    (cd /tmp && timeout 60 weston-screenshooter 2>&1 | head -3)
+    [ -s "$(ls /tmp/wayland-screenshot-*.png 2>/dev/null)" ] &&
+        { echo "PNG-BEGIN $1"; base64 /tmp/wayland-screenshot-*.png; echo "PNG-END"; }
+}
+
+# window_run <이름> <window 의 인자…>: 프로그램이 멈춰 선 자리마다 밖의 렌더러의 메모리에 표시를 남긴다 (test-qemu.sh 의 window_memory)
+window_run() {
+    local name=$1 line; shift
+    rm -f /tmp/go; mkfifo /tmp/go; exec 7<> /tmp/go
+    timeout 400 /pt/window "$@" <&7 2>&1 | while read -r line; do
+        echo "$name: $line"
+        case $line in "HOLD "*) say "$name" ASK "mark $name-${line#HOLD }"; sleep 1.5; [ "$name $line" != "x11 HOLD shown" ] || shoot_weston x11; echo go >&7 ;; esac
+    done
+    return "${PIPESTATUS[0]}"
+}
+
+# X11 프로그램의 창. 그린 그림이 X 서버와 컴포지터까지 그대로 가는지, 장마다 한 번 더 복사하지 않는지 (docs/UPSTREAM.md U-58). 복사하면 창마다
+# 그림을 한 벌 더 쥐므로 메모리로 안다. 우분투의 드라이버는 복사한다: 그것도 복사하지 않게 되면 상류의 것이 우분투에 온 것이다
+stage_x11() {
+    local -x MESA_LOADER_DRIVER_OVERRIDE=zink WAYLAND_DISPLAY=pt DISPLAY=:0 D3D_ALWAYS_SOFTWARE=1 VK_DRIVER_FILES
+    local name weston
+    for name in x11-ubuntu x11; do
+        VK_DRIVER_FILES=/pt/mesa/virtio_icd.json; [ $name = x11 ] || VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
+        start_weston /pt/mesa/virtio_icd.json --xwayland
+        if window_run $name 512 512; then say $name PASS "X 서버가 받은 그림이 모두 맞음"; else say $name FAIL "끝난 값 $?"; grep -hv "^\[.*  *extension\|^ " /tmp/weston.log /tmp/weston.out | tail -n 30; fi
+        kill $weston; wait $weston 2> /dev/null
+        check_empty $name-clean
+    done
 }
 
 # 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.

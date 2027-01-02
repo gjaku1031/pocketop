@@ -259,21 +259,6 @@ class ClipDoorTest {
         assertNull(ClipDoor.ask(closed, TestDoorKeys.make().app()), "상주가 죽어 아무도 듣지 않는다");
     }
 
-    @Test void 앞_판_HMAC_상주는_셸_길로() throws Exception {
-        // 앞 판의 상주: 첫 줄 머리가 POCKETOPCLIP1 이다. 새 앱은 문이 아닌 것으로 보고 셸로 갈아 끼운다
-        String token = TestDoorKeys.legacyToken();
-        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            CompletableFuture<Void> old = CompletableFuture.runAsync(() -> {
-                try (Socket c = ss.accept()) {
-                    c.setSoTimeout(3000);
-                    TestDoorKeys.serveLegacy(c.getInputStream(), c.getOutputStream(), token, "POCKETOPCLIP1", "");
-                } catch (IOException e) { /* 끊김 */ }
-            });
-            assertNull(ClipDoor.ask(ss.getLocalPort(), TestDoorKeys.make().app()));
-            old.get(5, TimeUnit.SECONDS);
-        }
-    }
-
     // ================= 끝내기: 무선 디버깅이 꺼져 있어도 (ADR-0030 결정 2) =================
     /** 127.0.0.1 에서 상주 한 연결에 Pocketop 이 끝내라고 한다. [Pocketop 쪽 까닭, 상주 쪽 결과] */
     private String[] quitAgainst(TestDoorKeys serverKey, TestDoorKeys client) throws Exception {

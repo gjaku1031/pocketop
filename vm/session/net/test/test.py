@@ -865,7 +865,7 @@ def build():
         f.write("package io.github.gjaku1031.pocketop;\npublic final class R { public static final class string {\n"
                 + "".join(f'public static final String {n} = "{n}";\n' for n in sorted(names)) + "} }\n")
     run("javac", "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", "/tmp/classes", "-cp", "/usr/share/java/json-android.jar",
-        "-sourcepath", f"{HERE}/test/host:/tmp/gen:{SRC}/avf/java:{SRC}/main/java", f"{HERE}/test/host/{PKG}/net/Bench.java")
+        "-sourcepath", f"{HERE}/test/host:/tmp/gen:{SRC}/avf/java:{SRC}/testAvf/java:{SRC}/main/java", f"{HERE}/test/host/{PKG}/net/Bench.java")
 
 
 def main():

@@ -65,6 +65,6 @@ class CompositorHoldTest {
     /** 이름이 갈리면 돌고 있는 것을 못 알아본다 */
     @Test void 컴포지터_프로세스_이름은_매니페스트와_같다() throws Exception {
         String m = new String(Files.readAllBytes(Path.of("src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
-        assertTrue(m.contains("android:name=\".gui.GuiService\" android:process=\":wayland\""));
+        assertTrue(m.contains("android:name=\".gui.GuiService\" android:process=\":gpu\""));
     }
 }

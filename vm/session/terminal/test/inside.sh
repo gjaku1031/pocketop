@@ -4,8 +4,8 @@ set -euo pipefail
 src=/pocketop/android/app/src p=io/github/gjaku1031/pocketop here=/pocketop/vm/session/terminal
 python3 $here/test/names.py /tmp/gen $src/main/java $src/avf/java $src/test/java
 mkdir -p /tmp/classes
-javac -encoding UTF-8 -proc:none -nowarn -XDignore.symbol.file -d /tmp/classes -cp /jar/android.jar:/jar/annotation.jar:/jar/json.jar \
-  -sourcepath $here/test/host:/tmp/gen:$src/main/java:$src/avf/java:$src/test/java:/pocketop/android/moonlight/src/main/java -implicit:class $here/test/host/$p/guest/Terminal.java \
+javac -encoding UTF-8 -proc:none -nowarn -XDignore.symbol.file -d /tmp/classes -cp /jar/android.jar:/jar/annotation.jar:/jar/json.jar:'/jar/app/*' \
+  -sourcepath $here/test/host:/tmp/gen:$src/main/java:$src/avf/java:$src/testAvf/java:$src/test/java:/pocketop/android/moonlight/src/main/java -implicit:class $here/test/host/$p/guest/Terminal.java \
   $here/test/host/android/*/*.java 2> /tmp/javac.log ||
   { grep -A3 "error:" /tmp/javac.log; exit 1; }
 mkdir -p /run/pocketop

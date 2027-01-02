@@ -146,7 +146,7 @@ public class MonitorPresentation extends Presentation {
     private boolean barsHidden;
 
     /**
-     * 모니터에 시스템 바(DeX 의 작업 표시줄)가 있으면 숨겨 화면 전체를 쓴다 (F-201). 바는 그 화면에서 포커스를 쥔 창의 말만 듣는다.
+     * 모니터에 시스템 바(DeX 의 작업 표시줄)가 있으면 숨겨 화면 전체를 쓴다 (F-201, UPSTREAM.md U-66). 바는 그 화면에서 포커스를 쥔 창의 말만 듣는다.
      * 안드로이드 17 은 Presentation 에 그 화면만의 포커스를 주고 키가 가는 화면은 그대로 두므로, 그 판에서만 창이 포커스를 받게 한다.
      * 그 아래 판에서는 바를 숨길 길이 없고, 포커스를 받는 창은 폰 화면의 키보드·마우스 잡기를 풀 수 있다.
      * 바가 없는 모니터(DeX 를 쓰지 않는 폰)에서는 아무것도 바꾸지 않는다. 숨기지 못하면 지금처럼 바를 뺀 자리만 쓴다
@@ -423,13 +423,6 @@ public class MonitorPresentation extends Presentation {
         }
         idle.apply();
         sendScreen();   // 상태 글 화면이 덮으면 화살표가 나오고 걷히면 사라진다
-    }
-
-    /** 지금 보이는 모니터 앱의 화면 (데스크탑 화면·문라이트 영상, 없으면 null) */
-    private android.view.SurfaceView shownScreen() {
-        if (guiView != null && guiView.getVisibility() == View.VISIBLE) return guiView;
-        if (moonView != null && moonView.getVisibility() == View.VISIBLE) return moonView;
-        return null;
     }
 
     /**

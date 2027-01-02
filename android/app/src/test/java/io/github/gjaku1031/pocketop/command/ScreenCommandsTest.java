@@ -92,7 +92,6 @@ class ScreenCommandsTest {
     final WorkCommands.Port work = new WorkCommands.Port() {
         @Override public String running() { return ""; }
         @Override public String stop() { return null; }
-        @Override public String wine() { return "Wine"; }
         @Override public String shot(String screen, String guestPath) { did.add("shot " + screen + " " + guestPath); return "찍음"; }
     };
 
@@ -136,7 +135,7 @@ class ScreenCommandsTest {
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
         List<String> always = List.of("capture status", "second-screen status", "tile list", "monitor status", "camera status", "mic status", "audio status",
-                "notices list", "open", "job list", "wine status", "phone-screen on", "phone-screen status");
+                "notices list", "open", "job list", "phone-screen on", "phone-screen status");
         List<String> phoneGrade = List.of("camera on", "mic on", "favourite add", "screen shot");
         for (Command c : cs.all()) {
             Grade want = always.contains(c.cli()) ? Grade.ALWAYS : phoneGrade.contains(c.cli()) ? Grade.PHONE : Grade.DEVELOPER;
@@ -209,10 +208,10 @@ class ScreenCommandsTest {
     }
 
     @Test void debug_는_adb_입구에서만_개발자_옵션으로_돈다() {
-        Reply r = run(Entrance.ADB, "debug", "pace", "raw", "30", "8").reply();
+        Reply r = run(Entrance.ADB, "debug", "mouse", "circle", "30", "8").reply();
         assertEquals(Exit.OK, r.exit, r.text);
         assertEquals("가짜 답", r.text);
-        assertEquals(List.of("debug pace [raw 30 8]"), did, "낱말 뒤 글은 그대로 넘긴다");
+        assertEquals(List.of("debug mouse [circle 30 8]"), did, "낱말 뒤 글은 그대로 넘긴다");
         did.clear();
         assertEquals(Exit.NOT_A_COMMAND, run(Entrance.GUEST, "debug", "crash", "native").reply().exit, "게스트(우분투의 프로그램)는 부르지 못한다");
         assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "debug", "crash", "native").reply().exit);

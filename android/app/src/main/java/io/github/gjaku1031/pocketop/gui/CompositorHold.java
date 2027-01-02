@@ -10,10 +10,10 @@ import android.os.Process;
 import android.util.Log;
 
 /**
- * 메인 프로세스가 죽었다 서비스만 되살아난 동안, 돌고 있던 컴포지터 프로세스(:wayland)를 붙잡아 둔다 (F-150).
+ * 메인 프로세스가 죽었다 서비스만 되살아난 동안, 돌고 있던 컴포지터 프로세스(:gpu)를 붙잡아 둔다 (F-150).
  * <p>
- * 평소 :wayland 를 묶는 것은 화면의 {@link GuiClient} 하나다. 메인이 죽으면 그 묶음도 없어지고, 화면을 다시 열기 전에는 아무도 묶지 않는다.
- * 묶은 곳 없는 :wayland 는 안드로이드에게 쉬는 프로세스라, 우리 메모리 정리({@code memory.MemoryTrim} 의 am kill-all)나
+ * 평소 :gpu 를 묶는 것은 화면의 {@link GuiClient} 하나다. 메인이 죽으면 그 묶음도 없어지고, 화면을 다시 열기 전에는 아무도 묶지 않는다.
+ * 묶은 곳 없는 :gpu 는 안드로이드에게 쉬는 프로세스라, 우리 메모리 정리({@code memory.MemoryTrim} 의 am kill-all)나
  * 메모리가 모자란 안드로이드가 데스크탑째 죽인다. 그래서 {@code PocketopService} 가 뜰 때 이미 돌고 있으면 같이 묶는다.
  * <p>
  * 돌고 있지 않으면 묶지 않는다: 데스크탑을 쓰지 않는 사람의 컴포지터를 띄우게 된다. 프로세스가 내려가면(데스크탑 끄기, 다시 띄우기) 바로 푼다:
@@ -22,7 +22,7 @@ import android.util.Log;
 public final class CompositorHold {
     /** 안드로이드 쪽. 시험은 가짜 */
     interface Port {
-        /** :wayland 프로세스가 돌고 있나 */
+        /** :gpu 프로세스가 돌고 있나 */
         boolean running();
         /** 묶는다. 프로세스가 내려가면 메인 스레드에서 gone */
         void bind(Runnable gone);

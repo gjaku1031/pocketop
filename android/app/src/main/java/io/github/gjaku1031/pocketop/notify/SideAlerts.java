@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <ul>
  * <li>줄의 열쇠는 보낸 쪽과 묶음이다. 같은 묶음은 한 줄이고 새 것이 덮으며 맨 위로 온다. 묶음이 없으면 알림마다 한 줄.</li>
  * <li>{@link #MAX} 줄까지, 최근 것이 위. 넘치면 가장 오래된 줄이 빠진다.</li>
- * <li>줄이 빠지는 길: 누름({@link #take}), 보낸 쪽이 거둠({@link #clear}), 넘침.</li>
+ * <li>줄이 빠지는 길: 누름({@link #take}, 폰의 알림을 눌렀으면 {@link #tapped}), 보낸 쪽이 거둠({@link #clear}), 넘침.</li>
  * </ul>
  * 폰의 알림창에 띄우는 일은 여기서 하지 않는다 (알림의 입구 {@code pocketop notify} 가 한다, 결정 111).
  * 안드로이드 API 를 쓰지 않는다 (단위 시험). 아무 스레드에서: 알림은 소켓의 스레드에서, 누름은 메인에서 온다.
@@ -18,6 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class SideAlerts {
     /** 보일 줄의 수 (예전 Pocketop 의 AgentBoard.MAX_ROWS) */
     public static final int MAX = 8;
+    /** 줄의 그림이 드는 네모의 한 변 (점). 글 두 줄의 높이쯤이고, 줄은 이 크기 그대로 그린다 */
+    public static final int ICON = 96;
 
     /** 프로세스에 하나인 목록 ({@link #get}) */
     private static SideAlerts instance;
@@ -39,8 +41,11 @@ public final class SideAlerts {
      * @param tag   묶음. 적지 않았으면 null 이고, 그런 알림은 저마다 한 줄이다
      * @param title 적지 않았으면 빈 글
      * @param text  글
+     * @param icon  보낸 쪽이 붙인 그림, {@link #ICON} 안으로 맞춘 것. 없으면 null
+     * @param tap   누르면 우분투에서 돌릴 명령. 없으면 null
+     * @param shown 같이 띄운 폰 알림의 번호. 띄우지 않았으면(묶임, 채널을 끔) 0
      */
-    public record Alert(String from, String tag, String title, String text) { }
+    public record Alert(String from, String tag, String title, String text, Picture icon, String tap, int shown) { }
 
     /**
      * 줄 하나.
@@ -87,21 +92,19 @@ public final class SideAlerts {
     }
 
     /**
-     * 보낸 쪽이 제 묶음의 줄을 거둔다.
-     *
-     * @param from 보낸 쪽
-     * @param tag  묶음
-     * @return 거둔 줄이 있었다
-     */
-    public boolean clear(String from, String tag) { return out(key(from, tag)) != null; }
-
-    /**
      * 줄을 누름: 빼고 돌려준다.
      *
      * @param key 줄의 열쇠
      * @return 뺀 줄. 그새 빠졌으면 null
      */
     public Row take(String key) { return out(key); }
+
+    /**
+     * 명령이 달린 폰 알림을 눌렀다: 같이 들어온 줄을 뺀다. 그새 같은 묶음의 새 알림이 덮은 줄은 남는다.
+     *
+     * @param shown 폰 알림의 번호 (1 이상)
+     */
+    public void tapped(int shown) { for (Row r : rows()) if (r.alert().shown() == shown) take(r.key()); }
 
     /**
      * 지금 보일 줄들의 사본 (아무 스레드에서).

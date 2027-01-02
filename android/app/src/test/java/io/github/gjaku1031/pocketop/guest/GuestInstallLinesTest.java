@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
  */
 class GuestInstallLinesTest {
     @Test void 화면은_폰의_언어_터미널은_영어() {
-        String line = "1/4 필요한 패키지 설치" + GuestRun.SEP + "1/4 Installing the packages Wine needs";
+        String line = "1/4 필요한 패키지 설치" + GuestRun.SEP + "1/4 Installing the packages";
         assertEquals("1/4 필요한 패키지 설치", GuestRun.shown(line));
-        assertEquals("1/4 Installing the packages Wine needs", Texts.inTerminal(() -> GuestRun.shown(line)));
+        assertEquals("1/4 Installing the packages", Texts.inTerminal(() -> GuestRun.shown(line)));
         assertEquals("1/4 필요한 패키지 설치", Texts.inTerminal(() -> Texts.onPhone(() -> GuestRun.shown(line))), "터미널 안에서 폰 화면 글을 만들 때");
     }
 

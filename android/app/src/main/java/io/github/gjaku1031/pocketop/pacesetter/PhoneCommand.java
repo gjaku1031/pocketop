@@ -42,7 +42,7 @@ public final class PhoneCommand {
     private PhoneCommand() { }
 
     /**
-     * 명령 하나를 돌리고 끝날 때까지 기다린다 (뒷 스레드에서). 막혀 있으면(우분투·페어링·쓰기 꺼짐 등) 붙지 않는다.
+     * 명령 하나를 돌리고 끝날 때까지 기다린다 (뒷 스레드에서). 막혀 있으면(페어링·쓰기 꺼짐 등) 붙지 않는다.
      *
      * @param c         아무 Context
      * @param command   폰 셸 명령 한 줄

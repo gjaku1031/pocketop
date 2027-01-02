@@ -114,7 +114,7 @@ public final class Help {
         sb.append("> CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.\n\n");
         sb.append("폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 영어로 보이고 (터미널 글은 언어 설정과 상관없이 영어다), `pocketop help <명령>` 이 인자를 설명한다.\n");
         sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: ");
-        sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
+        sb.append("`adb shell am start -n io.github.gjaku1031.pocketop.avf/io.github.gjaku1031.pocketop.PocketopDebug --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
         sb.append("다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). ");
         sb.append("다만 서버에서는 허용 목록의 명령만 된다 (아래 표의 '서버' 칸이 '됨'). 나머지는 끝 코드 ").append(Exit.NOT_FROM_SERVER.code).append(" 로 거절한다.\n\n");
         sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
@@ -122,7 +122,7 @@ public final class Help {
         sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
         sb.append("| ").append(Grade.PHONE.label()).append(" | 개발자 옵션 + 그때마다 폰 모달의 '허용'(지문·화면 잠금). 5분 안에 답이 없으면 거절 |\n");
         sb.append("| ").append(Grade.SCREEN.label()).append(" | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |\n\n");
-        sb.append("등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 앱과 같은 사용자(uid)로 돌아 앱의 파일을 직접 읽고 고칠 수 있다. ");
+        sb.append("등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 가상 머신 안이라 앱의 파일과 메모리에 닿지 못하지만, 그 안의 프로그램은 모두 이 명령을 부를 수 있고 앱은 누가 불렀는지 가리지 못한다. ");
         sb.append("그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. ");
         sb.append("adb 디버그 인텐트는 shell 만 가진 권한(DUMP)을 단 입구 `.PocketopDebug` 로만 받아, 폰의 다른 앱은 보내지 못한다.\n\n");
         sb.append("## 명령\n\n");

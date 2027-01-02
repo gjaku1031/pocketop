@@ -43,10 +43,6 @@ final class Message {
 
     long i64() { return b.getLong(); }
 
-    int position() { return b.position(); }
-
-    void skipText() { data(u16()); }
-
     /** @return n 바이트가 시작하는 자리. 지나간다 */
     int data(long n) {
         int at = b.position();
