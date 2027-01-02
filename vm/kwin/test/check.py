@@ -155,7 +155,8 @@ def command():
             said[name] = text
     print("  " + repr(said))
     for name, want in {"fresh": "off", "on": "on", "now": "on", "still": "on", "off": "off", "after": "off", "restored": "off",
-                       "newer": "outdated 4:6.6.8-0ubuntu0.1", "newer-on": "outdated 4:6.6.8-0ubuntu0.1", "closed": "closed", "again": "on"}.items():
+                       "newer": "outdated 4:6.6.8-0ubuntu0.1", "newer-on": "outdated 4:6.6.8-0ubuntu0.1", "closed": "closed", "unanswered": "later", "crashed": "on", "again": "on",
+                       "restarted": "on", "restarted-twice": "on", "stopped": "stopped", "still-stopped": "stopped", "stopped-off": "off", "left-off": "off"}.items():
         check(said.get(name) == want, f"{name}: {want}")
     for name in ("measured", "once"):
         check(re.match(r"measured gpu=\d on_frames=[1-9]\d+ .* off_frames=[1-9]\d+ ", said.get(name, "")), f"{name}: 잰 값이 있다")
@@ -173,7 +174,7 @@ def crash():
     print("  " + repr((said, died)))
     for name, want in {"on": "on", "stopped": "stopped", "stopped-on": "stopped", "stopped-measure": "stopped", "off": "off", "after": "off", "now": "refused", "now-stopped": "stopped"}.items():
         check(said.get(name) == want, f"{name}: {want}")
-    check(died == {"later": "2", "still": "2", "now": "5"}, f"실린 뒤 죽으면 두 번에, 싣다 죽으면 켠 것까지 세 번에 그친다 {died}")
+    check(died == {"later": "2", "still": "2", "now": "4"}, f"실린 뒤 죽든 싣다 죽든 두 번에 그친다 {died}")
 
 
 {"one": one, "two": two, "swap": swap, "measure": measure, "command": command, "crash": crash}[what]()

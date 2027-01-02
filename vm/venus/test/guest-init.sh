@@ -55,6 +55,8 @@ wait_new_link() {
     for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$1" ] && break; sleep 0.1; done
 }
 
+wait_link_down() { local i; for i in $(seq 100); do [ "$(stat link)" = 0 ] && break; sleep 0.1; done; }
+
 stage_link() {
     # pt.module=flip_on_release=0,wait_spin_us=5000: 모듈 인자
     # shellcheck disable=SC2046
@@ -175,12 +177,23 @@ stage_churn() {
     check_empty churn-clean
 }
 
+# compositor_is <이름> <지금의 컴포지터> <앞 렌더러의 것이면 1>: 우분투의 감시(pocketop-desktop watch)가 읽는 값
+compositor_is() {
+    local i said
+    for i in $(seq 20); do said=$(cat ${stats%/*}/compositor); [ "$said" = "$2 $3" ] && { say "$1" PASS "compositor $said"; return; }; sleep 0.1; done
+    say "$1" FAIL "compositor 가 '$2 $3' 이어야 하는데 '$said'"
+}
+
 # 앱의 렌더러가 죽었다 다시 뜬다. 돌던 프로그램은 오류로 끝나고 새 프로그램은 되어야 한다.
 stage_restart() {
     local gen; gen=$(stat gen)
     PT_STEP=victim timeout 60 /pt/vktest loop 50 > /tmp/victim 2>&1 & local v=$!
+    /pt/kmstest hold 600 & local old=$!
     sleep 5
-    say restart ASK "restart-host"
+    compositor_is restart-compositor $old 0
+    say restart ASK "restart-host 10"
+    wait_link_down
+    compositor_is restart-compositor-unlinked $old 0
     wait $v; local ret=$?
     # 틀린 그림을 성공으로 받으면 안 된다: Vulkan 의 오류(= -4 …)거나 Mesa 가 스스로 멈춘 것이어야 한다
     local said; said=$(tr '\n|' '  ' < /tmp/victim | head -c 300)
@@ -190,6 +203,17 @@ stage_restart() {
         say restart-victim FAIL "끝난 값 $ret: $said"
     fi
     wait_new_link "$gen"
+    compositor_is restart-compositor-left-behind $old 1
+    kill $old; wait $old 2> /dev/null
+    # 끊긴 동안 뜬 컴포지터는 다음 렌더러를 쓴다
+    gen=$(stat gen)
+    say restart ASK "restart-host 10"
+    wait_link_down
+    /pt/kmstest info & local new=$!
+    wait $new
+    compositor_is restart-compositor-born-unlinked $new 0
+    wait_new_link "$gen"
+    compositor_is restart-compositor-of-the-next $new 0
     run restart 120 /pt/vktest triangle 3
     check_empty restart-clean
 }

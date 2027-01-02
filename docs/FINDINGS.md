@@ -201,8 +201,8 @@
 - 증상: `:gpu` 는 곧 다시 뜨고 이음도 되는데 `dumpsys` 에 `뜸` 이 붙지 않는다. 90초 뒤 모니터는 "데스크톱이 시작되지 않음" 이라고 한다. 폰의 GPU 드라이버와 상관없다 (01-02 S26: 폰의 드라이버로 150초, RADV 로 90초 안에 돌아오지 않음).
 - 원인: 게스트의 GPU 장치는 렌더러 하나에 묶여 있어 새 렌더러에서는 쓰지 못한다. 그것을 KWin 에 알리는 것이 없다. 커널 모듈은 화면의 크기가 그대로면 꽂힘을 알리지 않고, 앱이 부르는 `systemctl start` 는 떠 있는 세션에는 아무 일도 하지 않는다. KWin 은 다음에 그릴 때에야 안다. 그런데 그릴 일을 만들 Plasma 도 같은 장치를 잃어 그리지 못한다.
 - 서버에서 본 것 (QEMU, lavapipe, 진짜 Plasma): 가만히 두면 300초 동안 한 장도 나오지 않았고, 그동안 KWin 은 D-Bus 에 답했다. 그래서 [F-203](#f-203) 의 감시도 나서지 않았다. 폰도 같다: 150초 동안 새 렌더러에 프로그램이 하나도 붙지 않았다. KWin 이 죽었거나 그 감시가 다시 띄웠다면 붙었을 것이다.
-- 대처: `pocketop-desktop watch` 가 커널 모듈의 `stats` 에서 렌더러가 몇 번째인지(`gen`) 5초마다 본다. 바뀌었으면 KWin 을 바로 다시 띄운다. 새 KWin 에 Plasma 와 Xwayland 가 다시 붙는다. S26 에서 죽인 지 5~6초에 화면이 돌아온다 (폰의 드라이버와 RADV). 바탕 화면이 그려지기 전에 죽어도 같다. KWin 이 막 뜬 뒤에 바뀐 것도 놓치지 않게, 번호는 KWin 이 뜨기 전에 읽어 둔다. 렌더러 하나에 한 번뿐이라 헛돌지 않고, 렌더러가 잇달아 죽으면 앱이 그만둔다 (`LinkEnds`).
-- 시험: `vm/system/test/watch.sh`(흉내로 차례마다, 25초), `vm/system/test.sh desktop` 의 `new-renderer-gets-a-picture`(진짜 Plasma).
+- 대처: 커널 모듈이 컴포지터가 앞 렌더러의 것인지 말하고(`/sys/devices/platform/pocketop-gpu/compositor` 의 둘째 값), `pocketop-desktop watch` 가 5초마다 그것을 읽어 KWin 을 바로 다시 띄운다. 새 KWin 에 Plasma 와 Xwayland 가 다시 붙는다. S26 에서 죽인 지 5~6초에 화면이 돌아온다 (폰의 드라이버와 RADV). 바탕 화면이 그려지기 전에 죽어도 같다. 모듈은 컴포지터가 마지막으로 끊기기 전에 떴는지로 가린다: KWin 이 막 뜬 뒤에 바뀐 것도 놓치지 않고, 끊긴 동안 뜬 것은 다음 렌더러를 쓰므로 그냥 둔다. 렌더러 하나에 한 번뿐이라 헛돌지 않고, 렌더러가 잇달아 죽으면 앱이 그만둔다 (`LinkEnds`).
+- 시험: `vm/venus/test-qemu.sh restart`(모듈의 답), `vm/system/test/watch.sh`(감시, 흉내로 차례마다, 45초), `vm/system/test.sh desktop` 의 `new-renderer-gets-a-picture`(진짜 Plasma).
 
 <a id="f-202"></a>
 ### F-202. 가상 머신에서 창을 닫거나 숨기면 Qt 프로그램이 통째로 죽는다: 드라이버가 없어진 창에 그림을 낸다
@@ -223,6 +223,14 @@
 - 원인: `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-0` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
 - 대처: 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`guest/WaylandPing`). 우분투 쪽은 KWin 이 답하는지를 5초마다 묻고, 멎었으면 KWin 만, 되풀이하면 세션을 다시 띄운다 (`vm/system/payload/bin/pocketop-desktop` 의 `watch`).
 - 폰에서 앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고(`/proc/<pid>/status` 의 `SigBlk`) 자식도 물려받는다. 안드로이드의 `Process.destroyForcibly()` 도 SIGTERM 이라 듣지 않는다: 막힘을 풀지 않는 프로그램은 `android.os.Process.sendSignal` 로 SIGKILL 을 보낸다.
+
+<a id="f-218"></a>
+### F-218. KWin 만 다시 뜨면 검색창(KRunner)의 유닛이 `failed` 로 남는다: 고장이 아니다
+- 증상: KWin 이 죽었다 살아난 뒤 `systemctl --user status plasma-krunner` 가 `failed (exit-code)` 이고 프로세스가 없다 (01-02 S26).
+- 까닭: KWin 이 죽으면 거기 붙은 KDE 의 프로그램도 모두 끝난다. 데스크탑에 늘 있어야 하는 것(plasmashell, 트레이)은 유닛의 `Restart=on-failure` 로 바로 다시 뜬다. KRunner 의 유닛은 일부러 `Restart=no` 다: 누가 부르면 D-Bus 가 띄운다. KDE 의 기본에서는 로그인한 뒤에도 처음 부를 때까지 떠 있지 않다.
+- 확인 (컨테이너, 진짜 Plasma 6.6.7 과 systemd): KWin 을 죽인 뒤 `failed` 인 채로 검색 단축키를 부르면(`org.kde.kglobalaccel` 의 `invokeShortcut`) 유닛이 `active` 가 되고 창이 뜬다. 처음 한 번은 새로 뜨느라 조금 늦다 (같은 서버에서 0.6초 안팎).
+- 세션 관리자(`ksmserver`)도 함께 끝나 돌아오지 않는다. 로그아웃은 그래도 된다: KDE 가 `continuining with shutdown` 이라고 적고 세션을 내린다.
+- 대처: 없다. 다시 띄우는 코드를 더하지 않는다. 시험은 `vm/system/test.sh desktop` 의 `search-after-kwin-restarts`.
 
 <a id="f-62"></a>
 ### F-62. 메인이 죽었다 살아나면 화면의 서비스가 두 벌이 된다
