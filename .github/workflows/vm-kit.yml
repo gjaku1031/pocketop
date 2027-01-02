@@ -42,6 +42,7 @@ jobs:
 
       - name: 스크립트 검사
         run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh vm/radv/*.sh vm/video/*.sh vm/video/test/*.sh vm/system/*.sh vm/system/test/*.sh $(grep -l '^#!/bin/.*sh' vm/system/payload/bin/* vm/session/video/payload/bin/*) && shellcheck -s dash -S warning vm/system/init vm/system/dhcp
+      - run: vm/system/test/watch.sh
 
       # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
       - name: 커널 캐시
@@ -114,6 +115,24 @@ jobs:
           path: vm/out
           retention-days: 7
 
+      # 아래의 system 넷이 쓸 도구 이미지. 저마다 지으면 snapshot.ubuntu.com 의 빠르기에 따라 2분에서 23분이 걸렸다.
+      # 캐시에 두지 않는 까닭: 500MB 라 한도가 찬 캐시에서 커널과 Venus 를 밀어낸다
+      - name: 도구 이미지 묶기
+        if: ${{ !inputs.build_only }}
+        run: |
+          . vm/common.sh
+          img=$(image build)
+          mkdir -p vm/build
+          docker save "$img" | zstd -q -T0 -3 -o vm/build/tools-image.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.build_only }}
+        with:
+          name: vm-tools-image
+          path: vm/build/tools-image.tar.zst
+          compression-level: 0
+          retention-days: 1
+
       - name: 나쁜 프로그램이 렌더러를 죽이거나 멎게 하지 못하는지 (ASan)
         if: ${{ !inputs.build_only }}
         run: vm/venus/test-host.sh
@@ -179,7 +198,7 @@ jobs:
     needs: build
     if: ${{ !inputs.build_only }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 45   # 시험만 6~18분이다. 러너의 빠르기가 두 배쯤 벌어진다
     strategy:
       fail-fast: false
       matrix:
@@ -191,6 +210,14 @@ jobs:
         with:
           name: vm-kit
           path: vm/out
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vm-tools-image
+          path: vm/build
+
+      - name: 도구 이미지 꺼내기
+        run: zstd -dc vm/build/tools-image.tar.zst | docker load && rm vm/build/tools-image.tar.zst
 
       - name: QEMU 시험 (${{ matrix.stages }})
         env:
