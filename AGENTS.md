@@ -1,17 +1,18 @@
 # pocketop
 
 폰 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는 안드로이드 앱. 글·주석·커밋은 한국어, 식별자·명령·경로는 원문.
+우분투는 가상 머신(AVF)에서 돈다. 우분투를 앱의 프로세스로 돌리던 옛 판(0.7.x 까지)은 태그 `v0.7.1` 과 가지 `072` 에만 있고, 여기에는 그 백업을 옮겨 오는 길만 남는다.
 
 **읽을 것**
-- 무엇을 왜: [docs/PRD.md](docs/PRD.md) ("결정 N" 은 그 안의 목록. 0.6.0 의 방향은 108~133, 0.7.0 은 134~140). 거기 없는 번호와 물러난 문서는 [docs/history/README.md](docs/history/README.md).
-- 코드를 고치기 전에: 구조 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 낱말 [GLOSSARY.md](GLOSSARY.md), 쓰는 법과 리뷰 기준 [CODING_STANDARDS.md](CODING_STANDARDS.md).
+- 무엇을 왜: [docs/PRD.md](docs/PRD.md) ("결정 N" 은 그 안의 목록. 0.6.0 의 방향은 108~133, 0.7.0 은 134~140, 가상 머신만 남긴 것은 141). 거기 없는 번호와 물러난 문서는 [docs/history/README.md](docs/history/README.md).
+- 코드를 고치기 전에: 앱의 구조 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 가상 머신 [docs/avf/DESIGN.md](docs/avf/DESIGN.md) (짓는 법은 [vm/README.md](vm/README.md)), 낱말 [GLOSSARY.md](GLOSSARY.md), 쓰는 법과 리뷰 기준 [CODING_STANDARDS.md](CODING_STANDARDS.md).
 - 폰에서 확인하는 법 [docs/DEBUGGING.md](docs/DEBUGGING.md), PR [CONTRIBUTING.md](CONTRIBUTING.md).
 - `ADR-번호` 는 [docs/adr](docs/adr/README.md) 의 표, `F-번호` 는 [docs/FINDINGS.md](docs/FINDINGS.md). 주석의 `#번호` 와 여기 없는 `docs/`·`tools/` 파일은 이전 비공개 저장소의 것이고, 이 저장소의 이슈가 아니다.
 
 **같이 고칠 것**
 - 모든 기능은 명령 `pocketop <묶음> <동작>` 으로 닿는다 ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). 기능을 더하거나 바꾸면 명령과 `docs/FEATURES.md` 의 줄을 같이 고치고, `tools/dev/commands-doc.sh` 로 `docs/COMMANDS.md` 를 다시 만든다 (손으로 고치지 않는다).
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE`. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
-- 게스트 훅에 고침·우회를 얹거나 지우면 [docs/UPSTREAM.md](docs/UPSTREAM.md) 의 표와 코드 머리의 `UPSTREAM.md U-번호` (검사: `tools/ci/upstream-ledger-check.py`). 판을 내기 전에는 `tools/upstream/watch.py` 로 상류가 바뀌었는지 본다.
+- 남의 코드에 고침·우회를 얹거나 지우면 [docs/UPSTREAM.md](docs/UPSTREAM.md) 의 표와 코드 머리의 `UPSTREAM.md U-번호` (검사: `tools/ci/upstream-ledger-check.py`). 판을 내기 전에는 그 표의 "지켜볼 것" 을 본다.
 
 **보이는 글** (자세히: [CODING_STANDARDS.md](CODING_STANDARDS.md#사용자에게-보이는-글))
 - Java 에 박지 않는다. `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)`. 로그는 한국어 그대로.
