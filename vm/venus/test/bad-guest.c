@@ -695,11 +695,11 @@ static void expect_own(const char *want)
 
 /*
  * 폰의 메모리가 모자라면 프로그램이 바로 잡는 GPU 메모리를 잠깐 기다렸다 거절한다. 거절당한 프로그램도 다른 프로그램도 살아 있고, 이어지는
- * 것은 기다리지 않고 거절하며, 작은 것은 준다. 놓은 것은 셈에서 빠진다
+ * 것은 기다리지 않고 거절하며, 선 아래에서 모두 합쳐 주는 128MB 안의 것은 준다. 놓은 것은 셈에서 빠진다
  */
 static void short_memory(void)
 {
-	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 32 << 20 };
+	const VkMemoryAllocateInfo big = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 192 << 20 };
 	const VkMemoryAllocateInfo small = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = 1 << 20 };
 	double took, again;
 	ENCODER(take);
@@ -719,9 +719,9 @@ static void short_memory(void)
 		if (round)
 			break;
 		ring_drained(&take);
-		expect_own("바로 잡은 것 32.0MB (가장 많을 때 32.0MB, 기다린 시간 0ms, 거절 0번)");
+		expect_own("바로 잡은 것 192.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
 		ring_drained(&drop);
-		expect_own("바로 잡은 것 0.0MB (가장 많을 때 32.0MB, 기다린 시간 0ms, 거절 0번)");
+		expect_own("바로 잡은 것 0.0MB (가장 많을 때 192.0MB, 기다린 시간 0ms, 거절 0번)");
 		if (!context_destroy(1, 10) || !stop(&took))
 			result(false, "멈추지 못함");
 		own_floor = 1ull << 50; /* 어느 기계에도 이만큼은 없다 */

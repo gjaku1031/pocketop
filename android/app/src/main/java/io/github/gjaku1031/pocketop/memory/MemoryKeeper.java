@@ -105,10 +105,13 @@ public final class MemoryKeeper {
         }
     }
 
+    /** {@link #makeRoom} 의 답: 일꾼이 방금 정리했거나 바빠 하지 않았다. 헛일이었던 것이 아니다 */
+    public static final int NOT_YET = -2;
+
     /**
      * 지금 한 번 정리한다: 우분투를 켜거나 돌리는 데 자리가 모자라다. 모니터와 쉬는 시간을 보지 않는다. 얼마나 자주 부를지는 부르는 쪽이 지키고, 일꾼 상주도 1분에 한 번만 받는다.
      *
-     * @param done 끝나면 뒷 스레드에서 는 메모리 (MB) 를 받는다. 정리하지 못했으면 음수
+     * @param done 끝나면 뒷 스레드에서 는 메모리 (MB) 를 받는다. 방금 정리해 아직 하지 않았으면 {@link #NOT_YET}, 정리하지 못했으면 그 밖의 음수
      */
     public void makeRoom(java.util.function.IntConsumer done) {
         worker.execute(() -> {
@@ -185,13 +188,13 @@ public final class MemoryKeeper {
     @NotShown("로그")
     private static String why(long line) { return "기준 " + line + "MB"; }
 
-    /** 뒷 스레드: 정리하고 얼마나 쉴지 정한다. 돌려주는 것은 는 메모리 (MB), 정리하지 못했으면 -1 */
+    /** 뒷 스레드: 정리하고 얼마나 쉴지 정한다. 돌려주는 것은 {@link #makeRoom} 의 답 */
     private int trim(String why) {
         // 일꾼 상주가 살아 있으면 그에게 (ADR-0073): 무선 디버깅에 붙지 않는다. 닿지 않을 때만 셸 길
         WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.TRIM));
         if (w.reached()) {
             Log.i(TAG, byWorker(why, w));
-            if (w.limited() || w.busy()) return -1;   // 하지 않았다: 다음에 볼 때 다시
+            if (w.limited() || w.busy()) return NOT_YET;   // 하지 않았다: 다음에 볼 때 다시
             return done(w.ok(), w.out());
         }
         if (host.clearing()) return -1;   // 셸 길의 정리는 남기기로 한 앱을 가리지 못한다

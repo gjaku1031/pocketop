@@ -13,11 +13,12 @@ public final class GpuRoom {
     /** 폰에 남은 메모리가 여기까지 줄면 더 쓰지 않는다 (MB) */
     static final int STOP_MB = VmEngine.LOW_MB + 256;
     /**
-     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다: 가상 머신이 아직 만지지
-     * 않은 메모리가 500MB 쯤 더 나갈 수 있고, 그만큼이 끄는 선 위에 남아 있어야 한다
+     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다. 그 아래에서 더 나갈 것은
+     * 128MB({@code OWN_EXTRA}, vm/venus/host/host.c), 가상 머신이 아직 만지지 않은 메모리(꺼졌을 때 crosvm 이 쥔 것이 1517MB 라 531MB), {@link SwapPlan#STOP_MB}
+     * 까지의 스왑이다. 셈은 {@code GpuRoomTest} 에 있다
      */
-    static final int OWN_STOP_MB = RoomAsk.URGENT_MB;
-    /** 작은 것과, 그래픽 드라이버가 쥐고 있던 것으로 되는 것은 여기까지 준다 (MB) */
+    static final int OWN_STOP_MB = 2432;
+    /** 놓았다 다시 잡는 것과 위의 128MB 도 여기까지만 준다 (MB) */
     static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
     /**
      * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 프로그램마다 이것의 8분의 1까지 놓은 버퍼를 쥐고 10분의 8까지 모았다 한꺼번에 그리므로(게스트의 zink),

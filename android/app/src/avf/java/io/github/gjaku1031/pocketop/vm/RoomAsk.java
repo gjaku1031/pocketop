@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.vm;
 
+import io.github.gjaku1031.pocketop.memory.MemoryKeeper;
+
 /**
  * 도는 동안 폰의 쉬는 앱을 정리해 달라고 언제 부탁할지. 끄는 선({@link VmEngine#LOW_MB})보다 한참 위에서 시작한다. 정리된 앱은 곧 다시 뜨기도 하므로
  * 사이를 두고, 정리해도 늘지 않으면 사이를 늘린다: 다시 뜨는 앱과 다투며 CPU 를 쓰지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
@@ -35,6 +37,9 @@ final class RoomAsk {
         last = now;
     }
 
-    /** @param gainedMb 정리로 는 메모리. 정리하지 못했으면 음수 */
-    void answered(int gainedMb) { urgentGap = gainedMb >= MEANT_MB ? URGENT_GAP_MS : Math.min(GAP_MS, urgentGap * 2); }
+    /** @param gainedMb 정리로 는 메모리. 방금 정리해 하지 않았으면 {@link MemoryKeeper#NOT_YET}, 정리하지 못했으면 그 밖의 음수 */
+    void answered(int gainedMb) {
+        if (gainedMb == MemoryKeeper.NOT_YET) return;   // 들었는지 모른다: 사이는 그대로 둔다
+        urgentGap = gainedMb >= MEANT_MB ? URGENT_GAP_MS : Math.min(GAP_MS, urgentGap * 2);
+    }
 }

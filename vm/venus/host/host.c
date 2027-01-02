@@ -605,8 +605,8 @@ static _Thread_local bool t_dispatch;
 /* 모자랄 때 자리가 나기를 기다리는 시간과, 거절한 뒤 기다려 보지 않고 거절하는 동안 */
 #define OWN_WAIT_NS 1500000000ull
 #define OWN_SHORT_NS 5000000000ull
-/* 이보다 작은 것은 own_floor 아래에서도 own_hard 까지 준다: 프로그램을 띄우고 창을 여는 데 드는 것들이다 */
-#define OWN_SMALL (8ull << 20)
+/* 선 아래에서 모두 합쳐 새로 더 주는 양: 창을 열고 메뉴를 펴는 데 드는 것들이다. 크기로는 가르지 않는다. 작은 것도 모이면 몇 GB 다 */
+#define OWN_EXTRA (128ull << 20)
 
 /* 폰에 남은 메모리와, 그래픽 드라이버가 다시 쓰려고 쥔 것(삼성만 적는다). 읽지 못하면 거짓 */
 static bool phone_memory(uint64_t *left, uint64_t *pool)
@@ -632,16 +632,26 @@ static bool phone_memory(uint64_t *left, uint64_t *pool)
 	return true;
 }
 
-/* own_mutex 를 쥐고 부른다 */
-static bool own_fits(const struct pv_host *host, uint64_t bytes)
+/* own_mutex 를 쥐고 부른다. 참이면 준 것으로 센다 */
+static bool own_take(struct pv_host *host, uint64_t bytes)
 {
-	const uint64_t want = host->own_pending + bytes;
+	const uint64_t want = host->own_pending + bytes, all = atomic_load(&host->own_bytes) + bytes;
 	uint64_t left, pool;
 
-	if (!phone_memory(&left, &pool) || left >= host->config.own_floor + want)
+	if (!phone_memory(&left, &pool) || left >= host->config.own_floor + want) {
+		host->own_mark = all;
+		host->own_extra = 0;
 		return true;
-	/* 드라이버가 쥔 것이 넉넉하면 남은 메모리는 거의 줄지 않는다. 쪽의 크기가 맞지 않아 새로 잡더라도 own_hard 는 남는다 */
-	return left >= host->config.own_hard + want && (bytes <= OWN_SMALL || pool >= 2 * want);
+	}
+	if (left < host->config.own_hard + want)
+		return false;
+	/* 놓은 것을 다시 잡는다: 드라이버가 쥐고 있던 것이라 남은 메모리가 거의 줄지 않는다. 쪽의 크기가 다르면 새로 잡으므로 두 배를 바란다 */
+	if (all <= host->own_mark && pool >= 2 * want)
+		return true;
+	if (host->own_extra + bytes > OWN_EXTRA)
+		return false;
+	host->own_extra += bytes;
+	return true;
 }
 
 static bool own_ask(struct pv_host *host, uint64_t bytes)
@@ -651,7 +661,7 @@ static bool own_ask(struct pv_host *host, uint64_t bytes)
 
 	pthread_mutex_lock(&host->own_mutex);
 	/* 배차 스레드를 세우면 다른 프로그램도 선다. Mesa 는 메모리를 링에서만 잡는다 */
-	while (!(fits = own_fits(host, bytes)) && !t_dispatch && !atomic_load(&host->stopping)) {
+	while (!(fits = own_take(host, bytes)) && !t_dispatch && !atomic_load(&host->stopping)) {
 		const uint64_t now = pv_now_ns();
 
 		if (now - from >= OWN_WAIT_NS || now < host->own_short_until)
@@ -675,7 +685,8 @@ static bool own_ask(struct pv_host *host, uint64_t bytes)
  * virglrenderer 의 링 스레드가 부른다 (vkr_own_memory): 프로그램이 자원을 거치지 않고 잡는 GPU 메모리다. 게스트의 커널은 이것을 모르므로
  * outside_max 로 막지 못하고, 초마다 수백 MB 로 늘기도 해 앱이 1초마다 알려 주는 것으로는 늦다. 그래서 잡을 때마다 폰에 남은 메모리를 읽는다.
  * 모자라면 잠깐 기다리고(앱이 쉬는 앱을 정리하고, 드라이버가 쥔 것이 돌아온다) 그래도 모자라면 거절한다: 그 프로그램만 메모리가 모자란다.
- * 컴포지터는 거절하지 않는다: 한 번 못 받으면 화면을 잃는다
+ * 컴포지터는 거절하지 않는다: 한 번 못 받으면 화면을 잃는다. 어느 프로그램인지는 이름으로만 안다. 모니터를 쥐었는지는 게스트의 커널만 알고, 이름을 속여도
+ * 얻는 것은 자기 우분투의 메모리뿐이며 앱의 끄는 선은 그대로다
  */
 static bool own_memory(void *data, const char *name, enum vkr_own_memory_event event, uint64_t bytes)
 {

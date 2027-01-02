@@ -40,6 +40,11 @@ class RoomAskTest {
         assertTrue(ask.due(1600, now + 2 * MIN));
     }
 
+    @Test void 방금_정리해_하지_않은_것은_헛일로_세지_않는다() {
+        ask(0, io.github.gjaku1031.pocketop.memory.MemoryKeeper.NOT_YET);
+        assertTrue(ask.due(1600, 2 * MIN));
+    }
+
     @Test void 선들은_정리_스왑_그림_끄기_차례다() {
         assertTrue(RoomAsk.SOON_MB > RoomAsk.URGENT_MB && RoomAsk.URGENT_MB > SwapPlan.STOP_MB);
         assertTrue(SwapPlan.STOP_MB > GpuRoom.STOP_MB && GpuRoom.STOP_MB > VmEngine.LOW_MB);

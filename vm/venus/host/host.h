@@ -156,6 +156,8 @@ struct pv_host {
 	_Atomic uint64_t own_waited_ns, own_refused; /* 남은 메모리가 모자라 기다린 시간과 거절한 번 */
 	pthread_mutex_t own_mutex;
 	uint64_t own_pending;	  /* 허락했고 드라이버가 아직 잡는 중인 것. own_mutex */
+	uint64_t own_mark;	  /* 선 아래로 내려갈 때의 own_bytes. 여기까지는 놓은 것을 다시 잡는 것이다. own_mutex */
+	uint64_t own_extra;	  /* 선 아래에서 새로 준 것 (바이트). 선 위로 돌아오면 다시 센다. own_mutex */
 	uint64_t own_short_until; /* 이때까지는 기다려 보지 않고 거절한다. own_mutex */
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };

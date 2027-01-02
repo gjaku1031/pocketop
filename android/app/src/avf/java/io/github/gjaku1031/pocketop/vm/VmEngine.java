@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.vm;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.memory.MemoryKeeper;
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.relay.RelayException;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
@@ -645,7 +646,7 @@ final class VmEngine {
      * @param gainedMb 는 메모리 (MB). 정리하지 못했으면 음수
      */
     void roomMade(int gainedMb) {
-        log.say(gainedMb < 0 ? "could not close idle apps on the phone" : "closed idle apps on the phone: " + gainedMb + " MB more");
+        log.say(gainedMb == MemoryKeeper.NOT_YET ? "idle apps on the phone were closed less than a minute ago" : gainedMb < 0 ? "could not close idle apps on the phone" : "closed idle apps on the phone: " + gainedMb + " MB more");
         synchronized (this) {
             roomDue = false;
             room.answered(gainedMb);
