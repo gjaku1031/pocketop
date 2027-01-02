@@ -88,7 +88,7 @@ public int changeMouseSpeed(int step) {
 | 분류 | 할 일 |
 |---|---|
 | 근본 해법이 있다 | 이 PR 에서 고친다. 못 하면 까닭과 `TODO(#이슈)` 를 달고 이슈를 연다 |
-| 기기·플랫폼·상류의 제약이다 | 까닭을 주석으로 남긴다 |
+| 기기·플랫폼·상류의 제약이다 | 까닭을 주석으로 남기고 [막아 둔 것의 장부](docs/UPSTREAM.md)에 없앨 조건과 함께 적는다 |
 | 아직 모른다 | 무엇을 알면 가를 수 있는지 이슈에 적는다 |
 
 번호 없는 `TODO`·`FIXME`·`HACK`·`XXX` 는 CI 가 막는다. `python3 tools/ci/stopgap-check.py --diff origin/main` 이 더한 줄에서 후보를 찾아 준다.

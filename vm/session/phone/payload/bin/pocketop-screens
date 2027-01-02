@@ -28,7 +28,7 @@ MONITOR, PHONE = "Virtual-1", "Virtual-2"    # 우리 드라이버의 커넥터 
 CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config", "pocketop")
 PLACED = CONFIG / "phone-output-set"      # 폰을 놓은 적이 있다. 속은 마지막 배치: {"monitor": [x, y, w, h], "phone": [x, y, w, h]}
 SCALES = CONFIG / "monitor-scales"        # {"last": 모니터, "scales": {모니터: 배율}}. 모니터는 "너비x높이@dpi"
-GAP = 2        # 두 화면 사이의 틈 (논리 픽셀). 맞닿으면 KWin 이 폰의 화면까지 헛그린다 (docs/FINDINGS.md F-214). 마우스는 앱이 넘긴다 (PhoneOutputLayout.GAP)
+GAP = 2        # 두 화면 사이의 틈 (논리 픽셀). 맞닿으면 KWin 이 폰의 화면까지 헛그린다 (docs/FINDINGS.md F-214, UPSTREAM.md U-76). 마우스는 앱이 넘긴다 (PhoneOutputLayout.GAP)
 SHORT = 480    # 폰의 짧은 변을 논리 좌표로 이만큼. 1080 픽셀이면 배율이 225% 다
 
 

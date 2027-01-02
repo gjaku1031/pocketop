@@ -11,7 +11,7 @@ import java.nio.file.Files;
  * @param availableMb 앱들이 더 쓸 수 있는 것
  * @param swapFreeMb  zram 에 남은 자리
  * @param gpuMb       GPU 드라이버가 지금 쓰는 것 (삼성 Xclipse 만 적는다)
- * @param gpuPoolMb   GPU 가 쓰고 놓은 것을 드라이버가 다시 쓰려고 쥔 것. {@code availableMb} 에 들지 않는다. 위 한도가 없고, 폰의 커널이 모자랄 때 조금씩 돌려받는다
+ * @param gpuPoolMb   GPU 가 쓰고 놓은 것을 드라이버가 다시 쓰려고 쥔 것. {@code availableMb} 에 들지 않는다. 위 한도가 없고, 폰의 커널이 모자랄 때 조금씩 돌려받는다 (UPSTREAM.md U-60)
  */
 record PhoneMemory(long availableMb, long swapFreeMb, long gpuMb, long gpuPoolMb) {
     /** 아무것도 모른다 */

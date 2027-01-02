@@ -8,7 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 /**
- * 모니터의 도는 주사율 (GLOSSARY "도는 주사율", F-39): 메인 프로세스에 하나. 들어오는 셋을 쥐고 값과 바뀜 소식을 낸다.
+ * 모니터의 도는 주사율 (GLOSSARY "도는 주사율", F-39, UPSTREAM.md U-64): 메인 프로세스에 하나. 들어오는 셋을 쥐고 값과 바뀜 소식을 낸다.
  * <ul>
  * <li>기준 화면 ({@link #pacesetter}): 모니터로 걸렸는지와, 걸 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 (sfHz).</li>
  * <li>모니터의 모드 ({@link #display}): DisplayManager 가 말하는 모드의 주사율·대체 주사율·앱에 보이는 주사율.

@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 다시 띄우기 판정 (GLOSSARY "다시 띄우기"): 스트림 PC 의 PC 세션을 끝내고(quit) 새로 띄울지(launch) 정하는 순수 module.
- * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (F-41). 그 기억과 문턱이
+ * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (F-41, UPSTREAM.md U-80). 그 기억과 문턱이
  * 모두 여기 있다: 한 번만 하기, 그 PC 가 못 낸 주사율({@link #rateCantKey}), Pocketop 이 띄울 때 요청한 주사율({@link #launchFpsKey}),
  * 붙은 채 바뀐 모니터 주사율, 문턱 표.
  * <p>

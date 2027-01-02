@@ -277,7 +277,7 @@ public final class StreamSettings {
 
     /**
      * 그 서버에 요청할 주사율 (Hz). 상류는 소수를 mHz 정수(59948)로 바꿔 보내는데 그렇게 읽는 것은 Apollo 뿐이다. Sunshine 은 그대로
-     * 초당 59948장으로 읽어 한 장에 줄 비트가 거의 없어진다 (F-145). 그래서 다른 서버에는 정수를 보내고 소수는 {@link #clientRefreshX100(boolean, float)} 로 알린다
+     * 초당 59948장으로 읽어 한 장에 줄 비트가 거의 없어진다 (F-145, UPSTREAM.md U-82). 그래서 다른 서버에는 정수를 보내고 소수는 {@link #clientRefreshX100(boolean, float)} 로 알린다
      */
     float askedHz(boolean apollo) { return apollo ? refreshMilliHz / 1000f : fps; }
 

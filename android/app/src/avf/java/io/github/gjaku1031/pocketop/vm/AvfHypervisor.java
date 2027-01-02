@@ -33,7 +33,7 @@ import java.util.concurrent.Executor;
 
 /**
  * 안드로이드의 AVF 로 가상 머신을 켠다. 쓰는 API 는 모두 숨은 것이라 이름으로 부른다: AOSP {@code packages/modules/Virtualization} 의
- * {@code android.system.virtualmachine} (안드로이드 16, 17).
+ * {@code android.system.virtualmachine} (안드로이드 16, 17). UPSTREAM.md U-61.
  * <p>
  * 공개된 설정에는 공유 창과 코어 수를 말할 자리가 없다. 그래서 가상 머신을 만드는 Binder 부름({@code IVirtualizationService.createVm})
  * 앞에 끼어들어 그 순간의 원래 설정에 채운다. 안드로이드 16 은 가상 머신 객체를 만들 때, 17 은 켤 때 서비스를 잡고, 그 서비스는 약하게만

@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 기준 화면을 모니터로 거는 순서 (ADR-0025). 안드로이드 API 를 쓰지 않는다: 폰에 붙는 일은 {@link PhoneLink} 가 한다.
+ * 기준 화면을 모니터로 거는 순서 (ADR-0025, UPSTREAM.md U-62). 안드로이드 API 를 쓰지 않는다: 폰에 붙는 일은 {@link PhoneLink} 가 한다.
  * 모든 일은 뒷 스레드에서 막히며 돈다 (adb 가 끝날 때까지 기다린다).
  * <p>
  * 걸기: 붙기 → {@code dumpsys SurfaceFlinger --displays} 의 외부 화면 → {@code sfdo force-pacesetter <id>} →

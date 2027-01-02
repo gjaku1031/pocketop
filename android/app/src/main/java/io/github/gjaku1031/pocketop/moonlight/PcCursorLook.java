@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.moonlight;
 
 /**
- * 영상에 PC 커서가 보이는지를 영상 조각 셋으로 가른다 (F-35). 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
+ * 영상에 PC 커서가 보이는지를 영상 조각 셋으로 가른다 (F-35, UPSTREAM.md U-81). 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  * <p>
  * Apollo 는 PC 커서를 영상에 합칠지({@code display_cursor})를 뒤집기만 받고 지금 값을 알려 주지 않는다. 그래서 Pocketop 이
  * 영상을 직접 본다: PC 커서 끝 둘레의 같은 사각형을 세 번 읽는다 — a: 제자리, b: PC 커서만 몇 px 옮긴 뒤, c: 제자리로 되돌린 뒤.
