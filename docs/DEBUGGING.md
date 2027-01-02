@@ -317,7 +317,7 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
 | 가상 머신이 살아 있나 | `pocketop vm status`(개발 컴퓨터에서는 `tools/debug/gui.sh "vm status"`), logcat `PocketopVm` | 꺼졌으면 까닭이 나온다. 메모리가 모자라 끈 것인지도 여기서 본다 ([설계](avf/DESIGN.md#기준-폰과-메모리)) |
-| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않거나([F-203](FINDINGS.md#f-203)) 렌더러가 바뀌면([F-211](FINDINGS.md#f-211)) 그것만 다시 띄운다. 어느 쪽인지 적혀 있다 |
+| KWin 만 죽었나 | 우분투에서 `journalctl -b -u pocketop-desktop-watch` | KWin 이 30~60초 답하지 않거나([F-203](FINDINGS.md#f-203)) 렌더러가 바뀌면([F-211](FINDINGS.md#f-211)) 그것만 다시 띄운다. 어느 쪽인지 적혀 있다. 새 KWin 이 답하면 `KWin is back (앞 -> 뒤)` 와 앞의 것이 끝난 까닭이 남는다: `restarted` 는 감시가 죽인 것, `crashed` 는 스스로 죽은 것 |
 | 화면 쪽이 죽었나 | `adb shell dumpsys activity exit-info io.github.gjaku1031.pocketop.avf` | `:gpu` 가 죽은 것이면 우분투는 살아 있고 화면이 스스로 돌아온다 ([F-211](FINDINGS.md#f-211)) |
 
 ## 기기 능력표와 DeX
