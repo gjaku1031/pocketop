@@ -465,14 +465,14 @@ static void null_submit2(void)
 	others_live("vkQueueSubmit2 에 0번 명령 버퍼");
 }
 
-static void null_execute(void)
+/* 1번 컨텍스트에 기록하는 중인 명령 버퍼(command) 하나를 연다 */
+static void begin_command(void)
 {
 	const VkCommandPoolCreateInfo pool_info = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 	const VkCommandBufferAllocateInfo allocate = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = pool, .commandBufferCount = 1,
 	};
 	const VkCommandBufferBeginInfo start = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-	const VkCommandBuffer none = VK_NULL_HANDLE;
 	ENCODER(enc);
 
 	begin();
@@ -483,11 +483,40 @@ static void null_execute(void)
 	submit(1, &enc);
 	if (!finish(1))
 		result(false, "명령 버퍼를 만들지 못함");
-	enc.cur = enc.base;
+}
+
+static void null_execute(void)
+{
+	const VkCommandBuffer none = VK_NULL_HANDLE;
+	ENCODER(enc);
+
+	begin_command();
 	vn_encode_vkCmdExecuteCommands(&enc, 0, command, 1, &none);
 	submit(1, &enc);
 	only_it_dies(1, "vkCmdExecuteCommands 에 0번 명령 버퍼");
 	others_live("vkCmdExecuteCommands 에 0번 명령 버퍼");
+}
+
+/* 없는(0번) 파이프라인. RADV 는 이것을 읽다 죽는다. 여기의 lavapipe 는 적어만 두어 살아 있으므로 그 프로그램이 멈추는지로 본다 */
+static void null_bind(VkPipelineBindPoint point, const char *what)
+{
+	ENCODER(enc);
+
+	begin_command();
+	vn_encode_vkCmdBindPipeline(&enc, 0, command, point, VK_NULL_HANDLE);
+	submit(1, &enc);
+	only_it_dies(1, what);
+	others_live(what);
+}
+
+static void null_graphics(void)
+{
+	null_bind(VK_PIPELINE_BIND_POINT_GRAPHICS, "그리기에 0번 파이프라인");
+}
+
+static void null_compute(void)
+{
+	null_bind(VK_PIPELINE_BIND_POINT_COMPUTE, "계산에 0번 파이프라인");
 }
 
 /* 링은 컨텍스트를, 컨텍스트는 링을 기다리게 해 놓고 끝난다 */
@@ -1142,6 +1171,8 @@ static const struct {
 	{ "null-submit", null_submit },
 	{ "null-submit2", null_submit2 },
 	{ "null-execute", null_execute },
+	{ "null-graphics", null_graphics },
+	{ "null-compute", null_compute },
 	{ "wait-for-each-other", wait_for_each_other },
 	{ "ring-only", ring_only },
 	{ "never-signaled", never_signaled },
