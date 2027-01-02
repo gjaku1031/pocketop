@@ -230,7 +230,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private io.github.gjaku1031.pocketop.ui.PocketopColors colors;
     public PocketopSettings settings;
     private Typeface termTypeface;
-    private boolean customFont;
 
     /**
      * adb 디버그 입구 (am start --es pocketop, docs/DEBUGGING.md): onCreate·onNewIntent 둘 다 여기로 넘긴다.
@@ -340,8 +339,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         // 삼성 키보드(IME)가 하드웨어 키(Ctrl+Space 등)를 가로채지 않도록 IME 미사용 창으로
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         session = Session.get(this);
-        settings = new PocketopSettings(this);   // applyLook·applyHangulToggle 이 읽는다: 그 전에 (첫 실행 NPE)
-        applyLook(false);   // 터미널을 만들기 전에: 새 터미널은 지금 모양으로 태어난다
+        settings = new PocketopSettings(this);   // applyHangulToggle 이 읽는다: 그 전에 (첫 실행 NPE)
         applyHangulToggle();
         prefs = getSharedPreferences("pocketop", MODE_PRIVATE);
         audioTarget = prefs.getString(io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET, io.github.gjaku1031.pocketop.gui.AudioOut.AUTO);
@@ -350,7 +348,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         mouse.trace = mouseLag;
         if (io.github.gjaku1031.pocketop.capability.Api.android13()) lagProbe = new MouseLagProbe(mouseLag, main, getFilesDir());
         gui.onCursor = cursor::update;   // 게스트가 커서 그림을 바꿨다 (숨김 포함): 데스크탑 화면의 커서 레이어가 새 그림을 쓴다
-        termTypeface = loadTypeface();
+        termTypeface = Fonts.terminal(Fonts.TermStyle.REGULAR);
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
         modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
@@ -595,36 +593,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     @androidx.annotation.StringRes public int monitorProblem() { return presentation != null || !io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() ? 0 : monitorProblem != 0 ? monitorProblem : R.string.monitor_not_found; }
 
     // ================= 기능 =================
-    /**
-     * 설정의 터미널 글꼴. 못 읽으면 내장 OpenMono Nerd (opencode 가 권하는 글꼴). 내장 글꼴만 굵게·기울임 글꼴이 따로 있다 (customFont = false).
-     */
-    Typeface loadTypeface() {
-        String f = settings.getString(PocketopSettings.TERM_FONT);
-        io.github.gjaku1031.pocketop.ui.FontChoice choice = io.github.gjaku1031.pocketop.ui.FontChoice.of(f);   // 아이콘 글꼴은 여기와 무관 (iconTypeface)
-        Typeface t = null;
-        switch (choice.terminal()) {
-            case D2CODING: t = Fonts.terminalAsset(choice.terminalAsset()); break;
-            case MONO: t = Typeface.MONOSPACE; break;
-            default: break;   // OPENMONO: 아래 내장 글꼴 (굵게·기울임 글꼴이 따로 있다)
-        }
-        customFont = t != null;
-        if (t == null && !"openmono".equals(f)) Log.w(TAG, "터미널 글꼴 '" + f + "' 을 읽지 못해 OpenMono 로");
-        return customFont ? t : Fonts.terminal(Fonts.TermStyle.REGULAR);
-    }
-
-    /** 글꼴 설정이 바뀜: 다시 읽어 살아 있는 터미널 모두에 */
-    void reloadFonts() {
-        termTypeface = loadTypeface();
-        styleFaces = null;
-        applyToLocal(b -> { if (b instanceof GhosttyBackend) configure((GhosttyBackend) b); });
-    }
-
-    /** 폰 터미널 글자 크기 설정이 바뀜 (pocketop settings set phoneTextSize, Ctrl + / − / 0): 살아 있는 폰 터미널에 */
-    void applyPhoneTextSize() {
-        int px = settings.phoneTextSize();
-        applyToLocal(b -> b.setTextSize(px));
-    }
-
     /** 살아 있는 폰 터미널(로컬 터미널)에 설정을 바로 */
     private void applyToLocal(java.util.function.Consumer<TerminalBackend> f) {
         if (session.local() != null) f.accept(session.local());
@@ -633,7 +601,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     // ================= 설정 / 엔진 =================
     /** 터미널 엔진은 Ghostty 하나만 (Termux 엔진은 입력을 가로채는 문제가 있어 선택지에서 뺌) */
     @Override public TerminalBackend newLocalTerminal() {
-        GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
+        GhosttyBackend b = new GhosttyBackend(this, PhoneTerminal.TEXT_SIZE);
         configure(b);
         Log.i(TAG, "로컬 터미널 새로 만듦 (ghostty)");
         return b;
@@ -655,25 +623,18 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     void configure(GhosttyBackend b) {
         b.setTypeface(termTypeface);
         b.setThicken(thicken);
-        if (!customFont) {
-            if (styleFaces == null) {
-                styleFaces = new Typeface[]{Fonts.terminal(Fonts.TermStyle.BOLD),
-                        Fonts.terminal(Fonts.TermStyle.ITALIC), Fonts.terminal(Fonts.TermStyle.BOLD_ITALIC)};
-            }
-            b.setStyleTypefaces(styleFaces[0], styleFaces[1], styleFaces[2]);
+        if (styleFaces == null) {
+            styleFaces = new Typeface[]{Fonts.terminal(Fonts.TermStyle.BOLD),
+                    Fonts.terminal(Fonts.TermStyle.ITALIC), Fonts.terminal(Fonts.TermStyle.BOLD_ITALIC)};
         }
+        b.setStyleTypefaces(styleFaces[0], styleFaces[1], styleFaces[2]);
     }
 
-    /** @return 폰 터미널 글자 (조합 중 글자 포함)의 글꼴: 사용자가 고른 터미널 글꼴 */
+    /** @return 폰 터미널 글자 (조합 중 글자 포함)의 글꼴 */
     public Typeface termTypeface() { return termTypeface; }
 
-    /**
-     * 폰 쪽 아이콘 글꼴: 터미널 글꼴 설정과 무관하게 늘 내장 OpenMono Nerd ({@link io.github.gjaku1031.pocketop.ui.FontChoice}).
-     * 예전엔 터미널 글꼴을 그대로 써서 {@code mono} 등을 고르면 타일 아이콘이 빈 네모였고, 글꼴을 바꾼 뒤에도 이미 만든 폰 화면은 옛 글꼴을 쥐었다
-     *
-     * @return 아이콘 글꼴
-     */
-    public Typeface iconTypeface() { return Fonts.icons(io.github.gjaku1031.pocketop.ui.FontChoice.ICON_ASSET); }
+    /** @return 폰 쪽 아이콘 글꼴 ({@link Fonts#icons}) */
+    public Typeface iconTypeface() { return Fonts.icons(); }
 
     /**
      * 머리줄 맨 앞의 잠깐 알림 (수명은 종류대로: 진행 글은 다음 알림까지, 결과·안내·실패·경고는 5초). 로그에도 남긴다.
@@ -708,22 +669,13 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         Log.i(TAG, "한/영 바꾸기 키: " + k);
     }
 
-    /** 색 테마를 설정에서 읽어 터미널 모두에. live 면 살아 있는 터미널도 고친다 */
-    void applyLook(boolean live) {
-        io.github.gjaku1031.pocketop.terminal.TermLook.set(settings.termTheme());
-        if (live) applyToLocal(b -> { if (b instanceof GhosttyBackend) ((GhosttyBackend) b).applyLook(); });
-    }
-
     /**
      * 설정 반영 표({@link io.github.gjaku1031.pocketop.settings.SettingEffects})의 화면 할 일: 이 화면이 떠 있는 동안 표에 붙는다.
      * 설정을 바꾸는 길(명령·폰 타일·디버그)은 모두 표를 거쳐 여기에 닿는다
      */
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
-        @Override public void phoneTextSize() { applyPhoneTextSize(); }
         @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
-        @Override public void termFont() { reloadFonts(); }
-        @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
         @Override public void language() {

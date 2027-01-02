@@ -475,11 +475,11 @@ class DebugCommandsTest {
     }
 
     @Test void pocketop_명령은_명령_코어로_가고_답_줄은_끝난_뒤에_남는다() {
-        assertEquals(null, debug.run("settings set phoneTextSize 28"));
-        assertTrue(did.contains("pocketop settings set phoneTextSize 28"));
+        assertEquals(null, debug.run("settings set mouseSpeed 2"));
+        assertTrue(did.contains("pocketop settings set mouseSpeed 2"));
         assertTrue(replies.isEmpty(), "끝나기 전에는 답 줄이 없다");
-        pocketopAnswers.get(0).accept("폰 터미널 글자 크기 (phoneTextSize): 30 → 28");
-        assertEquals("pocketop settings → 폰 터미널 글자 크기 (phoneTextSize): 30 → 28", replies.get(0));
+        pocketopAnswers.get(0).accept("마우스 속도 (mouseSpeed): 1.6 → 2");
+        assertEquals("pocketop settings → 마우스 속도 (mouseSpeed): 1.6 → 2", replies.get(0));
     }
 
     @Test void pocketop_명령도_개발자_옵션이_꺼져_있으면_돌지_않는다() {

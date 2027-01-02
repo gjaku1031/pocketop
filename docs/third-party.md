@@ -18,17 +18,16 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 
 ### 글꼴
 
-`android/app/src/main/assets/fonts/`. 아홉 개 모두 공식 릴리스의 파일과 sha256 이 같다 (고치지 않았다). 라이선스 원문은 같은 폴더에 있다.
+`android/app/src/main/assets/fonts/`. 여덟 개 모두 공식 릴리스의 파일과 sha256 이 같다 (고치지 않았다). 라이선스 원문은 같은 폴더에 있다.
 
 | 파일 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
 | `OpenMonoNerd-*.ttf` (4) | [anomalyco/openmono](https://github.com/anomalyco/openmono) `v1.001`, `OpenMonoNerd-1.001.zip` | OFL-1.1 (`OFL-OpenMono.txt`). 덧붙은 아이콘 16묶음은 묶음마다 다르다: MIT·OFL-1.1·Apache-2.0·CC-BY-4.0·Unlicense·Bitstream Vera (`LICENSE-OpenMonoNerd-icons.txt` 에 표와 원문) | 그대로 |
-| `D2Coding-Regular.ttf` | [naver/d2codingfont](https://github.com/naver/d2codingfont) `VER1.4.0` | OFL-1.1 (`OFL-D2Coding.txt`) | 그대로 |
 | `Pretendard-*.otf` (2) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) `v1.3.9` | OFL-1.1 (`OFL-Pretendard.txt`) | 그대로 |
 | `NotoSansSymbols-Regular.ttf` | [notofonts/symbols](https://github.com/notofonts/symbols) `NotoSansSymbols-v2.003` | OFL-1.1 (`OFL-NotoSansSymbols.txt`) | 그대로 |
 | `NotoSansSymbols2-Regular.ttf` | 같은 저장소 `NotoSansSymbols2-v2.008` | 위와 같음 | 그대로 |
 
-D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font Name). 글꼴을 고치거나 글자를 덜어 내면 이름을 바꿔야 한다.
+Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font Name). 글꼴을 고치거나 글자를 덜어 내면 이름을 바꿔야 한다.
 
 ### 아이콘·그림·색·소리
 
@@ -37,7 +36,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로 |
 | `docs/images/` | 시험 폰에서 직접 찍은 화면. `play-protect-*` 에는 안드로이드의 경고 창이 보인다 | 우리 화면은 GPL-3.0 | 줄이고 잘랐다. APK 에 들지 않는다 |
 | 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |
-| `.../ui/Palette.java`, `.../settings/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
+| `.../ui/Palette.java` 의 색 값 | Catppuccin | 상류 저장소가 MIT | 그대로 |
 
 앱 안에 소리 파일과 배경 사진은 없다.
 

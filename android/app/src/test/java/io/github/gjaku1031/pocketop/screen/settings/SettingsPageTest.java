@@ -13,7 +13,6 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -28,7 +27,7 @@ class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return values(stored, dev, skip, c, SettingsUbuntu.Ubuntu.NONE); }
 
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c, SettingsUbuntu.Ubuntu u) {
-        return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, u);
+        return new Values(stored, dev, skip, "0.1", "", c, u);
     }
 
     /** 데스크톱이 깔렸고 영상 하드웨어 해독을 확인한 폰 */
@@ -67,35 +66,21 @@ class SettingsPageTest {
     }
 
     @Test void 줄이_있는_묶음만_보인다() {
-        assertEquals(List.of(Group.LOOK, Group.TERMINAL, Group.INPUT, Group.MONITOR, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
+        assertEquals(List.of(Group.LOOK, Group.INPUT, Group.MONITOR, Group.UBUNTU, Group.CONNECTION, Group.ABOUT), SettingsPage.groups(values(Map.of(), false, false)));
     }
 
     private static List<String> ids(Group g, Values v) { return SettingsPage.rows(g, v).stream().map(Row::id).toList(); }
 
-    @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
+    @Test void 모양과_입력의_줄() {
         Values v = values(Map.of(), false, false);
         assertEquals(List.of("phoneColor", "sideColumn", "language"), ids(Group.LOOK, v), "배경 사진은 0.6.0 에서 없앰");
-        assertEquals(List.of("phoneTextSize", "termTheme", "termFont"), ids(Group.TERMINAL, v), "결정 114: 글자 크기·색 테마·글꼴만");
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
-    }
-
-    /** 묶음 이름이 '터미널' 이라 줄 이름에 되풀이하지 않는다. 어느 터미널인지 덧붙이던 글 줄은 12-21 사용자가 뺐다 (군말) */
-    @Test void 폰_터미널의_줄은_이름에_터미널을_되풀이하지_않는다() {
-        for (String lang : List.of("ko", "en")) {
-            TestTexts.use(lang);
-            List<Row> rows = SettingsPage.rows(Group.TERMINAL, values(Map.of(), false, false));
-            for (Row r : rows) assertFalse(r.label().matches("(?i).*(터미널|terminal).*"), r.label());
-        }
     }
 
     /** 저장 열쇠와 값은 글 그대로 적는다: 상수를 쓰면 열쇠가 바뀌어도 이 시험이 모른다 */
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
-        TermTheme theme = TermTheme.BUILT_IN.get(1);
-        Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "mouseSpeed", 2.5f,
+        Values v = values(Map.of("mouseSpeed", 2.5f,
                 "cursorScale", 1.5f, "phoneColor", "black", "language", "en"), false, false);
-        assertEquals("28px", row("phoneTextSize", v).value());
-        assertEquals(theme.label(), row("termTheme", v).value());
-        assertEquals("D2Coding", row("termFont", v).value());
         assertEquals("2.5×", row("mouseSpeed", v).value());
         assertEquals("1.5×", row("cursorScale", v).value());
         assertEquals("검정", row("phoneColor", v).value());
@@ -106,12 +91,9 @@ class SettingsPageTest {
         Values v = values(Map.of(), false, false);
         assertEquals("남색", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals("기기 따라", row(PocketopSettings.LANGUAGE, v).value());
-        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value());
-        v = values(Map.of(PocketopSettings.PHONE_COLOR, "black", PocketopSettings.LANGUAGE, "en", PocketopSettings.PHONE_TEXT_SIZE, 28, PocketopSettings.TERM_THEME, "지운 테마"), false, false);
+        v = values(Map.of(PocketopSettings.PHONE_COLOR, "black", PocketopSettings.LANGUAGE, "en"), false, false);
         assertEquals("검정", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals("English", row(PocketopSettings.LANGUAGE, v).value());
-        assertEquals("28px", row(PocketopSettings.PHONE_TEXT_SIZE, v).value());
-        assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value(), "없는 테마면 실제로 쓰는 것");
         assertEquals(List.of("black"), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
     }
 
@@ -129,13 +111,6 @@ class SettingsPageTest {
         List<SettingsPage.Option> on = SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList();
         assertEquals(List.of(SettingsPage.CUSTOM_COLOR), on.stream().map(SettingsPage.Option::value).toList());
         assertEquals("직접 고르기 #203040", on.get(0).label());
-    }
-
-    @Test void 글자_크기는_범위_끝에서_멈춘다() {
-        PocketopSettings.Slider s = (PocketopSettings.Slider) PocketopSettings.item(PocketopSettings.PHONE_TEXT_SIZE);
-        Values top = values(Map.of(PocketopSettings.PHONE_TEXT_SIZE, (int) s.max), false, false);
-        assertEquals(String.valueOf((int) s.max), SettingsPage.step(PocketopSettings.PHONE_TEXT_SIZE, 1, top).get("value"));
-        assertEquals(String.valueOf((int) (s.max - s.step)), SettingsPage.step(PocketopSettings.PHONE_TEXT_SIZE, -1, top).get("value"));
     }
 
     @Test void 소수_설정은_한_칸씩_가고_끝에서_멈춘다() {
@@ -284,13 +259,13 @@ class SettingsPageTest {
     private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null);
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
-        return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
+        return row("shellInput", new Values(stored, false, false, "0.1", "",
                 new SettingsPage.Connection(Known.of(wireless), p, PacesetterStatus.APPLIED, failure, null, false, Known.ON, Known.ON), u));
     }
 
     @Test void 다른_앱에서_복사한_글을_못_받으면_그_까닭이_줄에_보인다() {
         String why = "도우미 프로그램이 꺼져 있음";
-        java.util.function.BiFunction<Map<String, ?>, String, Row> of = (stored, input) -> row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
+        java.util.function.BiFunction<Map<String, ?>, String, Row> of = (stored, input) -> row("shellInput", new Values(stored, false, false, "0.1", "",
                 new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED, input, why, false, Known.ON, Known.ON), UBUNTU));
         assertTrue(of.apply(Map.of("shellInput", "on"), null).sub().endsWith(why));
         assertEquals(null, of.apply(Map.of(), null).sub(), "꺼 두었으면 말할 것이 없다");
@@ -329,7 +304,7 @@ class SettingsPageTest {
     }
 
     @Test void 스스로_끄기가_무선_디버깅을_꺼_두었으면_다른_앱을_열어도_모니터로는_켜기를_조르지_않는다() {
-        Values kept = new Values(Map.of("shellInput", "on"), TermTheme.BUILT_IN, false, false, "0.1", "",
+        Values kept = new Values(Map.of("shellInput", "on"), false, false, "0.1", "",
                 new SettingsPage.Connection(Known.OFF, Pairing.PAIRED, PacesetterStatus.APPLIED, null, null, true, Known.ON, Known.ON), UBUNTU);
         assertEquals(null, row("shellInput", kept).sub(), "상주가 대신하니 무선 디버깅이 꺼져 있어도 쓸 수 있다");
         assertEquals("지금 사용 불가: 무선 디버깅 켜기 필요", shellInput(Map.of("shellInput", "on"), UBUNTU, false, Pairing.PAIRED, null).sub(),
@@ -426,7 +401,7 @@ class SettingsPageTest {
         Row r = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false, hidden));
         wirelessRow(r, "무선 디버깅이 켜져 있는지 확인", OPEN, OFF, false);
         assertTrue(r.info().contains("확인되지 않으면") && !r.info().contains("꺼진 폰에서는"), r.info());
-        assertEquals(null, row("shellInput", new Values(Map.of("shellInput", "on"), TermTheme.BUILT_IN, false, false, "0.1", "", hidden, UBUNTU)).sub(),
+        assertEquals(null, row("shellInput", new Values(Map.of("shellInput", "on"), false, false, "0.1", "", hidden, UBUNTU)).sub(),
                 "모르는 것은 못 쓰는 까닭이 아니다: 붙어 보고 안 되면 그 까닭을 말한다");
         SettingsPage.Connection alive = new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.APPLIED, null, null, true, Known.ON, Known.ON);
         assertEquals("준비됨", row(PocketopSettings.WIRELESS_USE, values(Map.of(), false, false, alive)).sub(), "상주가 살아 있으면 할 일이 없다");
@@ -473,7 +448,7 @@ class SettingsPageTest {
             for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, files(PhoneFilesSwitch.State.ENDING), files(PhoneFilesSwitch.State.ALLOWED), new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
                     new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.WIRELESS_UNKNOWN)))
                 for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy, VIDEO)) {
-                    Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u).monitor(dell(120, 144));
+                    Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
                         int label = ko ? LABEL_KO : LABEL_EN;
                         assertTrue(r.label().length() <= label, lang + " 제목: " + r.label());
@@ -503,14 +478,6 @@ class SettingsPageTest {
     @Test void 업데이트와_정보에_토큰_줄이_없다() {
         // 저장소가 공개돼 업데이트 토큰을 없앴다 (결정 132)
         assertFalse(ids(Group.ABOUT, values(Map.of(PocketopSettings.DEVELOPER, true), true, false)).contains("token"));
-    }
-
-    @Test void 글꼴과_테마는_들어_있는_것_가운데_고른다() {
-        Values v = values(Map.of(PocketopSettings.TERM_FONT, "d2coding"), false, false);
-        assertEquals("D2Coding", row(PocketopSettings.TERM_FONT, v).value());
-        assertEquals(List.of("openmono", "d2coding", "mono"), SettingsPage.options(PocketopSettings.TERM_FONT, v).stream().map(SettingsPage.Option::value).toList());
-        assertEquals(TermTheme.BUILT_IN.size(), SettingsPage.options(PocketopSettings.TERM_THEME, v).size());
-        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(PocketopSettings.TERM_THEME, v)).what());
     }
 
     @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {

@@ -4,19 +4,15 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.settings.AskToTurnOn;
 import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 설정 명령: {@code settings_list·get·set·reset}.
- * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
+ * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)다.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
  * 명령으로 바뀌지 않는 열쇠({@link CommandLocked}: 무선 디버깅 쓰기 등)는 화면 밖에서 온 set·reset 을 값과 상관없이 거절하고(끝 코드 6), reset-all 은 건너뛴다.
@@ -56,9 +52,6 @@ public final class SettingsCommands {
         String unsupported(String key);
     }
 
-    /** ITEMS 밖의 설정 키 */
-    static final String[] EXTRA = {PocketopSettings.TERM_THEME};
-
     private SettingsCommands() { }
 
     /**
@@ -96,7 +89,7 @@ public final class SettingsCommands {
                     String k = known(call.str("key"));
                     screenOnly(call, k);
                     Object before = port.stored(k);
-                    Object v = parse(port, k, call.str("value"));
+                    Object v = parse(k, call.str("value"));
                     ownCommand(call, k, v);
                     port.store(k, v);
                     port.applied(k);
@@ -154,7 +147,7 @@ public final class SettingsCommands {
         if (call.byHand()) return false;
         String k = known(call.str("key"));
         return AskToTurnOn.listed("pocketop", k) && AskToTurnOn.rule(k).onCommand() == null
-                && AskToTurnOn.turnsOn("pocketop", k, parse(port, k, call.str("value")));
+                && AskToTurnOn.turnsOn("pocketop", k, parse(k, call.str("value")));
     }
 
     /**
@@ -165,7 +158,7 @@ public final class SettingsCommands {
      */
     private static String notHere(Port port, Call call) {
         String k = known(call.str("key")), why = port.unsupported(k);
-        if (why == null || PocketopSettings.offValue(k).equals(String.valueOf(parse(port, k, call.str("value"))))) return null;
+        if (why == null || PocketopSettings.offValue(k).equals(String.valueOf(parse(k, call.str("value"))))) return null;
         return k + ": " + Texts.get(R.string.capability_setting_unsupported, why);
     }
 
@@ -214,17 +207,11 @@ public final class SettingsCommands {
         return AskToTurnOn.held("pocketop", key, null, now);
     }
 
-    /** @return 명령으로 다루는 설정 키 모두: {@link PocketopSettings#ITEMS} 의 차례에 {@code EXTRA} 를 붙인 것 */
+    /** @return 명령으로 다루는 설정 키 모두: {@link PocketopSettings#ITEMS} 의 차례 */
     public static List<String> keys() {
         List<String> ks = new ArrayList<>();
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) ks.add(i.key);
-        ks.addAll(Arrays.asList(EXTRA));
         return ks;
-    }
-
-    private static PocketopSettings.Item item(String key) {
-        for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (i.key.equals(key)) return i;
-        return null;
     }
 
     private static String known(String key) {
@@ -234,43 +221,22 @@ public final class SettingsCommands {
         throw new Call.BadArgs(Texts.get(R.string.set_unknown, key, String.join(", ", keys())));
     }
 
-    static String label(String key) {
-        PocketopSettings.Item i = item(key);
-        if (i != null) return i.label();
-        switch (key) {
-            case PocketopSettings.TERM_THEME: return Texts.get(R.string.set_theme);
-            default: return Texts.get(R.string.set_phone_font);
-        }
-    }
+    static String label(String key) { return PocketopSettings.item(key).label(); }
 
     /** 넣을 수 있는 값 한 줄 */
-    static String allowed(Port port, String key) {
-        PocketopSettings.Item i = item(key);
+    static String allowed(String key) {
+        PocketopSettings.Item i = PocketopSettings.item(key);
         if (i instanceof PocketopSettings.Slider) {
             PocketopSettings.Slider s = (PocketopSettings.Slider) i;
-            return num(s, s.min) + "~" + num(s, s.max) + s.unit + (s.integer ? " " + Texts.get(R.string.set_integer) : "");
+            return trim(s.min) + "~" + trim(s.max) + s.unit;
         }
-        if (i instanceof PocketopSettings.Choice) {
-            PocketopSettings.Choice c = (PocketopSettings.Choice) i;
-            StringBuilder sb = new StringBuilder();
-            for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.label(n)).append(")");
-            if (c.custom()) sb.append(" | ").append(Texts.get(R.string.set_custom, String.valueOf(c.customMin), String.valueOf(c.customMax)));
-            if (key.equals(PocketopSettings.PHONE_COLOR)) sb.append(" | ").append(Texts.get(R.string.set_hex_color));   // 직접 고른 색 (BackgroundColor#pick)
-            return sb.toString();
-        }
-        return themeNames(port);   // TERM_THEME (EXTRA 는 이것 하나)
+        PocketopSettings.Choice c = (PocketopSettings.Choice) i;
+        StringBuilder sb = new StringBuilder();
+        for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.label(n)).append(")");
+        if (c.custom()) sb.append(" | ").append(Texts.get(R.string.set_custom, String.valueOf(c.customMin), String.valueOf(c.customMax)));
+        if (key.equals(PocketopSettings.PHONE_COLOR)) sb.append(" | ").append(Texts.get(R.string.set_hex_color));   // 직접 고른 색 (BackgroundColor#pick)
+        return sb.toString();
     }
-
-    /** 이름 → 들어 있는 테마 */
-    private static Map<String, TermTheme> themes(Port port) {
-        Map<String, TermTheme> all = new LinkedHashMap<>();
-        for (TermTheme t : TermTheme.BUILT_IN) all.put(t.name, t);
-        return all;
-    }
-
-    private static String themeNames(Port port) { return themes(port).values().stream().map(TermTheme::label).collect(Collectors.joining(" | ")); }
-
-    private static String num(PocketopSettings.Slider s, float v) { return s.integer ? String.valueOf((int) v) : trim(v); }
 
     private static String trim(float v) {
         String t = String.format(java.util.Locale.ROOT, "%.2f", v);
@@ -279,13 +245,8 @@ public final class SettingsCommands {
 
     /** 기본값 (보일 글) */
     static String def(String key) {
-        PocketopSettings.Item i = item(key);
-        if (i instanceof PocketopSettings.Slider) return num((PocketopSettings.Slider) i, ((PocketopSettings.Slider) i).def);
-        if (i instanceof PocketopSettings.Choice) return ((PocketopSettings.Choice) i).def;
-        switch (key) {
-            case PocketopSettings.TERM_THEME: return TermTheme.BUILT_IN.get(0).label();
-            default: return Texts.get(R.string.set_phone_font_default);
-        }
+        PocketopSettings.Item i = PocketopSettings.item(key);
+        return i instanceof PocketopSettings.Slider ? trim(((PocketopSettings.Slider) i).def) : ((PocketopSettings.Choice) i).def;
     }
 
     /** 저장된 값(없으면 기본값)을 보일 글로 */
@@ -293,37 +254,29 @@ public final class SettingsCommands {
         if (stored == null) return def(key);
         if (stored instanceof Float) return trim((Float) stored);
         String s = String.valueOf(stored);
-        if (key.equals(PocketopSettings.TERM_THEME) && s.equals(TermTheme.BUILT_IN.get(0).name)) return def(key);
         return s.isEmpty() ? def(key) : s;
     }
 
     private static String line(Port port, String key) {
         Object v = port.stored(key);
         String why = port.unsupported(key);
-        return key + " = " + show(key, v) + " " + (v == null ? Texts.get(R.string.set_line_is_default) : Texts.get(R.string.set_line_default, def(key))) + " — " + label(key) + " [" + allowed(port, key) + "]"
+        return key + " = " + show(key, v) + " " + (v == null ? Texts.get(R.string.set_line_is_default) : Texts.get(R.string.set_line_default, def(key))) + " — " + label(key) + " [" + allowed(key) + "]"
                 + (why == null ? "" : " · " + Texts.get(R.string.capability_setting_unsupported, why));
     }
 
     /** 글로 받은 값을 저장할 꼴로. 맞지 않으면 {@link Call.BadArgs} (범위·고를 값을 알린다) */
-    static Object parse(Port port, String key, String text) {
+    static Object parse(String key, String text) {
         String t = text.trim();
-        PocketopSettings.Item i = item(key);
+        PocketopSettings.Item i = PocketopSettings.item(key);
         if (i instanceof PocketopSettings.Slider) {
             PocketopSettings.Slider s = (PocketopSettings.Slider) i;
             float f = number(key, t, s.unit);
-            if (f < s.min - 1e-4f || f > s.max + 1e-4f) throw new Call.BadArgs(Texts.get(R.string.set_out_of_range, label(key), key, allowed(port, key), t));
-            if (s.integer) return Math.round(f);
+            if (f < s.min - 1e-4f || f > s.max + 1e-4f) throw new Call.BadArgs(Texts.get(R.string.set_out_of_range, label(key), key, allowed(key), t));
             return f;
         }
-        if (i instanceof PocketopSettings.Choice) {
-            PocketopSettings.Choice c = (PocketopSettings.Choice) i;
-            String v = c.pick(t);
-            if (v != null) return v;
-            throw new Call.BadArgs(Texts.get(R.string.set_not_a_choice, label(key), key, allowed(port, key), t));
-        }
-        // TERM_THEME (EXTRA 는 이것 하나)
-        for (TermTheme n : themes(port).values()) if (n.label().equalsIgnoreCase(t) || n.name.equalsIgnoreCase(t)) return n.name;
-        throw new Call.BadArgs(Texts.get(R.string.set_unknown_theme, t, themeNames(port)));
+        String v = ((PocketopSettings.Choice) i).pick(t);
+        if (v != null) return v;
+        throw new Call.BadArgs(Texts.get(R.string.set_not_a_choice, label(key), key, allowed(key), t));
     }
 
     private static float number(String key, String t, String unit) {

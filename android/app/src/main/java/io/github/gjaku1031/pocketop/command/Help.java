@@ -161,7 +161,7 @@ public final class Help {
         sb.append("기본은 사람이 읽는 글이다: 답은 표준 출력, 진행·기다림·실패의 까닭은 표준 오류. `--json` 을 붙이면 표준 출력에 JSON 한 줄을 낸다:\n\n");
         sb.append("```json\n{\"ok\": true, \"exit\": 0, \"command\": \"settings get\", \"text\": \"…\"}\n```\n\n");
         sb.append("앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), ");
-        sb.append("다음 줄 `{\"argv\": [\"settings\", \"get\", \"phoneTextSize\"]}`, 앱은 `{\"progress\": \"…\"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.\n");
+        sb.append("다음 줄 `{\"argv\": [\"settings\", \"get\", \"mouseSpeed\"]}`, 앱은 `{\"progress\": \"…\"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.\n");
         return sb.toString();
     }
 }

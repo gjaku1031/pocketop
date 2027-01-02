@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.backup.ImportRule;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import org.junit.jupiter.api.Test;
 
@@ -38,16 +37,6 @@ class SettingsCommandsTest {
         Fakes.FakePhone phone = new Fakes.FakePhone();
         phone.allow = true;   // 모두 되돌리기는 폰 허용 뒤에 돈다
         return cs.run(new Call(p.command, p.args, Commands.phoneIo(phone, t -> { })));
-    }
-
-    @Test void 정수_슬라이더를_바꾸고_되돌린다() {
-        Reply r = run("settings set phoneTextSize 28");
-        assertFalse(r.error, r.text);
-        assertEquals("폰 터미널 글자 크기 (phoneTextSize): 30 → 28", r.text);
-        assertEquals(28, store.get(PocketopSettings.PHONE_TEXT_SIZE), "PocketopSettings 가 읽는 꼴(정수)로 저장한다");
-        assertEquals("폰 터미널 글자 크기 (phoneTextSize): 28 → 기본값 30", run("settings reset phoneTextSize").text);
-        assertFalse(store.containsKey(PocketopSettings.PHONE_TEXT_SIZE));
-        assertEquals(List.of("phoneTextSize", "phoneTextSize"), applied, "바꿀 때마다 화면에 반영한다");
     }
 
     @Test void 이_폰에서_안_되는_설정은_까닭을_붙인다() {
@@ -86,20 +75,44 @@ class SettingsCommandsTest {
         assertFalse(run("settings set mouseSpeed 1.2×").error, "단위를 붙여 줘도 받는다");
     }
 
+    @Test void 슬라이더를_바꾸고_되돌린다() {
+        Reply r = run("settings set mouseSpeed 2.5");
+        assertFalse(r.error, r.text);
+        assertEquals("마우스 속도 (mouseSpeed): 1.6 → 2.5", r.text);
+        assertEquals("마우스 속도 (mouseSpeed): 2.5 → 기본값 1.6", run("settings reset mouseSpeed").text);
+        assertFalse(store.containsKey(PocketopSettings.MOUSE_SPEED));
+        assertEquals(List.of("mouseSpeed", "mouseSpeed"), applied, "바꿀 때마다 화면에 반영한다");
+    }
+
+    @Test void 없앤_폰_터미널_설정은_모르는_설정이다() {
+        String unknown = run("settings get nope").text;
+        store.putAll(Map.of("phoneTextSize", 40, "termTheme", "Dracula", "termFont", "d2coding"));   // 예전에 바꿔 둔 폰
+        String list = run("settings list").text;
+        for (String key : new String[]{"phoneTextSize", "termTheme", "termFont", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"}) {
+            for (String c : new String[]{"get " + key, "set " + key + " 1", "reset " + key}) {
+                Reply r = run("settings " + c);
+                assertEquals(Exit.USAGE, r.exit, c);
+                assertEquals(unknown.replace("nope", key), r.text, c);
+            }
+            assertFalse(list.contains(key), key);
+        }
+        assertEquals(List.of(), applied);
+    }
+
     @Test void 범위_밖의_값은_넣지_않고_범위를_알린다() {
-        Reply r = run("settings set phoneTextSize 500");
+        Reply r = run("settings set mouseSpeed 500");
         assertTrue(r.error);
-        assertTrue(r.text.contains("12~96px"), r.text);
+        assertTrue(r.text.contains("0.3~4×"), r.text);
         assertTrue(store.isEmpty() && applied.isEmpty());
-        assertTrue(run("settings set phoneTextSize 크게").error);
+        assertTrue(run("settings set mouseSpeed 크게").error);
     }
 
     @Test void 선택_항목은_값_이름만_받는다() {
-        assertFalse(run("settings set termFont d2coding").error);
-        assertEquals("d2coding", store.get(PocketopSettings.TERM_FONT));
-        Reply r = run("settings set termFont comic");
+        assertFalse(run("settings set hangulToggle lang-key").error);
+        assertEquals("lang-key", store.get(PocketopSettings.HANGUL_TOGGLE));
+        Reply r = run("settings set hangulToggle comic");
         assertTrue(r.error);
-        assertTrue(r.text.contains("openmono(OpenMono Nerd) | d2coding(D2Coding) | mono("), r.text);
+        assertTrue(r.text.contains("ctrl-space(Ctrl+Space) | shift-space(Shift+Space) | lang-key("), r.text);
     }
 
     @Test void 모니터_주사율은_60_120_144_와_커스텀_정수를_받는다() {
@@ -133,41 +146,27 @@ class SettingsCommandsTest {
         assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "119.88"));
     }
 
-    @Test void 폰_터미널의_없앤_설정은_받지_않는다() {
-        // 결정 114: 글꼴 파일·줄 간격·글자 폭·커서는 없앴다
-        assertTrue(run("settings set termFont file").error);
-        for (String key : new String[]{"lineHeight", "cellWidth", "cursorShape", "cursorBlink"}) assertTrue(run("settings get " + key).error, key);
-        assertTrue(store.isEmpty());
-    }
-
-    @Test void 색_테마는_있는_이름만() {
-        assertFalse(run("settings set termTheme catppuccin mocha").error);
-        assertEquals("Catppuccin Mocha", store.get(PocketopSettings.TERM_THEME));
-        assertTrue(run("settings set termTheme 없는테마").error);
-    }
-
     @Test void 모르는_키는_있는_키를_알려_준다() {
         Reply r = run("settings get nope");
         assertTrue(r.error);
-        assertTrue(r.text.contains("phoneTextSize") && r.text.contains("keepAwake"));
+        assertTrue(r.text.contains("mouseSpeed") && r.text.contains("keepAwake"));
     }
 
     @Test void 전부_되돌리기는_바뀐_것만_건드린다() {
-        run("settings set phoneTextSize 28");
+        run("settings set mouseSpeed 2.5");
         run("settings set keepAwake off");
         applied.clear();
         Reply r = run("settings reset-all");
-        assertTrue(r.text.contains("2개") && r.text.contains("phoneTextSize") && r.text.contains("keepAwake"), r.text);
+        assertTrue(r.text.contains("2개") && r.text.contains("mouseSpeed") && r.text.contains("keepAwake"), r.text);
         assertTrue(store.isEmpty());
         assertEquals(2, applied.size());
         assertTrue(run("settings reset-all").text.contains("이미 기본값"));
     }
 
     @Test void 목록에_모든_설정이_지금_값과_함께_나온다() {
-        run("settings set phoneTextSize 28");
+        run("settings set mouseSpeed 2.5");
         String t = run("settings list").text;
-        assertTrue(t.contains("phoneTextSize = 28 (기본값 30)"), t);
+        assertTrue(t.contains("mouseSpeed = 2.5 (기본값 1.6)"), t);
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) assertTrue(t.contains(i.key + " = "), i.key);
-        assertTrue(t.contains("termTheme = Pocketop 기본 (기본값)"), t);
     }
 }
