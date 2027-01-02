@@ -95,6 +95,8 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOuts
         v->log_(line);
         std::lock_guard lock(v->mutex_);
         if (const std::string_view l = line, mark = "VK|장치 "; l.starts_with(mark)) v->driver_ = l.substr(mark.size());
+        // display.c 의 setup_direct 가 적는 줄
+        if (const std::string_view l = line, mark = "화면: 바로 그리는 길 끔: "; l.starts_with(mark)) v->notDirect_ = l.substr(mark.size());
         if (!v->venus_) v->lines_ += (v->lines_.empty() ? "" : " / ") + std::string(line);
     };
     c.stopped = [](void* self, const char* reason) { static_cast<Venus*>(self)->display_.stopped(reason); };
@@ -154,6 +156,11 @@ std::vector<pocketop_venus_frame> Venus::jobs() {
     std::vector<pocketop_venus_frame> j(4096);
     j.resize(library().jobs(venus_, j.data(), static_cast<uint32_t>(j.size())));
     return j;
+}
+
+std::string Venus::notDirect() {
+    std::lock_guard lock(mutex_);
+    return notDirect_;
 }
 
 std::string Venus::driver() {

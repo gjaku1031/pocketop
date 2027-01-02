@@ -380,7 +380,9 @@ static void 렌더러() {
     window[0] = 2;
     expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
-    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, display(), log, why, late);
+    auto straight = display();
+    straight.direct = true;
+    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, std::move(straight), log, why, late);
     expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);
@@ -388,6 +390,7 @@ static void 렌더러() {
     v->vsync(2, 7);
     expect(v->stats().contexts == 3, "숫자를 묻는다");
     same(v->driver(), "지어낸 것", "폰의 드라이버를 안다");
+    same(v->notDirect(), "지어낸 까닭", "바로 그리는 길을 못 쓰면 까닭을 안다");
     expect(v->frames().size() == 1 && v->jobs().size() == 1, "렌더러가 잰 장들을 받는다");
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
@@ -408,7 +411,7 @@ static void 렌더러() {
     expect(v->stop(), "멈춘다");
     v.reset();
     same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
-    same(logged, "VK|장치 지어낸 것|들이지 못함|VK|장치 지어낸 것|답하지 않음|VK|장치 지어낸 것|멈춤|", "글은 줄마다 바로 나간다");
+    same(logged, "VK|장치 지어낸 것|들이지 못함|VK|장치 지어낸 것|답하지 않음|VK|장치 지어낸 것|화면: 바로 그리는 길 끔: 지어낸 까닭|멈춤|", "글은 줄마다 바로 나간다");
 }
 
 int main() {

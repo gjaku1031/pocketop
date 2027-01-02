@@ -156,6 +156,7 @@ struct pv_display {
 	pthread_mutex_t frame_mutex;
 	struct pocketop_venus_display_frame frames[MAX_FRAMES];
 	uint32_t frame_head, frame_tail;
+	uint64_t direct_frames, copied_frames;
 
 	pthread_mutex_t clock_mutex;
 	uint64_t base_ns, period_ns; /* 앱이 준 박자 */
@@ -900,6 +901,10 @@ static void push_frame(struct pv_display *d, const struct pocketop_venus_display
 {
 	pthread_mutex_lock(&d->frame_mutex);
 	d->frames[d->frame_tail++ % MAX_FRAMES] = *frame;
+	if (frame->copy_us)
+		d->copied_frames++;
+	else
+		d->direct_frames++;
 	if (d->frame_tail - d->frame_head > MAX_FRAMES)
 		d->frame_head = d->frame_tail - MAX_FRAMES;
 	pthread_mutex_unlock(&d->frame_mutex);
@@ -1395,6 +1400,14 @@ static void *display_thread(void *arg)
 }
 
 /* ---- 밖에서 부르는 것 ---- */
+
+void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied)
+{
+	pthread_mutex_lock(&d->frame_mutex);
+	*direct = d->direct_frames;
+	*copied = d->copied_frames;
+	pthread_mutex_unlock(&d->frame_mutex);
+}
 
 bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info)
 {

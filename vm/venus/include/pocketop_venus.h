@@ -134,6 +134,7 @@ struct pocketop_venus_stats {
 	uint64_t resource_bytes; /* 창 안과 밖을 더한 것 */
 	uint64_t outside_bytes, outside_max;
 	bool own_driver; /* 폰의 것이 아니라 vulkan_driver 로 돈다 */
+	uint64_t direct_frames, copied_frames; /* 첫째 화면에 복사 없이 낸 장과 복사해 낸 장 */
 };
 
 /*

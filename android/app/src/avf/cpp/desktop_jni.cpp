@@ -202,7 +202,10 @@ struct Link {
         set([&] { lends.erase(socket); });
     }
 
-    std::string way() { return std::string(direct ? "바로" : "복사") + (leadUs ? "+" + std::to_string(leadUs) : "") + ", 드라이버 " + venus->driver(); }
+    std::string way() {
+        const std::string no = venus->notDirect(), lead = leadUs ? "+" + std::to_string(leadUs) : "";
+        return (direct && no.empty() ? "바로" : "복사") + lead + (no.empty() ? "" : " (바로 그리는 길을 못 씀: " + no + ")") + ", 드라이버 " + venus->driver();
+    }
 
     // 1초에 한 번쯤. debug.pocketop.frames 가 장면의 이름이면 folder/<이름>.csv 에 적는다. 적고 있으면 참
     bool record(const std::string& folder) {
@@ -357,7 +360,7 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 길 " + l->way() + ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+        s += ", 길 " + l->way() + ", 켠 뒤로 바로 낸 장 " + std::to_string(v.direct_frames) + "·복사한 장 " + std::to_string(v.copied_frames) + ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
              ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
@@ -379,7 +382,7 @@ JNI(void, nativeInput)(JNIEnv*, jclass, jlong handle) {
 // 둘째 화면이 지난번에 물은 뒤 낸 장들. 꺼져 있으면 null
 JNI(jbyteArray, nativeSecondStats)(JNIEnv* env, jclass, jlong handle) {
     Link* l = link(handle);
-    return l->second ? bytes(env, l->second->shown()) : nullptr;
+    return l->second ? bytes(env, l->second->shown() + ", 길 복사") : nullptr;
 }
 
 // 렌더러를 멈추고 빌려주던 것을 끊는다. 거짓이면 렌더러가 멈추지 않으니 nativeFree 를 부르지 않고 프로세스를 끝낸다

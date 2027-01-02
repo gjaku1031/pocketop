@@ -851,6 +851,8 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.outside_max = host->config.outside_max,
 		.own_driver = host->own_driver,
 	};
+	if (host->display)
+		pv_display_count(host->display, &stats->direct_frames, &stats->copied_frames);
 }
 
 void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)

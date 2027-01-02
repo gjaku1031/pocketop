@@ -178,6 +178,8 @@ bool pv_display_start(struct pv_display *d);
 void pv_display_stop(struct pv_display *d);
 void pv_display_destroy(struct pv_display *d);
 bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info);
+/* 복사 없이 낸 장과 복사해 낸 장 */
+void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied);
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
 			    uint64_t submit_ns, uint64_t render_ns);
 void pv_display_forget(struct pv_display *d, struct pv_res *res);
