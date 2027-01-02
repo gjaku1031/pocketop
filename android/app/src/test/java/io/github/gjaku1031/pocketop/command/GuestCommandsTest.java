@@ -32,7 +32,7 @@ class GuestCommandsTest {
     final List<String> told = new ArrayList<>();
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
-    boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
+    boolean replaces = true, stoppable;
     private String busy, before;
     private GuestRun installing;
     /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
@@ -46,24 +46,16 @@ class GuestCommandsTest {
                 return GuestRunsForTest.ended(failure, List.of("앞 줄", "끝 줄"));
             }
             @Override public String status() { return "상태"; }
-            @Override public GuestRun startRefresh(Plan agreed) { return start("refresh"); }
             @Override public GuestRun startDesktop(Plan agreed) { return start("desktop"); }
             @Override public GuestRun startReplace(boolean keepHome, Plan agreed) { return start("replace " + keepHome); }
-            @Override public GuestRun startDesktopRemove() { return start("remove"); }
             @Override public String videoDecode() { return "해독 상태"; }
-            @Override public void closeDesktop() { did.add("close"); }
-            @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
             @Override public GuestRun installing() { return installing; }
-            @Override public boolean installed() { return installed; }
             @Override public Plan plan(Job j, boolean keepHome) {
                 return new Plan(j != Job.BASE || !replaces ? Loss.NONE : keepHome ? Loss.SYSTEM : Loss.HOME, 0);
             }
             @Override public String before() { return before; }
-            @Override public boolean inVm() { return false; }
             @Override public boolean stopReplace() { return stoppable; }
-            @Override public boolean hasDesktop() { return desktop; }
-            @Override public boolean desktopRemovable() { return removable; }
             @Override public String size() { return "용량"; }
             @Override public String step() { return ""; }
         }, new Jobs(dir, later::add, told::add), Fakes.FACTS);
@@ -83,10 +75,8 @@ class GuestCommandsTest {
     @Test void 다른_일이_돌면_허용을_묻지_않고_거절한다() {
         phone.allow = true;
         busy = "Pocketop 백업 내보내기";
-        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install", "ubuntu_desktop_remove")) {
-            Reply r = run(c, Map.of());
-            assertTrue(r.error && r.text.contains("Pocketop 백업 내보내기"), c + ": " + r.text);
-        }
+        Reply r = run("ubuntu_desktop_install", Map.of());
+        assertTrue(r.error && r.text.contains("Pocketop 백업 내보내기"), r.text);
         assertTrue(run("ubuntu_replace", Map.of("keep_home", true)).error);
         assertEquals(List.of(), phone.asked);
         assertEquals(List.of(), did);
@@ -103,7 +93,6 @@ class GuestCommandsTest {
         assertTrue(r.error && r.text.contains("망이 끊김"), r.text);
         assertEquals(List.of(), phone.asked);
         assertEquals(List.of(), did, "새로 시작하지 않는다");
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).error, "다른 일은 그대로 거절한다");
     }
 
     @Test void 이_폰에서_안_되면_허용을_묻지_않고_거절한다() {
@@ -119,23 +108,11 @@ class GuestCommandsTest {
         assertNull(cs.find("chrome_install"));
     }
 
-    @Test void 데스크탑_지우기는_내리고_지운_뒤_실패해도_다시_놓는다() {
-        phone.allow = true;
-        failure = () -> "망이 끊김";
-        assertFalse(run("ubuntu_desktop_remove", Map.of()).error);
-        assertEquals(List.of(), did, "답이 나간 뒤에 한다");
-        later.get(0).run();
-        assertEquals(List.of("close", "remove", "reopen"), did);
-        assertTrue(CommandStatus.lastJob().contains("망이 끊김"), CommandStatus.lastJob());
-    }
-
     @Test void 시킨_일이_안_됐으면_까닭과_그_일의_로그로_끝난다() {
         failure = () -> Texts.get(R.string.fail_no_host);
-        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install")) {
-            Reply r = Texts.inTerminal(() -> run(c, Map.of()));
-            assertEquals(Exit.FAILED, r.exit, c);
-            assertTrue(r.text.contains(Texts.inTerminal(() -> Texts.get(R.string.fail_no_host))) && r.text.endsWith("앞 줄\n끝 줄"), r.text);
-        }
+        Reply r = Texts.inTerminal(() -> run("ubuntu_desktop_install", Map.of()));
+        assertEquals(Exit.FAILED, r.exit);
+        assertTrue(r.text.contains(Texts.inTerminal(() -> Texts.get(R.string.fail_no_host))) && r.text.endsWith("앞 줄\n끝 줄"), r.text);
     }
 
     /** 까닭을 폰의 언어로 굳히면 터미널의 pocketop status 에 한국어가 섞인다 */
@@ -149,28 +126,6 @@ class GuestCommandsTest {
         assertTrue(CommandStatus.lastJob().contains(Texts.get(R.string.backup_needs_screen)), CommandStatus.lastJob());
     }
 
-    @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {
-        removable = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains(Texts.get(R.string.ubuntu_desktop_old)));
-        desktop = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("데스크톱 미설치"));
-        assertEquals(List.of(), phone.asked);
-    }
-
-    @Test void 갱신은_고르면_데스크탑을_내리고_한다() {
-        run("ubuntu_refresh", Map.of());
-        assertEquals(List.of("refresh"), did);
-        did.clear();
-        run("ubuntu_refresh", Map.of("close_desktop", true));
-        assertEquals(List.of("close", "refresh", "reopen"), did);
-    }
-
-    @Test void 망가진_우분투도_지워지는_것을_보인다() {
-        installed = false;
-        run("ubuntu_replace", Map.of("keep_home", false));
-        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·프로그램 설정) 포함"), phone.asked.get(0));
-    }
-
     @Test void 멈추기는_묻지_않고_멈출_수_없으면_까닭을_알린다() {
         assertTrue(run("ubuntu_replace_stop", Map.of()).error);
         stoppable = true;
@@ -179,9 +134,8 @@ class GuestCommandsTest {
     }
 
     @Test void 우분투가_없으면_설치는_지우는_것이_없다고_보인다() {
-        installed = replaces = false;
+        replaces = false;
         run("ubuntu_replace", Map.of("keep_home", true));
         assertTrue(phone.asked.get(0).contains("삭제되는 것 없음"), phone.asked.get(0));
-        assertTrue(run("ubuntu_refresh", Map.of()).error);
     }
 }

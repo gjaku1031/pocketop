@@ -77,7 +77,7 @@ class ExchangeTest {
         assertTrue(help.contains("\n" + en(Grade.SCREEN) + "\n"), "[3] " + help);
         assertTrue(help.indexOf("notify <title>") > always && help.indexOf("notify <title>") < dev, "[4] " + help);
         assertTrue(help.indexOf("settings set <key> <value>") > dev && help.indexOf("settings set <key> <value>") < phone, "[5] " + help);
-        assertTrue(help.indexOf("ubuntu desktop remove") > phone && help.indexOf("ubuntu replace stop") < phone, "[6] " + help);
+        assertTrue(help.indexOf("backup export") > phone && help.indexOf("ubuntu replace stop") < phone, "[6] " + help);
         assertFalse(help.contains("extension list") || help.contains("alerts"), "없앤 명령이 남지 않았다");
         String one = argv("help", "settings", "set").getString("text");
         assertTrue(one.startsWith("settings set <key> <value>") && one.contains(en(Grade.DEVELOPER)), one);

@@ -196,10 +196,8 @@ public final class PhoneHeadline {
         IMPOSSIBLE,
         /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다. 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
         INSTALLING,
-        /** 1단계를 하다 끊김 */
+        /** 깔다가 끊김 */
         INTERRUPTED,
-        /** 이 APK 가 새 게스트 판을 들고 옴 */
-        REFRESH,
         OK;
 
         /**
@@ -211,10 +209,9 @@ public final class PhoneHeadline {
          * @return 단계
          */
         public static Guest of(GuestState g, boolean installing, boolean impossible) {
-            if (installing && !g.stage1Done()) return INSTALLING;
-            if (!g.installed) return impossible ? IMPOSSIBLE : MISSING;
-            if (g.stage1Interrupted()) return INTERRUPTED;
-            if (g.refreshNeeded()) return REFRESH;
+            if (installing && !g.ready()) return INSTALLING;
+            if (g == GuestState.NONE) return impossible ? IMPOSSIBLE : MISSING;
+            if (g == GuestState.CUT) return INTERRUPTED;
             return OK;
         }
 
@@ -327,7 +324,7 @@ public final class PhoneHeadline {
 
         /**
          * 디버그로 한 경우만 켠 값 (완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
-         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · cut(저장 공간이 모자라 멈춘 설치) · refresh · all.
+         * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · cut(저장 공간이 모자라 멈춘 설치) · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          *
          * @param what 경우의 이름 (위 목록)
@@ -336,11 +333,11 @@ public final class PhoneHeadline {
         public static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
-                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "cut": case "refresh": case "all": break;
+                case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "cut": case "all": break;
                 default: return null;
             }
             return new State(all || what.equals("claude"),
-                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("cut") ? Guest.INTERRUPTED : what.equals("refresh") ? Guest.REFRESH : Guest.OK,
+                    what.equals("ubuntu") || all ? Guest.MISSING : what.equals("cut") ? Guest.INTERRUPTED : Guest.OK,
                     PacesetterStatus.WIRELESS_OFF, all || what.equals("pacer"), all || what.equals("keyboard"), all || what.equals("wifi") || what.equals("wifi2"), !what.equals("wifi2"), all || what.equals("vpn"),
                     fakeMedia(what), false, what.equals("cut") ? new InstallCut(6, 7, ShownText.of(R.string.job_name_base), InstallCut.Why.SPACE) : null);
         }
@@ -483,7 +480,6 @@ public final class PhoneHeadline {
         if (s.guest == Guest.MISSING) out.add(Texts.get(R.string.headline_guest_missing));
         else if (s.guest == Guest.INTERRUPTED) out.add(s.cut != null ? s.cut.headline() : Texts.get(R.string.headline_guest_interrupted));
         if (s.pacerMisses) out.add(pacerLine(s.pacer, s.pairingLost));
-        if (s.guest == Guest.REFRESH) out.add(Texts.get(R.string.headline_guest_refresh));
         return out;
     }
 

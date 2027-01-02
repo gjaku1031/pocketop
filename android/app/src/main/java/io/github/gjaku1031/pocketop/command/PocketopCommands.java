@@ -31,7 +31,6 @@ import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
 
 import java.io.File;
@@ -348,7 +347,6 @@ public final class PocketopCommands {
         CommandScreen commandScreen();
     }
 
-
     private Session session() { return Session.get(app); }
 
     /** pocketop_status 의 글 */
@@ -577,52 +575,31 @@ public final class PocketopCommands {
 
         @Override public String status() { return gi().debug("status"); }
 
-        private GuestRun start(UbuntuSetup.Job j, boolean keepHome) {
-            return started(gi().begin(j, keepHome));
-        }
-
         private GuestRun started(GuestRun run) {
             return run != null ? run : GuestRun.refused(() -> Texts.get(R.string.ubuntu_busy, status()));
         }
 
-        private GuestRun start(UbuntuSetup.Job j) {
-            return installed() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
-        }
-
-        private GuestRun start(UbuntuSetup.Job j, UbuntuSetup.Plan agreed) {
-            return installed() ? started(gi().begin(j, false, agreed)) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
-        }
-
-        @Override public GuestRun startRefresh(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.REFRESH, agreed); }
-        @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.DESKTOP, agreed); }
-        @Override public GuestRun startDesktopRemove() { return start(UbuntuSetup.Job.DESKTOP_REMOVE); }
+        @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return started(gi().begin(UbuntuSetup.Job.CONTINUE, false, agreed)); }
         @Override public String videoDecode() { return gi().videoDecode(); }
-        @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
-        @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {
             return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
-        /** 가상 머신에서 도는 판의 설치는 하나뿐이다: 우분투와 데스크탑을 한 번에 깐다 */
+        /** 설치는 하나뿐이다: 우분투와 데스크탑을 한 번에 깐다 */
         @Override public GuestRun installing() {
-            GuestRun now = gi().inVm() && gi().running() ? gi().lastRun(UbuntuSetup.Job.BASE) : null;
+            GuestRun now = gi().running() ? gi().lastRun(UbuntuSetup.Job.BASE) : null;
             return now != null && now.running() ? now : null;
         }
-        /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
-        @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
         @Override public UbuntuSetup.Plan plan(UbuntuSetup.Job j, boolean keepHome) { return gi().plan(j, keepHome); }
         @Override public String before() {
             UbuntuSetup.Before b = gi().before();
             return b == null ? null : b.text();
         }
-        @Override public boolean inVm() { return gi().inVm(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
-        @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
-        @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return gi().size().text(); }
         @Override public String step() { return gi().progress(); }
 
         @Override public GuestRun startReplace(boolean keepHome, UbuntuSetup.Plan agreed) {
-            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
+            // 쓰던 우분투를 갈아 끼우기 전에 데스크탑을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> !phoneScreen.open())) return GuestRun.refused(() -> Texts.get(R.string.backup_needs_screen));   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return started(gi().begin(UbuntuSetup.Job.BASE, keepHome, agreed));
         }

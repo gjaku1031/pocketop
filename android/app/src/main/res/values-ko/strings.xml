@@ -11,7 +11,6 @@
     <string name="home_desktop_no_guest">우분투 없음 — 누르면 설치로</string>
     <string name="home_desktop_installing">설치 중 — 누르면 진행</string>
     <string name="home_desktop_installing_step">설치 중 %1$d/%2$d — 누르면 진행</string>
-    <string name="home_desktop_not_installed">데스크톱 없음 — 눌러서 설치</string>
     <string name="home_desktop_failed">멈춤 — 눌러서 다시 띄우기</string>
     <string name="home_desktop_no_room">폰 메모리 부족 — 눌러서 다시 시작</string>
     <string name="home_moonlight">게임 스트리밍</string>
@@ -38,7 +37,6 @@
     <string name="headline_wireless_off">무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz</string>
     <string name="headline_guest_missing">우분투 없음 — 설정 > 우분투에서 설치</string>
     <string name="headline_guest_interrupted">우분투 설치 중단됨 — 설정 &gt; 우분투에서 이어서</string>
-    <string name="headline_guest_refresh">우분투 갱신 필요 — 설정 > 우분투에서 갱신</string>
     <string name="headline_pairing_lost">기준 화면 페어링 해제됨 — 설정 &gt; 연결과 권한에서 다시 페어링</string>
     <string name="headline_pacer">기준 화면이 모니터가 아님 — %1$s</string>
     <string name="pacer_todo_wireless">무선 디버깅 켜기 필요</string>
@@ -262,8 +260,6 @@
     <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">우분투 상태</string>
     <string name="ubuntu_status_desc">가상 머신에 우분투가 설치됐는지, 지금 도는 설치와 진행.</string>
-    <string name="ubuntu_refresh_title">우분투 갱신</string>
-    <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop이 바라는 판으로 맞춘다 (pocketop-guest-setup을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop이 바라는 판보다 낮을 때(pocketop ubuntu status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크톱 설치</string>
     <string name="ubuntu_desktop_desc">우분투와 데스크톱(KDE Plasma)의 덜 설치된 것을 마저 설치한다: 끊긴 설치를 잇는다. 우분투가 없으면 처음부터 설치한다(약 700 MB 받음).</string>
     <string name="ubuntu_replace_title">우분투 다시 설치</string>
@@ -638,7 +634,6 @@
     <string name="notice_interrupted">우분투 설치 중단됨</string>
     <string name="notice_installing">우분투 설치 중</string>
     <string name="notice_installing_hint">진행 상황은 폰의 Pocketop &gt; 설정 &gt; 우분투</string>
-    <string name="notice_no_desktop">데스크톱 미설치</string>
     <string name="notice_failed">데스크톱이 시작되지 않음</string>
     <string name="notice_stopped">데스크톱이 반복 종료되어 중지됨</string>
     <string name="notice_starting">데스크톱 시작 중</string>
@@ -658,7 +653,6 @@
     <string name="notice_quit">데스크톱 꺼짐</string>
     <string name="notice_quit_hint">폰의 우분투 데스크톱 타일로 다시 시작</string>
     <string name="notice_ubuntu_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 설치</string>
-    <string name="notice_desktop_hint">폰의 Pocketop &gt; 설정 &gt; 우분투에서 데스크톱 설치</string>
     <string name="notice_crash_hint">폰의 우분투 데스크톱 타일로 다시 시작\n반복되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_slow_hint">90초 지남. 폰의 우분투 데스크톱 타일로 다시 시작\n그래도 안 되면 설정 &gt; 우분투 &gt; ‘우분투 갱신’. 이유는 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
     <string name="notice_reinstalling">우분투 다시 까는 중</string>
@@ -854,7 +848,6 @@
     <string name="settings_update">업데이트 확인</string>
     <string name="settings_update_sub">한 시간마다 자동 확인. 새 버전이 있으면 알림</string>
     <string name="settings_channel">업데이트 채널</string>
-    <string name="settings_channel_sub">개발판에서 안정판으로 바꾸면 다음 안정판부터 받음</string>
     <string name="settings_channel_stable">안정판</string>
     <string name="settings_channel_dev">개발판</string>
     <string name="settings_licenses">라이선스와 고지</string>
@@ -1037,7 +1030,6 @@
     <string name="shell_timeout">셸이 %1$d초 안에 끝나지 않음</string>
     <!-- 기기 능력표 (capability/) -->
     <string name="capability_device">기기</string>
-    <string name="capability_confirmed">확인된 기기</string>
     <string name="capability_unconfirmed">확인 안 된 기기</string>
     <string name="capability_unconfirmed_line">확인 안 된 기기 — 일부 기능이 안 될 수 있음</string>
     <string name="capability_setting_unsupported">이 폰에서 지원 안 함: %1$s</string>
@@ -1045,12 +1037,10 @@
     <string name="capability_no">안 됨</string>
     <string name="capability_maybe">모름</string>
     <string name="capability_vm">우분투용 가상 머신</string>
-    <string name="capability_why_in_vm">우분투가 가상 머신에서 실행됨</string>
     <string name="capability_monitor_pacing">기준 화면을 모니터로</string>
     <string name="capability_plug_hz">꽂는 순간 고주사율</string>
     <string name="capability_key_grab">키 잡기 (⌘·Alt+Tab)</string>
     <string name="capability_no_dex">DeX 간섭 없음</string>
-    <string name="capability_gpu">GPU 가속 (Turnip)</string>
     <string name="capability_video_decode">우분투 영상 하드웨어 해독</string>
     <string name="capability_wireless">무선 디버깅</string>
     <string name="capability_local_network">로컬 네트워크</string>
@@ -1065,14 +1055,10 @@
     <string name="capability_why_no_meta_key">삼성 키 잡기 API가 없어 안드로이드가 그 키를 가져감</string>
     <string name="capability_why_dex">DeX가 있는 폰. 모니터 연결 시 DeX가 시작되면 모니터를 가져감</string>
     <string name="capability_why_no_dex">DeX 없음</string>
-    <string name="capability_why_adreno">Adreno GPU</string>
-    <string name="capability_why_no_adreno">Adreno GPU가 아니라 폰의 드라이버 사용</string>
     <string name="capability_why_wireless">Android 11 이상, Wi-Fi 있음</string>
     <string name="capability_why_local_network">같은 네트워크의 기기를 찾고 연결 가능</string>
     <string name="capability_why_no_local_network">앱 권한에서 ‘근처 기기’ 허용 필요</string>
     <string name="capability_why_no_wifi">Wi-Fi 없음</string>
-    <string name="capability_why_video_decode">이 모델에서 확인함</string>
-    <string name="capability_why_no_video_decode">이 모델에서 확인하지 않음</string>
     <string name="capability_why_video_chip">하드웨어 영상 해독기 있음</string>
     <string name="capability_why_no_video_chip">이 폰에 하드웨어 영상 해독기 없음</string>
     <string name="capability_why_layouts">Android 13 이상</string>
@@ -1095,17 +1081,11 @@
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
     <string name="install_cut_before_swap">우분투를 바꾸기 전에 끊김. 삭제된 것 없음. 다시 시작하십시오</string>
     <string name="job_name_base">우분투 설치</string>
-    <string name="notice_changing_ubuntu">우분투 변경 중</string>
     <string name="ubuntu_work_busy">다른 작업이 실행 중: %1$s</string>
     <string name="ubuntu_closes">모니터에서 연 프로그램이 닫힙니다.</string>
     <string name="ubuntu_size">우분투 %1$s (홈 %2$s) · 폰에 남은 공간 %3$s</string>
     <string name="ubuntu_last_backup">마지막 백업: %1$s</string>
-    <string name="ubuntu_refresh_arg">true = 데스크톱을 내리고 한 뒤 다시 띄운다</string>
     <string name="ubuntu_no_desktop">데스크톱 미설치</string>
-    <string name="ubuntu_desktop_old">이 버전의 데스크톱은 우분투의 일부라 따로 지울 수 없습니다</string>
-    <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
-    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Wine\n유지: 홈(파일, 프로그램 설정)과 직접 설치한 패키지</string>
     <string name="ubuntu_replace_warn_none">약 700MB를 받아 우분투와 데스크톱 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·프로그램 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
@@ -1124,13 +1104,7 @@
     <string name="settings_ubuntu_stop">멈추기</string>
     <string name="settings_ubuntu_stop_sub">나중에 이어서 설치 가능</string>
     <string name="settings_ubuntu_failed">마지막 작업 실패</string>
-    <string name="settings_ubuntu_rev">게스트 버전 %1$d</string>
-    <string name="settings_ubuntu_old">갱신 필요</string>
-    <string name="settings_ubuntu_fresh">최신</string>
-    <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로</string>
-    <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
     <string name="settings_ubuntu_desktop_sub">전체 약 700MB</string>
-    <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
     <string name="settings_ubuntu_backup">백업</string>
     <string name="settings_ubuntu_backup_sub">우분투의 홈과 앱 설정, 설치한 패키지 목록을 암호화한 파일 하나. 그동안 우분투의 프로그램이 모두 닫힘</string>
     <string name="settings_ubuntu_restore">복원</string>

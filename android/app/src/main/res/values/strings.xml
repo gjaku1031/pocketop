@@ -11,7 +11,6 @@
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
     <string name="home_desktop_installing">Installing — tap for progress</string>
     <string name="home_desktop_installing_step">Installing %1$d/%2$d — tap for progress</string>
-    <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
     <string name="home_desktop_no_room">Phone is low on memory — tap to restart</string>
     <string name="home_moonlight">Game streaming</string>
@@ -38,7 +37,6 @@
     <string name="headline_wireless_off">Wireless debugging off — turn it on and replug for 120Hz</string>
     <string name="headline_guest_missing">No Ubuntu — install it in Settings > Ubuntu</string>
     <string name="headline_guest_interrupted">Ubuntu setup interrupted — resume in Settings &gt; Ubuntu</string>
-    <string name="headline_guest_refresh">Ubuntu update needed — update it in Settings > Ubuntu</string>
     <string name="headline_pairing_lost">Reference display unpaired — pair again in Settings &gt; Connections and permissions</string>
     <string name="headline_pacer">Monitor isn’t the reference display — %1$s</string>
     <string name="pacer_todo_wireless">turn on wireless debugging</string>
@@ -262,8 +260,6 @@
     <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">Ubuntu status</string>
     <string name="ubuntu_status_desc">Whether Ubuntu is installed in the virtual machine, and any install running now with its progress.</string>
-    <string name="ubuntu_refresh_title">Update Ubuntu</string>
-    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns pocketop-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (pocketop ubuntu status).</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
     <string name="ubuntu_desktop_desc">Install what is missing from Ubuntu and its desktop (KDE Plasma): continues an interrupted install. Installs from the start if there is no Ubuntu (downloads about 700 MB).</string>
     <string name="ubuntu_replace_title">Reinstall Ubuntu</string>
@@ -638,7 +634,6 @@
     <string name="notice_interrupted">Ubuntu install interrupted</string>
     <string name="notice_installing">Installing Ubuntu</string>
     <string name="notice_installing_hint">See progress in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_no_desktop">Desktop not installed</string>
     <string name="notice_failed">The desktop doesn’t start</string>
     <string name="notice_stopped">The desktop kept crashing and was stopped</string>
     <string name="notice_starting">Starting the desktop</string>
@@ -658,7 +653,6 @@
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
     <string name="notice_ubuntu_hint">Install it in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
-    <string name="notice_desktop_hint">Install the desktop in Pocketop &gt; Settings &gt; Ubuntu on the phone</string>
     <string name="notice_crash_hint">Tap the Ubuntu desktop tile on the phone to start it again\nIf it keeps crashing, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
     <string name="notice_slow_hint">90 seconds passed. Tap the Ubuntu desktop tile on the phone to try again\nIf that doesn’t help, use Update Ubuntu in Settings &gt; Ubuntu. Details: Export logs in Settings &gt; Updates and about</string>
     <string name="notice_reinstalling">Reinstalling Ubuntu</string>
@@ -854,7 +848,6 @@
     <string name="settings_update">Check for updates</string>
     <string name="settings_update_sub">Checked every hour. A notification offers new versions</string>
     <string name="settings_channel">Update channel</string>
-    <string name="settings_channel_sub">Switching from Dev to Stable applies from the next stable release</string>
     <string name="settings_channel_stable">Stable</string>
     <string name="settings_channel_dev">Dev</string>
     <string name="settings_licenses">Licenses and notices</string>
@@ -1037,7 +1030,6 @@
     <string name="shell_timeout">The shell didn’t finish within %1$d s</string>
     <!-- What this phone can do (capability/) -->
     <string name="capability_device">Device</string>
-    <string name="capability_confirmed">confirmed device</string>
     <string name="capability_unconfirmed">untested device</string>
     <string name="capability_unconfirmed_line">Untested device — some features may not work</string>
     <string name="capability_setting_unsupported">not available on this phone: %1$s</string>
@@ -1045,12 +1037,10 @@
     <string name="capability_no">no</string>
     <string name="capability_maybe">maybe</string>
     <string name="capability_vm">Virtual machine for Ubuntu</string>
-    <string name="capability_why_in_vm">Ubuntu runs in a virtual machine</string>
     <string name="capability_monitor_pacing">Monitor as pacing display</string>
     <string name="capability_plug_hz">High refresh rate on plug-in</string>
     <string name="capability_key_grab">Meta and Alt+Tab key capture</string>
     <string name="capability_no_dex">Monitor free of DeX</string>
-    <string name="capability_gpu">GPU acceleration (Turnip)</string>
     <string name="capability_video_decode">Hardware video decoding in Ubuntu</string>
     <string name="capability_wireless">Wireless debugging</string>
     <string name="capability_local_network">Local network</string>
@@ -1065,14 +1055,10 @@
     <string name="capability_why_no_meta_key">no Samsung key capture API, so Android keeps those keys</string>
     <string name="capability_why_dex">this phone has DeX; it takes the monitor if it starts when you plug one in</string>
     <string name="capability_why_no_dex">this phone has no DeX</string>
-    <string name="capability_why_adreno">Adreno GPU</string>
-    <string name="capability_why_no_adreno">not an Adreno GPU; using the phone\'s own driver</string>
     <string name="capability_why_wireless">Android 11 or later with Wi-Fi</string>
     <string name="capability_why_local_network">It can find and reach devices on the same network</string>
     <string name="capability_why_no_local_network">“Nearby devices” must be allowed in the phone’s app permissions</string>
     <string name="capability_why_no_wifi">no Wi-Fi</string>
-    <string name="capability_why_video_decode">tested on this model</string>
-    <string name="capability_why_no_video_decode">not tested on this model</string>
     <string name="capability_why_video_chip">this phone has a hardware video decoder</string>
     <string name="capability_why_no_video_chip">this phone has no hardware video decoder</string>
     <string name="capability_why_layouts">Android 13 or later</string>
@@ -1095,17 +1081,11 @@
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>
     <string name="install_cut_before_swap">Cut off before Ubuntu was replaced. Nothing was erased. Start it again</string>
     <string name="job_name_base">Install Ubuntu</string>
-    <string name="notice_changing_ubuntu">Changing Ubuntu</string>
     <string name="ubuntu_work_busy">Another job is still running: %1$s</string>
     <string name="ubuntu_closes">Programs open on the monitor will close.</string>
     <string name="ubuntu_size">Ubuntu %1$s (home %2$s) · %3$s free on the phone</string>
     <string name="ubuntu_last_backup">Last backup: %1$s</string>
-    <string name="ubuntu_refresh_arg">true = close the desktop first and open it again afterwards</string>
     <string name="ubuntu_no_desktop">The desktop isn’t installed</string>
-    <string name="ubuntu_desktop_old">The desktop is part of Ubuntu here and can’t be removed on its own</string>
-    <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
-    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Wine\nKept: your home (files, program settings) and packages you installed</string>
     <string name="ubuntu_replace_warn_none">Downloads about 700 MB and installs Ubuntu with the desktop. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
@@ -1124,13 +1104,7 @@
     <string name="settings_ubuntu_stop">Stop</string>
     <string name="settings_ubuntu_stop_sub">Can be continued later</string>
     <string name="settings_ubuntu_failed">Last job failed</string>
-    <string name="settings_ubuntu_rev">Guest revision %1$d</string>
-    <string name="settings_ubuntu_old">Update needed</string>
-    <string name="settings_ubuntu_fresh">Up to date</string>
-    <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
-    <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
     <string name="settings_ubuntu_desktop_sub">About 700 MB in all</string>
-    <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">The Ubuntu home, app settings and the list of installed packages in one encrypted file. Every Ubuntu program closes meanwhile</string>
     <string name="settings_ubuntu_restore">Restore</string>

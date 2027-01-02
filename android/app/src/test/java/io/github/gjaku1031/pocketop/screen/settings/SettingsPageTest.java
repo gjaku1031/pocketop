@@ -30,15 +30,12 @@ class SettingsPageTest {
         return new Values(stored, dev, skip, "0.1", "", c, u);
     }
 
-    /** 데스크톱이 깔린 가상 머신의 판 */
-    private static final SettingsUbuntu.Ubuntu IN_VM = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, true);
-
     /** 결정 143: 기본이 켬이고 끄는 것은 명령뿐이다. 꺼 두었어도 줄은 없다 */
     @Test void 늘_켜_둘_셋은_줄이_없고_기본이_켬이다() {
         for (String key : List.of("shellInput", "videoDecode", "cursorBlur")) {
             assertEquals("on", ((PocketopSettings.Choice) PocketopSettings.ITEMS.stream().filter(i -> i.key.equals(key)).findFirst().orElseThrow()).def, key);
             for (Map<String, ?> stored : List.of(Map.<String, Object>of(), Map.of(key, "off"), Map.of(key, "on")))
-                for (SettingsUbuntu.Ubuntu u : List.of(IN_VM, UBUNTU, SettingsUbuntu.Ubuntu.NONE))
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE))
                     assertEquals(null, row(key, values(stored, false, false, SettingsPage.Connection.NONE, u)), key);
         }
     }
@@ -239,7 +236,7 @@ class SettingsPageTest {
     }
 
 
-    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null);
+    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, false, null, false, null, null, "", null);
 
     @Test void 무선_디버깅을_끄면_페어링_줄이_없고_따로_된_타일도_없다() {
         Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED));
@@ -364,13 +361,13 @@ class SettingsPageTest {
     private static final int LABEL_KO = 20, LABEL_EN = 44, SUB_KO = 30, SUB_EN = 66;
 
     @Test void 설정_줄의_제목과_작은_글은_한도_안이고_긴_설명은_설명_단추_뒤에_있다() {
-        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, true, true, false, true, "설치 중 3/7", true, null, null, "3일 전", null);
+        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, true, "설치 중 3/7", true, null, null, "3일 전", null);
         for (String lang : List.of("ko", "en")) {
             TestTexts.use(lang);
             boolean ko = lang.equals("ko");
             for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, files(PhoneFilesSwitch.State.ENDING), files(PhoneFilesSwitch.State.ALLOWED), new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
                     new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.WIRELESS_UNKNOWN)))
-                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy, IN_VM)) {
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
                     Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
                         int label = ko ? LABEL_KO : LABEL_EN;

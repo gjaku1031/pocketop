@@ -13,7 +13,6 @@ import android.view.WindowManager;
 
 import io.github.gjaku1031.pocketop.command.DebugCommands;
 import io.github.gjaku1031.pocketop.command.DebugWords;
-import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.input.AndroidKeyGrab;
 import io.github.gjaku1031.pocketop.input.DesktopText;
 import io.github.gjaku1031.pocketop.input.HangulInput;
@@ -114,11 +113,10 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return gui; }
         @Override public void readNotice(MonitorNotice.State st) {
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
-            st.noUbuntu = !g.installed;
-            st.ubuntuInterrupted = g.stage1Interrupted();
+            st.noUbuntu = g == io.github.gjaku1031.pocketop.guest.GuestState.NONE;
+            st.ubuntuInterrupted = g == io.github.gjaku1031.pocketop.guest.GuestState.CUT;
             st.cut = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(PocketopActivity.this).cut();
             st.installing = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(PocketopActivity.this).running();
-            st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
             st.otherApp = gui.desktopOtherApp();
@@ -391,7 +389,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         starting = b == null;
         if (!onMonitor()) started();   // 모니터 쪽에서 열렸으면 폰에 새로 여는 화면이 한다 (lookWhere)
         // 설치가 가상 머신의 권한을 받는 순간 안드로이드가 앱을 내렸다 띄우는데, 맨 위에 있던 가이드는 되살리지 않는다
-        if (b != null && !GuideActivity.opened && io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).inVm()) openGuide();
+        if (b != null && !GuideActivity.opened) openGuide();
         io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).setGuestUsers(guestUsers);
     }
 
@@ -566,7 +564,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     public void openApp(MonitorApp app) {
         session.apps().open(app);
         // 여러 번 실패해 그만둔 뒤에도 사람이 다시 열면 다시 해 본다
-        if (io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && presentation == null) { showRetries = 0; showOnExternal(); }
+        if (presentation == null) { showRetries = 0; showOnExternal(); }
     }
 
     /**
@@ -584,9 +582,9 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     /**
      * 모니터 화면이 떠 있지 않은 까닭. 명령이 화면 없이 "열림" 이라고 답하지 않게 묻는다.
      *
-     * @return 까닭의 {@code R.string}. 떠 있거나 이 판이 가리지 않으면 0
+     * @return 까닭의 {@code R.string}. 떠 있으면 0
      */
-    @androidx.annotation.StringRes public int monitorProblem() { return presentation != null || !io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() ? 0 : monitorProblem != 0 ? monitorProblem : R.string.monitor_not_found; }
+    @androidx.annotation.StringRes public int monitorProblem() { return presentation != null ? 0 : monitorProblem != 0 ? monitorProblem : R.string.monitor_not_found; }
 
     // ================= 기능 =================
     /** 살아 있는 폰 터미널(로컬 터미널)에 설정을 바로 */
@@ -642,8 +640,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         Log.i(TAG, s);
         session.headline().toast(kind, s);
     }
-
-
 
     /**
      * 모니터 화면을 닫는다: 세션이 다음 Activity 를 붙이기 직전, 모니터가 빠지거나 다시 띄울 때, 이 Activity 가 끝날 때.
@@ -1247,7 +1243,6 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
      * 창에 묻는다: {@code Activity.getDisplay} 는 다른 화면으로 옮겨진 뒤에도 옛 화면을 답할 때가 있다 (F-200)
      */
     private boolean onMonitor() {
-        if (!io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads()) return false;
         Display d = getWindow().getDecorView().getDisplay();
         if (d == null) d = getDisplay();   // 창이 붙기 전 (onCreate)
         return d != null && d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRESENTATION) != 0;
@@ -1256,9 +1251,9 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     /**
      * 모니터 화면에 폰의 포커스가 있어야 하는가 (F-200). 모니터 화면도 이것으로 작업 표시줄을 숨길지 정한다.
      *
-     * @return 이 판이 폰의 앞자리를 챙기고 안드로이드가 17 이상이면 true
+     * @return 안드로이드가 17 이상이면 true
      */
-    public boolean needsFocus() { return io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && io.github.gjaku1031.pocketop.capability.Api.android17(); }
+    public boolean needsFocus() { return io.github.gjaku1031.pocketop.capability.Api.android17(); }
 
     /** 앞에 있는 우리 화면이 포커스를 모니터에 빼앗겼다. 화면을 나눠 쓰는 중이면 옆 앱을 누른 것과 가려지지 않으므로 아니라고 본다 */
     private boolean focusTaken() { return FRONT.lost() && !FRONT.resumed().isInMultiWindowMode(); }
@@ -1284,7 +1279,7 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             default:
         }
         // 여러 번 실패해 그만둔 뒤, 모니터 쪽에 있다가 옮겨 온 뒤
-        if (io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.leads() && !away && show.missing(monitor.monitor(), presentation != null)) showOnExternal();
+        if (!away && show.missing(monitor.monitor(), presentation != null)) showOnExternal();
     }
 
     private void stuckOnMonitor() {

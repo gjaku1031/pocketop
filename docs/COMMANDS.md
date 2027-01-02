@@ -40,9 +40,7 @@
 | `update download` | 개발자 옵션 |  | 오래 | 업데이트 받기 |
 | `update install` | 개발자 옵션 |  | 예약 | 업데이트 설치 |
 | `ubuntu status` | 늘 | 됨 |  | 우분투 상태 |
-| `ubuntu refresh [close_desktop]` | 개발자 옵션 |  | 오래 | 우분투 갱신 |
 | `ubuntu desktop install` | 개발자 옵션 |  | 오래 | 우분투 데스크톱 설치 |
-| `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
 | `vm status` | 늘 |  |  | 가상 머신 상태 |
 | `vm start [memory]` | 개발자 옵션 |  | 오래 | 가상 머신 켜기 |
 | `vm stop [--force]` | 개발자 옵션 |  | 오래 | 가상 머신 끄기 |

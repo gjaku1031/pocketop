@@ -153,7 +153,7 @@ class AvfSetupTest {
     @Test void 처음_깔면_권한을_받고_켜고_다_되면_표시를_지운다() {
         granted = false;
         inside = w -> {
-            assertTrue(state().stage1Interrupted(), "까는 동안은 깔린 것이 아니다");
+            assertTrue(state() == GuestState.CUT, "까는 동안은 깔린 것이 아니다");
             made();
             w.said(DOWNLOADING);
             assertEquals("6/7 · 데스크톱 받는 중 · 10 MB / 40 MB · 25%", setup.progress());
@@ -163,7 +163,7 @@ class AvfSetupTest {
         go();
         assertEquals(List.of("붙잡기", "권한", "화면 멈춤", "끄기", "깔기 SYSTEM", "화면 다시", "깔림"), did);
         assertNull(run.failure());
-        assertTrue(setup.finishedOk() && !setup.running() && state().desktopUsable());
+        assertTrue(setup.finishedOk() && !setup.running() && state().ready());
         assertNull(work.now());
         assertNull(disks.setup());
     }
@@ -198,13 +198,13 @@ class AvfSetupTest {
         };
         setup.begin(Job.BASE, false);
         go();
-        assertTrue(state().stage1Interrupted());
+        assertTrue(state() == GuestState.CUT);
         assertNull(setup.resume(), "안 된 것을 앱이 스스로 되풀이하지 않는다");
         assertTrue(waiting.isEmpty());
 
         did.clear();
         inside = w -> { };
-        assertTrue(setup.start(Job.REFRESH, false));
+        assertTrue(setup.start(Job.CONTINUE, false));
         go();
         assertEquals(List.of("붙잡기", "깔기 MISSING", "깔림"), did);
     }
@@ -278,11 +278,10 @@ class AvfSetupTest {
         assertTrue(disks.installed());
     }
 
-    @Test void 깔린_것을_마저_깔라고_하거나_없는_일을_시키면_까닭을_준다() throws Exception {
+    @Test void 깔린_것을_마저_깔라고_하면_까닭을_준다() throws Exception {
         have();
-        assertEquals("우분투가 이미 설치되어 있음", setup.begin(Job.DESKTOP, false).refused().get());
-        assertNotNull(setup.begin(Job.DESKTOP_REMOVE, false).refused());
-        assertFalse(setup.start(Job.REFRESH, false));
+        assertEquals("우분투가 이미 설치되어 있음", setup.begin(Job.CONTINUE, false).refused().get());
+        assertFalse(setup.start(Job.CONTINUE, false));
         assertTrue(waiting.isEmpty());
         assertEquals("Ubuntu: installed", Texts.inTerminal(() -> setup.debug("status")));
     }
@@ -383,8 +382,8 @@ class AvfSetupTest {
         disks.write(new Setup(false, 0, false, false, true));
         assertTrue(setup.resume().contains("홈은 유지"));
         assertTrue(disks.setup().paused() && waiting.isEmpty());
-        assertEquals(Loss.SYSTEM, setup.plan(Job.REFRESH, false).loss(), "마저 하는 것도 다시 묻는다");
-        setup.begin(Job.REFRESH, false, setup.plan(Job.REFRESH, false));
+        assertEquals(Loss.SYSTEM, setup.plan(Job.CONTINUE, false).loss(), "마저 하는 것도 다시 묻는다");
+        setup.begin(Job.CONTINUE, false, setup.plan(Job.CONTINUE, false));
         go();
         assertEquals(Fresh.SYSTEM, permitted);
     }
@@ -489,9 +488,9 @@ class AvfSetupTest {
         net = Net.METERED;
         stuck = new IOException("끄지 못함");
         assertTrue(setup.resume().contains("끌 수 없습니다"));
-        assertFalse(setup.plan(Job.DESKTOP, false).asks(), "지우지도 받지도 않는다");
+        assertFalse(setup.plan(Job.CONTINUE, false).asks(), "지우지도 받지도 않는다");
 
-        GuestRun run = setup.begin(Job.DESKTOP, false);
+        GuestRun run = setup.begin(Job.CONTINUE, false);
         go();
         assertTrue(run.failure().get().contains("끌 수 없습니다"));
         assertTrue(disks.setup().old(), "못 껐으면 표시를 둔다");
@@ -499,7 +498,7 @@ class AvfSetupTest {
         stuck = null;
         inside = w -> { throw new AssertionError("깔지 않는다"); };
         did.clear();
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         assertTrue(disks.installed() && setup.finishedOk());
         assertNull(setup.error());
@@ -615,13 +614,13 @@ class AvfSetupTest {
     @Test void 끄지_못한_채_이어서_하려다_가상_머신에_닿기_전에_안_되면_끄지_못한_까닭이_남는다() {
         stuckOnMetered();
         free = 100 * MB;
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         saysStillOn();
 
         free = 10_000 * MB;
         inside = w -> { throw new ShownFailure("답하지 않음"); };
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         saysStillOn();
 
@@ -629,7 +628,7 @@ class AvfSetupTest {
             w.said(at(1, "clock"));   // 답했다: 그 뒤에 안 된 것은 끈 뒤에 돌아온다
             throw failed("network");
         };
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         assertEquals(InstallCut.Why.NETWORK, setup.cut().why());
     }
@@ -675,7 +674,7 @@ class AvfSetupTest {
             free = 500 * MB;
             throw failed("disk-write");
         };
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         assertEquals(InstallCut.Why.SPACE, setup.cut().why());
     }
@@ -683,7 +682,7 @@ class AvfSetupTest {
     @Test void 이어서_하려는데_자리가_없으면_그_까닭으로_바뀌고_간_데까지는_남는다() {
         stopsBy(failed("network"));
         free = 100 * MB;
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         assertEquals("설치 중단됨 6/7 — 공간을 비운 뒤 이어서 설치", home());
         assertEquals(1, did.stream().filter(d -> d.startsWith("깔기")).count(), "켜지 않았다");
@@ -697,7 +696,7 @@ class AvfSetupTest {
             w.said(at(1, "clock"));
             throw new IOException("죽음");
         };
-        setup.begin(Job.DESKTOP, false);
+        setup.begin(Job.CONTINUE, false);
         go();
         assertEquals(Fresh.MISSING, permitted, "받은 것이 든 디스크를 그대로 쓴다");
         assertEquals("설치 중단됨 6/7 — 누르면 이어서 설치", home(), "앞의 까닭은 지난 일이다");
@@ -724,7 +723,7 @@ class AvfSetupTest {
         assertNotNull(setup.resume());
         assertEquals("설치 중단됨 — 누르면 이어서 설치", home());
         assertEquals(InstallCut.Why.METERED, setup.cut().why());
-        assertTrue(setup.plan(Job.DESKTOP, false).metered() > 0, "누르면 모바일 데이터를 먼저 묻는다");
+        assertTrue(setup.plan(Job.CONTINUE, false).metered() > 0, "누르면 모바일 데이터를 먼저 묻는다");
         assertEquals(1, read[0]);
     }
 

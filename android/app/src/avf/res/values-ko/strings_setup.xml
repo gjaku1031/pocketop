@@ -41,7 +41,6 @@
     <string name="setup_grant_later">1분 뒤 다시 시도하십시오</string>
     <string name="setup_alone">리눅스 터미널 등 다른 가상 머신을 같이 켜면 폰이 멈출 수 있음</string>
     <string name="setup_already">우분투가 이미 설치되어 있음</string>
-    <string name="setup_not_here">우분투가 가상 머신에서 실행되는 버전에는 없음</string>
     <string name="setup_installed">설치됨</string>
     <string name="cut_todo_terminal">이어서 설치: pocketop ubuntu desktop install</string>
 

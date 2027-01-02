@@ -57,7 +57,7 @@ class RelayGuest extends NoGuest {
     }
 
     // ================= 있는지 =================
-    @Override public boolean available() { return state().stage1Done(); }
+    @Override public boolean available() { return state().ready(); }
 
     @Override public boolean ready() {
         if (!available()) return false;

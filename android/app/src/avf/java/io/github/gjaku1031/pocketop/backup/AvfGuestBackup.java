@@ -8,6 +8,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.VmService;
@@ -44,7 +45,7 @@ public final class AvfGuestBackup implements GuestBackup {
     }
 
     @Override public void write(Backup.Writer w, long now, Backup.Progress p) throws IOException {
-        if (!Guest.get().state().installed) {
+        if (Guest.get().state() == GuestState.NONE) {
             // 홈의 디스크만 남아 있으면 담을 홈이 있는데 켤 우분투가 없다: 홈 없는 백업을 됐다고 하지 않는다
             if (VmService.disks(c).home().exists()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
             return;

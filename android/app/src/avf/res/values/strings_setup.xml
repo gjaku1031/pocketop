@@ -41,7 +41,6 @@
     <string name="setup_grant_later">Try again in a minute</string>
     <string name="setup_alone">Don’t run other virtual machines, such as the Linux terminal, along with Pocketop: this phone can freeze</string>
     <string name="setup_already">Ubuntu is already installed</string>
-    <string name="setup_not_here">Not available here: Ubuntu runs in a virtual machine</string>
     <string name="setup_installed">installed</string>
     <string name="cut_todo_terminal">Continue with: pocketop ubuntu desktop install</string>
 

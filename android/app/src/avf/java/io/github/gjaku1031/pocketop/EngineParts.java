@@ -25,7 +25,6 @@ import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
-import io.github.gjaku1031.pocketop.screen.monitor.PhoneSide;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
@@ -69,7 +68,6 @@ final class EngineParts {
         AppAdb.plugIn();
         AndroidReport.ubuntuLogs(VmService.logs(app));
         Capabilities.use(VmFacts.ability(app));
-        PhoneSide.lead();
         VmCommands.use(vm, new GpuDriver(app.getFilesDir()));
         only = OnlyPort.of(app);
         OnlyCommands.use(only);

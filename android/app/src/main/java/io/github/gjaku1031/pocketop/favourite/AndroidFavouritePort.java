@@ -180,13 +180,11 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private static String blocked(boolean desktop) {
         String busy = GuestWork.PROCESS.now();
         if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
-        GuestState g = GuestState.read();
-        if (!g.stage1Done()) return Texts.get(R.string.favourite_no_ubuntu);
+        if (!GuestState.read().ready()) return Texts.get(R.string.favourite_no_ubuntu);
         if (!desktop) {
             ubuntu().ready();   // 꺼져 있으면 켠다. 켜지 못한 까닭은 띄울 때 난다
             return null;
         }
-        if (!g.desktopUsable()) return Texts.get(R.string.favourite_desktop_missing);
         return ubuntu().desktopUp() ? null : Texts.get(R.string.favourite_no_desktop);
     }
 

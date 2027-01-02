@@ -234,7 +234,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
     private void device(LinearLayout body) {
         para(Texts.get(R.string.guide_intro));
         body.addView(views.heading(Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE));
-        para(Texts.get(Capabilities.confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed_line));
+        para(Texts.get(R.string.capability_unconfirmed_line));
         Capabilities.of(this).tellUnconfirmed();   // 여기서 알렸으니 홈의 머리줄은 되풀이하지 않는다
         Verdict vm = Capabilities.of(this).table().get(Capability.VIRTUAL_MACHINE);
         boolean impossible = vm != null && vm.no();
@@ -264,7 +264,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
     // ================= 우분투 =================
     private UbuntuStep look() {
         GuestState g = GuestState.read();
-        return UbuntuStep.of(GuestWork.PROCESS.now() != null, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), installer.baseFree());
+        return UbuntuStep.of(GuestWork.PROCESS.now() != null, installer.replaces(), g.ready(), g == GuestState.CUT, installer.freeBytes(), installer.baseFree());
     }
 
     private void ubuntu() {
@@ -293,7 +293,7 @@ public class GuideActivity extends io.github.gjaku1031.pocketop.screen.PhoneActi
         }
         String failed = installer.error() != null ? installer.error() : io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(this).failed();
         if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
-        UbuntuSetup.Job job = look == UbuntuStep.CONTINUE ? UbuntuSetup.Job.REFRESH : UbuntuSetup.Job.BASE;
+        UbuntuSetup.Job job = look == UbuntuStep.CONTINUE ? UbuntuSetup.Job.CONTINUE : UbuntuSetup.Job.BASE;
         if (askingLoss && look != UbuntuStep.SHORT) { askLoss(job); return; }
         if (askingMetered && look != UbuntuStep.SHORT) { askMetered(installer.baseDownload(), job); return; }
         if (look == UbuntuStep.CONTINUE) {

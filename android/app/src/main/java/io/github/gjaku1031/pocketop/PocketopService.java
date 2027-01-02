@@ -183,8 +183,7 @@ public class PocketopService extends Service {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
-        UbuntuSetup g = UbuntuSetup.get(this);
-        if (g.inVm()) b.setStyle(new Notification.BigTextStyle().bigText(s.text()));   // 까는 것이 안 된 까닭과 할 일은 두 줄을 넘는다
+        b.setStyle(new Notification.BigTextStyle().bigText(s.text()));   // 까는 것이 안 된 까닭과 할 일은 두 줄을 넘는다
         return b.build();
     }
 

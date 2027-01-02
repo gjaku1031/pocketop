@@ -56,10 +56,10 @@ public final class PhoneScreenGather {
         };
     }
 
-    /** 우분투 상태: 머리줄 값과 데스크탑이 깔렸는지, 멈춰 있는 설치와 도는 설치의 걸음(없으면 null) */
-    record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, io.github.gjaku1031.pocketop.guest.InstallCut cut,
+    /** 우분투 상태: 머리줄 값, 멈춰 있는 설치와 도는 설치의 걸음(없으면 null) */
+    record Guest(PhoneHeadline.Guest headline, io.github.gjaku1031.pocketop.guest.InstallCut cut,
                  io.github.gjaku1031.pocketop.guest.UbuntuSetup.Walk walk) {
-        Guest(PhoneHeadline.Guest headline, boolean desktopInstalled) { this(headline, desktopInstalled, null, null); }
+        Guest(PhoneHeadline.Guest headline) { this(headline, null, null); }
     }
     /** 기준 화면: 상태, 모니터를 놓치는지, 페어링이 풀렸는지 */
     record Pacer(PacesetterStatus status, boolean missesMonitor, boolean pairingLost) { }
@@ -195,7 +195,6 @@ public final class PhoneScreenGather {
                 .headline(headline(guest, capture, moon, pacer))
                 .app(src.app.read(), moon.label())
                 .capture(capture.mouse(), capture.keyboard())
-                .desktopInstalled(guest.desktopInstalled())
                 .walk(guest.walk())
                 .desktopTrouble(src.desktopTrouble.read())
                 .audio(audio.target(), audio.now())

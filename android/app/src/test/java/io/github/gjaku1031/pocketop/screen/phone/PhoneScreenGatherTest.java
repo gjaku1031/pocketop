@@ -38,7 +38,7 @@ class PhoneScreenGatherTest {
     }
 
     private final Fake<Boolean> commandWaiting = new Fake<>(false);
-    private final Fake<PhoneScreenGather.Guest> guest = new Fake<>(new PhoneScreenGather.Guest(PhoneHeadline.Guest.OK, true));
+    private final Fake<PhoneScreenGather.Guest> guest = new Fake<>(new PhoneScreenGather.Guest(PhoneHeadline.Guest.OK));
     private final Fake<PhoneScreenGather.Pacer> pacer = new Fake<>(new PhoneScreenGather.Pacer(PacesetterStatus.APPLIED, false, false));
     private final Fake<PhoneScreenGather.Capture> capture = new Fake<>(new PhoneScreenGather.Capture(true, true));
     private final Fake<PhoneScreenGather.Moonlight> moonlight = new Fake<>(new PhoneScreenGather.Moonlight("PC 없음", false, false, false));
@@ -230,7 +230,7 @@ class PhoneScreenGatherTest {
         PhoneScreenGather g = gather();
         g.start(() -> changes++);
         changes = 0;
-        guest.set(new PhoneScreenGather.Guest(PhoneHeadline.Guest.OK, false));
+        guest.set(new PhoneScreenGather.Guest(PhoneHeadline.Guest.OK));
         runMain();
         changes = 0;
         PhoneHeadline.State f = PhoneHeadline.State.fake("ubuntu");
@@ -239,7 +239,6 @@ class PhoneScreenGatherTest {
         assertEquals(1, changes);
         assertEquals(f, g.headline());
         assertEquals(f, g.state().headline);
-        assertTrue(g.state().desktopInstalled, "가짜 세상에서는 데스크탑이 깔려 있다고 본다 (우분투 없음 여부는 가짜 머리줄이)");
         g.fakeHeadline(null);
         assertEquals(PhoneHeadline.Guest.OK, g.headline().guest, "진짜로 돌아간다");
     }

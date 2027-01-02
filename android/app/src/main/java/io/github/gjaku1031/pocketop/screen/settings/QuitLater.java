@@ -15,7 +15,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.Map;
 
 /**
- * '나중에(종료 때)' 로 미룬 우분투 일 하나 (결정 71): 데스크탑이 닫히는 갱신과 복원. 종료 타일을 누르면 이 일부터 하고, 끝나면 끈다.
+ * '나중에(종료 때)' 로 미룬 우분투 일 하나 (결정 71): 백업에서 가져오기. 종료 타일을 누르면 이 일부터 하고, 끝나면 끈다.
  * 안 됐거나 허용하지 않았으면 끄지 않고 까닭을 보인다. 다시 누르면 그냥 꺼진다. 그 사이 앱이 다시 떠도 남게 디스크에 둔다. 메인 스레드.
  * 화면 층이다: 미룬 일을 설정 화면과 같은 명령의 길({@code PocketopCommands.screen})로 돌리고 머리줄·우분투 정보를 고친다
  */
@@ -84,12 +84,11 @@ public final class QuitLater {
         quitting = true;
         restored = false;
         act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.later_first));
-        Map<String, String> args = command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(true) : Map.of();
-        PocketopCommands.get(app).screen.run(command, () -> args, picked, reply -> main.post(() -> {
+        PocketopCommands.get(app).screen.run(command, Map::of, picked, reply -> main.post(() -> {
             if (reply.error) {
                 quitting = false;
                 PocketopCommands.get(app).tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
-            } else whenIdle(command.equals(SettingsUbuntu.REFRESH));
+            } else whenIdle();
         }));
         return true;
     }
@@ -104,12 +103,12 @@ public final class QuitLater {
         return restored;
     }
 
-    private void whenIdle(boolean done) {
+    private void whenIdle() {
         if (GuestWork.PROCESS.now() != null || PocketopCommands.get(app).runningJob() != null) {
-            main.postDelayed(() -> whenIdle(done), POLL_MS);
+            main.postDelayed(this::whenIdle, POLL_MS);
             return;
         }
         quitting = false;
-        if (done || restored) PocketopCommands.get(app).quitPocketop();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
+        if (restored) PocketopCommands.get(app).quitPocketop();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
     }
 }

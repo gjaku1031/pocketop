@@ -45,16 +45,13 @@ class PhoneHeadlineTest {
         assertEquals(3, ls.size());
         assertTrue(ls.get(1).startsWith("우분투 없음"));
         assertEquals(WIRELESS_OFF, ls.get(2), "기준 화면 줄 (무선 디버깅 꺼짐, #499)");
-        assertEquals(List.of(COMMAND_WAITING, "우분투 갱신 필요 — 설정 > 우분투에서 갱신"),
-                lines(new State(true, Guest.REFRESH, PacesetterStatus.APPLIED, false)), "갱신은 맨 뒤");
     }
 
-    @Test void 우분투_없음_끊김_갱신() {
+    @Test void 우분투_없음_끊김() {
         assertEquals("우분투 설치 중단됨 · 6/7(우분투 설치) · 저장 공간 부족 — 공간을 비운 뒤 이어서 설치", head.text(State.fake("cut")));
         assertEquals("우분투 설치 중단됨 — 설정 > 우분투에서 이어서", head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)), "어디까지인지 모르는 판은 그대로");
         assertEquals("우분투 없음 — 설정 > 우분투에서 설치", head.text(new State(false, Guest.MISSING, PacesetterStatus.APPLIED, false)));
         assertTrue(head.text(new State(false, Guest.INTERRUPTED, PacesetterStatus.APPLIED, false)).contains("설정 > 우분투에서 이어서"));
-        assertTrue(head.text(new State(false, Guest.REFRESH, PacesetterStatus.APPLIED, false)).contains("설정 > 우분투에서 갱신"));
     }
 
     @Test void 기준_화면은_할_일_한_마디와_함께() {
@@ -173,7 +170,6 @@ class PhoneHeadlineTest {
     @Test void 우분투가_없거나_끊겼으면_터미널_데스크탑을_못_띄운다() {
         assertTrue(Guest.MISSING.unusable());
         assertTrue(Guest.INTERRUPTED.unusable());
-        assertFalse(Guest.REFRESH.unusable());
         assertFalse(Guest.OK.unusable());
         assertEquals(Guest.MISSING, Guest.of(io.github.gjaku1031.pocketop.guest.GuestState.read(), false, false), "시험에서는 설치 안 된 것으로 읽힌다");
         assertEquals(Guest.INSTALLING, Guest.of(io.github.gjaku1031.pocketop.guest.GuestState.read(), true, false));

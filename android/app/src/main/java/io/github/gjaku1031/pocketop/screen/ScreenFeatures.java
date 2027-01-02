@@ -176,7 +176,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     // ================= 모니터 =================
     @Override public String openDesktop() {
-        if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
+        if (!GuestState.read().ready()) return Texts.get(R.string.ubuntu_no_desktop);
         String r = withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
         if (r == null) r = monitorProblem();
         return r;
@@ -509,7 +509,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         GuestState g = GuestState.read();
         String busy = GuestWork.PROCESS.now();
         return Texts.get(R.string.cmd_wine_off)
-                + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
+                + (g.ready() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
                 + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy));
     }
 

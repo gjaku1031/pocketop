@@ -122,19 +122,12 @@ class ReinstallAsksTest {
     /** 설치 일꾼을 명령에 잇는다 ({@code PocketopCommands} 의 것과 같은 꼴) */
     private record Port(AvfSetup setup) implements GuestCommands.Port {
         @Override public String status() { return ""; }
-        @Override public GuestRun startRefresh(Plan p) { return setup.begin(Job.REFRESH, false, p); }
-        @Override public GuestRun startDesktop(Plan p) { return setup.begin(Job.DESKTOP, false, p); }
-        @Override public GuestRun startDesktopRemove() { throw new AssertionError(); }
-        @Override public void closeDesktop() { }
-        @Override public void reopenDesktop() { }
+        @Override public GuestRun startDesktop(Plan p) { return setup.begin(Job.CONTINUE, false, p); }
         @Override public String videoDecode() { return ""; }
+        @Override public GuestRun installing() { return null; }
         @Override public String busy() { return setup.running() ? "설치" : null; }
-        @Override public boolean installed() { return true; }
         @Override public Plan plan(Job j, boolean keepHome) { return setup.plan(j, keepHome); }
         @Override public String before() { return setup.before() == null ? null : setup.before().text(); }
-        @Override public boolean inVm() { return setup.inVm(); }
-        @Override public boolean hasDesktop() { return true; }
-        @Override public boolean desktopRemovable() { return false; }
         @Override public String size() { return ""; }
         @Override public String step() { return ""; }
         @Override public GuestRun startReplace(boolean keepHome, Plan p) { return setup.begin(Job.BASE, keepHome, p); }
@@ -148,7 +141,6 @@ class ReinstallAsksTest {
             case "홈만 남기기" -> d.run("ubuntu_replace", Map.of("keep_home", true));
             case "전부 지우기" -> d.run("ubuntu_replace", Map.of("keep_home", false));
             case "이어서" -> d.run("ubuntu_desktop_install", Map.of());
-            case "갱신" -> d.run("ubuntu_refresh", Map.of());
             default -> throw new AssertionError(what);
         };
         boolean says = d.phone.asked.toString().contains(HOME_LOST);
@@ -162,7 +154,7 @@ class ReinstallAsksTest {
     @Test void 어디서_끊겼다_무엇을_골라도_홈이_지워질_때는_그렇게_말한다() throws Exception {
         int wiped = 0;
         for (String first : List.of("홈만 남기기", "전부 지우기")) for (int cut = 0; cut <= CUTS; cut++) for (boolean kill : new boolean[] {false, true})
-            for (boolean resumes : new boolean[] {false, true}) for (String second : List.of("홈만 남기기", "전부 지우기", "이어서", "갱신")) {
+            for (boolean resumes : new boolean[] {false, true}) for (String second : List.of("홈만 남기기", "전부 지우기", "이어서")) {
                 String where = first + " → " + cut + (kill ? " 죽음" : " 안 됨") + (resumes ? " → 앱이 뜸" : "") + " → " + second;
                 Device d = new Device();
                 d.cutAt = cut;

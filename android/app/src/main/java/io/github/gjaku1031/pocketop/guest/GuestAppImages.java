@@ -29,7 +29,7 @@ public final class GuestAppImages {
     public static String run(String... args) throws IOException, InterruptedException {
         String busy = GuestWork.PROCESS.now();
         if (busy != null) throw new ShownFailure(Texts.get(R.string.ubuntu_work_busy, busy));
-        if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.favourite_no_ubuntu));
+        if (!GuestState.read().ready()) throw new ShownFailure(Texts.get(R.string.favourite_no_ubuntu));
         String[] all = new String[args.length + 1];
         all[0] = SCRIPT;
         System.arraycopy(args, 0, all, 1, args.length);
