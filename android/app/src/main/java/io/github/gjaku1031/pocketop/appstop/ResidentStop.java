@@ -6,18 +6,14 @@ import android.system.Os;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
-import io.github.gjaku1031.pocketop.door.Program;
 import io.github.gjaku1031.pocketop.door.ShellFile;
 import io.github.gjaku1031.pocketop.door.ShellFiles;
+import io.github.gjaku1031.pocketop.door.ShellPhone;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -28,8 +24,6 @@ public final class ResidentStop implements StopDesk.Port {
     private static final String TAG = "PocketopAppStop";
     /** 막아 둔 앱의 이름, 한 줄에 하나 */
     private static final File RECORD = new File(ShellFiles.AT + "squeezed");
-    private static final long EXEC_MS = 8_000;
-    private static final int MAX_OUT = 8 << 20;
     /** 사람의 앱의 uid. 둘째 사용자의 것은 여기 들지 않는다 */
     private static final int FIRST_APP = 10_000, LAST_APP = 19_999;
 
@@ -54,26 +48,15 @@ public final class ResidentStop implements StopDesk.Port {
         return d;
     }
 
-    @Override public String run(String... argv) throws IOException {
-        List<String> all = new ArrayList<>(Arrays.asList(argv));
-        all.set(0, "/system/bin/" + argv[0]);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int exit = Program.run(new ProcessBuilder(all), EXEC_MS, in -> {
-            byte[] buf = new byte[16_384];
-            for (int n; (n = in.read(buf)) > 0; ) if (out.size() < MAX_OUT) out.write(buf, 0, n);
-        });
-        String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
-        if (exit != 0) throw new IOException(String.join(" ", argv) + " → " + exit + " " + text.substring(0, Math.min(200, text.length())).trim());
-        return text;
-    }
+    @Override public String run(String... argv) throws IOException { return ShellPhone.run(argv); }
 
     @Override public List<StopDesk.Proc> processes() {
         List<StopDesk.Proc> all = new ArrayList<>();
-        for (String pid : pids()) {
+        for (String pid : ShellPhone.pids()) {
             try {
                 int owner = Os.stat("/proc/" + pid).st_uid;
                 if (owner < FIRST_APP || owner > LAST_APP) continue;
-                all.add(new StopDesk.Proc(owner, Integer.parseInt(text("/proc/" + pid + "/oom_score_adj"))));
+                all.add(new StopDesk.Proc(owner, Integer.parseInt(ShellPhone.text("/proc/" + pid + "/oom_score_adj"))));
             } catch (ErrnoException | IOException | NumberFormatException e) {
                 // 보는 사이에 끝난 프로세스다
             }
@@ -81,23 +64,7 @@ public final class ResidentStop implements StopDesk.Port {
         return all;
     }
 
-    @Override public boolean appRuns() {
-        for (String pid : pids()) {
-            try {
-                if (Os.stat("/proc/" + pid).st_uid == uid && text("/proc/" + pid + "/cmdline").split("\0")[0].equals(pkg)) return true;
-            } catch (ErrnoException | IOException e) {
-                // 보는 사이에 끝난 프로세스다
-            }
-        }
-        return false;
-    }
-
-    private static String[] pids() {
-        String[] all = new File("/proc").list((d, n) -> Character.isDigit(n.charAt(0)));
-        return all == null ? new String[0] : all;
-    }
-
-    private static String text(String path) throws IOException { return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8).trim(); }
+    @Override public boolean appRuns() { return ShellPhone.appRuns(pkg, uid); }
 
     @Override public Set<String> recorded() {
         Set<String> all = new TreeSet<>();
@@ -114,7 +81,7 @@ public final class ResidentStop implements StopDesk.Port {
 
     @Override public long availableMb() {
         try {
-            for (String l : text("/proc/meminfo").split("\n")) if (l.startsWith("MemAvailable:")) return Long.parseLong(l.replaceAll("\\D", "")) >> 10;
+            for (String l : ShellPhone.text("/proc/meminfo").split("\n")) if (l.startsWith("MemAvailable:")) return Long.parseLong(l.replaceAll("\\D", "")) >> 10;
         } catch (IOException | NumberFormatException e) {
             Log.w(TAG, "메모리를 읽지 못함", e);
         }

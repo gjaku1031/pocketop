@@ -56,6 +56,7 @@
 | `childlimit` | 기능 | 자식 프로세스 32 개 한도 풀기 |
 | `clip` | 기능 | 클립보드 허브 (폰 ↔ 데스크탑 ↔ 스트림 PC) |
 | `connectrace` | 기능 | 셸 uid 상주: 모니터를 꽂는 순간 고주사율 |
+| `cpulimit` | 기능 | 셸 uid 쪽에서 폰의 절전 모드로 CPU 를 낮추고 처음 값으로 되돌리기. 설정 'CPU 성능' 의 화면이 읽는 것 |
 | `door` | 기능 | 셸 uid 상주 셋(`connectrace`·`shellinput`·`shellworker`)이 함께 쓰는 문: 상대 확인·서명·키, 상주 하나만 돌게, 앞 판 상주 갈아 치우기 |
 | `favourite` | 기능 | 즐겨찾기 타일의 값과 실행 |
 | `guest` | 기능 | 게스트 우분투. 다른 패키지는 `Guest`(돌리기·파일·소켓)와 `UbuntuSetup`(깔기)만 부른다. 런타임·설치·tar·게스트 파일은 판의 것이다 |
@@ -73,6 +74,7 @@
 | `phonescreen` | 기능 | 모니터로 일하는 동안 폰 화면을 끄거나 어둡게: 메인 쪽 규칙 |
 | `vm` | 기능 | avf 판만: 가상 머신을 켜고 끄기, 그것을 쥔 `:vm` 프로세스와 거기 닿는 길 (docs/avf/DESIGN.md) |
 | `only` | 기능 | avf 판만: 데스크탑 전용 모드. 언제 다른 앱을 끄고 되돌리는지 (docs/avf/DESIGN.md) |
+| `cpumode` | 기능 | avf 판만: 설정 'CPU 성능'. 언제 CPU 를 낮추고 되돌리는지 (docs/avf/DESIGN.md) |
 | `ninep` | 기능 | avf 판만: 우분투의 커널이 폴더로 붙이는 9P 서버. 무엇을 보일지는 `phonefiles` 가 정한다 |
 | `net` | 기능 | avf 판만: 우분투의 포트를 폰의 `localhost` 와, 허용한 SSH 는 바깥에 연다. 우분투가 밖으로 거는 길을 알려 주고, 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 |
 | `relay` | 기능 | avf 판만: 가상 머신의 우분투와 앱을 잇는 통로 하나 (docs/avf/DESIGN.md) |

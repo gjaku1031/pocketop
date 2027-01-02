@@ -1840,4 +1840,9 @@
     <string name="only_keep_head">남는 앱 %1$d개</string>
     <string name="only_tap_keep">앱을 누르면 남김</string>
     <string name="only_in_use">사용 중, 끝나면 꺼짐</string>
+    <string name="cpu_title">CPU 성능</string>
+    <string name="cpu_normal">보통</string>
+    <string name="cpu_cool">발열 줄이기</string>
+    <string name="cpu_cool_option">발열 줄이기 (절전 모드)</string>
+    <string name="cpu_info">발열 줄이기는 모니터에서 데스크톱을 쓰는 동안 폰의 절전 모드를 켜서 CPU 최고 속도를 낮춤. 상태 표시줄에 절전 표시가 나타날 수 있고, 다른 앱의 백그라운드 동작과 알림이 늦어질 수 있음. 60Hz보다 빠른 모니터는 60Hz로 제한될 수 있음. 데스크톱을 닫으면 처음 상태로 돌아감. 직접 켜 둔 절전 모드는 그대로 두고, 데스크톱을 쓰는 동안 직접 끄면 다시 켜지 않음</string>
 </resources>

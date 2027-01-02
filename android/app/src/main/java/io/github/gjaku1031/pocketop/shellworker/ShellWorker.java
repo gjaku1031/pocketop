@@ -71,7 +71,7 @@ public final class ShellWorker {
     private volatile boolean alive;
     private volatile boolean quitting;
     /** {@link #beforeQuit} */
-    private volatile Runnable beforeQuit;
+    private final List<Runnable> beforeQuit = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Pocketop 종료가 시작됐다: 마지막 풀기에는 맡기지만 다시 띄우지는 않는다 (리뷰 셋째 확인 3) */
     private volatile boolean ending;
     private final WorkerLine line = new WorkerLine(r -> WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), r));
@@ -119,11 +119,11 @@ public final class ShellWorker {
     public void addObserver(Runnable r) { main.post(() -> observers.add(r)); }
 
     /**
-     * 상주를 끝내기 바로 전에 부를 것: 상주로 되돌릴 것이 남은 쪽이 단다. 하나뿐이다.
+     * 상주를 끝내기 바로 전에 부를 것: 상주로 되돌릴 것이 남은 쪽들이 단다. 단 차례로 부른다.
      *
      * @param r 뒷 스레드에서 불리고, 돌아올 때까지 끝내기가 기다린다
      */
-    public void beforeQuit(Runnable r) { beforeQuit = r; }
+    public void beforeQuit(Runnable r) { beforeQuit.add(r); }
 
     private void seen(boolean now) {
         if (alive == now) return;
@@ -346,8 +346,7 @@ public final class ShellWorker {
      */
     @NotShown("로그")
     public String quit(String why) {
-        Runnable last = beforeQuit;
-        if (last != null) last.run();
+        for (Runnable r : beforeQuit) r.run();
         int port = DoorAuth.readPort(WorkerDoor.PORT_FILE);
         WorkerDoor.Reply q = WorkerDoor.call(port, side(), WorkerRequest.of(WorkerVerb.QUIT));
         if (q.busy()) {
@@ -374,9 +373,8 @@ public final class ShellWorker {
      * @return 로그 한 줄
      */
     public String stopForQuit() {
-        Runnable last = beforeQuit;
-        beforeQuit = null;
-        if (last != null) last.run();   // quitting 뒤에는 맡길 수 없다
+        for (Runnable r : beforeQuit) r.run();   // quitting 뒤에는 맡길 수 없다
+        beforeQuit.clear();
         quitting = true;
         alive = false;
         return quit("Pocketop 종료");
