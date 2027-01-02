@@ -562,7 +562,7 @@ public final class AvfSetup extends NoSetup {
         return b.toString();
     }
 
-    /** 까닭이 사람이 고칠 것일 때만 설정에 붙인다 ({@link #videoDecodeNote}): 이 판에는 그런 것이 없다 */
+    /** 못 쓰는 까닭, 꺼짐, 데스크톱이 아직 없음의 차례로 가리고, 다 지나면 가상 머신이 말하는 지금이다 */
     @Override public String videoDecode() {
         String no = phone.videoUnable();
         if (no != null) return Texts.get(R.string.capability_setting_unsupported, no);
