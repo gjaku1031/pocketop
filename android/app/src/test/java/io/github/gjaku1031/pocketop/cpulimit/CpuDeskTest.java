@@ -131,9 +131,9 @@ class CpuDeskTest {
         desk = new CpuDesk(phone);
         desk.recover();
         assertEquals(CpuDesk.HELD, desk.limit().text());
-        phone.pass(20_000);
-        assertEquals("1", phone.settings.get(SAVER));
-        desk.release();
+        phone.events.put(phone.now + 60_000, () -> assertEquals("1", phone.settings.get(SAVER)));
+        phone.events.put(phone.now + 70_000, () -> phone.app = false);
+        phone.pass(200_000);
         restored();
     }
 

@@ -134,7 +134,10 @@ public final class CpuDesk {
         letGo = false;
         try {
             Kept k = kept();
-            if (k != null && k.saver) return look();
+            if (k != null && k.saver) {
+                watch();   // 앞 상주가 걸어 둔 것을 이어받았으면 지켜보는 쪽이 아직 없다
+                return look();
+            }
             if (saver()) return new Answer(true, YOURS);
             before = port.clocks();
             // 앞에서 다 되돌리지 못했으면 처음 값은 그 기록에 있다

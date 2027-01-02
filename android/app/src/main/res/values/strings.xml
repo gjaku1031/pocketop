@@ -1844,5 +1844,5 @@
     <string name="cpu_normal">Normal</string>
     <string name="cpu_cool">Reduce heat</string>
     <string name="cpu_cool_option">Reduce heat (power saving mode)</string>
-    <string name="cpu_info">Reduce heat turns on the phone’s power saving mode while the desktop is on the monitor, which lowers the top CPU speed. The status bar may show the power saving icon, and background work and notifications of other apps may be delayed. Monitors faster than 60 Hz may be limited to 60 Hz. The phone goes back to how it was when the desktop closes. Power saving mode you turned on yourself is left alone, and if you turn it off while the desktop is in use, it stays off.</string>
+    <string name="cpu_info">Reduce heat turns on the phone’s power saving mode while the desktop is on the monitor, which lowers the top CPU speed. Short tasks get a little slower, and the phone heats up less over long use. The status bar may show the power saving icon, and background work and notifications of other apps may be delayed. Monitors faster than 60 Hz may be limited to 60 Hz. The phone goes back to how it was when the desktop closes. Power saving mode you turned on yourself is left alone, and if you turn it off while the desktop is in use, it stays off.</string>
 </resources>

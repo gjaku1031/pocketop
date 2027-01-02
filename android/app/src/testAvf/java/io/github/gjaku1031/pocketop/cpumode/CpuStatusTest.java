@@ -22,5 +22,9 @@ class CpuStatusTest {
         assertEquals("CPU performance: Normal\nPower saving mode: off\nCPU clock limits in MHz, which the phone also lowers when hot: cpu0 2764", CpuStatus.text(new Look(false, null), "none\nsaver 0\nclock 0 0 2764800"));
     }
 
+    @Test void 앞의_한도를_모르면_말하지_않는다() {
+        assertEquals("CPU performance: Reduce heat\nPower saving mode: on\nCPU clock limits in MHz, which the phone also lowers when hot: cpu0 2764", CpuStatus.text(new Look(true, null), "held\nsaver 1\nclock 0 0 2764800"));
+    }
+
     @Test void 상주가_답하지_않으면_모른다고_한다() { assertEquals("CPU performance: Normal\nCPU clock limits: unknown", CpuStatus.text(new Look(false, null), "")); }
 }

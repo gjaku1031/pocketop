@@ -26,7 +26,7 @@ final class CpuStatus {
             String[] w = l.trim().split(" ");
             if (w.length == 2 && w[0].equals(CpuDesk.SAVER)) b.append('\n').append(Texts.get(w[1].equals("1") ? R.string.cpu_saver_on : R.string.cpu_saver_off));
             else if (w.length == 4 && w[0].equals(CpuDesk.CLOCK)) {
-                before.add(mhz(w[1], w[2]));
+                if (!w[2].equals("0")) before.add(mhz(w[1], w[2]));
                 now.add(mhz(w[1], w[3]));
             }
         }
