@@ -41,7 +41,8 @@ class RoomAskTest {
     }
 
     @Test void 방금_정리해_하지_않은_것은_헛일로_세지_않는다() {
-        ask(0, io.github.gjaku1031.pocketop.memory.MemoryKeeper.NOT_YET);
+        assertEquals(io.github.gjaku1031.pocketop.memory.MemoryKeeper.NOT_YET, RoomAsk.NOT_YET);
+        ask(0, RoomAsk.NOT_YET);
         assertTrue(ask.due(1600, 2 * MIN));
     }
 

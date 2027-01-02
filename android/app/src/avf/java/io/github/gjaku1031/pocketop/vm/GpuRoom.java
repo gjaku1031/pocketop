@@ -21,8 +21,8 @@ public final class GpuRoom {
     /** 놓았다 다시 잡는 것과 위의 128MB 도 여기까지만 준다 (MB) */
     static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
     /**
-     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 프로그램마다 이것의 8분의 1까지 놓은 버퍼를 쥐고 10분의 8까지 모았다 한꺼번에 그리므로(게스트의 zink),
-     * 폰의 램을 그대로 알리면 그림이 많은 쪽 하나가 몇 GB 를 쓴다
+     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 게스트의 zink 은 이것의 8분의 1까지 놓은 버퍼를 쥐고, 10분의 8까지 한 묶음에 모은다. 프로그램이 쥐고 있는
+     * 그림은 이것으로 줄지 않는다 (잰 것: docs/avf/DESIGN.md)
      */
     static final int HEAP_MB = 1024;
 
