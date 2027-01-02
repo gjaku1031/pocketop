@@ -115,7 +115,7 @@ class BackupWriterTest {
                 BackupCipher.decrypt(new java.io.ByteArrayInputStream(file.toByteArray()), "testpass123".toCharArray()))) {
             byte[] h = new byte[512];
             while (Backup.readFully(in, h)) {
-                String name = Backup.cstr(h, 0, 100);
+                String name = new String(Backup.cbytes(h, 0, 100), StandardCharsets.UTF_8);
                 if (name.isEmpty()) break;
                 names.add(name);
                 long size = Backup.parseNumber(h, 124, 12);

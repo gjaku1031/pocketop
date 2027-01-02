@@ -27,7 +27,7 @@ public final class BackupRunner {
         EXPORT(R.string.backup_export_title, R.string.notice_exporting, "export", R.string.backup_export_failed),
         /** 백업에서 가져오기 (pocketop backup import): 끝나면 Pocketop 을 다시 띄운다 */
         IMPORT(R.string.backup_import_title, R.string.notice_importing, "import", R.string.backup_import_failed),
-        /** 시험 풀기 (디버그 gui restoretest): files/import 에 풀기만, 데스크탑을 내리지 않고 머리줄 없이 로그만 (시험 도구가 화면 없이 돌린다) */
+        /** 시험 풀기 (디버그 gui restoretest): 읽어 보기만 하고, 데스크탑을 내리지 않고 머리줄 없이 로그만 (시험 도구가 화면 없이 돌린다) */
         RESTORE_TEST(R.string.backup_import_title, null, "restoretest", R.string.backup_test_failed);
 
         /** Pocketop 이 데스크탑을 내린 까닭 (모니터 안내 제목의 글 번호, {@code MonitorNotice}). 내리지 않으면 null */
@@ -59,17 +59,11 @@ public final class BackupRunner {
          */
         boolean encrypted() throws IOException;
         /**
-         * 풀 자리가 틀림없이 모자라면 던진다. 모르면 지나간다.
-         *
-         * @throws IOException 모자란다 ({@link ShownFailure})
-         */
-        void needRoom() throws IOException;
-        /**
          * 이 파일에서 가져온다.
          *
          * @param password   비밀번호 (예전 tar.gz 면 null). 다 쓰면 지운다
          * @param progress   진행 한 줄을 받을 곳 (뒷 스레드)
-         * @param swap       false 면 시험 풀기: filesDir/import 에 풀기만 하고 바꾸지 않는다
+         * @param swap       false 면 시험 풀기: 읽어 보기만 하고 바꾸지 않는다
          * @param keepLocked 명령으로 시작한 복원이라 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다
          * @return 사용자가 볼 남은 일(옮기지 못한 것)을 읽는 쪽의 언어로 꺼내는 것. 없으면 null
          * @throws IOException 풀거나 바꾸지 못했다 (기존 것은 그대로)
@@ -314,14 +308,7 @@ public final class BackupRunner {
         public boolean encrypted() throws IOException { return found().encrypted(); }
 
         /**
-         * 찾은 파일을 풀 자리가 틀림없이 모자라면 던진다 (find 를 먼저 부른다). 비밀번호를 묻고 데스크탑을 내리기 전에 부른다.
-         *
-         * @throws IOException 모자란다 ({@link ShownFailure})
-         */
-        public void needRoom() throws IOException { found().needRoom(); }
-
-        /**
-         * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고, 시험 풀기는 files/import 에 풀기만.
+         * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고, 시험 풀기는 읽어 보기만 한다.
          * 가져오기가 됐으면 데스크탑은 내린 채다: 앱을 다시 띄우거나 {@link #showDesktop} 을 부른다 (F-62). 안 됐으면 여기서 다시 띄운다.
          *
          * @param password 비밀번호 (예전 tar.gz 면 null). 다 쓰면 지운다

@@ -35,11 +35,10 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.OneGzip;
 import io.github.gjaku1031.pocketop.guest.Trees;
-import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * Pocketop 백업: 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
+ * Pocketop 백업: 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투의 홈(ssh 키 포함)을 비밀번호로 암호화한 파일 하나로.
  * 서명 키·패키지 이름을 바꿀 때(새 앱에는 옛 앱의 데이터가 없다)·새 폰으로 옮길 때 쓴다. 안의 이름 규칙은 {@link BackupEntries}, 암호화는 {@link BackupCipher}.
  * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, pocketop/guest.json, pocketop/packages.txt, linuxfs/… ] ) )</pre>
  * 예전 우분투 백업(암호화 없는 tar.gz, linuxfs 만)도 그대로 가져온다. 예전 백업에 든 tailscale/(ADR-0017)은 규칙 밖이라 건너뛴다.
@@ -60,13 +59,11 @@ public final class Backup {
 
     /** 가져온 것을 풀어 두는 폴더 (filesDir 아래) */
     static final String STAGE = "import";
-    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (앱 이름을 바꾸며, 2 도 읽는다) */
-    static final int FORMAT = 3;
-    /** 가상 머신 판의 백업: 우분투를 통째로 담지 않고 홈과 목록만 담는다. 지금 판이 이것을 받아 설정만 넣고 됐다고 하지 않게 판을 올렸다 */
-    static final int VM_FORMAT = 4;
-    /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
-    private static final int MAX_MANIFEST = 64 << 10, MAX_PREFS = 8 << 20;
-
+    /**
+     * 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 4: 우분투를 통째로 담지 않고 홈과 목록만 담는다. 3 까지는 우분투가 앱의 폴더에 있던
+     * 앱(0.7.x)의 것이고 통째로 들어 있다. 그것도 읽는다
+     */
+    static final int FORMAT = 4;
 
     /** 가져오기가 비밀번호를 물어야 할 때 (암호화된 백업인데 비밀번호를 안 줌) */
     public static final class NeedsPassword extends IOException {
@@ -328,7 +325,7 @@ public final class Backup {
     private static String manifest(Context c) throws IOException {
         try {
             org.json.JSONObject m = new org.json.JSONObject();
-            m.put("format", GuestBackup.of(c).format());
+            m.put("format", FORMAT);
             m.put("package", c.getPackageName());
             m.put("versionCode", io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE);
             m.put("versionName", io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME);
@@ -482,7 +479,7 @@ public final class Backup {
 
         /**
          * 앱 파일 칸: root 와 그 아래를 "files/" + (base 기준 경로) 로 쓴다. {@link BackupEntries#appFile} 규칙,
-         * 정규 파일·폴더만 (심볼릭 링크·소켓·파이프·장치는 열지 않고 건너뛰며 센다). 우분투는 여기로 오지 않는다 ({@code GuestTar}, F-30).
+         * 정규 파일·폴더만 (심볼릭 링크·소켓·파이프·장치는 열지 않고 건너뛰며 센다). 우분투는 여기로 오지 않는다 (F-30).
          * 재귀 대신 스택으로 돌고, 같은 폴더(장치·inode)를 두 번 만나면 건너뛴다.
          */
         void add(File base, File root) throws IOException {
@@ -627,99 +624,30 @@ public final class Backup {
     }
 
     /**
-     * 백업 파일을 filesDir/import 에 다 풀고 끝까지 확인한 뒤에야 바꾼다 (실패하면 기존 그대로):
-     * 우분투는 linuxfs 바꿔치기, 앱 파일은 하나씩 덮기, 설정은 Editor 로 다시 넣기. 끝나면 앱을 다시 띄워야 한다.
-     * 다른 패키지의 앱이 만든 백업이면 경로와 설정을 이 앱의 것으로 바꿔 넣는다 ({@link Relocation}, {@link ImportPrefs}).
-     * 바꾸기 전에 터미널·데스크탑을 멈추고 게스트 프로그램이 끝난 것을 확인한다. 됐으면 멈춘 채로 둔다: 다시 뜬 앱이 복원한 우분투에서 띄운다.
-     * 안 됐으면 풀던 것(수 GB)을 치우고 던진다: 꽉 찬 저장소에서 데스크탑을 다시 띄우지 않게.
+     * 백업 파일에서 가져온다 ({@link GuestBackup#bringIn}): 홈, 설치한 패키지의 목록, 앱 파일, 설정. 끝까지 읽어 확인한 뒤에야 바꾼다. 끝나면 앱을 다시 띄워야 한다.
+     * 됐으면 데스크탑은 멈춘 채로 둔다: 다시 뜬 앱이 띄운다. 안 됐으면 풀던 것을 치우고 던진다.
      *
      * @param c          아무 Context
      * @param src        백업 파일의 URI
      * @param password   암호화된 백업이면 필요 (없으면 {@link NeedsPassword}). 다 쓰면 지운다. 예전 tar.gz 면 null 이어도 된다
      * @param p          진행 글을 받을 곳
-     * @param swap       false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
+     * @param swap       false: 시험용 — 읽어 보기만 하고 바꾸지 않는다
      * @param keepLocked 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다 (명령으로 시작한 복원)
      * @return 사용자가 볼 남은 일을 읽는 쪽의 언어로 꺼내는 것 (옮기지 못한 것이 있을 때). 없으면 null
      * @throws IOException 풀거나 확인하거나 바꾸지 못했다 (비밀번호가 없으면 {@link NeedsPassword})
      */
     public static java.util.function.Supplier<String> restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
-        File files = c.getFilesDir();
-        // 앞 가져오기가 끊긴 것을 먼저 정리한다: 여기서 처음 부르면 아래에서 풀어 놓는 것까지 치우게 된다
-        GuestBackup guest = GuestBackup.of(c);
-        Relocation move = new Relocation(c.getPackageName(), files.getCanonicalPath());
-        File stage = new File(files, STAGE);
-        // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
-        Trees.removeTree(stage);
-        GuestBackup.Importer own = guest.importer();
-        if (own != null) {
-            try {
-                return orClear(stage, List::of, () -> own.run(archive(c, src, password, p), p, swap, keepLocked));
-            } finally {
-                if (password != null) java.util.Arrays.fill(password, '\0');
-            }
-        }
-        needRoom(c, src, guest);
-        return orClear(stage, guest::trash, () -> unpackAndSwap(c, src, password, p, swap, keepLocked, guest, move, stage));
-    }
-
-    /** {@link #restore} 의 본체: stage 에 풀고 바꾼다. 안 됐을 때 stage 를 치우는 것은 부른 쪽({@link #orClear})이다 */
-    private static java.util.function.Supplier<String> unpackAndSwap(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked,
-            GuestBackup ubuntu, Relocation move, File stage) throws IOException {
-        File files = c.getFilesDir();
-        if (!stage.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_stage));
-        Unpacked u = new Unpacked();
-        java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
-                r -> { Thread t = new Thread(r, "pocketop-import-beat"); t.setDaemon(true); return t; });
-        long startMs = System.currentTimeMillis();
-        beat.scheduleWithFixedDelay(() -> {
-            try {
-                Log.i(TAG, String.format(Locale.KOREA, "가져오는 중 (%d초): 항목 %,d개 · %s · 지금 %s", (System.currentTimeMillis() - startMs) / 1000,
-                        u.count, mb(u.bytes), u.current));
-            } catch (Throwable t) { Log.w(TAG, "진행 줄 실패", t); }
-        }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-        try {
-            read(c, src, password, p, in -> unpack(in, stage, ubuntu.sink(stage), p, u, move));
-        } finally {
-            beat.shutdownNow();
-            if (password != null) java.util.Arrays.fill(password, '\0');
-        }
-        if (u.linksCopied + u.linksSkipped > 0)
-            p.on(Texts.get(R.string.backup_links, u.linksCopied,
-                    u.linksSkipped > 0 ? Texts.get(R.string.backup_links_left, u.linksSkipped) : ""));
-        boolean guest = u.guest, appFiles = u.appFiles;
-        String prefsJson = u.prefsJson;
-        long count = u.count, bytes = u.bytes;
-        if (guest) ubuntu.check(stage);
-        if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(() -> Texts.get(R.string.backup_not_backup));
-        Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
-        String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
-                + (appFiles ? Texts.get(R.string.backup_part_files) : "");
-        // '끝: …' 으로 시작: 로그 줄이 'restoretest 끝: …' 이 되어 tools/debug/gui-wait.sh 의 끝 패턴 'restoretest (끝|실패)' 와 맞는다
-        if (!swap) {
-            @NotShown("시험 풀기의 진행은 로그로만 간다") String end = String.format(Locale.KOREA, "끝: 시험 풀기 %s· 파일 %,d개 · %s (import/)", what, count, mb(bytes));
-            p.on(end);
-            return null;
-        }
-        ImportPrefs table = move.moved() && prefs != null ? new ImportPrefs(prefs) : null;
-        java.util.function.Supplier<String> note = move.moved() ? adopt(stage, guest ? ubuntu : null, move, table) : null;
+        File stage = new File(c.getFilesDir(), STAGE);
         boolean done = false;
         try {
-            if (guest) ubuntu.swap(stage);
-            if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
-            List<String> keptOff = new ArrayList<>();
-            if (table != null) keptOff = applyPrefs(c, table.kept, false, keepLocked);
-            else if (prefs != null) keptOff = applyPrefs(c, prefs, true, keepLocked);
-            if (!keptOff.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", keptOff)));
-            if (guest) ubuntu.commit();
+            Trees.removeTree(stage);   // 앞 가져오기가 끊기며 남긴 것
+            java.util.function.Supplier<String> note = GuestBackup.of(c).bringIn(archive(c, src, password, p), p, swap, keepLocked);
             done = true;
+            return note;
         } finally {
-            if (guest && !done) ubuntu.back();
+            if (password != null) java.util.Arrays.fill(password, '\0');
+            if (!done) deleteTree(stage);
         }
-        // 여기부터는 치우기다: 못 치워도 가져오기는 됐다 (deleteTree 는 실패를 로그에만 남긴다)
-        deleteTree(stage);
-        p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
-        ubuntu.clear();
-        return note;
     }
 
     /** 백업 파일을 열어 암호와 압축을 벗긴 tar 를 끝까지 읽는다. 비밀번호는 지우지 않는다: 부른 쪽이 다시 읽을 수 있다 */
@@ -744,7 +672,7 @@ public final class Backup {
         }
     }
 
-    /** 여러 번 읽을 수 있는 백업 파일 ({@link GuestBackup.Importer}) */
+    /** 여러 번 읽을 수 있는 백업 파일 ({@link GuestBackup#bringIn}) */
     interface Archive {
         /** 비밀번호로 잠근 백업인가: 아니면 그 뒤에 누가 고쳤을 수 있다 */
         boolean sealed() throws IOException;
@@ -775,65 +703,6 @@ public final class Backup {
         };
     }
 
-    /** 가져오기의 일 하나 */
-    interface Import { java.util.function.Supplier<String> run() throws IOException; }
-
-    /**
-     * 가져오기를 돌리고, 던지면 풀던 것과 되돌리며 치워 둔 우분투를 지운다.
-     *
-     * @param stage 풀던 폴더
-     * @param trash 더 지울 것들 ({@link GuestBackup#trash})
-     */
-    static java.util.function.Supplier<String> orClear(File stage, java.util.function.Supplier<List<File>> trash, Import work) throws IOException {
-        boolean done = false;
-        try {
-            java.util.function.Supplier<String> note = work.run();
-            done = true;
-            return note;
-        } finally {
-            if (!done) {
-                deleteTree(stage);
-                for (File f : trash.get()) deleteTree(f);
-            }
-        }
-    }
-
-    /**
-     * 틀림없이 모자랄 때만 막는다. 푼 크기는 백업에 적혀 있지 않다. 다만 압축된 파일보다 작게 풀리지는 않으므로
-     * (지금 우분투와 나란히 풀린다) 빈자리가 파일보다도 적으면 될 수 없다. 앞 가져오기가 남긴 것을 아직 치우는 중이면 빈자리를 알 수 없어 막지 않는다:
-     * 풀다 모자라면 {@link #orClear} 가 치운다.
-     *
-     * @param c   아무 Context
-     * @param src 백업 파일의 URI
-     * @throws ShownFailure 자리가 모자란다 (그 까닭이 사용자 글)
-     */
-    static void needRoom(Context c, Uri src) throws ShownFailure { needRoom(c, src, GuestBackup.of(c)); }
-
-    private static void needRoom(Context c, Uri src, GuestBackup guest) throws ShownFailure {
-        // 홈만 골라 옮기는 판은 백업의 크기로 알 수 없다: 읽어 본 뒤에 스스로 본다
-        if (guest.importer() != null || guest.leftovers()) return;
-        long size = -1;
-        try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(src, "r")) {
-            if (f != null) size = f.getStatSize();
-        } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "백업 파일의 크기를 모름: 자리를 미리 보지 않는다", e);
-        }
-        needRoom(size, guest.freeBytes());
-    }
-
-    /**
-     * {@link #needRoom(Context, Uri)} 의 셈.
-     *
-     * @param size 백업 파일의 바이트 (모르면 0 이하: 막지 않는다)
-     * @param free 앱 저장소의 남은 바이트
-     * @throws ShownFailure 자리가 모자란다
-     */
-    static void needRoom(long size, long free) throws ShownFailure {
-        // 이미 압축된 내용이면 백업이 머리와 암호 꼬리만큼 푼 것보다 조금 클 수 있다: 그만큼은 봐준다
-        long need = size - size / 50 - (64L << 20);
-        if (free < need) throw new ShownFailure(() -> Texts.get(R.string.backup_no_room, need >> 20, free >> 20));
-    }
-
     interface Unzipped { void read(InputStream tar) throws IOException; }
 
     /** 암호를 벗긴 백업의 gzip 을 풀어 읽고, 파일 끝까지 확인한다. 백업을 쓰는 쪽은 처음부터 늘 gzip 조각 하나로 냈다: 둘 이상이면 우리 것이 아니다 */
@@ -850,166 +719,6 @@ public final class Backup {
         byte[] buf = new byte[1 << 16];
         drain(in, buf);
         drain(plain, buf);
-    }
-
-    /**
-     * 다른 앱의 백업에서 옮기지 못한 것을 모은다. 우분투가 들었으면 그것도 이 앱의 것으로 만든다 ({@link GuestBackup#adopt}).
-     * @param guest 백업에 우분투가 없으면 null
-     * @return 사용자에게 알릴 한 줄을 꺼내는 것. 옮기지 못한 것이 없으면 null
-     */
-    private static java.util.function.Supplier<String> adopt(File stage, GuestBackup guest, Relocation move, ImportPrefs table) throws IOException {
-        List<String> left = table == null ? java.util.Collections.emptyList() : table.left;
-        Log.i(TAG, "다른 앱의 백업: 이전 경로가 든 파일 " + move.staleCount() + "개, 옮기지 못한 설정 " + left);
-        String report = guest == null ? null : guest.adopt(stage, move, left);
-        if (left.isEmpty() && move.staleCount() == 0) return null;
-        int files = move.staleCount();
-        return report != null ? () -> Texts.get(R.string.import_left, left.size(), files, report) : () -> Texts.get(R.string.import_left_settings, String.join(", ", left));
-    }
-
-    /** 풀어 본 결과 */
-    static final class Unpacked {
-        boolean guest, appFiles;
-        /** 하드 링크를 복사로 채운 수, 이름이 UTF-8 이 아니라 채우지 못한 수 */
-        int linksCopied, linksSkipped;
-        String prefsJson;
-        /** 진행 타이머가 읽는다 */
-        volatile long count, bytes;
-        @NotShown("진행 타이머의 로그 줄") volatile String current = "(시작)";
-
-        void now(@NotShown("진행 타이머의 로그 줄") String what) { current = what; }
-    }
-
-    /** 우분투 항목(linuxfs/…)을 받아 푸는 쪽: 열면 tar 프로세스에 그대로 흘리고, 끝내면 그 tar 가 끝나기를 기다린다 */
-    interface GuestSink {
-        OutputStream begin() throws IOException;
-        void end() throws IOException;
-        /** 끝까지 넘기지 못했다: 받는 tar 를 끝내고 돌아온다. 열지 않았으면 아무것도 하지 않는다 */
-        void stop();
-    }
-
-    /**
-     * 백업 tar 스트림을 stage 에 푼다. 설정·머리표는 메모리로, 앱 파일(files/…)은 Java 로, 우분투(linuxfs/…)는 tar 블록을
-     * 바이트 그대로 sink 의 tar 에 흘린다: 우분투 안에는 이름이 UTF-8 이 아닌 파일이 있어 Java 로 만들면 이름이 깨진다 (실기,
-     * File.list() 가 CheckJNI 에서 프로세스째 멈춤). 우분투 항목은 이름이 linuxfs/ 로 시작하고 ".." 이 없는 것만 넘긴다.
-     */
-    static Unpacked unpack(InputStream in, File stage, GuestSink sink, Progress p) throws IOException {
-        return unpack(in, stage, sink, p, new Unpacked(), null);
-    }
-
-    /** @param move 우분투의 링크를 이 앱의 자리로 바꾸는 규칙. null 이면 담긴 그대로 (시험) */
-    static Unpacked unpack(InputStream in, File stage, GuestSink sink, Progress p, Unpacked u, Relocation move) throws IOException {
-        boolean done = false;
-        try {
-            unpackAll(in, stage, sink, p, u, move);
-            done = true;
-            return u;
-        } finally {
-            // tar 가 입력을 기다리며 남으면, 부른 쪽이 stage 를 치우는 동안에도 거기에 쓸 수 있다
-            if (!done && sink != null) sink.stop();
-        }
-    }
-
-    private static void unpackAll(InputStream in, File stage, GuestSink sink, Progress p, Unpacked u, Relocation move) throws IOException {
-        long lastReport = System.currentTimeMillis();
-        byte[] h = new byte[512], buf = new byte[1 << 16];
-        SafeDirs dirs = new SafeDirs(stage);
-        OutputStream guestOut = null;
-        Writer longs = null;   // guestOut 에 긴 링크 항목을 쓰는 손
-        java.io.ByteArrayOutputStream pendingLong = new java.io.ByteArrayOutputStream();   // L 항목의 블록 그대로 (다음 항목이 우분투면 함께 넘긴다). K(긴 링크 대상)는 링크를 넘길 때 다시 만든다
-        String longName = null, longLink = null;
-        byte[] longNameRaw = null, longLinkRaw = null;
-        // 하드 링크(이름, 대상): 앱 데이터 폴더에서는 링크를 만들 수 없어(SELinux, 시스템 tar 'can't link … Permission denied') tar 에 넘기지 않고 끝난 뒤 복사로 채운다
-        List<byte[][]> hardLinks = new ArrayList<>();
-        while (true) {
-            if (!readFully(in, h)) break;
-            boolean empty = true;
-            for (byte b : h) if (b != 0) { empty = false; break; }
-            if (empty) break;
-            char type = (char) h[156];
-            long size = parseNumber(h, 124, 12);
-            if (size < 0 || size > Long.MAX_VALUE - 512) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_size));
-            readable(h);
-            int mode = (int) parseNumber(h, 100, 8);
-            String name = longName != null ? longName : cstr(h, 0, 100);
-            String link = longLink != null ? longLink : cstr(h, 157, 100);
-            // 이 형식을 만드는 쪽(Java Writer, 게스트 GNU tar --format=gnu)이 내지 않는 종류(pax x·g, GNU 희소 S·이어진 볼륨 M 등)는 거절:
-            // 넘기면 그 머리가 뒤 항목의 이름·크기를 바꿔, 이름 규칙을 거친 것과 다른 자리에 풀릴 수 있다
-            if (!KNOWN_TYPES.contains(type)) throw new ShownFailure(() -> Texts.get(R.string.backup_unknown_entry, type, name));
-            if (type == 'L' || type == 'K') {
-                if (size > 1 << 16) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_name));
-                byte[] data = new byte[(int) (size + pad(size))];
-                if (!readFully(in, data)) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
-                if (type == 'L') { pendingLong.write(h); pendingLong.write(data); }
-                byte[] raw = cbytes(data, 0, (int) size);
-                String s = new String(raw, StandardCharsets.UTF_8);
-                if (type == 'L') { longName = s; longNameRaw = raw; } else { longLink = s; longLinkRaw = raw; }
-                continue;
-            }
-            byte[] nameRaw = longNameRaw != null ? longNameRaw : cbytes(h, 0, 100);
-            byte[] linkRaw = longLinkRaw != null ? longLinkRaw : cbytes(h, 157, 100);
-            longName = null; longLink = null; longNameRaw = null; longLinkRaw = null;
-            u.now(name);
-            if (guestName(name) && type == '1') {
-                pendingLong.reset();
-                if (guestName(link)) hardLinks.add(new byte[][] {nameRaw, linkRaw});
-                else Log.w(TAG, "우분투 밖을 가리키는 하드 링크라 건너뜀: " + name);
-                skip(in, size + pad(size));
-                u.guest = true;
-                u.count++;
-                continue;
-            }
-            if (guestName(name)) {
-                if (guestOut == null) { guestOut = sink.begin(); longs = new Writer(guestOut, null); }
-                pendingLong.writeTo(guestOut);
-                pendingLong.reset();
-                if (type == '2') linkRaw = setLink(longs, h, move == null ? linkRaw : move.link(linkRaw));
-                guestOut.write(h);
-                boolean look = move != null && (type == '0' || type == 0 || type == '7');
-                if (look) move.fileBegins();
-                // 머리의 크기만큼 블록이 따른다 (폴더·링크·장치는 크기 0). tar 가 종류마다 해석한다
-                long left = size + pad(size);
-                while (left > 0) {
-                    int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                    if (n < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
-                    guestOut.write(buf, 0, n);
-                    if (look) move.fileData(buf, n);
-                    left -= n;
-                }
-                if (look) move.fileEnds(nameRaw);
-                u.guest = true;
-                u.count++;
-                if (type == '0' || type == 0) u.bytes += size;
-            } else {
-                pendingLong.reset();
-                BackupEntries.Entry e = BackupEntries.of(name);
-                if (e == null || e.kind == BackupEntries.Kind.GUEST) { skip(in, size + pad(size)); continue; }
-                if (e.kind == BackupEntries.Kind.MANIFEST || e.kind == BackupEntries.Kind.PREFS) {
-                    if (type != '0' && type != 0) { skip(in, size + pad(size)); continue; }
-                    String text = new String(small(in, size, e.kind == BackupEntries.Kind.PREFS ? MAX_PREFS : MAX_MANIFEST), StandardCharsets.UTF_8);
-                    skip(in, pad(size));
-                    if (e.kind == BackupEntries.Kind.MANIFEST) checkManifest(text, move);
-                    else u.prefsJson = text;
-                    continue;
-                }
-                if (!unpackAppFile(in, type, size, mode, e.path, stage, dirs, buf)) { skip(in, size + pad(size)); continue; }
-                skip(in, pad(size));
-                if (type != '5') u.bytes += size;
-                u.appFiles = true;
-                u.count++;
-            }
-            if (System.currentTimeMillis() - lastReport >= Writer.REPORT_MS) {
-                lastReport = System.currentTimeMillis();
-                p.on(Texts.get(R.string.backup_importing, u.count, mb(u.bytes)));
-            }
-        }
-        if (guestOut != null) {
-            u.now("(tar 가 끝나기를 기다림)");
-            guestOut.write(new byte[1024]);   // tar 끝 표시
-            sink.end();
-        }
-        u.now("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
-        for (byte[][] l : hardLinks) copyHardLink(stage, dirs, l[0], l[1], u);
-        if (!hardLinks.isEmpty()) Log.i(TAG, "하드 링크 " + u.linksCopied + "개를 복사로 채움, 못 채움 " + u.linksSkipped);
     }
 
     /**
@@ -1044,45 +753,6 @@ public final class Backup {
         return true;
     }
 
-    /**
-     * 심볼릭 링크 머리의 대상을 to 로 바꾼다. 100바이트를 넘으면 GNU 긴 링크(K) 항목을 먼저 out 에 쓴다.
-     * 하나라도 바뀌면 검사합도 다시 쓴다 (짧은 대상이 그대로면 머리도 그대로다)
-     */
-    private static byte[] setLink(Writer out, byte[] h, byte[] to) throws IOException {
-        if (to.length > 100) out.longEntry('K', to);
-        byte[] field = java.util.Arrays.copyOf(to, 100);
-        if (java.util.Arrays.equals(field, java.util.Arrays.copyOfRange(h, 157, 257))) return to;
-        System.arraycopy(field, 0, h, 157, 100);
-        seal(h);
-        return to;
-    }
-
-    /** 크기 말고 수를 적는 칸 {자리, 길이}: 모드·uid·gid·시각·장치 번호 둘 */
-    private static final int[][] NUMBERS = {{100, 8}, {108, 8}, {116, 8}, {136, 12}, {329, 8}, {337, 8}};
-
-    /**
-     * 폰의 tar(toybox)가 읽지 못하는 수를 0 으로 바꾸고 검사합을 다시 쓴다. GNU tar 는 1970년보다 앞선 시각을 음수 이진수로 적는데,
-     * 안드로이드 13 부터의 toybox 는 그 머리에서 'bad header' 로 끝나 우분투가 통째로 안 풀린다. 읽을 수 있는 머리는 그대로다.
-     */
-    static void readable(byte[] h) {
-        boolean changed = false;
-        for (int[] n : NUMBERS) {
-            if (parseNumber(h, n[0], n[1]) >= 0) continue;
-            Writer.octal(h, n[0], n[1], 0);
-            changed = true;
-        }
-        if (changed) seal(h);
-    }
-
-    /** 머리의 검사합을 다시 쓴다 */
-    private static void seal(byte[] h) {
-        java.util.Arrays.fill(h, 148, 156, (byte) ' ');
-        long sum = 0;
-        for (byte b : h) sum += b & 0xff;
-        Writer.octal(h, 148, 7, sum);
-        h[155] = ' ';
-    }
-
     /** tar 이름 칸의 바이트 (NUL 앞까지) */
     static byte[] cbytes(byte[] h, int off, int len) {
         int end = off;
@@ -1090,59 +760,9 @@ public final class Backup {
         return java.util.Arrays.copyOfRange(h, off, end);
     }
 
-    /**
-     * 하드 링크 하나를 대상 파일의 복사로 채운다 (모드·시각 그대로). 이름이 UTF-8 이 아니면 Java 로 그 파일을 만들 수 없어 건너뛰고 센다.
-     * 쓰는 자리는 stage 안이고 심볼릭 링크를 거치지 않는지 본다 (남이 만든 백업이 stage 밖에 쓰지 못하게).
-     */
-    private static void copyHardLink(File stage, SafeDirs dirs, byte[] nameRaw, byte[] targetRaw, Unpacked u) {
-        String name = strictUtf8(nameRaw), target = strictUtf8(targetRaw);
-        if (name == null || target == null) { u.linksSkipped++; Log.w(TAG, "이름이 UTF-8 이 아닌 하드 링크라 못 채움"); return; }
-        File dst = new File(stage, name), src = new File(stage, target);
-        try {
-            if (!dirs.safe(dst.getParentFile()) || !dirs.safe(src.getParentFile()) || !Files.isRegularFile(src.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                u.linksSkipped++;
-                Log.w(TAG, "하드 링크를 못 채움 (대상이 파일이 아니거나 링크 아래): " + name + " → " + target);
-                return;
-            }
-            Files.copy(src.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.COPY_ATTRIBUTES, java.nio.file.LinkOption.NOFOLLOW_LINKS);
-            u.linksCopied++;
-        } catch (IOException e) {
-            u.linksSkipped++;
-            Log.w(TAG, "하드 링크 복사 실패: " + name + " → " + target + " " + e);
-        }
-    }
-
-    /** 바이트가 올바른 UTF-8 이면 그 글, 아니면 null */
-    private static String strictUtf8(byte[] b) {
-        try {
-            return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString();
-        } catch (java.nio.charset.CharacterCodingException e) {
-            return null;
-        }
-    }
-
     /** 받는 tar 항목 종류: 보통 파일(0·NUL·7), 하드 링크, 심볼릭 링크, 장치·폴더·FIFO, GNU 긴 이름(L·K) */
     static final java.util.Set<Character> KNOWN_TYPES = new java.util.HashSet<>(java.util.Arrays.asList(
             '0', (char) 0, '7', '1', '2', '3', '4', '5', '6', 'L', 'K'));
-
-    /** 우분투 항목 이름인지: linuxfs/ 로 시작, 절대 경로·".." 칸 없음 (이름의 나머지 바이트는 따지지 않는다) */
-    static boolean guestName(String name) {
-        if (!name.startsWith(BackupEntries.GUEST_DIR + "/")) return false;
-        for (String part : name.split("/", -1)) if (part.equals("..")) return false;
-        return true;
-    }
-
-    private static void checkManifest(String text, Relocation move) throws IOException {
-        try {
-            org.json.JSONObject m = new org.json.JSONObject(text);
-            int format = m.getInt("format");
-            if (format > FORMAT) throw new ShownFailure(() -> Texts.get(R.string.backup_too_new, format));
-            if (move != null) move.from(m.has("package") ? m.getString("package") : null);
-        } catch (org.json.JSONException e) {
-            throw new ShownFailure(() -> Texts.get(R.string.backup_bad_manifest), e);
-        }
-    }
 
     /** 앱 파일: 풀어 둔 것을 filesDir 의 같은 자리로 하나씩 옮긴다 (있으면 덮는다) */
     static void moveInto(File from, File to) throws IOException {
@@ -1215,14 +835,6 @@ public final class Backup {
         }
     }
 
-    /** size 바이트를 메모리로 (상한을 넘으면 손상으로 본다) */
-    private static byte[] small(InputStream in, long size, int max) throws IOException {
-        if (size < 0 || size > max) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_size));
-        byte[] data = new byte[(int) size];
-        if (!readFully(in, data)) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
-        return data;
-    }
-
     private static void drain(InputStream in, byte[] buf) throws IOException {
         while (in.read(buf) >= 0) { /* 끝까지 읽어 확인만 */ }
     }
@@ -1272,12 +884,6 @@ public final class Backup {
             else if (seen || b == 0) break;
         }
         return v;
-    }
-
-    static String cstr(byte[] h, int off, int len) {
-        int end = off;
-        while (end < off + len && h[end] != 0) end++;
-        return new String(h, off, end - off, StandardCharsets.UTF_8);
     }
 
     /** 심볼릭 링크는 따라가지 않고 지운다. 우분투 이름이 닿을 수 있어 Java 로 돌지 않는다 ({@link Trees}, F-30). 실패는 로그만 */

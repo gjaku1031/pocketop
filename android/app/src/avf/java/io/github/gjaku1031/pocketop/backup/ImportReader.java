@@ -65,7 +65,7 @@ final class ImportReader {
     private final Hashes files = new Hashes();
     private final List<String[]> hardLinks = new ArrayList<>();
     private long aptBytes;
-    private Relocation.Finder oldPath;
+    private OldApp.Finder oldPath;
 
     private ImportReader() { }
 
@@ -106,9 +106,9 @@ final class ImportReader {
         try {
             JSONObject m = new JSONObject(text);
             plan.format = m.getInt("format");
-            if (plan.format > Backup.VM_FORMAT) throw new ShownFailure(() -> Texts.get(R.string.backup_too_new, plan.format));
-            plan.pkg = Relocation.name(m.has("package") ? m.getString("package") : null);
-            if (plan.pkg != null) oldPath = new Relocation.Finder(TarItems.raw("/" + plan.pkg + "/files"));
+            if (plan.format > Backup.FORMAT) throw new ShownFailure(() -> Texts.get(R.string.backup_too_new, plan.format));
+            plan.pkg = OldApp.name(m.has("package") ? m.getString("package") : null);
+            if (plan.pkg != null) oldPath = new OldApp.Finder(TarItems.raw("/" + plan.pkg + "/files"));
         } catch (JSONException e) {
             throw new ShownFailure(() -> Texts.get(R.string.backup_bad_manifest), e);
         }
@@ -140,7 +140,7 @@ final class ImportReader {
     }
 
     /** 새 앱의 백업: 홈 밖의 것은 백업을 만든 우분투가 이미 가렸다 (vm/session/import). 다시 가를 장부도 들어 있지 않다 */
-    private boolean sorted() { return plan.format >= Backup.VM_FORMAT; }
+    private boolean sorted() { return plan.format >= Backup.FORMAT; }
 
     private void home(TarItems t, TarItems.Item i, String path, String rel) throws IOException {
         String hidden = OldUbuntu.hiddenStart(rel);
