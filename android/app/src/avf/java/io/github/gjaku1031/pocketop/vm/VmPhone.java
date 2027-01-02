@@ -16,6 +16,9 @@ interface VmPhone {
     /** @return 폰의 코어 수 */
     int cores();
 
+    /** @return 견주려고 고른 우분투의 코어 수 ({@code debug.pocketop.vm.cpus}, docs/DEBUGGING.md). 고르지 않았으면 0 */
+    default int wantedCpus() { return 0; }
+
     /** @return 앱들이 더 쓸 수 있는 폰의 메모리 (MB) */
     long availableMb();
 

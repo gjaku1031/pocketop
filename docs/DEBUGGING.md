@@ -191,6 +191,10 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 바로 그리는 길에서 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
 
+#### 우분투의 코어 수 견주기
+
+우분투에는 코어를 8개까지 준다 (폰의 몫으로 둘을 남긴다). 수를 바꿔 견주려면 `adb shell setprop debug.pocketop.vm.cpus 4` 를 주고 우분투를 껐다 켠다. 1~99 의 수만 듣고, 폰의 몫을 넘지 않는다. 비우면(`''`) 기본으로 돌아가고 폰을 다시 켜면 사라진다. 지금 준 수는 `pocketop vm status` 와 로그의 `켬: … 코어 N` 에 나온다.
+
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
 표시되기까지 한 박자를 더 기다린 장을 센다. 기준 화면이 폰이면 이 수도 폰 화면의 것이다 ([F-24](FINDINGS.md#f-24)).

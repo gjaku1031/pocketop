@@ -70,6 +70,7 @@ class VmEngineTest {
         volatile long pinned = -1;
         volatile int page = 4096;
         volatile int cores = 10;
+        volatile int wanted;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
@@ -78,6 +79,7 @@ class VmEngineTest {
         @Override public long pinnedMb() { return pinned; }
         @Override public int pageBytes() { return page; }
         @Override public int cores() { return cores; }
+        @Override public int wantedCpus() { return wanted; }
         @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
         @Override public long availableMb() { return available; }
@@ -188,6 +190,23 @@ class VmEngineTest {
             engine.stop(false);
             until(State.OFF);
         }
+    }
+
+    @Test void 견주려고_고른_코어_수를_준다() throws Exception {
+        for (int[] c : new int[][] {{10, 4, 4}, {10, 6, 6}, {10, 12, 8}, {4, 4, 2}, {10, 0, 8}}) {
+            phone.cores = c[0];
+            phone.wanted = c[1];
+            on();
+            assertEquals(c[2], engine.status().cpus(), "코어가 " + c[0] + "개인 폰에서 " + c[1] + "개를 고름");
+            engine.stop(false);
+            until(State.OFF);
+        }
+    }
+
+    @Test void 코어_수의_속성은_수일_때만_듣는다() {
+        assertEquals(4, VmEngine.wantedCpus("4"));
+        assertEquals(6, VmEngine.wantedCpus(" 6\n"));
+        for (String s : new String[] {null, "", "0", "-2", "four", "4.5", "100"}) assertEquals(0, VmEngine.wantedCpus(s), String.valueOf(s));
     }
 
     @Test void 붙이는_쪽이_던져도_우분투는_돈다() throws Exception {

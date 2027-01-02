@@ -25,6 +25,8 @@ import java.io.IOException;
 final class AndroidVmPhone implements VmPhone {
     private static final String TAG = "PocketopVm";
     static final String FEATURE = "android.software.virtualization_framework";
+    /** 우분투의 코어 수를 견주는 속성. 폰을 다시 켜면 사라진다 */
+    static final String CPUS = "debug.pocketop.vm.cpus";
     /** 리눅스의 {@code F_SETLEASE}. {@link OsConstants} 에 없다 */
     private static final int F_SETLEASE = 1024;
 
@@ -134,6 +136,8 @@ final class AndroidVmPhone implements VmPhone {
     @Override public long upMs() { return SystemClock.elapsedRealtime(); }
 
     @Override public int cores() { return Runtime.getRuntime().availableProcessors(); }
+
+    @Override public int wantedCpus() { return VmEngine.wantedCpus(property(CPUS)); }
 
     @Override public long availableMb() {
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
