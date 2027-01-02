@@ -78,7 +78,8 @@ file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e 
 file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 licenses/xkeyboard-config.txt
 # uucode 의 라이선스 글 그대로 (#45): 안에 든 UTF-8 풀기 코드의 저작권 줄에 저작자의 이메일이 하나 있다
 file email 29f8d557fc91bc165ea93712c4478a5d0517e291bf8351d98e69fdca89a62431 licenses/uucode.txt
-# initrd 에 담는 우분투 꾸러미들의 copyright 를 그대로 모은 것: 상류 저자들이 저작권 고지에 적은 주소 (licenses/initrd.txt)
+# initrd 에 담는 우분투 꾸러미들의 copyright 를 그대로 모은 것: 상류 저자들이 저작권 고지에 적은 주소 (licenses/initrd.txt). 이력도 보므로 앞 내용의 줄을 남긴다
+file email 08edc373900a15cf8fbb08a389918230542f2485abe726f529fad355f5c2a859 licenses/initrd.txt
 file email 0f93e7c6954a3200f8aa7de06fd083290d1266c5bdc3cad99d0787c0891e88bf licenses/initrd.txt
 # RADV-Xclipse 가 함께 내는 저작권 고지 그대로: libdrm 저자들이 거기 적은 주소 (licenses/radv-xclipse.txt)
 file email 85c2fe412bef315ceed570a8db2a95ee4f8a939fc1eaa3d756ee803a4b47c122 licenses/radv-xclipse.txt
