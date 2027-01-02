@@ -1,0 +1,617 @@
+#!/usr/bin/python3
+"""상류가 바뀌었는지 보고, 무엇을 다시 볼지 짚어 준다. 손으로 돌린다 (판을 내기 전마다).
+
+상류마다 (tools/upstream/upstreams.py) 지금 고정한 판에서
+  - 새 판이나 새 커밋이 있는지,
+  - 그 사이에 우리 패치가 만지는 파일이나 우리가 옮겨 둔 파일이 바뀌었는지, 패치가 새 판에 그대로 얹히는지,
+  - 보안 고침이 있는지 (커밋 제목의 낱말과, 공개된 취약점 목록 OSV),
+우리 고침마다 (docs/UPSTREAM.md 의 표) "지켜볼 것" 의 낱말·이슈·꾸러미가 움직였는지를 적는다.
+
+표시는 셋이다. `볼 것` 은 사람이 읽고 정할 것이 있다, `알림` 은 새 것이 있지만 급한 까닭은 찾지 못했다, `그대로` 는 바뀐 것이 없다.
+보안 고침을 낱말로 찾으므로 빠뜨릴 수 있다. 새 판이 있으면 그 판의 글도 읽는다.
+
+아무것도 고치지 않고 상류에 글을 남기지 않는다. 받기만 하고, OSV 에는 상류의 이름과 판(커밋)만 묻는다. CI 는 돌리지 않는다: 밖으로 나가기 때문이다.
+
+usage: tools/upstream/watch.py                     모두 본다 (받은 것은 ~/.cache/pocketop/upstream/watch 에 둔다. 처음에는 1GB 쯤, 몇 분)
+       tools/upstream/watch.py --only <이름>       상류 하나(upstreams.py 의 key)나 우리 고침 하나(U-번호)만. 여러 번 줄 수 있다
+       tools/upstream/watch.py --from <key>=<판>   고정한 판 대신 이 판에서부터 본다 (도구가 보는지 옛 판으로 확인할 때)
+       tools/upstream/watch.py --no-fetch          git 이력은 이미 받아 둔 것으로 본다
+       tools/upstream/watch.py --cache <폴더>      받아 둘 폴더를 바꾼다
+       tools/upstream/watch.py --selftest          밖으로 나가지 않고 목록과 읽는 법만 본다 (CI)
+종료 코드: 볼 것이 있으면 2, 없으면 0, 받지 못한 것이 있으면 1.
+"""
+import fnmatch
+import json
+import lzma
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import ledger  # noqa: E402
+from upstreams import UPSTREAMS  # noqa: E402
+
+LOOK, NOTE, SAME = "볼 것", "알림", "그대로"
+SECURITY = re.compile(r"CVE-\d{4}-\d+|\bsecurity\b|vulnerab|overflow|underflow|out[- ]of[- ]bounds?|\boob\b|use[- ]after[- ]free|\buaf\b|double[- ]free"
+                      r"|memory corruption|path traversal|malformed|\bharden|info(rmation)? leak|privilege|\bdisallow\b|bounds check", re.I)
+KERNEL = "https://cdn.kernel.org/pub/linux/kernel"
+UBUNTU, SNAPSHOT, RELEASE = "https://archive.ubuntu.com/ubuntu", "https://snapshot.ubuntu.com/ubuntu", "resolute"
+SHOW = 5
+
+
+class Unreachable(Exception):
+    """상류를 받지 못했다"""
+
+
+class Report:
+    """상류나 고침 하나의 결과. 적은 줄 가운데 가장 무거운 표시가 전체의 표시다"""
+
+    def __init__(self, title):
+        self.title, self.mark, self.lines = title, SAME, []
+
+    def say(self, mark, text, details=(), total=None):
+        """한 줄과 그 아래 들여 쓰는 줄들. 줄이 많으면 앞의 몇만 적고 나머지는 센다"""
+        if [SAME, NOTE, LOOK].index(mark) > [SAME, NOTE, LOOK].index(self.mark):
+            self.mark = mark
+        self.lines.append(("! " if mark == LOOK else "  ") + text)
+        details = list(details)
+        self.lines += [f"      {d[:170]}" for d in details[:SHOW]]
+        rest = (total or len(details)) - min(len(details), SHOW)
+        if rest > 0:
+            self.lines.append(f"      … 그 밖에 {rest}개")
+
+    def show(self):
+        print(f"[{self.mark}] {self.title}")
+        for line in self.lines:
+            print(f"  {line}")
+
+
+# ---- 저장소에서 읽기 ----
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def pinned(up, field="pin"):
+    """짓는 파일에서 고정한 판을 꺼낸다"""
+    path, pattern = up[field]
+    m = re.search(pattern, read(path))
+    if not m:
+        raise ValueError(f"{up['key']}: {path} 에서 고정한 판을 찾지 못함 (upstreams.py 의 {field})")
+    return m.group(1)
+
+
+def our_files():
+    """저장소에 든 파일의 경로들"""
+    return subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def patches_of(up, files):
+    """이 상류에 얹는 우리 패치를 얹는 차례로"""
+    return [f for pattern in up.get("patches", []) for f in sorted(fnmatch.filter(files, pattern))]
+
+
+def touched(text):
+    """패치가 고치는 상류의 파일들. 새로 만드는 파일은 상류에 없으니 뺀다"""
+    out, old = [], None
+    for line in text.splitlines():
+        if line.startswith("--- "):
+            old = line[4:].split("\t")[0].strip()
+        elif line.startswith("+++ ") and old:
+            new = line[4:].split("\t")[0].strip()
+            if old != "/dev/null" and new != "/dev/null":
+                out.append(new.split("/", 1)[1])
+            old = None
+    return list(dict.fromkeys(out))
+
+
+# ---- 판 ----
+
+def numbers(version):
+    return tuple(int(n) for n in version.split("."))
+
+
+def newest(versions, pin, series):
+    """(같은 줄기에서 pin 보다 새 판, 줄기를 가리지 않은 가장 새 판). 없으면 None. 숫자와 점만으로 된 판만 본다(후보판은 뺀다)"""
+    plain = sorted({v for v in versions if re.fullmatch(r"\d+(\.\d+)*", v)}, key=numbers)
+    newer = [v for v in plain if numbers(v) > numbers(pin)]
+    same = [v for v in newer if numbers(v)[:series] == numbers(pin)[:series]] if series else newer
+    return (same[-1] if same else None), (newer[-1] if newer else None)
+
+
+def say_versions(report, pin, same, top):
+    if same:
+        report.say(LOOK, f"새 판 {same} (고정: {pin})")
+    if top and top != same:
+        report.say(NOTE, f"다른 줄기의 새 판 {top}")
+
+
+# ---- 밖에서 받기 ----
+
+def fetch(url, data=None):
+    request = urllib.request.Request(url, data=data, headers={"User-Agent": "upstream-watch"})
+    try:
+        with urllib.request.urlopen(request, timeout=90) as r:
+            return r.read()
+    except (urllib.error.URLError, OSError) as e:
+        raise Unreachable(f"{url}: {e}") from e
+
+
+def osv(query):
+    """공개된 취약점 목록에서 {번호: 제목}. 같은 취약점의 다른 이름은 하나로 친다"""
+    found, page = {}, None
+    while True:
+        body = dict(query, page_token=page) if page else query
+        answer = json.loads(fetch("https://api.osv.dev/v1/query", json.dumps(body).encode()))
+        for v in answer.get("vulns", []):
+            names = [v["id"], *v.get("aliases", [])]
+            cve = next((n for n in names if n.startswith("CVE-")), v["id"])
+            found[cve] = (v.get("summary") or v.get("details", "")).strip().split("\n")[0]
+        page = answer.get("next_page_token")
+        if not page:
+            return found
+
+
+def say_osv(report, up, query):
+    found, judged = osv(query), up.get("judged", {})
+    fresh = {k: t for k, t in found.items() if k not in judged}
+    if fresh:
+        report.say(LOOK, f"고정한 판에 알려진 취약점 {len(fresh)}개 (osv.dev)", [f"{k} {t}" for k, t in sorted(fresh.items(), reverse=True)])
+    seen = [k for k in found if k in judged]
+    if seen:
+        report.say(SAME, f"이미 살핀 취약점 {len(seen)}개 (upstreams.py 의 judged)", [f"{k}: {judged[k]}" for k in seen])
+
+
+# ---- git ----
+
+class Repo:
+    """상류 하나의 이력. 커밋과 폴더만 받고 파일 내용은 볼 때 받는다 (blob:none)"""
+
+    def __init__(self, up, cache):
+        self.key, self.url = up["key"], up["url"]
+        self.dir = os.path.join(cache, up.get("repo", up["key"]) + ".git")
+        if not os.path.isdir(self.dir):
+            os.makedirs(self.dir)
+            self.git("init", "-q", "--bare", ".")
+        for name, value in (("url", self.url), ("promisor", "true"), ("partialclonefilter", "blob:none")):
+            self.git("config", f"remote.{self.key}.{name}", value)
+
+    def git(self, *args):
+        r = subprocess.run(["git", "-C", self.dir, *args], capture_output=True, text=True, errors="replace")
+        if r.returncode:
+            raise Unreachable(f"git {' '.join(args)[:120]}: {r.stderr.strip()[:300]}")
+        return r.stdout
+
+    def take(self, tags, commits, branch):
+        """판의 태그, 커밋, 가지의 끝을 받는다. 커밋은 번호로 찾으므로 이름을 붙이지 않는다"""
+        refs = [f"+refs/tags/{t}:{self.tag(t)}" for t in tags] + [f"+{branch}:{self.tip}"]
+        self.git("fetch", "-q", "--no-tags", "--filter=blob:none", self.key, *refs, *commits)
+
+    @property
+    def tip(self):
+        return f"refs/watch/{self.key}/tip"
+
+    def tag(self, name):
+        return f"refs/watch/{self.key}/tags/{name}"
+
+    def commit(self, name):
+        return self.git("rev-parse", "--verify", name + "^{commit}").strip()
+
+    def versions(self, tag):
+        """이미 받아 둔 판의 태그들"""
+        prefix = self.tag("")
+        names = self.git("for-each-ref", "--format=%(refname)", prefix).split()
+        return parse_tags("".join(f"-\trefs/tags/{n[len(prefix):]}\n" for n in names), tag)
+
+    def fork(self, a, b):
+        """a 와 b 가 갈라진 커밋. a 가 b 의 조상이면 a 다"""
+        return self.git("merge-base", a, b).strip()
+
+    def log(self, a, b, paths=()):
+        return self.git("log", "--format=%h %cs %s", "--no-merges", f"{a}..{b}", "--", *paths).strip().splitlines()
+
+    def changed(self, a, b, paths=()):
+        return set(self.git("diff", "--name-only", "--no-renames", a, b, "--", *paths).split())
+
+
+def remote_versions(url, tag):
+    """상류의 태그에서 {판: 커밋}"""
+    r = subprocess.run(["git", "ls-remote", "--tags", url], capture_output=True, text=True)
+    if r.returncode:
+        raise Unreachable(f"{url}: {r.stderr.strip()[:300]}")
+    return parse_tags(r.stdout, tag)
+
+
+def parse_tags(text, tag):
+    """ls-remote 의 답에서 {판: 커밋}. 이름표가 붙은 태그는 그것이 가리키는 커밋(^{})을 쓴다"""
+    pattern = re.compile(re.escape(tag).replace(r"\{\}", r"(\d+(?:\.\d+)*)"))
+    out = {}
+    for line in text.splitlines():
+        sha, ref = line.split("\t")
+        name = ref[len("refs/tags/"):]
+        m = pattern.fullmatch(name.removesuffix("^{}"))
+        if m and (name.endswith("^{}") or m.group(1) not in out):
+            out[m.group(1)] = sha
+    return out
+
+
+def applies(repo, commit, patches):
+    """우리 패치를 차례로 얹어 본다: 얹히지 않는 첫 패치와 까닭, 모두 얹히면 None"""
+    with tempfile.TemporaryDirectory() as tree:
+        for f in dict.fromkeys(f for p in patches for f in touched(read(p))):
+            path = os.path.join(tree, f)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            try:
+                text = repo.git("show", f"{commit}:{f}")
+            except Unreachable:
+                return f"{f} 가 새 판에 없음"
+            with open(path, "w", encoding="utf-8", errors="replace") as out:
+                out.write(text)
+        for p in patches:
+            with open(os.path.join(ROOT, p), "rb") as body:
+                r = subprocess.run(["patch", "-d", tree, "-p1", "-s", "-f", "--no-backup-if-mismatch"], stdin=body, capture_output=True, text=True)
+            if r.returncode:
+                return f"{os.path.basename(p)}: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else '얹히지 않음'}"
+    return None
+
+
+def look_git(up, pin, report, run):
+    repo, tag, branch = Repo(up, run.cache), up.get("tag"), up.get("branch")
+    remote = f"refs/heads/{branch}" if branch else "HEAD"
+    same = top = None
+    if tag:
+        versions = remote_versions(up["url"], tag) if run.online else repo.versions(tag)
+        same, top = newest(versions, pin, up.get("series"))
+        say_versions(report, pin, same, top)
+    new = tag.format(same or top) if top else None
+    if run.online:
+        repo.take([tag.format(pin)] + ([new] if new else []) if tag else [], [] if tag else [pin], remote)
+    fixed, tip = repo.commit(repo.tag(tag.format(pin)) if tag else pin), repo.commit(repo.tip)
+    a, b, label = fixed, repo.commit(repo.tag(new)) if new else tip, new or branch or "새 커밋"
+    if not tag:
+        a = repo.fork(fixed, tip)
+        if a != fixed:
+            report.say(NOTE, f"고정한 커밋이 {branch or '기본 가지'}에 없음: 갈라진 {a[:8]} 부터 본다")
+    scope, patches = up.get("scope", []), patches_of(up, run.files)
+    log = repo.log(a, b, scope)
+    every = repo.log(a, b) if scope else log
+    run.words[up["key"]] = repo.log(a, tip, scope) + (log if new else [])
+    if not tag and every:
+        report.say(NOTE, f"새 커밋 {len(every)}개" + (f", 우리가 쓰는 폴더에는 {len(log)}개" if scope else "") + f" ({a[:8]} → {b[:8]})", log)
+    # 태그가 그대로면 아직 내지 않은 가지의 것이다: 미리 알리기만 한다
+    weight = LOOK if new or not tag else NOTE
+    changed = repo.changed(a, b)
+    for p in patches:
+        hit = [f for f in touched(read(p)) if f in changed]
+        if hit:
+            commits = repo.log(a, b, hit)
+            report.say(weight, f"{os.path.basename(p)} 가 만지는 파일이 바뀜 ({label}): {', '.join(hit)}", commits)
+    for ours, theirs in up.get("copies", []):
+        mine = {theirs + f[len(ours):]: f for f in run.files if f.startswith(ours)}
+        hit = sorted(f for f in changed if f in mine)
+        if hit:
+            edited = [f for f in hit if "Pocketop 이 고친 파일" in read(mine[f])[:600]]
+            report.say(LOOK, f"옮겨 둔 파일 {len(hit)}개가 바뀜 (그 가운데 우리가 고친 것 {len(edited)}개)",
+                       [("고침  " if f in edited else "그대로 ") + f for f in edited + [f for f in hit if f not in edited]])
+    if up.get("apply") and a != b:
+        why = applies(repo, b, patches)
+        report.say(SAME, f"우리 패치는 {label} 에 " + (f"그대로 얹히지 않음: {why}" if why else "그대로 얹힘"))
+    security = [c for c in log if SECURITY.search(c)]
+    if security:
+        report.say(weight, f"보안 낱말이 든 커밋 {len(security)}개 ({label})", security)
+    if up.get("osv") is not False:
+        say_osv(report, up, {"commit": fixed})
+
+
+# ---- 태그만, Maven ----
+
+def look_tags(up, pin, report, run):
+    versions = remote_versions(up["url"], up["tag"])
+    say_versions(report, pin, *newest(versions, pin, up.get("series")))
+    if "osv" in up:
+        say_osv(report, up, {"version": pin, "package": up["osv"]})
+    elif pin in versions:
+        say_osv(report, up, {"commit": versions[pin]})
+    else:
+        report.say(NOTE, f"태그 {up['tag'].format(pin)} 가 없어 취약점을 묻지 못함")
+
+
+def look_maven(up, pin, report, run):
+    group, name = up["maven"].split(":")
+    meta = fetch(f"https://repo1.maven.org/maven2/{group.replace('.', '/')}/{name}/maven-metadata.xml").decode()
+    say_versions(report, pin, *newest(re.findall(r"<version>([^<]+)</version>", meta), pin, up.get("series")))
+    say_osv(report, up, {"version": pin, "package": {"ecosystem": "Maven", "name": up["maven"]}})
+
+
+# ---- 리눅스 커널 ----
+
+def parse_changelog(text):
+    """kernel.org 의 ChangeLog 에서 커밋 제목들"""
+    return [m.group(1) for m in re.finditer(r"(?ms)^commit [0-9a-f]{40}\n.*?\n\n    ([^\n]+)", text)]
+
+
+def look_linux(up, pin, report, run):
+    releases = json.loads(fetch("https://www.kernel.org/releases.json"))["releases"]
+    line = numbers(pin)[:up["series"]]
+    mine = [r for r in releases if re.fullmatch(r"[\d.]+", r["version"]) and numbers(r["version"])[:len(line)] == line]
+    if not mine or mine[0]["iseol"]:
+        report.say(LOOK, f"{'.'.join(map(str, line))} 의 지원이 끝남: 다음 장기 지원판으로 옮긴다")
+    longterm = [r["version"] for r in releases if r["moniker"] == "longterm" and numbers(r["version"])[:len(line)] > line]
+    if longterm:
+        report.say(SAME, f"더 새 장기 지원판: {', '.join(longterm)}")
+    new = mine[0]["version"] if mine else pin
+    if numbers(new) <= numbers(pin):
+        return
+    titles, changed, major = [], set(), line[0]
+    last = numbers(new)[-1]
+    for n in range(numbers(pin)[-1], last):
+        stem = ".".join(map(str, line))
+        titles += parse_changelog(fetch(f"{KERNEL}/v{major}.x/ChangeLog-{stem}.{n + 1}").decode(errors="replace"))
+        diff = lzma.decompress(fetch(f"{KERNEL}/v{major}.x/incr/patch-{stem}.{n}-{n + 1}.xz")).decode(errors="replace")
+        changed |= set(re.findall(r"(?m)^diff --git a/(\S+) b/", diff))
+    run.words[up["key"]] = titles
+    ours = [t for t in titles if re.search(up["subjects"], t)]
+    report.say(LOOK, f"새 판 {new} (고정: {pin}). 커밋 {len(titles)}개, 우리 커널에 든 것으로 보이는 것 {len(ours)}개")
+    for p in patches_of(up, run.files):
+        hit = [f for f in touched(read(p)) if f in changed]
+        if hit:
+            report.say(LOOK, f"{os.path.basename(p)} 가 만지는 파일이 바뀜: {', '.join(hit)}")
+    near = sorted(f for f in changed if f.startswith(tuple(up["scope"])))
+    if near:
+        report.say(SAME, f"우리가 기대는 폴더에서 바뀐 파일 {len(near)}개", near)
+    kernel = {"ecosystem": "Linux", "name": "Kernel"}
+    old, left = osv({"version": pin, "package": kernel}), osv({"version": new, "package": kernel})
+    fixed = {k: t for k, t in old.items() if k not in left}
+    if fixed:
+        near = [f"{k} {t}" for k, t in sorted(fixed.items()) if re.search(up["subjects"], t)]
+        report.say(LOOK, f"{new} 에서 고쳐지는 취약점 {len(fixed)}개, 우리 커널에 든 것으로 보이는 것 {len(near)}개 (osv.dev)", near)
+
+
+# ---- 우분투 ----
+
+def newer(a, b):
+    """데비안의 판 a 가 b 보다 새것인가"""
+    return subprocess.run(["dpkg", "--compare-versions", a, "gt", b]).returncode == 0
+
+
+def parse_index(text, key, wanted):
+    """저장소의 목록에서 {이름: 가장 새 판}. key 는 그 줄기의 이름 칸 (Package)"""
+    out = {}
+    for block in text.split("\n\n"):
+        name = re.search(rf"(?m)^{key}: (\S+)", block)
+        if name and name.group(1) in wanted:
+            version = re.search(r"(?m)^Version: (\S+)", block).group(1)
+            if name.group(1) not in out or newer(version, out[name.group(1)]):
+                out[name.group(1)] = version
+    return out
+
+
+class Ubuntu:
+    """우분투의 저장소에서 꾸러미의 판을 찾는다. 시험하는 이미지의 날짜(snapshot)와 지금"""
+
+    def __init__(self, date, names, sources):
+        then, now, self.fixes = {}, {}, set()
+        for pocket in ("", "-updates", "-security"):
+            for component in ("main", "universe"):
+                for base, into in ((f"{SNAPSHOT}/{date}", then), (UBUNTU, now)):
+                    if not pocket and into is now:
+                        continue    # 처음 낸 것은 바뀌지 않는다
+                    found = self.index(f"{base}/dists/{RELEASE}{pocket}/{component}/binary-arm64/Packages.xz", names)
+                    if into is now:
+                        found |= {"src:" + n: v for n, v in self.index(f"{base}/dists/{RELEASE}{pocket}/{component}/source/Sources.xz", sources).items()}
+                    for name, version in found.items():
+                        if name not in into or newer(version, into[name]):
+                            into[name] = version
+                            if into is now and pocket == "-security":
+                                self.fixes.add((name, version))
+                        elif into is now and pocket == "-security" and into[name] == version:
+                            self.fixes.add((name, version))
+        self.then, self.now = then, now
+
+    @staticmethod
+    def index(url, names):
+        return parse_index(lzma.decompress(fetch(url)).decode(errors="replace"), "Package", names) if names else {}
+
+    def moved(self, name):
+        """(그때의 판, 지금의 판, 보안 고침인가). 그대로면 None"""
+        then, now = self.then.get(name), self.now.get(name)
+        return (then, now, (name, now) in self.fixes) if then and now and newer(now, then) else None
+
+
+def initrd_sources(text):
+    """sources.txt 의 `# 꾸러미 판` 줄들"""
+    return dict(re.findall(r"(?m)^# ([a-z0-9][a-z0-9.+-]+) (\S*\d\S*)$", text))
+
+
+def look_ubuntu(up, pin, report, run):
+    base = pinned(up, "base")
+    sums = fetch(pinned(up, "base_dir") + "/SHA256SUMS").decode()
+    pattern = re.sub(r"26\\\.04(\\\.\d+)?", r"26\\.04(?:\\.\\d+)?", re.escape(base))
+    found = sorted(re.findall(pattern, sums), key=lambda f: numbers(re.search(r"26\.04(?:\.\d+)?", f).group()))
+    if found and found[-1] != base:
+        report.say(LOOK, f"새 바탕 {found[-1]} (고정: {base})")
+    u = run.ubuntu(pin)
+    for name in up["packages"]:
+        moved = u.moved(name)
+        if moved:
+            report.say(LOOK if moved[2] else NOTE, f"{name}: 시험한 {moved[0]} → {moved[1]}" + (" (보안 고침)" if moved[2] else ""))
+        else:
+            report.say(SAME, f"{name}: {u.then.get(name, '찾지 못함')} 그대로")
+    for name, have in initrd_sources(read(up["sources"])).items():
+        now = u.now.get("src:" + name)
+        if now and newer(now, have):
+            fix = ("src:" + name, now) in u.fixes
+            report.say(LOOK if fix else NOTE, f"initrd 의 {name}: {have} → {now}" + (" (보안 고침)" if fix else ""))
+
+
+# ---- 우리 고침마다 ----
+
+def issue_closed(url):
+    """GitLab 이나 GitHub 의 이슈가 닫혔는가"""
+    m = re.fullmatch(r"https://(gitlab\.[^/]+)/(.+?)/-/issues/(\d+)", url)
+    if m:
+        return json.loads(fetch(f"https://{m[1]}/api/v4/projects/{urllib.parse.quote(m[2], safe='')}/issues/{m[3]}"))["state"] == "closed"
+    m = re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)", url)
+    if not m:
+        raise ValueError(f"이슈의 주소를 읽지 못함: {url}")
+    return json.loads(fetch(f"https://api.github.com/repos/{m[1]}/issues/{m[2]}"))["state"] == "closed"
+
+
+def look_row(row, run):
+    """표의 한 줄. 낱말은 그 패치의 상류에서만, 패치가 없는 줄이면 모두에서 찾는다"""
+    report = Report(f"{row['id']} {row['무엇을']}"[:150])
+    mine = [up["key"] for up in UPSTREAMS if set(patches_of(up, run.files)) & set(row["files"])]
+    for kind, value in row["watch"]:
+        if kind == "말":
+            for key in mine or run.words:
+                found = [line for line in run.words.get(key, []) if value.lower() in line.lower()]
+                if found:
+                    report.say(LOOK, f"{key} 의 새 커밋에 '{value}'", found)
+        elif kind == "이슈":
+            if issue_closed(value):
+                report.say(LOOK, f"이슈가 닫힘: {value}")
+        else:
+            moved = run.ubuntu().moved(value)
+            if moved:
+                report.say(LOOK, f"꾸러미 {value}: 시험한 {moved[0]} → {moved[1]}")
+    if report.mark == LOOK:
+        report.say(SAME, f"없앨 조건: {row['없앨 조건']}")
+    return report
+
+
+# ---- 돌리기 ----
+
+class Run:
+    """한 번 돌리는 동안 나눠 쓰는 것"""
+
+    def __init__(self, cache, online, rows):
+        self.cache, self.online, self.files = cache, online, our_files()
+        self.words = {}         # 상류 → 새 커밋의 제목들. 표의 낱말을 여기서 찾는다
+        self.packages = {v for r in rows for k, v in r["watch"] if k == "꾸러미"}
+        self._ubuntu = None
+
+    def ubuntu(self, date=None):
+        if not self._ubuntu:
+            up = next(u for u in UPSTREAMS if u["kind"] == "ubuntu")
+            self._ubuntu = Ubuntu(date or pinned(up), self.packages | set(up["packages"]), set(initrd_sources(read(up["sources"]))))
+        return self._ubuntu
+
+
+LOOKS = {"git": look_git, "linux": look_linux, "ubuntu": look_ubuntu, "tags": look_tags, "maven": look_maven}
+
+
+def watch(cache, online, only, starts):
+    rows = ledger.rows(ROOT)
+    known = {u["key"] for u in UPSTREAMS} | {r["id"] for r in rows}
+    if set(only) - known or set(starts) - known:
+        print("모르는 이름:", ", ".join(sorted((set(only) | set(starts)) - known)))
+        return 1
+    run, marks, failed = Run(cache, online, rows), [], 0
+    picked = [r for r in rows if not only or r["id"] in only]
+    # 고침 하나만 볼 때도 그 패치의 상류에서 낱말을 찾아야 한다
+    needed = {u["key"] for u in UPSTREAMS for r in picked if only and set(patches_of(u, run.files)) & set(r["files"])}
+    for up in UPSTREAMS:
+        if only and up["key"] not in only and up["key"] not in needed:
+            continue
+        if up["kind"] == "hand":
+            print(f"[손으로] {up['name']}\n    받을 곳이 없다. {up['see']} 를 본다")
+            continue
+        pin = starts.get(up["key"]) or pinned(up)
+        report = Report(f"{up['name']}  {up['key']} {pin[:16]}")
+        try:
+            LOOKS[up["kind"]](up, pin, report, run)
+        except Unreachable as e:
+            failed += 1
+            report.say(LOOK, f"받지 못함: {e}")
+        report.show()
+        marks.append((report.mark, up["key"]))
+    print()
+    for row in picked:
+        try:
+            report = look_row(row, run)
+        except Unreachable as e:
+            failed += 1
+            report = Report(row["id"])
+            report.say(LOOK, f"받지 못함: {e}")
+        report.show()
+        marks.append((report.mark, row["id"]))
+    look = [name for mark, name in marks if mark == LOOK]
+    print(f"\n볼 것 {len(look)}개: {', '.join(look) or '없음'}. 차례는 docs/UPSTREAM.md 의 '쓰는 법'.")
+    return 1 if failed else 2 if look else 0
+
+
+def selftest():
+    bad = []
+
+    def same(name, got, want):
+        if got != want:
+            bad.append(f"{name}: {got!r} (바라는 것 {want!r})")
+
+    same("같은 줄기와 다른 줄기", newest(["26.2.8", "26.2.10", "26.3.1", "26.3.0-rc1"], "26.2.8", 2), ("26.2.10", "26.3.1"))
+    same("새 판 없음", newest(["1.0", "1.1"], "1.1", None), (None, None))
+    same("패치가 만지는 파일", touched("글\n--- a/x/y.c\t2026\n+++ b/x/y.c\t2026\n@@\n--- /dev/null\n+++ b/new.c\n"), ["x/y.c"])
+    same("태그", parse_tags("a\trefs/tags/v1.0\nb\trefs/tags/v1.0^{}\nc\trefs/tags/v1.1-rc1\n", "v{}"), {"1.0": "b"})
+    log = "commit " + "a" * 40 + "\nAuthor: x\nDate: y\n\n    9p: fix a thing\n    \n    body\n\ncommit " + "b" * 40 + "\nAuthor: x\n\n    mm: other\n"
+    same("커널의 ChangeLog", parse_changelog(log), ["9p: fix a thing", "mm: other"])
+    same("initrd 의 소스 목록", initrd_sources("# 머리 글\n# busybox 1:1.37.0-7ubuntu1\nabc https://example.com/x\n"), {"busybox": "1:1.37.0-7ubuntu1"})
+    for title, hit in (("Fix heap buffer overflow in parser", True), ("venus: fix use-after-free", True), ("docs: update", False)):
+        same(f"보안 낱말: {title}", bool(SECURITY.search(title)), hit)
+
+    files = our_files()
+    keys = [u["key"] for u in UPSTREAMS]
+    same("겹친 key", sorted(set(keys)), sorted(keys))
+    for up in UPSTREAMS:
+        if up["kind"] == "hand":
+            continue
+        try:
+            pinned(up)
+        except (OSError, ValueError) as e:
+            bad.append(str(e))
+        for pattern in up.get("patches", []):
+            if not fnmatch.filter(files, pattern):
+                bad.append(f"{up['key']}: 맞는 패치가 없음: {pattern}")
+        for ours, _ in up.get("copies", []):
+            if not any(f.startswith(ours) for f in files):
+                bad.append(f"{up['key']}: 옮겨 둔 폴더가 없음: {ours}")
+    for p in (f for f in files if f.endswith(".patch")):
+        owners = [u["key"] for u in UPSTREAMS if p in patches_of(u, files)]
+        if len(owners) != 1:
+            bad.append(f"{p}: 어느 상류의 패치인지 upstreams.py 에 하나로 정해져 있지 않음 {owners}")
+    for b in bad:
+        print(f"selftest 실패: {b}")
+    print(f"watch selftest: 상류 {len(UPSTREAMS)}개, " + ("어긋난 것 " + str(len(bad)) + "개" if bad else "맞음"))
+    return 1 if bad else 0
+
+
+def main(argv):
+    cache, online, only, starts = os.path.expanduser("~/.cache/pocketop/upstream/watch"), True, [], {}
+    args = argv[1:]
+    while args:
+        a = args.pop(0)
+        if a == "--selftest":
+            return selftest()
+        if a == "--no-fetch":
+            online = False
+        elif a == "--cache" and args:
+            cache = args.pop(0)
+        elif a == "--only" and args:
+            only.append(args.pop(0))
+        elif a == "--from" and args and "=" in args[0]:
+            key, _, version = args.pop(0).partition("=")
+            starts[key] = version
+        else:
+            print(__doc__)
+            return 1
+    return watch(cache, online, only, starts)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
