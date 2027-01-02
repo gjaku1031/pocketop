@@ -19,4 +19,7 @@ done
 mkswap -q /dev/pswap0 && swapon -p 50 /dev/pswap0 || give_up swapon
 # 여러 세대로 나눠 회수(MGLRU): 스왑을 많이 쓸 때 가장 느린 때가 짧아졌다
 echo 7 > /sys/kernel/mm/lru_gen/enabled || true
+# 우분투가 메모리를 내보내고 되찾는 단위. 커널의 쪽은 4KB 지만 네 쪽씩 묶어 잡으면 함께 나가고 폴트 하나로 돌아온다 (F-217).
+# 앱과 주고받는 단위는 그대로 4KB (SwapPlan.PAGE_BYTES) 라 앱의 값과 얽히지 않는다. 이 값은 켠 뒤에 잡는 메모리부터 듣는다
+echo always > /sys/kernel/mm/transparent_hugepage/hugepages-16kB/enabled || true
 tell state=on mb=$(($(cat /sys/block/pswap0/size) / 2048))
