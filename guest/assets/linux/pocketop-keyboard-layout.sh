@@ -30,6 +30,6 @@ kwriteconfig6 --file kxkbrc --group Layout --key Use true || exit 1
 kwriteconfig6 --file kxkbrc --group Layout --key VariantList "$variant" || exit 1
 # LayoutList 를 맨 끝에: 알림은 키마다 가므로 KWin 이 마지막으로 다시 읽을 때 변형까지 들어 있게
 kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "${notify[@]}" "$layout" || exit 1
-# --notify 의 알림은 kwriteconfig6 이 다 보내기 전에 끝나 가끔 사라진다 (F-195). 같은 알림을 한 번 더: busctl 은 다 보내고 끝난다. 뒤는 "LayoutList" 의 바이트다
+# --notify 의 알림은 kwriteconfig6 이 다 보내기 전에 끝나 가끔 사라진다 (F-195, UPSTREAM.md U-74). 같은 알림을 한 번 더: busctl 은 다 보내고 끝난다. 뒤는 "LayoutList" 의 바이트다
 [ -n "${notify[*]}" ] && busctl --user emit /kxkbrc org.kde.kconfig.notify ConfigChanged 'a{saay}' 1 Layout 1 10 76 97 121 111 117 116 76 105 115 116
 mkdir -p "${mark%/*}" && printf '%s\n' "$want" > "$mark"

@@ -82,7 +82,7 @@ public final class DesktopText implements HangulInput.Output {
 
     /**
      * 글자는 입력란에 포커스가 있을 때만 조합해서 pocketop-ime 로 (없으면 키 그대로).
-     * KDE 의 앱 메뉴는 첫 글자를 키로 받고서야 검색칸에 포커스를 준다: 막 열린 메뉴도 입력란으로 친다 (F-171)
+     * KDE 의 앱 메뉴는 첫 글자를 키로 받고서야 검색칸에 포커스를 준다: 막 열린 메뉴도 입력란으로 친다 (F-171, UPSTREAM.md U-72)
      */
     @Override public boolean acceptsText() {
         if (!field().isEmpty()) return true;

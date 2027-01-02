@@ -265,7 +265,7 @@ class App:
 
 
 def klipper_top():
-    """Klipper 의 기록에서 맨 위 글의 해시. Klipper 는 뜰 때 이 글을 사람이 복사한 것과 똑같은 꼴로 다시 내놓는다 (F-172)"""
+    """Klipper 의 기록에서 맨 위 글의 해시. Klipper 는 뜰 때 이 글을 사람이 복사한 것과 똑같은 꼴로 다시 내놓는다 (F-172, UPSTREAM.md U-73)"""
     path = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "klipper/history3.sqlite")
     try:
         db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, timeout=1)

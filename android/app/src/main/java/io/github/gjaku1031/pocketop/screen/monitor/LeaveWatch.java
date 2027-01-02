@@ -9,7 +9,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 
 /**
  * 사람이 홈이나 최근 앱으로 나가기 시작한 것을 듣는다. 쓸어 올리기가 시작되면 홈 앱이, 단추를 누르면 안드로이드가 방송으로 알린다.
- * 포커스가 옮겨 가기 전에 오고, 우리 화면이 맨 앞에서 내려갔다는 부름은 움직임이 끝난 뒤에야 온다 (F-200)
+ * 포커스가 옮겨 가기 전에 오고, 우리 화면이 맨 앞에서 내려갔다는 부름은 움직임이 끝난 뒤에야 온다 (F-200, UPSTREAM.md U-65)
  */
 public final class LeaveWatch {
     private LeaveWatch() {}
