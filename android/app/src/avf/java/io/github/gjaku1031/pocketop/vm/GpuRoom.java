@@ -21,10 +21,10 @@ public final class GpuRoom {
     /** 놓았다 다시 잡는 것과 위의 128MB 도 여기까지만 준다 (MB) */
     static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
     /**
-     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 게스트의 zink 은 이것의 8분의 1까지 놓은 버퍼를 쥐고, 10분의 8까지 한 묶음에 모은다. 프로그램이 쥐고 있는
-     * 그림은 이것으로 줄지 않는다 (잰 것: docs/avf/DESIGN.md)
+     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 0 은 드라이버가 말한 그대로다. 줄이면 게스트의 zink 이 놓은 버퍼를 덜 쥐지만(8분의 1까지), 26.2.7 전의 zink 은 작은
+     * 그림 하나를 2MB 로 세어 묶음을 일찍 끊고 GPU 를 기다린다. 1024 면 작은 그림 400개쯤이다. 서버의 크롬에서는 줄여도 꼭대기가 그대로였다 (docs/avf/DESIGN.md)
      */
-    static final int HEAP_MB = 1024;
+    static final int HEAP_MB = 0;
 
     private GpuRoom() { }
 

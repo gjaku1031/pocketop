@@ -63,6 +63,6 @@ class GpuRoomTest {
     }
 
     @Test void 렌더러에_주는_차례() {
-        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[] {1024 * MB, 2432 * MB, 1664 * MB, 1024 * MB}, GpuRoom.limits());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[] {1024 * MB, 2432 * MB, 1664 * MB, 0}, GpuRoom.limits());
     }
 }
