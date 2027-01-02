@@ -103,6 +103,9 @@ struct pv_host {
 	int fd;
 	int stop_fd;
 	uint32_t align;
+	PFN_vkGetInstanceProcAddr vulkan; /* 쓰는 드라이버의 첫 함수. pv_probe_alignment 가 고른다 */
+	char device[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];
+	bool own_driver; /* config.vulkan_driver 로 돈다 */
 
 	pthread_t thread;
 	uint32_t req_head;
@@ -184,10 +187,8 @@ bool pv_display_read(struct pv_display *d, uint32_t index, void *rgba);
 /*
  * probe.c: 창을 들일 수 있는 드라이버인지 보고 정렬을 얻는다. 못 쓰면 0.
  * 기기마다 다른 것(메모리 종류, 들이기 조합, 빠진 확장)을 VK| 줄로 한 번에 적는다.
+ * config.vulkan_driver 를 먼저 보고, 그것을 못 쓰면 폰의 것을 본다. 고른 것이 host->vulkan 이고 virglrenderer 도 그것을 쓴다.
  */
 uint32_t pv_probe_alignment(struct pv_host *host);
-
-/* 이 기기의 Vulkan 의 첫 함수. 없으면 까닭을 적고 NULL */
-PFN_vkGetInstanceProcAddr pv_vulkan_entry(struct pv_host *host);
 
 #endif

@@ -80,6 +80,8 @@ file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 lice
 file email 29f8d557fc91bc165ea93712c4478a5d0517e291bf8351d98e69fdca89a62431 licenses/uucode.txt
 # initrd 에 담는 우분투 꾸러미들의 copyright 를 그대로 모은 것: 상류 저자들이 저작권 고지에 적은 주소 (licenses/initrd.txt)
 file email 08edc373900a15cf8fbb08a389918230542f2485abe726f529fad355f5c2a859 licenses/initrd.txt
+# RADV-Xclipse 가 함께 내는 저작권 고지 그대로: libdrm 저자들이 거기 적은 주소 (licenses/radv-xclipse.txt)
+file email 85c2fe412bef315ceed570a8db2a95ee4f8a939fc1eaa3d756ee803a4b47c122 licenses/radv-xclipse.txt
 
 # 상류 파일에 든 것. 저작권 표시는 남겨야 하고 나머지는 만든 사람이 넣은 글이라 글자 그대로만 적는다.
 # 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL 1.1.1(이력에만 남음), 우분투 이미지 서명 키

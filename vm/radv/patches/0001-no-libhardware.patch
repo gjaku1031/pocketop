@@ -1,0 +1,52 @@
+앱에서 열 수 있게 libhardware 를 안에 넣는다.
+
+앱의 이름 공간에는 공개된 라이브러리만 있고 libhardware.so 는 없다. 쓰는 것은 hw_get_module 하나이고, 삼성의 버퍼는 핸들을 직접 읽어
+해석하므로 (u_gralloc_fallback.c) 모듈이 없다고 답해도 된다.
+
+diff --git a/src/android_stub/hardware_stub.cpp b/src/android_stub/hardware_stub.cpp
+index 4cb973f..b53cda3 100644
+--- a/src/android_stub/hardware_stub.cpp
++++ b/src/android_stub/hardware_stub.cpp
+@@ -1,10 +1,12 @@
++/* Pocketop 이 고친 파일 */
++#include <errno.h>
+ #include <hardware/hardware.h>
+ 
+ extern "C" {
+ 
+ int hw_get_module(const char *id, const struct hw_module_t **module)
+ {
+-   return 0;
++   return -ENOENT;
+ }
+ 
+ }
+diff --git a/src/android_stub/meson.build b/src/android_stub/meson.build
+index 0e3f27b..781e473 100644
+--- a/src/android_stub/meson.build
++++ b/src/android_stub/meson.build
+@@ -1,6 +1,7 @@
++# Pocketop 이 고친 파일
+ if with_android_stub
+   stub_libs = []
+-  lib_names = ['hardware', 'log', 'nativewindow', 'sync']
++  lib_names = ['log', 'nativewindow', 'sync']
+ 
+   if with_libbacktrace
+     lib_names += ['backtrace']
+@@ -15,6 +16,15 @@ if with_android_stub
+     )
+   endforeach
+ 
++  # Pocketop: 앱은 libhardware.so 를 열 수 없다(공개된 라이브러리가 아니다). "그런 모듈은 없다" 고 답하는 것을 안에 넣는다
++  stub_libs += static_library(
++    'hardware',
++    files('hardware_stub.cpp'),
++    include_directories : inc_include,
++    pic : true,
++    install : false,
++  )
++
+   dep_android = declare_dependency(
+     link_with : stub_libs,
+   )

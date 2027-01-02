@@ -87,8 +87,9 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | 모듈 `pocketop_swap.ko` (`vm/module/swap.c`, avf 판만) | 우리 코드. 앱의 GPL-3.0 코드를 넣지 않는다. 앱과 함께 쓰는 머리 파일은 `GPL-2.0-only OR MIT`, 앱 쪽 `vm/swap/swap_host.c` 는 MIT 다 | GPL-2.0-only | 우리 것 |
 | 모듈 `pocketop_gpu.ko` (`vm/module/`, avf 판만) | 우리 코드. ioctl 의 뜻은 리눅스의 `drivers/gpu/drm/virtio` 를 따랐다. 앱의 GPL-3.0 코드를 넣지 않는다 | GPL-2.0-only | 우리 것 |
 | v4l2loopback 0.15.4 (`vm/module/SOURCE`, avf 판만) | 저장소에는 없다. 지을 때 [umlaeute/v4l2loopback](https://github.com/umlaeute/v4l2loopback) `v0.15.4` 의 소스를 받아 sha256 을 확인하고 `vm/module/patches/` 를 얹어 짓는다. 대응하는 소스는 소스 묶음에 있다 | GPL-2.0-or-later (`licenses/GPL-2.0.txt`) | 고침 |
-| virglrenderer `605ec0aa`, venus-protocol `ca19b635` (`vm/venus/`, avf 판만) | 저장소에는 패치 여덟(`patches/virglrenderer-*.patch`)만 있다. 지을 때 [virgl/virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) 와 [virgl/venus-protocol](https://gitlab.freedesktop.org/virgl/venus-protocol) 의 그 커밋을 받아 `libpocketop_venus.so` 에 묶는다 | MIT, 안에 든 xxHash 는 BSD-2-Clause, C11 스레드 흉내는 BSL-1.0 (`licenses/virglrenderer.txt`) | 고침 |
+| virglrenderer `605ec0aa`, venus-protocol `ca19b635` (`vm/venus/`, avf 판만) | 저장소에는 패치 아홉(`patches/virglrenderer-*.patch`)만 있다. 지을 때 [virgl/virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) 와 [virgl/venus-protocol](https://gitlab.freedesktop.org/virgl/venus-protocol) 의 그 커밋을 받아 `libpocketop_venus.so` 에 묶는다 | MIT, 안에 든 xxHash 는 BSD-2-Clause, C11 스레드 흉내는 BSL-1.0 (`licenses/virglrenderer.txt`) | 고침 |
 | Mesa 26.2.8 의 Venus 드라이버 (`vm/venus/SOURCE`, avf 판만) | 저장소에는 `vm/venus/patches/mesa-*.patch` 만 있다. 지을 때 [archive.mesa3d.org](https://archive.mesa3d.org/) 의 소스를 받아 sha256 을 확인하고 그것을 얹어 짓는다. 게스트에서 돈다 | MIT (`licenses/mesa-MIT.txt`) | 고침 |
+| RADV-Xclipse 2.0.0 `27c7d7cb` (`vm/radv/`, avf 판만) | 저장소에는 패치 둘만 있다. 지을 때 [JimVulkan/radv-xclipse](https://github.com/JimVulkan/radv-xclipse) (삼성 Xclipse 에서 돌게 고친 Mesa 27.0.0-devel 의 RADV) 의 그 커밋과 libdrm 2.4.133, zlib 1.3.1 을 받아 `libvulkan_radeon.so` 를 짓는다. 고르면 앱의 `:gpu` 프로세스가 폰의 Vulkan 드라이버 대신 연다. 대응하는 소스는 소스 묶음에 있다 | MIT, 안에 든 것은 BSD-2-Clause·BSD-3-Clause·BSL-1.0·Zlib 등 (`licenses/radv-xclipse.txt`) | 고침 |
 | 영상 해독의 드라이버 `pocketop_drv_video.so` 와 데몬 `libpocketopvideo.so` (`vm/video/`, avf 판만) | 저장소에는 패치와 짓는 스크립트만 있다. 지을 때 지금 판의 부품(아래 `video-decode-3`)과 같은 커밋의 Mesa([mesa-for-android-container](https://github.com/n2ray/mesa-for-android-container)), [xdesk](https://github.com/n2ray/xdesk) 의 고침, [termux-va](https://github.com/n2ray/termux-va) 를 받아 `tools/video-decode-build/patches/` 와 `vm/video/patches/` 를 얹는다. 데몬은 앱의 `:video` 프로세스가 열고, 드라이버는 initrd 에 담겨 게스트에서 돈다. 대응하는 소스는 소스 묶음에 있다 | GPL-3.0-or-later (다리·데몬), GPL-3.0 (xdesk 의 고침), Mesa 는 MIT 등 (`licenses/mesa-MIT.txt`) | 고침 |
 | initrd 의 우분투 프로그램: busybox 1.37.0, e2fsprogs 1.47.2, gpgv 2.4.8, glibc 2.43 (정적으로 묶인 busybox 안의 것은 2.42), libgcrypt 1.12.0, libgpg-error 1.58, zlib 1.3.1, bzip2 1.0.8, util-linux 2.41.3 의 libblkid·libuuid, ubuntu-keyring (`vm/system/build.sh`, avf 판만) | 저장소에는 없다. 지을 때 `vm/Dockerfile` 의 우분투 26.04 이미지(digest 와 snapshot 날짜로 고정)에서 꺼내 고치지 않고 담는다. 게스트에서 돈다. 우분투의 소스 꾸러미는 `vm/system/sources.txt` 에 있고 소스 묶음에 든다. 담는 것과 목록이 다르면 `build.sh` 가 멈춘다 | GPL-2.0, GPL-3.0-or-later, LGPL-2.1-or-later, BSD 등 (`licenses/initrd.txt`, `licenses/LGPL-2.1.txt`) | 그대로 |
 | OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
@@ -183,9 +184,9 @@ Release 마다 APK 옆에 `pocketop-<번호>-source.tar.gz` 를 붙인다. 그 A
 avf 판의 묶음 `pocketop-avf-<번호>-source.tar.gz` 는 다르다. 훅 쪽의 것(DroidDeck 의 훅, Wayland, libffi, Turnip)이 앱에 없으므로 빼고, 다음을 더한다.
 
 - `tools/ci/source-bundle-avf.txt` 의 것: adb 와 거기 묶는 라이브러리, AndroidHiddenApiBypass
-- 묶음 안의 `vm/dl/`: 리눅스 커널, v4l2loopback, virglrenderer, venus-protocol, Mesa, 영상 해독의 Mesa·xdesk·termux-va, initrd 에 담는 우분투 프로그램의 소스 꾸러미. 패치와 설정과 짓는 스크립트는 저장소의 `vm/` 에 있다
+- 묶음 안의 `vm/dl/`: 리눅스 커널, v4l2loopback, virglrenderer, venus-protocol, Mesa, RADV-Xclipse 와 거기 묶는 libdrm·zlib, 영상 해독의 Mesa·xdesk·termux-va, initrd 에 담는 우분투 프로그램의 소스 꾸러미. 패치와 설정과 짓는 스크립트는 저장소의 `vm/` 에 있다
 
-짓는 도구(컴파일러가 든 우분투 이미지, NDK, Go)는 넣지 않는다. 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 묶음만으로 커널, 모듈, 렌더러, 영상 해독, initrd 를 다시 지어 APK 에 담은 것과 바이트가 같은지 본다. 다르면 내지 않는다.
+짓는 도구(컴파일러가 든 우분투 이미지, NDK, Go)는 넣지 않는다. 낼 때마다 `tools/ci/source-rebuild-check.sh` 가 이 묶음만으로 커널, 모듈, 렌더러, RADV, 영상 해독, initrd 를 다시 지어 APK 에 담은 것과 바이트가 같은지 본다. 다르면 내지 않는다.
 
 libffi 는 판이 추정이다 (위 "확인 필요").
 
