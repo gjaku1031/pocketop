@@ -50,12 +50,13 @@ class Screens:
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
-        while True:
-            kind, size = struct.unpack("<BI", self.link.exactly(5))
-            body = self.link.exactly(size)
-            if kind == 5:
-                return
-            self.said += body
+        kind = 0
+        try:
+            while kind != 5:
+                kind, size = struct.unpack("<BI", self.link.exactly(5))
+                self.said += self.link.exactly(size) if kind != 5 else b""
+        except (EOFError, OSError):
+            pass   # 가상 머신이 꺼졌다
 
     def now(self):
         return self.said.decode().splitlines()[-1:]
@@ -100,23 +101,30 @@ def main():
     check("켜기 전에는 모니터 하나다", until(lambda: screens.now() == [ONE], 20), screens.said)
     before = used()
 
+    keys = machine.Link(vm.cid, 7002)
+    keys.exactly(12)
+
+    def mouse(x, y, height=1174):
+        """gui/PointerMap 노릇: 두 화면을 담는 1280x1174 의 한 픽셀. 하나면 1280x800"""
+        keys.s.sendall(struct.pack("<BBHii", 2, 0, 0, int((x + 0.5) * 65536 / 1280), int((y + 0.5) * 65536 / height)) + bytes(12))
+        time.sleep(3 * SLOW)
+
+    mouse(0, 0, 800)
+    corner = look().split()[1]   # KWin 은 구석에서 커서를 조금 민다
+    print(f"     모니터 하나의 0,0: {corner}", flush=True)
+
     second("810x374@60")
     check("꽂으면 모니터의 아래 가운데에 놓인다", until(lambda: screens.now() == [WIDE], 60), screens.said)
     time.sleep(20 * SLOW)
     print(f"     우분투가 쓰는 메모리: 꽂기 전 {before}MB, 꽂은 뒤 {used()}MB", flush=True)
     check("둘째에 그림이 나온다", flips()[1] > 0, flips())
 
-    keys = machine.Link(vm.cid, 7002)
-    keys.exactly(12)
-
-    def mouse(x, y):
-        """gui/PointerMap 노릇: 두 화면을 담는 1280x1174 의 한 픽셀"""
-        keys.s.sendall(struct.pack("<BBHii", 2, 0, 0, int((x + 0.5) * 65536 / 1280), int((y + 0.5) * 65536 / 1174)) + bytes(12))
-        time.sleep(3 * SLOW)
-
-    for x, y in ((1279, 799), (0, 0), (300, 1000)):
+    for x, y in ((1279, 799), (1, 1), (300, 1000)):
         mouse(x, y)
-        check(f"마우스가 {x},{y} 에 간다", (got := look()).startswith(f"LOOK {x},{y}"), got)
+        check(f"마우스가 {x},{y} 에 간다", (got := look()).split()[1] == f"{x},{y}", got)
+
+    mouse(0, 0)
+    check("구석은 모니터가 하나일 때와 같다", look().split()[1] == corner, (look(), corner))
 
     vm.sh(ENV + "systemd-run --user --quiet konsole", user="ubuntu")
     check("창이 뜬다", until(lambda: "konsole" in look(), 120), look())
@@ -124,7 +132,7 @@ def main():
     check("창이 둘째로 간다", "konsole@Virtual-2" in (got := look()), got)
     a = flips()
     time.sleep(10 * SLOW)
-    print(f"     10초에 낸 장: 모니터와 둘째 {[y - x for x, y in zip(a, flips())]}", flush=True)
+    print(f"     가만히 둔 10초에 낸 장: 모니터와 둘째 {[y - x for x, y in zip(a, flips())]}", flush=True)
     vm.shoot("phone-window")
 
     second("374x810@60")
@@ -140,7 +148,12 @@ def main():
     vm.start_screen()
     check("렌더러를 다시 이으면 둘째는 빠져 있다", until(lambda: vm.sh("cat /sys/class/drm/card*-Virtual-2/status")[1] == "disconnected", 60))
     second("810x374@60")
-    check("새 KWin 에도 꽂힌다", until(lambda: vm.sh("pgrep -x kwin_wayland")[1] not in ("", kwin), 300) and until(lambda: Screens(vm).now() == [WIDE] or time.sleep(5), 200))
+
+    def again():
+        fresh = Screens(vm)   # KWin 이 아직 없으면 곧 끝난다
+        return until(lambda: fresh.now() == [WIDE], 15)
+
+    check("새 KWin 에도 꽂힌다", until(lambda: vm.sh("pgrep -x kwin_wayland")[1] not in ("", kwin), 300) and until(again, 300))
     vm.cut()
     sys.exit(not all(results))
 
