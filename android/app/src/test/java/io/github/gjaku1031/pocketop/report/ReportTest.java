@@ -25,7 +25,6 @@ class ReportTest {
     @Test void 머리와_제목과_줄이_모두_가려진다() {
         Report r = Report.of("Pocketop\n지어낸방송 폰", List.of(new Report.Section("지어낸방송 로그", List.of("password=hunter two", "192.0.2.4 에 붙음"))), redactor);
         assertFalse(r.text().contains("지어낸방송") || r.text().contains("two") || r.text().contains("192.0.2.4"), r.text());
-        assertFalse(r.summary().contains("지어낸방송"));
         assertEquals(String.join("\n", r.lines()) + "\n", r.text());
     }
 

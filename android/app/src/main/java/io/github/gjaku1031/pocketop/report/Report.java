@@ -15,18 +15,10 @@ import java.util.Map;
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 public final class Report {
-    private final String summary;
     private final List<String> lines;
 
     /** 가리지 않은 글로는 만들 수 없게 감춘다 */
-    private Report(String summary, List<String> lines) { this.summary = summary; this.lines = lines; }
-
-    /**
-     * 앱 판과 기기·능력표
-     *
-     * @return 머리 여러 줄 (가린 것)
-     */
-    public String summary() { return summary; }
+    private Report(List<String> lines) { this.lines = lines; }
 
     /**
      * 보고의 모든 줄
@@ -70,7 +62,7 @@ public final class Report {
     public static Report of(String summary, List<Section> sections, Redactor known) {
         Redactor redactor = known;
         for (Section s : sections) redactor = redactor.and(LogPick.names(s.lines));
-        List<String> head = clean(List.of(summary.split("\n")), redactor), out = new ArrayList<>(head);
+        List<String> out = new ArrayList<>(clean(List.of(summary.split("\n")), redactor));
         for (Section s : sections) {
             out.add("");
             out.add("== " + redactor.clean(s.title) + " ==");
@@ -86,7 +78,7 @@ public final class Report {
             if (kept.isEmpty()) out.add(Texts.get(R.string.report_nothing));
             out.addAll(kept.subList(from, kept.size()));
         }
-        return new Report(String.join("\n", head), List.copyOf(out));
+        return new Report(List.copyOf(out));
     }
 
     /**

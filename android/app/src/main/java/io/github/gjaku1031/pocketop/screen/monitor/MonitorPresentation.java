@@ -426,13 +426,6 @@ public class MonitorPresentation extends Presentation {
         sendScreen();   // 상태 글 화면이 덮으면 화살표가 나오고 걷히면 사라진다
     }
 
-    /** 지금 보이는 모니터 앱의 화면 (데스크탑 화면·문라이트 영상, 없으면 null) */
-    private android.view.SurfaceView shownScreen() {
-        if (guiView != null && guiView.getVisibility() == View.VISIBLE) return guiView;
-        if (moonView != null && moonView.getVisibility() == View.VISIBLE) return moonView;
-        return null;
-    }
-
     /**
      * 이 화면이 닫혔다 (onStop). 닫힌 뒤에 오는 알림(그 전에 post 된 applyIdle, 배치 변경)은 커서 module 에 보내지 않는다:
      * 그새 다음 화면이 붙었으면 그 화면의 상태를 닫힌 화면의 것으로 덮어쓴다.

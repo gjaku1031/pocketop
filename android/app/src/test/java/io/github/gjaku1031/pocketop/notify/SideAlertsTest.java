@@ -31,15 +31,6 @@ class SideAlertsTest {
         assertEquals(List.of("4", "3", "2"), texts(), "묶음은 보낸 쪽마다 따로");
     }
 
-    @Test void clear_는_제_묶음만_거둔다() {
-        list.add(alert("a", "1"), 1);
-        list.add(alert("b", "2"), 2);
-        assertFalse(list.clear("backup", "a"), "남의 묶음");
-        assertTrue(list.clear("build", "a"));
-        assertEquals(List.of("2"), texts());
-        assertFalse(list.clear("build", "a"), "이미 빠졌다");
-    }
-
     @Test void 누른_줄은_빠진다() {
         list.add(alert("a", "1"), 1);
         SideAlerts.Row r = list.take(list.rows().get(0).key());
@@ -50,9 +41,10 @@ class SideAlertsTest {
 
     @Test void 바뀌면_알린다() {
         list.add(alert("a", "1"), 1);
-        list.clear("build", "a");
-        list.clear("build", "a");
-        assertEquals(2, changed, "바뀌지 않은 거둠은 알리지 않는다");
+        String key = list.rows().get(0).key();
+        list.take(key);
+        list.take(key);
+        assertEquals(2, changed, "없는 줄을 빼는 것은 알리지 않는다");
     }
 
     @Test void 얼마_전() {

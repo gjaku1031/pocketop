@@ -195,8 +195,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         List<String> all = new ArrayList<>(args);
         all.add(0, ubuntu().script(SCRIPT));
         GuestCommand c = new GuestCommand("/usr/bin/python3", all.toArray(new String[0])).noInput()
-                .showPhoneFiles()   // 사용자가 정한 앱·명령이다: 터미널에서 돌린 것과 같게
-                .session().env("LANG", GuestLanguage.lang())
+                .env("LANG", GuestLanguage.lang())
                 .env("POCKETOP_DESKTOP_UP", ubuntu().desktopUp() ? "1" : "0");
         return mark.isEmpty() ? c : c.env(MARK, mark);
     }

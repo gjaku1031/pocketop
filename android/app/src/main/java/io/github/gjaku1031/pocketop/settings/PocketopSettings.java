@@ -449,17 +449,6 @@ public final class PocketopSettings {
     }
 
     /**
-     * 슬라이더 설정에 적는다. 범위를 넘으면 자른다.
-     *
-     * @param key {@link Slider} 의 열쇠
-     * @param v   값
-     */
-    public void setFloat(String key, float v) {
-        Slider s = (Slider) item(key);
-        p.edit().putFloat(key, Math.max(s.min, Math.min(s.max, v))).apply();
-    }
-
-    /**
      * 저장된 타일 자리.
      *
      * @param a 어느 페이지인지

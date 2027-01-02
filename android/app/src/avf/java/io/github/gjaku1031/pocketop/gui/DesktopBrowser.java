@@ -99,7 +99,7 @@ final class DesktopBrowser {
     }
 
     private boolean run(String script, String... args) throws IOException, InterruptedException {
-        Process p = guest.start(new GuestCommand("/usr/bin/systemd-run", unit(guest.script(script), args).toArray(new String[0])).session().noInput().mergeError());
+        Process p = guest.start(new GuestCommand("/usr/bin/systemd-run", unit(guest.script(script), args).toArray(new String[0])).noInput().mergeError());
         // 읽기는 멎은 것을 끊어 주지 않는다: 따로 읽고 끝나는 것을 기다린다
         FutureTask<byte[]> output = new FutureTask<>(() -> Guest.readAll(p.getInputStream()));
         Thread reader = new Thread(output, "pocketop-gui-browser-read");

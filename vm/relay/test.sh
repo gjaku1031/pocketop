@@ -36,6 +36,7 @@ case ${1:-} in
     src=../../android/app/src/avf/java/io/github/gjaku1031/pocketop/relay
     # FdLink 만 안드로이드 API 를 쓴다
     find "$src" -name '*.java' ! -name FdLink.java > "$work/files"
+    echo ../../android/app/src/testAvf/java/io/github/gjaku1031/pocketop/relay/TcpLink.java >> "$work/files"
     javac --release 17 -d "$work/classes" -cp "$ORG_JSON" "@$work/files" interop/Interop.java
     base=$((20000 + RANDOM % 12000)) # 32768 부터는 커널이 나가는 연결에 나눠 주는 번호다
     "out/$host-bench/pocketop-relay" -tcp 127.0.0.1 -tcp-base "$base" -run-dir "$work/run" -user "$(id -un)" 2> "$work/log" &

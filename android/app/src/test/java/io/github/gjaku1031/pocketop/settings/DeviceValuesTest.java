@@ -51,10 +51,9 @@ class DeviceValuesTest {
     @Test void 이_폰의_저장소는_백업에_담지도_넣지도_않는다() {
         for (String s : DeviceValues.STORES) assertFalse(BackupPrefs.included(s), s);
         for (String s : DeviceValues.CARRIED) assertTrue(BackupPrefs.included(s), s);
-        assertTrue(DeviceValues.value("pocketop-pacesetter", "paired"));
-        assertTrue(DeviceValues.value("pocketop-pacesetter", "wirelessReturnBoot"));
-        assertTrue(DeviceValues.value("pocketop", PocketopSettings.DEVELOPER));
-        assertFalse(DeviceValues.value("pocketop", PocketopSettings.WIRELESS_USE), "무선 디버깅 쓰기는 옮긴다 (명령으로 시작한 복원만 지금 값: CommandLocked)");
+        assertTrue(DeviceValues.store("pocketop-pacesetter"), "paired·wirelessReturnBoot");
+        assertTrue(DeviceValues.KEYS.get("pocketop").contains(PocketopSettings.DEVELOPER));
+        assertFalse(DeviceValues.KEYS.get("pocketop").contains(PocketopSettings.WIRELESS_USE), "무선 디버깅 쓰기는 옮긴다 (명령으로 시작한 복원만 지금 값: CommandLocked)");
     }
 
     @Test void 옛_백업에_든_페어링과_부팅_표시는_어느_복원에서도_넣지_않는다() throws IOException {

@@ -53,11 +53,4 @@ public final class DeviceValues {
      * @return 통째로 이 폰의 것이면 true
      */
     public static boolean store(String store) { return STORES.contains(store); }
-
-    /**
-     * @param store 저장소 이름
-     * @param key   열쇠
-     * @return 이 폰의 값이면 true (저장소가 통째로 이 폰의 것이어도)
-     */
-    public static boolean value(String store, String key) { return store(store) || KEYS.getOrDefault(store, Set.of()).contains(key); }
 }

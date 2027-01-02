@@ -126,7 +126,7 @@ public class GhosttyBackend implements TerminalBackend {
             return LocalPty.start("/", new String[]{"/system/bin/sh"}, "sh", new String[]{"TERM=xterm-256color", "PATH=/system/bin", "HOME=/"},
                     cols, rows, cols * cellW, rows * cellH);
         // 내장 우분투의 bash (로그인 셸). 사람이 보는 것이라 기기 언어이고, 여기서 돌린 Pocketop 스크립트는 영어로 찍는다 (결정 128)
-        return g.pty(new GuestCommand("/usr/bin/bash").named("-bash").showPhoneFiles().env("LANG", GuestLanguage.lang()).without(GuestLanguage.VARIABLE),
+        return g.pty(new GuestCommand("/usr/bin/bash").named("-bash").env("LANG", GuestLanguage.lang()).without(GuestLanguage.VARIABLE),
                 cols, rows, cols * cellW, rows * cellH);
     }
 

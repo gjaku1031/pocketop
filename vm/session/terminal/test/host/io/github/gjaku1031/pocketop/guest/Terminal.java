@@ -61,7 +61,7 @@ public final class Terminal {
 
     private static final class Ubuntu extends RelayGuest {
         Ubuntu(Machine m) { super(new GuestLine(m)); }
-        @Override public GuestState state() { return new GuestState(true, null, 0, 0, null, true, false); }
+        @Override public GuestState state() { return GuestState.READY; }
     }
 
     /** 터미널 하나와 그것이 찍은 것 */
