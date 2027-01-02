@@ -210,6 +210,8 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private boolean waitsForFocus;
     /** 모니터 화면을 띄운 시각 (uptime ms) */
     private long shownAt;
+    /** 모니터 화면을 마지막으로 누른 시각 (uptime ms) */
+    private long touchedAt;
     /** 모니터 화면을 언제 띄울지: 예약은 하나라 겹치지 않는다 */
     private final MonitorShow show = new MonitorShow(new MonitorShow.Timer() {
         @Override public void post(Runnable r, long ms) { main.postDelayed(r, ms); }
@@ -371,6 +373,10 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         gui.cursorBlur(PocketopSettings.cursorBlur(this));
         monitor.monitor().listen(monitorObserver);
         FRONT.watch(frontWatcher);
+        if (needsFocus()) {
+            leaveWatch = io.github.gjaku1031.pocketop.screen.monitor.LeaveWatch.listen(this, () -> leaving(android.os.SystemClock.uptimeMillis() - resumedAt));
+            onSwipe = swiped;
+        }
         show.seen(monitor.monitor());
         // 입력을 셸에서 읽는 길 (ADR-0037): 모니터 화면을 띄우기 전에 잇는다. 무엇을 쥘지는 입력 잡기 module 이 정한다
         shellInput = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this);
@@ -475,6 +481,8 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
         show.cancel();
         monitor.monitor().unlisten(monitorObserver);
         FRONT.unwatch(frontWatcher);
+        if (leaveWatch != null) leaveWatch.run();
+        if (onSwipe == swiped) onSwipe = null;   // 새로 연 화면의 것이면 둔다
         main.removeCallbacks(focusLook);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(inputDevices);
         keyboardLayouts.stop();
@@ -1236,6 +1244,8 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
     private static final long MOVE_LOOK_MS = 3_000, TOUCH_LOOK_MS = 150;
     /** 모니터를 꽂고 DeX 가 자리를 잡을 때까지 (ms) */
     private static final long SETTLE_MS = 10_000;
+    /** 손가락이 폰에 닿은 뒤 포커스를 되찾지 않고 두고 보는 시간 (ms): 나가려는 쓸기면 그 안에 {@link #leaving} 이 오고, 아니면 닿은 것만으로 키가 폰으로 돌아온다 */
+    private static final long FINGER_MS = 500;
     /** 폰에 새로 연 화면에도 세던 것이 이어지게 프로세스에 하나 */
     private static final io.github.gjaku1031.pocketop.screen.monitor.PhoneSide SIDE = new io.github.gjaku1031.pocketop.screen.monitor.PhoneSide();
 
@@ -1341,16 +1351,32 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
 
     /**
      * 모니터를 꽂으면 One UI 9 의 DeX 가 포커스를 가져간다. 그러면 모니터 창이 거절되고(F-200), 이미 떠 있는 창은 남지만 키보드와 마우스가 폰 화면에
-     * 오지 않는다. 키가 모니터 창으로 가면 언제든 되찾는다. 맨 앞자리만 잃었으면 모니터 화면을 띄운 지 {@value #SETTLE_MS}ms 안일 때만 되찾는다:
-     * 그 뒤에 잃은 것은 사람이 DeX 를 쓰는 것이다
+     * 오지 않는다. 키가 모니터 창으로 간 것을 보고서만 되찾는다: 폰의 창이 포커스를 잃은 것만으로는 사람이 홈으로 나가는 중인지 알 수 없다
+     * ({@link io.github.gjaku1031.pocketop.screen.monitor.PhoneFront#strayed}). 나가는 중이면 키가 모니터로 가도 둔다.
+     * 맨 앞자리까지 잃었으면 모니터 화면을 띄우거나 누른 지 {@value #SETTLE_MS}ms 안일 때만 되찾는다: 그 뒤에 잃은 것은 사람이 DeX 를 쓰는 것이다
      */
     private final java.util.function.Consumer<Boolean> frontWatcher = this::frontChanged;
     private final Runnable focusLook = this::lookFocus;
+    /** 사람이 나가는 것을 그만 듣는다. 듣지 않으면 null */
+    private Runnable leaveWatch;
+    private final Runnable swiped = () -> leaving(Long.MAX_VALUE);
 
     private void frontChanged(boolean top) {
         if (top && FRONT.resumed() != null && FRONT.resumed().hasWindowFocus()) SIDE.focused();
         if (top && waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
-        else if (needsFocus()) lookFocusSoon(top ? io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.BRING_MS : TOUCH_LOOK_MS);   // 막 앞에 온 화면의 창은 포커스를 받기까지 조금 걸린다
+        if (needsFocus()) lookFocusSoon(top ? io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.BRING_MS : TOUCH_LOOK_MS);   // 막 앞에 온 화면의 창은 포커스를 받기까지 조금 걸린다
+    }
+
+    /**
+     * 사람이 홈이나 최근 앱으로 나가기 시작했다. 포커스는 조금 뒤에 옮겨 가므로, 이미 걸린 살피기가 그 사이에 머문 것으로 보지 않게 미룬다.
+     * 그대로 머물렀으면(뒤로 쓸기도 여기로 온다) 그 살피기가 나가는 표시를 지운다
+     *
+     * @param sinceResumed 우리 화면이 앞에 온 지 얼마나 됐는지 (ms)
+     */
+    private void leaving(long sinceResumed) {
+        if (!FRONT.leaving(sinceResumed)) return;
+        Log.i(TAG, "나가는 쓸기나 단추: 돌아오거나 머물 때까지 포커스를 되찾지 않음");
+        lookFocusSoon(io.github.gjaku1031.pocketop.screen.monitor.PhoneSide.BRING_MS);
     }
 
     /** 모니터 창이 키를 받기 시작했다 (안드로이드 17 에서 작업 표시줄을 숨긴 창만). 폰의 창이 포커스를 잃은 지 몇 초 뒤에 오기도 한다 */
@@ -1363,28 +1389,35 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
 
     private void lookFocus() {
         io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
+        if (ours != null && ours.hasWindowFocus()) FRONT.stayed();
         if (presentation == null || ours == null || ours.isInMultiWindowMode() || onMonitor()) return;
-        if (FRONT.top() && (keysOnMonitor() || !ours.hasWindowFocus())) {
-            // 폰의 화면은 움직이지 않고, 포커스를 쥔 것이 폰의 알림 창이면 아무것도 바뀌지 않는다
-            long wait = SIDE.bring(android.os.SystemClock.uptimeMillis());
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!FRONT.strayed(keysOnMonitor(), now - Math.max(shownAt, touchedAt) < SETTLE_MS)) return;
+        long finger = fingerAt + FINGER_MS - now;
+        if (finger > 0) { lookFocusSoon(finger); return; }
+        if (FRONT.top()) {
+            long wait = SIDE.bring(now);
             if (wait > 0) { lookFocusSoon(wait); return; }
-            Log.i(TAG, "포커스를 폰 화면으로 되찾음 (맨 앞인데 창 포커스가 없음)");
+            Log.i(TAG, "포커스를 폰 화면으로 되찾음 (키가 모니터 창으로 감)");
             ourFront();
-        } else if (focusTaken() && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS) claimFocus("모니터를 꽂은 직후 잃음");
+        } else claimFocus("모니터를 꽂거나 누른 뒤 잃음");
     }
 
-    /** 모니터 화면을 손가락이나 마우스로 눌렀다: 키가 가는 화면이 모니터로 옮겨 갔으면 되돌린다. 폰에서 다른 앱을 쓰는 중이면 두고 본다 */
+    /** 모니터 화면을 손가락이나 마우스로 눌렀다: 키가 가는 화면이 모니터로 옮겨 갔으면 되돌린다. 폰에서 다른 앱을 쓰거나 홈으로 나가는 중이면 두고 본다 */
     public void monitorTouched() {
+        touchedAt = android.os.SystemClock.uptimeMillis();
         main.postDelayed(() -> {
             io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
-            if (ours != null && !ours.hasWindowFocus() && !ours.isInMultiWindowMode() && !onMonitor()) ourFront();
+            if (ours == null || ours.isInMultiWindowMode() || onMonitor() || !FRONT.strayed(keysOnMonitor(), true)) return;
+            if (android.os.SystemClock.uptimeMillis() - fingerAt < FINGER_MS) lookFocusSoon(FINGER_MS);
+            else ourFront();
         }, TOUCH_LOOK_MS);
     }
 
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
-        lookWhere();   // 도는 중에 다른 화면으로 옮겨져도 앞으로 돌아왔다는 부름은 오지 않을 수 있다
+        if (resumed) lookWhere();   // 도는 중에 다른 화면으로 옮겨져도 앞으로 돌아왔다는 부름은 오지 않을 수 있다. 뒤에 있으면 앞에 올 때 본다
     }
 
 }
