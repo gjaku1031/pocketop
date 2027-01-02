@@ -17,7 +17,7 @@
 화면 길 (#31, ADR-0035): 문자열 리터럴(주석은 보지 않는다)이 사용자에게 Claude 에게 시키라거나 adb 로 하라고 안내하면 위반이다
 ("Claude 에게 '…' 라고 하세요", "adb 로 설치", "tell Claude …"). 앱만 쓰는 사람은 할 수 없는 길이다. 할 일이 있는 화면을 가리킨다
 ("설정 > 우분투에서 …"). 화면이 아직 없으면 화면부터 만든다. 허용 목록은 없다.
-보는 곳: 위의 .java, 두 언어의 strings.xml, 게스트에 까는 파일(guest/, '#' 이나 '//' 로 시작하는 줄은 뺀다).
+보는 곳: 위의 .java, 두 언어의 strings.xml, 우분투에 담기는 파일(guest_source.py 가 고른다. '#' 이나 '//' 로 시작하는 줄은 뺀다).
 
 usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)
@@ -32,11 +32,11 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
+from guest_source import guest_files  # noqa: E402
 from java_source import SRC, java_files  # noqa: E402
 
 ALLOW = "tools/ci/error-text-allow.txt"
 TEXTS = ("android/app/src/main/res/values/strings.xml", "android/app/src/main/res/values-ko/strings.xml")
-GUEST = "guest"
 HELPERS = {SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java", SRC + "/io/github/gjaku1031/pocketop/moonlight/StreamFailure.java"}
 HELPER = SRC + "/io/github/gjaku1031/pocketop/failure/FailureText.java"
 
@@ -122,20 +122,16 @@ def no_screens_xml(xml):
 
 
 def no_screens_guest(root):
-    """게스트에 까는 글 파일의 (파일, 줄 번호, 줄)"""
+    """우분투에 담기는 글 파일의 (파일, 줄 번호, 줄)"""
     out = []
-    for dp, _, fn in os.walk(os.path.join(root, GUEST)):
-        for f in sorted(fn):
-            path = os.path.join(dp, f)
-            if os.path.islink(path):
-                continue
-            with open(path, "rb") as h:
-                data = h.read()
-            if b"\0" in data:
-                continue
-            for n, line in enumerate(data.decode("utf-8", "replace").split("\n"), 1):
-                if NO_SCREEN.search(line) and not line.lstrip().startswith(("#", "//")):
-                    out.append((os.path.relpath(path, root), n, line.strip()))
+    for f in guest_files(root):
+        with open(os.path.join(root, f), "rb") as h:
+            data = h.read()
+        if b"\0" in data:
+            continue
+        for n, line in enumerate(data.decode("utf-8", "replace").split("\n"), 1):
+            if NO_SCREEN.search(line) and not line.lstrip().startswith(("#", "//")):
+                out.append((f, n, line.strip()))
     return out
 
 
@@ -375,7 +371,7 @@ def selftest():
         # Bad.java 의 위반과 섞이지 않게 잠깐 치우고 본다: 이것만으로도 실패해야 한다
         os.rename(os.path.join(d, "Bad.java"), os.path.join(t, "Bad.java"))
         texts = os.path.join(t, TEXTS[1])
-        guest = os.path.join(t, GUEST, "tool")
+        guest = os.path.join(t, "vm/session/net/payload/bin/tool")
         os.makedirs(os.path.dirname(texts))
         os.makedirs(os.path.dirname(guest))
         for path, body, want_line, spare in (

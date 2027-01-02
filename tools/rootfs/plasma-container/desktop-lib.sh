@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# 컨테이너 안의 시험(menu-hangul.sh, wine-*.sh)이 세션 안에서 읽는다: 화면 없는 KWin·plasmashell 을 켜고 끄기, 창 보기
+# 컨테이너 안의 시험(menu-hangul.sh, browser.sh)이 세션 안에서 읽는다: 화면 없는 KWin·plasmashell 을 켜고 끄기, 창 보기
 # shellcheck disable=SC2034  # 읽는 쪽이 쓰고 바꾼다
 printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/pocketop-session-bus"
 export -p > "$XDG_RUNTIME_DIR/pocketop-session-env"

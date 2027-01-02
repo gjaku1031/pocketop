@@ -4,8 +4,6 @@ build/
 android/app/build/
 android/app/.cxx/
 android/moonlight/.cxx/
-app/build/
-app/.cxx/
 *.apk
 # 기기·사용자별
 local.properties
@@ -21,7 +19,7 @@ secrets/
 # 작업용 임시 파일 (mattpocock skills 의 로컬 이슈 폴더는 따로 결정)
 .scratch-tmp/
 
-# 파이썬 캐시 (guest/assets 는 APK assets 로 그대로 묶인다)
+# 파이썬 캐시 (vm/system/build.sh 는 이것이 섞이지 않은 것만 담는다)
 __pycache__/
 
 

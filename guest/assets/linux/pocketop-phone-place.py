@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""파일 관리자(Dolphin)와 파일 창의 옆 목록에 폰 폴더 한 줄을 넣고 뺀다. pocketop-desktop.sh 가 KDE 가 뜨기 전에 부른다.
-원본: 저장소 guest/assets/linux/pocketop-phone-place.py (앱이 켤 때마다 덮어씀)
+"""파일 관리자(Dolphin)와 파일 창의 옆 목록에 폰 폴더 한 줄을 넣고 뺀다. pocketop-desktop 이 KDE 가 뜨기 전에 부른다.
+원본: 저장소 guest/assets/linux/pocketop-phone-place.py (가상 머신을 켤 때마다 새로 놓는다)
 
 usage: pocketop-phone-place.py   (환경 변수 POCKETOP_PHONE_PLACE = 보일 이름, 비었으면 뺀다)
 

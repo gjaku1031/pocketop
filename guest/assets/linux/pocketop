@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pocketop 명령줄 (ADR-0070). 원본: 저장소 guest/assets/linux/pocketop — 앱이 켤 때마다 덮어쓰니 여기서 고치지 않는다.
+"""Pocketop 명령줄 (ADR-0070). 원본: 저장소 guest/assets/linux/pocketop — 가상 머신을 켤 때마다 새로 놓으니 여기서 고치지 않는다.
 
 폰 안 우분투에서 앱의 기능을 부른다: pocketop <명령> [인자…] [--json]. 명령 목록은 pocketop help (앱이 선언에서 만든다, docs/COMMANDS.md).
 하는 일은 낱말을 앱에 넘기고 답을 찍는 것뿐이다. 명령의 뜻·인자·등급(개발자 옵션, 폰 허용)은 앱이 본다.

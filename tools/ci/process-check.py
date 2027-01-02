@@ -1,14 +1,17 @@
 #!/usr/bin/python3
 """프로세스 경계 검사 (#345): 메인이 아닌 프로세스에서 도는 구성 요소가 프로세스마다 하나인 객체를 부르지 않는다.
 
-AndroidManifest 에서 android:process 가 붙은 구성 요소(지금은 :wayland 의 GuiService)는 메인과 다른 프로세스다.
+매니페스트에서 android:process 가 붙은 구성 요소(:vm 의 VmService, :gpu 의 GuiService, :files 의 FilesService …)는 메인과 다른 프로세스다.
 거기서 Session.get(this)·MonitorPacesetter.of(this) 같은 '프로세스마다 하나' 접근자를 부르면 메인의 객체가 아니라
 그 프로세스에 새로 만든 빈 객체를 받는다: 컴파일·단위 시험은 통과하고 폰에서만 아무 일도 안 한다
 (12-05 #342: GuiService 의 MonitorPacesetter 는 start() 되지 않아 늘 APPLIED 가 아니었다).
 메인의 상태가 필요하면 메인이 바인더(GuiClient → GuiLink → GuiService.T_*)로 넘긴다.
 
 '프로세스마다 하나' 접근자: 앱 코드에서 'static … get(Context' 또는 'static … of(Context' 로 선언된 메서드, 그리고 PocketopApp.
-보는 파일: 매니페스트에서 android:process 가 붙은 구성 요소의 .java 하나씩 (그 파일이 부르는 다른 클래스까지 따라가지는 않는다).
+보는 파일: 두 매니페스트(main, avf)에서 android:process 가 붙은 구성 요소의 .java 와, 그 일을 나눠 맡는 패키지(PLACES)의 .java 전부.
+메인에서만 도는 파일은 까닭과 함께 MAIN 에 적는다. 적지 않은 파일은 다른 프로세스에서 돈다고 본다: 새 파일이 저절로 검사에 든다.
+패키지가 PLACES 에 없는 구성 요소는 ALONE 에 적는다. 둘 다 아니면 실패다: 새 프로세스를 더할 때 그 일이 어디 있는지 적게 한다.
+그 밖의 패키지에서 불러 쓰는 클래스까지 따라가지는 않는다.
 주석·문자열 안은 보지 않는다. 못 보는 꼴: 정적 import 뒤 짧은 이름(get(this)), 메서드 참조(Session::get), 중첩 클래스의 접근자.
 
 usage: tools/ci/process-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
@@ -24,8 +27,15 @@ import tempfile
 sys.dont_write_bytecode = True
 from java_source import SOURCES, SRC, java_files, strip  # noqa: E402
 
-MANIFEST = "android/app/src/main/AndroidManifest.xml"
+# 뒤의 것이 앞의 것을 덮는다 (avf 는 GuiService 의 프로세스를 바꾼다)
+MANIFESTS = ("android/app/src/main/AndroidManifest.xml", "android/app/src/avf/AndroidManifest.xml")
 PKG = "io.github.gjaku1031.pocketop"
+# 메인이 아닌 프로세스의 일이 든 패키지 → 그 프로세스
+PLACES = {"vm": ":vm", "gui": ":gpu·:video", "phonefiles": ":files", "ninep": ":files", "relay": ":vm·:gpu·:files"}
+# 그 패키지에 있지만 메인에서만 돌고, '프로세스마다 하나' 객체를 부르는 파일
+MAIN = {"gui/GuiClient.java": "메인이 :gpu 에 붙는 쪽"}
+# 제 파일 하나로 일이 끝나는 구성 요소
+ALONE = {"RestartActivity": "앱을 다시 띄우고 끝난다"}
 
 COMPONENT = re.compile(r"<(?:service|activity|receiver|provider)\b[^>]*>", re.S)
 NAME = re.compile(r'android:name="([^"]+)"')
@@ -47,32 +57,45 @@ def accessors(root):
     return found
 
 
-def other_process_files(root):
-    xml = open(os.path.join(root, MANIFEST), encoding="utf-8").read()
-    out = []
-    for tag in COMPONENT.findall(xml):
-        name, proc = NAME.search(tag), PROCESS.search(tag)
-        if not name or not proc:
-            continue
-        cls = name.group(1)
-        if cls.startswith("."):
-            cls = PKG + cls
-        at = [os.path.join(src, cls.replace(".", "/") + ".java") for src in SOURCES]
-        # 판마다 하나씩 있는 구성 요소는 둘 다 본다. 아무 데도 없으면 없다고 알리게 첫 자리를 준다
-        out += [(proc.group(1), f) for f in at if os.path.exists(os.path.join(root, f))] or [(proc.group(1), at[0])]
+def components(root):
+    """다른 프로세스의 구성 요소: {클래스: 프로세스}"""
+    out = {}
+    for manifest in MANIFESTS:
+        xml = re.sub(r"<!--.*?-->", "", open(os.path.join(root, manifest), encoding="utf-8").read(), flags=re.S)
+        for tag in COMPONENT.findall(xml):
+            name, proc = NAME.search(tag), PROCESS.search(tag)
+            if name and proc:
+                cls = name.group(1)
+                out[PKG + cls if cls.startswith(".") else cls] = proc.group(1)
     return out
+
+
+def other_process_files(root):
+    """({파일: 프로세스}, 표와 어긋난 것)"""
+    files, bad = {}, []
+    top = PKG.replace(".", "/") + "/"
+    for path in java_files(root):
+        rel = os.path.relpath(path, root)
+        inner = rel.split(top, 1)[-1]
+        if inner.split("/")[0] in PLACES and inner not in MAIN:
+            files[rel] = PLACES[inner.split("/")[0]]
+    for cls, proc in components(root).items():
+        inner = cls[len(PKG) + 1:] if cls.startswith(PKG + ".") else cls
+        at = [f for f in (os.path.join(src, cls.replace(".", "/") + ".java") for src in SOURCES) if os.path.exists(os.path.join(root, f))]
+        if not at:
+            bad.append("  %s: 매니페스트의 %s 구성 요소인데 파일이 없다" % (cls, proc))
+        elif inner.split(".")[0] not in PLACES and inner not in ALONE:
+            bad.append("  %s (%s): 이 프로세스의 일이 어느 패키지에 있는지 process-check.py 의 PLACES 나 ALONE 에 적는다" % (cls, proc))
+        files.update((f, proc) for f in at)
+    return files, bad
 
 
 def check(root):
     names = accessors(root)
     call = re.compile(r"(?<![\w$])(?:[\w.]*\.)?(" + "|".join(re.escape(n) for n in sorted(names)) + r")\s*\(|\bPocketopApp\b")
-    bad = []
-    files = other_process_files(root)
-    for proc, f in files:
+    files, bad = other_process_files(root)
+    for f, proc in files.items():
         path = os.path.join(root, f)
-        if not os.path.exists(path):
-            bad.append("  %s: 매니페스트의 %s 구성 요소인데 파일이 없다 (검사 갱신)" % (f, proc))
-            continue
         raw = open(path, encoding="utf-8").read().split("\n")
         for n, line in enumerate(strip("\n".join(raw)).split("\n"), 1):
             for m in call.finditer(line):
@@ -83,7 +106,7 @@ def check(root):
               " 메인이 바인더로 넘긴다 (tools/ci/process-check.py 머리말):")
         print("\n".join(bad))
         return 1
-    print("프로세스 경계 검사 통과 (%d개 구성 요소, 접근자 %d개)" % (len(files), len(names)))
+    print("프로세스 경계 검사 통과 (%d개 구성 요소, 파일 %d개, 접근자 %d개)" % (len(components(root)), len(files), len(names)))
     return 0
 
 
@@ -96,10 +119,14 @@ def selftest():
     with tempfile.TemporaryDirectory() as t:
         d = os.path.join(t, SRC, "io/github/gjaku1031/pocketop")
         os.makedirs(os.path.join(d, "gui"))
-        os.makedirs(os.path.join(t, os.path.dirname(MANIFEST)), exist_ok=True)
-        open(os.path.join(t, MANIFEST), "w").write(
+        for m in MANIFESTS:
+            os.makedirs(os.path.join(t, os.path.dirname(m)), exist_ok=True)
+        open(os.path.join(t, MANIFESTS[0]), "w").write(
             '<manifest><application>\n<activity android:name=".Main" />\n'
             '<service android:name=".gui.Far"\n    android:process=":wayland" android:exported="false" />\n</application></manifest>\n')
+        avf = os.path.join(t, MANIFESTS[1])
+        empty = "<manifest><application>\n</application></manifest>\n"
+        open(avf, "w").write(empty)
         open(os.path.join(d, "Pace.java"), "w").write(
             "package io.github.gjaku1031.pocketop;\npublic class Pace {\n    public static synchronized Pace of(Context c) { return null; }\n"
             "    static class Inner { static Inner get(android.content.Context c) { return null; } }\n}\n")
@@ -118,6 +145,24 @@ def selftest():
         open(far, "w").write(ok.replace("void a() {", "void a() { Setup.get(this);"))
         if quiet(check, t) != 1:
             sys.exit("selftest: 다른 프로세스의 인터페이스 접근자가 통과함")
+        open(far, "w").write(ok)
+        helper, client = os.path.join(d, "gui/Helper.java"), os.path.join(d, "gui/GuiClient.java")
+        open(client, "w").write("class GuiClient { void a() { Pace.of(this); } }\n")
+        if quiet(check, t) != 0:
+            sys.exit("selftest: 메인에서만 도는 파일(MAIN)이 실패함")
+        open(helper, "w").write("class Helper { void a() { Pace.of(this); } }\n")
+        if quiet(check, t) != 1:
+            sys.exit("selftest: 구성 요소의 일을 나눠 맡은 파일의 Pace.of 가 통과함")
+        os.remove(helper)
+        os.makedirs(os.path.join(d, "fresh"))
+        new = os.path.join(d, "fresh/New.java")
+        open(new, "w").write("class New { }\n")
+        open(avf, "w").write(empty.replace("\n</app", '\n<service android:name=".fresh.New" android:process=":new" />\n</app'))
+        if quiet(check, t) != 1:
+            sys.exit("selftest: avf 매니페스트의, 표에 없는 새 프로세스가 통과함")
+        open(avf, "w").write(empty.replace("\n</app", '\n<!-- <service android:name=".fresh.New" android:process=":new" /> -->\n</app'))
+        if quiet(check, t) != 0:
+            sys.exit("selftest: 매니페스트의 주석이 걸림")
     print("process-check.py selftest 통과")
 
 

@@ -21,7 +21,7 @@
 
 - `PocketopService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`PocketopActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
 - 메인과 `:gpu` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `DesktopCodes` 의 `T_*`).
-- **메인이 아닌 프로세스에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
+- **메인이 아닌 프로세스에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다: 다른 프로세스의 일이 든 패키지(`vm`, `gui`, `phonefiles`, `ninep`, `relay`)를 통째로 보고, 메인에서만 도는 파일은 그 검사의 표에 적는다. 메인의 상태는 Binder 로 넘긴다.
 
 ## 패키지
 

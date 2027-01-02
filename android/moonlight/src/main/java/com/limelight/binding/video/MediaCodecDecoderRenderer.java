@@ -1,4 +1,4 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md, 본가의 열린 PR 에서 옮긴 것은 docs/UPSTREAM.md U-49
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2027-01). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md, 본가의 열린 PR 에서 옮긴 것은 docs/UPSTREAM.md U-49
 // 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.binding.video;
 
@@ -112,6 +112,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private final ArrayList<byte[]> spsBuffers = new ArrayList<>();
     private final ArrayList<byte[]> ppsBuffers = new ArrayList<>();
     private boolean submittedCsd;
+    // Pocketop: HDR 정보는 제어 스레드가 쓰고 디코더를 만드는 스레드가 읽는다 (본가 3323ab8f)
+    private final Object hdrMetadataLock = new Object();
     private byte[] currentHdrMetadata;
 
     private int nextInputBufferIndex = -1;
@@ -959,9 +961,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private void configureAndStartDecoder(MediaFormat format) {
         // Set HDR metadata if present
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (currentHdrMetadata != null) {
+            byte[] currentHdr;
+            synchronized (hdrMetadataLock) {
+                currentHdr = currentHdrMetadata;
+            }
+            if (currentHdr != null) {
                 ByteBuffer hdrStaticInfo = ByteBuffer.allocate(25).order(ByteOrder.LITTLE_ENDIAN);
-                ByteBuffer hdrMetadata = ByteBuffer.wrap(currentHdrMetadata).order(ByteOrder.LITTLE_ENDIAN);
+                ByteBuffer hdrMetadata = ByteBuffer.wrap(currentHdr).order(ByteOrder.LITTLE_ENDIAN);
 
                 // Create a HDMI Dynamic Range and Mastering InfoFrame as defined by CTA-861.3
                 hdrStaticInfo.put((byte) 0); // Metadata type
@@ -2202,15 +2208,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // HDR metadata is only supported in Android 7.0 and later, so don't bother
         // restarting the codec on anything earlier than that.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (currentHdrMetadata != null && (!enabled || hdrMetadata == null)) {
-                currentHdrMetadata = null;
-            }
-            else if (enabled && hdrMetadata != null && !Arrays.equals(currentHdrMetadata, hdrMetadata)) {
-                currentHdrMetadata = hdrMetadata;
-            }
-            else {
-                // Nothing to do
-                return;
+            synchronized (hdrMetadataLock) {
+                if (currentHdrMetadata != null && (!enabled || hdrMetadata == null)) {
+                    currentHdrMetadata = null;
+                }
+                else if (enabled && hdrMetadata != null && !Arrays.equals(currentHdrMetadata, hdrMetadata)) {
+                    currentHdrMetadata = hdrMetadata.clone();
+                }
+                else {
+                    // Nothing to do
+                    return;
+                }
             }
 
             // If we reach this point, we need to restart the MediaCodec instance to
@@ -2594,15 +2602,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     }
 
                     // Submit all CSD when we receive the first non-CSD blob in an IDR frame
-                    for (byte[] vpsBuffer : vpsBuffers) {
-                        nextInputBuffer.put(vpsBuffer);
-                    }
-                    for (byte[] spsBuffer : spsBuffers) {
-                        nextInputBuffer.put(spsBuffer);
-                    }
-                    for (byte[] ppsBuffer : ppsBuffers) {
-                        nextInputBuffer.put(ppsBuffer);
-                    }
+                    putCsdIntoNextInputBuffer();
 
                     if (!queueNextInputBuffer(0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)) {
                         return MoonBridge.DR_NEED_IDR;
@@ -2660,15 +2660,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
             // If we are using fused IDR frames, submit the CSD with each IDR frame
             if (fusedIdrFrame && !csdSubmittedForThisFrame) {
-                for (byte[] vpsBuffer : vpsBuffers) {
-                    nextInputBuffer.put(vpsBuffer);
-                }
-                for (byte[] spsBuffer : spsBuffers) {
-                    nextInputBuffer.put(spsBuffer);
-                }
-                for (byte[] ppsBuffer : ppsBuffers) {
-                    nextInputBuffer.put(ppsBuffer);
-                }
+                putCsdIntoNextInputBuffer();
             }
         }
 
@@ -2684,18 +2676,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         numFramesIn++;
 
-        if (decodeUnitLength > nextInputBuffer.limit() - nextInputBuffer.position()) {
-            IllegalArgumentException exception = new IllegalArgumentException(
-                    "Decode unit length "+decodeUnitLength+" too large for input buffer "+nextInputBuffer.limit());
-            if (!reportedCrash) {
-                reportedCrash = true;
-                crashListener.notifyCrash(exception);
-            }
-            throw new RendererException(this, exception);
-        }
-
         // Copy data from our buffer list into the input buffer
-        nextInputBuffer.put(decodeUnitData, 0, decodeUnitLength);
+        putIntoNextInputBuffer(decodeUnitData, 0, decodeUnitLength);
 
         // Pocketop: 프레임 흐름 기록 (#135). 넣기 전에 적는다: 넣은 뒤에 적으면 화면으로 보냈다는 소식이 먼저 올 수 있다
         PocketopFrameTrace pocketopTrace = pocketopFrameTrace;
@@ -2708,6 +2690,32 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         return MoonBridge.DR_OK;
+    }
+
+    // Pocketop: 아래 둘은 본가 bc862139 를 옮김. 머리 정보(VPS·SPS·PPS)도 입력 버퍼에 들어가는지 보고 넣는다
+    private void putIntoNextInputBuffer(byte[] data, int offset, int length) {
+        if (length < 0 || length > nextInputBuffer.remaining()) {
+            IllegalArgumentException exception = new IllegalArgumentException(
+                    "Decode unit length " + length + " too large for input buffer " + nextInputBuffer.limit());
+            if (!reportedCrash) {
+                reportedCrash = true;
+                crashListener.notifyCrash(exception);
+            }
+            throw new RendererException(this, exception);
+        }
+        nextInputBuffer.put(data, offset, length);
+    }
+
+    private void putCsdIntoNextInputBuffer() {
+        for (byte[] vpsBuffer : vpsBuffers) {
+            putIntoNextInputBuffer(vpsBuffer, 0, vpsBuffer.length);
+        }
+        for (byte[] spsBuffer : spsBuffers) {
+            putIntoNextInputBuffer(spsBuffer, 0, spsBuffer.length);
+        }
+        for (byte[] ppsBuffer : ppsBuffers) {
+            putIntoNextInputBuffer(ppsBuffer, 0, ppsBuffer.length);
+        }
     }
 
     private boolean replaySps() {

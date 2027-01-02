@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""즐겨찾기 타일(#157, ADR-0058)이 우분투에서 하는 일. 원본: 저장소 guest/assets/linux/pocketop-favourite.py (앱이 켤 때마다 덮어씀)
+"""즐겨찾기 타일(#157, ADR-0058)이 우분투에서 하는 일. 원본: 저장소 guest/assets/linux/pocketop-favourite.py (가상 머신을 켤 때마다 새로 놓는다)
 
 usage: pocketop-favourite.py apps               메뉴에 나오는 앱: 한 줄에 '실행 항목의 id<탭>이름<탭>아이콘 그림(PNG)의 경로나 빈 글'
        pocketop-favourite.py open <id> [front]  앱을 연다. 떠 있으면 앞으로, 앞에 있으면 내린다 (front: 내리지 않는다)
