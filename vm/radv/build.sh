@@ -71,6 +71,11 @@ EOF
         -Dallow-fallback-for=libdrm,perfetto --force-fallback-for=expat,libdrm,zlib \
         -Dlibdrm:default_library=static -Dexpat:default_library=static -Dzlib:default_library=static > "$b.log" 2>&1 || { tail -40 "$b.log"; rm -rf "$b"; exit 1; }
     ninja -C "$b" -j"$jobs" --quiet src/amd/vulkan/libvulkan_radeon.so
+    # 패치 0004 의 시험: 이 기계의 컴파일러로 그 파일만 지어 답을 본다 (test/size-limit.c)
+    cc -O1 -w -std=gnu11 -D_GNU_SOURCE -DHAVE_PTHREAD -DHAVE_STRUCT_TIMESPEC -DUTIL_ARCH_LITTLE_ENDIAN=1 -DUTIL_ARCH_BIG_ENDIAN=0 \
+        -ffunction-sections -fdata-sections -Wl,--gc-sections -I/usr/include/libdrm -I"$src"/{src/amd/common,src/amd,src/amd/addrlib/inc,include,src,src/util} \
+        -I"$b/src/amd/common" -I"$b/src" -o "$work/size-limit" "$here/test/size-limit.c"
+    "$work/size-limit" || die "RADV 가 큰 그림을 들이지 못한다고 답한다 (docs/UPSTREAM.md U-54)"
     mkdir -p "$out"
     lib=$out/libvulkan_radeon.so
     cp "$b/src/amd/vulkan/libvulkan_radeon.so" "$out/libvulkan_radeon.debug.so"

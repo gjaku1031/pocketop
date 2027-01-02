@@ -80,7 +80,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: vm/radv/out
-          key: vm-radv-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/venus/SOURCE', 'vm/radv/SOURCE', 'vm/radv/build.sh', 'vm/radv/patches/**') }}
+          key: vm-radv-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/venus/SOURCE', 'vm/radv/SOURCE', 'vm/radv/build.sh', 'vm/radv/patches/**', 'vm/radv/test/**') }}
 
       - name: RADV
         if: steps.radv.outputs.cache-hit != 'true'
