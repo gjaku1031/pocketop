@@ -1012,7 +1012,12 @@ def stage_desktop():
         said = [blur(do) for do in ("off", "on", "status")]
         check("desktop/cursor-blur-stops", out.split() == ["stopped", "stopped"] and said == ["off", "on", "on"], (out, said))
         said = [blur(do) for do in ("off", "status")]
-        check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("pgrep -f 'cursor-blur kee[p]'")[1], said)
+        check("desktop/cursor-blur-off", said == ["off", "off"] and not vm.sh("ls /run/user/1000/pocketop-cursor-blur 2> /dev/null")[1], said)
+        # 검색창은 KWin 과 함께 죽어 유닛이 failed 로 남지만, 단축키를 누르면 KDE 가 다시 띄운다 (F-218)
+        code, out = vm.sh("""export XDG_RUNTIME_DIR=/run/user/1000
+            for i in $(seq 60); do busctl --user call org.kde.kglobalaccel /component/org_kde_krunner_desktop org.kde.kglobalaccel.Component invokeShortcut s _launch && break; sleep 5; done
+            for i in $(seq 60); do [ "$(systemctl --user show -P ActiveState plasma-krunner)" = active ] && break; sleep 5; done; pgrep -x krunner | wc -l""", user="ubuntu", timeout=900)
+        check("desktop/search-after-kwin-restarts", out.split("\n")[-1] == "1", out)
         # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
         vm.events.clear()
         old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]
