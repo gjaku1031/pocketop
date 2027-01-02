@@ -6,6 +6,7 @@
 //   spin <장 수>         빠르게 원을 그린다
 //   save <이름>          다음 frame 의 장을 BLUR_OUT/<이름>.png 로
 //   grab                 창 하나를 띄워 끌기 시작한다
+//   size 크기            커서의 크기를 바꾼다. 시스템 설정이 하듯 설정을 적고 알린다
 //   scale 배율           화면을 모두 그 배율로 바꿔 나란히 놓는다
 //   background <split|white|black|#rrggbb|그림 파일>
 #include "compositor.h"
@@ -25,6 +26,8 @@
 #include "window.h"
 #include "workspace.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QFile>
 #include <QImage>
 #include <QMap>
@@ -247,6 +250,15 @@ private:
                     left += output->modeSize().width() / words.value(1).toDouble();
                 }
                 workspace()->applyOutputConfiguration(config);
+            } else if (what == QLatin1String("size")) {
+                QFile config(qEnvironmentVariable("HOME") + QStringLiteral("/.config/kcminputrc"));
+                if (config.open(QIODevice::WriteOnly)) {
+                    config.write("[Mouse]\ncursorTheme=" + qgetenv("XCURSOR_THEME") + "\ncursorSize=" + words.value(1).toUtf8() + "\n");
+                }
+                config.close();
+                QDBusMessage changed = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
+                changed << 5 << 0;
+                QDBusConnection::sessionBus().send(changed);
             } else if (what == QLatin1String("warp")) {
                 input()->warpPointer(QPointF(words.value(1).toDouble(), words.value(2).toDouble()));
             } else if (what == QLatin1String("grab")) {
