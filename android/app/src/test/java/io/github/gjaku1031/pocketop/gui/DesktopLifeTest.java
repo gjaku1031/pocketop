@@ -59,7 +59,7 @@ class DesktopLifeTest {
         life.starting(1_000);   // 화면이 먼저 끊겼다
         life.stopped(DesktopCodes.DESKTOP_UBUNTU_OFF);
         assertTrue(life.gaveUp() && life.ubuntuOff());
-        assertFalse(life.lost() || life.failed() || life.otherApp());
+        assertFalse(life.lost() || life.failed());
         life.starting(2_000);
         assertFalse(life.ubuntuOff() || life.lost(), "다시 켜면 처음 띄우는 것과 같다");
         life.stopped(DesktopCodes.DESKTOP_FAILED);
@@ -91,29 +91,5 @@ class DesktopLifeTest {
         assertEquals(0, life.startingMs(200_000));
         assertTrue(life.surface(300_000));
         assertTrue(life.lost(), "그새 닫힌 것은 돌아왔을 때 알린다");
-    }
-
-    @Test
-    void 다른_Pocketop_때문에_그만둔_것은_다시_띄우면_잊는다() {
-        life.starting(0);
-        life.stopped(DesktopCodes.DESKTOP_OTHER_APP);
-        assertTrue(life.gaveUp() && life.otherApp());
-        life.starting(1);
-        assertFalse(life.otherApp());
-        life.stopped(DesktopCodes.DESKTOP_GAVE_UP);
-        assertFalse(life.otherApp());
-    }
-
-    @Test void 메모리_까닭은_모자란_양과_함께_오고_다시_띄우면_잊는다() {
-        life.starting(0);
-        life.stopped(DesktopCodes.DESKTOP_NO_ROOM | 596 << DesktopCodes.DESKTOP_MB_SHIFT);
-        assertTrue(life.gaveUp());
-        assertEquals(596, life.shortMb());
-        assertFalse(life.ranOut() || life.otherApp() || life.ubuntuOff() || life.failed());
-        life.starting(1);
-        assertEquals(0, life.shortMb());
-        life.stopped(DesktopCodes.DESKTOP_RAN_OUT);
-        assertTrue(life.ranOut());
-        assertEquals(0, life.shortMb());
     }
 }

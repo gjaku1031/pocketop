@@ -230,16 +230,6 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
      */
     public void listenAnswers(Consumer<Boolean> l) { watch(s -> l.accept(s.live() && s.answers() && s.ubuntu() != Ubuntu.ABSENT)); }
 
-    /** @return 켜지 않은 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이면 true. 마지막으로 들은 상태로 답한다 */
-    public synchronized boolean blockedByOther() { return last != null && last.why() != null && last.why().kind() == VmWhy.Kind.OTHER_APP; }
-
-    /**
-     * 우분투가 꺼져 있는 까닭이 폰의 메모리인지. 마지막으로 들은 상태로 답한다.
-     *
-     * @return 모자라 켜지 못했으면 모자란 양 (MB, 1 이상). 돌다가 모자라 껐으면 0. 메모리 탓이 아니면 -1
-     */
-    public synchronized int shortMb() { return last == null || last.why() == null ? -1 : last.why().shortMb(); }
-
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {
         synchronized (telling) {

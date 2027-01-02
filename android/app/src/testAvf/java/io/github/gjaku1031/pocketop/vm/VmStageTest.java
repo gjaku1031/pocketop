@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.vm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +10,8 @@ import io.github.gjaku1031.pocketop.vm.VmClient.State;
 import io.github.gjaku1031.pocketop.vm.VmStatus.Disk;
 
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /** 모니터 안내에 줄 단계와 까닭 */
 class VmStageTest {
@@ -35,7 +36,7 @@ class VmStageTest {
     }
 
     @Test void 아직_듣지_못했으면_아무_말도_하지_않는다() {
-        assertEquals(new VmStage.Now(null, 0, false, null, 0, 0), stage.now(5000));
+        assertEquals(new VmStage.Now(null, 0, false, null), stage.now(5000));
     }
 
     @Test void 켜지는_차례와_그_차례가_된_때를_안다() {
@@ -46,13 +47,13 @@ class VmStageTest {
         assertEquals(VmStage.Step.DISK, stage.now(1000).step());
         clock = 200_000;
         say(State.UP, null, Disk.REPAIRED);
-        assertEquals(new VmStage.Now(VmStage.Step.UBUNTU, 0, false, null, 0, 0), stage.now(200_000), "살핀 시간은 켜지는 시간에 넣지 않는다");
+        assertEquals(new VmStage.Now(VmStage.Step.UBUNTU, 0, false, null), stage.now(200_000), "살핀 시간은 켜지는 시간에 넣지 않는다");
         clock = 210_000;
         ubuntu = VmClient.Ubuntu.RUNNING;
         say(State.UP, null, Disk.REPAIRED);
         clock = 215_000;
         say(State.UP, null, Disk.REPAIRED);   // 담은 스왑의 양만 바뀌었다
-        assertEquals(new VmStage.Now(VmStage.Step.DESKTOP, 10_000, false, null, 0, 0), stage.now(220_000));
+        assertEquals(new VmStage.Now(VmStage.Step.DESKTOP, 10_000, false, null), stage.now(220_000));
         runs++;
         say(State.UP, null, Disk.REPAIRED);
         assertEquals(5000, stage.now(220_000).stepMs(), "그사이 다시 켜졌다");
@@ -73,19 +74,40 @@ class VmStageTest {
         assertEquals(2, calls);
     }
 
-    @Test void 꺼져_있을_때만_까닭을_말한다() {
-        VmWhy full = VmWhy.of(VmWhy.Kind.STORAGE, 100, 500);
-        say(State.STOPPING, full, Disk.FINE);
-        assertNull(stage.now(0).why());
-        say(State.OFF, full, Disk.FINE);
-        VmStage.Now now = stage.now(0);
-        assertEquals(full.text(), now.why());
-        assertEquals(R.string.vm_todo_storage, now.todo());
-        assertEquals(R.string.home_desktop_no_storage, now.tile());
-        say(State.OFF, VmWhy.of(VmWhy.Kind.GUEST_OFF), Disk.FINE);
-        assertNull(stage.now(0).why(), "스스로 끈 사람에게 까닭은 뻔하다");
-        say(State.STOPPING, VmWhy.of(VmWhy.Kind.STUCK), Disk.FINE);
-        assertNotEquals(null, stage.now(0).why(), "거기서 끝이다");
+    private VmStage.Why why(State now, VmWhy.Kind kind, Object... args) {
+        say(now, VmWhy.of(kind, args), Disk.FINE);
+        return stage.now(0).why();
+    }
+
+    @Test void 까닭_아래에_할_일을_적는다() {
+        String text = VmWhy.of(VmWhy.Kind.STORAGE, 100, 500).text();
+        assertEquals(new VmStage.Why(null, text + "\n폰의 저장 공간을 비운 뒤 우분투 데스크톱 타일로 다시 시작", text, R.string.home_desktop_no_storage), why(State.OFF, VmWhy.Kind.STORAGE, 100, 500));
+        assertNull(why(State.OFF, VmWhy.Kind.GUEST_OFF), "스스로 끈 사람에게 까닭은 뻔하다");
+    }
+
+    @Test void 폰의_메모리가_모자라면_얼마가_모자라고_무엇을_할지_말한다() {
+        VmStage.Why w = why(State.OFF, VmWhy.Kind.MEMORY, 3000, 596);
+        assertEquals("폰 메모리가 부족하여 우분투를 켜지 못함", w.title());
+        assertTrue(w.message().startsWith("596MB가 더 필요함\n"), w.message());
+        assertTrue(w.phone().contains("596MB"), w.phone());
+        assertEquals(R.string.home_desktop_no_room, w.tile());
+    }
+
+    @Test void 돌다가_메모리가_모자라_끄면_끄는_동안에도_까닭을_말한다() {
+        for (State now : List.of(State.STOPPING, State.OFF)) {   // 이음이 먼저 끊기면 끄는 중에 안내가 뜬다
+            VmStage.Why w = why(now, VmWhy.Kind.LOW_MEMORY, 1500);
+            assertEquals("폰 메모리가 부족하여 우분투를 껐습니다", w.title());
+            assertEquals(w.title(), w.phone());
+            assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n폰의 우분투 데스크톱 타일로 다시 시작", w.message());
+            assertEquals(R.string.home_desktop_no_room, w.tile());
+        }
+    }
+
+    @Test void 다른_Pocketop_이_켜져_있으면_그렇다고_말한다() {
+        VmStage.Why w = why(State.OFF, VmWhy.Kind.OTHER_APP);
+        assertEquals("다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음", w.title());
+        assertEquals(w.title(), w.phone());
+        assertTrue(w.message().contains("‘종료’"), w.message());
     }
 
     @Test void 디스크가_상하면_켜진_채로_남으므로_그동안_말한다() {

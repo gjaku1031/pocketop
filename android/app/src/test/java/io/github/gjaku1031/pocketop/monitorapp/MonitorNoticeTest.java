@@ -127,29 +127,6 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 폰의_메모리가_모자라면_얼마가_모자라고_무엇을_할지_말한다() {
-        MonitorNotice.State s = installed();
-        s.gaveUp = true;
-        s.shortMb = 596;
-        MonitorNotice n = MonitorNotice.of(s);
-        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
-        assertEquals("폰 메모리가 부족하여 우분투를 켜지 못함", n.title);
-        assertEquals(true, n.message.startsWith("596MB가 더 필요함\n"));
-        assertEquals(true, n.phone.contains("596MB"));
-        assertEquals(R.string.home_desktop_no_room, n.tile);
-    }
-
-    @Test
-    void 돌다가_메모리가_모자라_껐으면_모니터와_폰에서_까닭을_말한다() {
-        MonitorNotice.State s = installed();
-        s.gaveUp = s.ranOut = s.lost = true;
-        MonitorNotice n = MonitorNotice.of(s);
-        assertEquals("폰 메모리가 부족하여 우분투를 껐습니다", n.title);
-        assertEquals(n.title, n.phone);
-        assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n폰의 우분투 데스크톱 타일로 다시 시작", n.message);
-    }
-
-    @Test
     void 우분투를_껐으면_죽었다고_하지_않고_켜는_법을_말한다() {
         MonitorNotice.State s = installed();
         s.gaveUp = s.ubuntuOff = true;
@@ -168,16 +145,6 @@ class MonitorNoticeTest {
         assertEquals(MonitorNotice.Kind.FAILED, n.kind);
         assertEquals("데스크톱이 시작되지 않음", n.title);
         assertTrue(n.message.startsWith("폰의 우분투 데스크톱 타일로 다시 시작"), n.message);
-    }
-
-    @Test
-    void 다른_Pocketop_이_켜져_있으면_죽은_것이_아니라_그렇다고_말한다() {
-        MonitorNotice.State s = installed();
-        s.gaveUp = s.otherApp = true;
-        MonitorNotice n = MonitorNotice.of(s);
-        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 띄운다");
-        assertEquals("다른 Pocketop이 켜져 있어 데스크톱을 켜지 않음", n.title);
-        assertTrue(n.message.contains("‘종료’"), n.message);
     }
 
     @Test
@@ -233,19 +200,23 @@ class MonitorNoticeTest {
     @Test
     void 켜지_못한_까닭을_알면_모니터와_폰과_타일이_말한다() {
         MonitorNotice.State s = installed();
-        s.gaveUp = s.failed = true;
-        s.why = "저장 공간 부족: 100MB 남음, 500MB 필요";
-        s.whyTodo = R.string.notice_quit_hint;
-        s.whyTile = R.string.home_desktop_no_storage;
+        s.why = new MonitorNotice.Why(null, "저장 공간 부족\n비우기", "저장 공간 부족", R.string.home_desktop_no_storage);
+        assertEquals(MonitorNotice.Kind.STARTING, MonitorNotice.of(s).kind, "다시 켜기 시작했는데 앞의 까닭이 아직 남아 있다");
+        s.gaveUp = s.failed = s.lost = true;
         MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
         assertEquals("데스크톱이 시작되지 않음", n.title);
-        assertEquals(s.why + "\n폰의 우분투 데스크톱 타일로 다시 시작", n.message);
-        assertEquals(s.why, n.phone);
+        assertEquals("열려 있던 프로그램은 닫힘. 저장한 파일은 그대로\n저장 공간 부족\n비우기", n.message);
+        assertEquals("저장 공간 부족", n.phone);
         assertEquals(R.string.home_desktop_no_storage, n.tile);
-        s.whyTodo = 0;
-        assertEquals(s.why, MonitorNotice.of(s).message, "할 일이 까닭의 글에 있다");
-        s.shortMb = 10;
-        assertEquals("폰 메모리가 부족하여 우분투를 켜지 못함", MonitorNotice.of(s).title, "모자란 양을 아는 쪽이 먼저다");
+        s.failed = s.lost = false;
+        s.ubuntuOff = true;
+        assertEquals("우분투 꺼짐", MonitorNotice.of(s).title);
+        s.why = new MonitorNotice.Why("메모리 부족", "앱 닫기", "부족", R.string.home_desktop_no_room);
+        s.lost = true;
+        n = MonitorNotice.of(s);
+        assertEquals("메모리 부족", n.title, "제목이 있는 까닭은 제 글만 보인다");
+        assertEquals("앱 닫기", n.message);
     }
 
     @Test
@@ -260,15 +231,14 @@ class MonitorNoticeTest {
     }
 
     @Test
-    void 까닭이_늦게_오면_타일의_글이_바뀐_것을_안다() {
+    void 까닭이_늦게_오면_폰에도_다시_말한다() {
         MonitorNotice.State s = installed();
         s.gaveUp = true;
         MonitorNotice before = MonitorNotice.of(s);
-        assertTrue(before.sameTile(MonitorNotice.of(s)));
-        assertFalse(before.sameTile(null));
-        s.why = "저장 공간 부족";
-        s.whyTile = R.string.home_desktop_no_storage;
-        assertFalse(MonitorNotice.of(s).sameTile(before));
+        assertTrue(before.sameOnPhone(MonitorNotice.of(s)));
+        assertFalse(before.sameOnPhone(null));
+        s.why = new MonitorNotice.Why(null, "켜지 못함", "켜지 못함", R.string.home_desktop_failed);
+        assertFalse(MonitorNotice.of(s).sameOnPhone(before));
     }
 
     @Test

@@ -132,9 +132,8 @@ final class EngineParts {
                 };
                 if (now.step() != null) st.startingMs = Math.min(st.startingMs, now.stepMs());
                 st.diskBroken = now.diskBroken();
-                st.why = now.why();
-                st.whyTodo = now.todo();
-                st.whyTile = now.tile();
+                VmStage.Why why = now.why();
+                st.why = why == null ? null : new MonitorNotice.Why(why.title(), why.message(), why.phone(), why.tile());
             }
             @Override public void watch(Runnable r) { stage(app).add(r); }
             @Override public void unwatch(Runnable r) { stage(app).remove(r); }

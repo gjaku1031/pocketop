@@ -117,22 +117,30 @@ record VmWhy(Kind kind, String... args) {
     /** @return 이 까닭으로 켜지 못했다는 예외 */
     Refused refused() { return new Refused(this, null); }
 
-    /** @return {@link VmClient#shortMb} */
-    int shortMb() {
-        if (kind == Kind.LOW_MEMORY) return 0;
-        return kind == Kind.MEMORY && args.length > 1 ? Math.max(1, Integer.parseInt(args[1])) : -1;
-    }
-
-    /** @return 모니터 안내에서 까닭 아래에 적을 할 일의 글. 까닭의 글이 이미 말하거나 할 수 있는 일이 없으면 0 */
-    int todo() {
+    /** @return 모니터 안내와 폰이 할 말. 까닭을 더하면 여기서 정한다. 우분투 안에서 끈 것은 끈 사람이 아는 일이라 null */
+    VmStage.Why notice() {
         return switch (kind) {
-            case UNSUPPORTED, NO_API, PERMISSION, UNFINISHED, DISK_UNSURE, DISK_NEW, DISK_NEWER, DISK_OLDER, OTHER_APP, UPDATING, METERED -> 0;
-            case STORAGE -> R.string.vm_todo_storage;
-            case DISK_BUSY, STUCK -> R.string.vm_todo_disk_busy;
-            case CRASHING, RESTARTING, FORCED, PHONE_OFF, GUEST_OFF -> R.string.notice_quit_hint;
-            case MISSING, BROKEN, SIZE, MEMORY, START, NO_ANSWER, PANIC, LOW_MEMORY, SWAP_LOST, PINNED, BLIND, DIED, ABRUPT -> R.string.vm_todo_again;
+            case GUEST_OFF -> null;
+            case OTHER_APP -> titled(R.string.notice_other_app, Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app), R.string.home_desktop_failed);
+            case MEMORY -> {
+                int missing = Integer.parseInt(args[1]);
+                yield titled(R.string.notice_no_room, Texts.get(R.string.notice_no_room_hint, missing), Texts.get(R.string.notice_no_room_phone, missing), R.string.home_desktop_no_room);
+            }
+            case LOW_MEMORY -> titled(R.string.notice_ran_out, Texts.get(R.string.notice_lost_hint) + "\n" + Texts.get(R.string.notice_quit_hint), Texts.get(R.string.notice_ran_out),
+                    R.string.home_desktop_no_room);
+            case STORAGE -> plain(R.string.vm_todo_storage, R.string.home_desktop_no_storage);
+            case DISK_BUSY, STUCK -> plain(R.string.vm_todo_disk_busy, R.string.home_desktop_failed);
+            case CRASHING, RESTARTING, FORCED, PHONE_OFF -> plain(R.string.notice_quit_hint, R.string.home_desktop_failed);
+            case MISSING, BROKEN, SIZE, START, NO_ANSWER, PANIC, SWAP_LOST, PINNED, BLIND, DIED, ABRUPT -> plain(R.string.vm_todo_again, R.string.home_desktop_failed);
+            // 할 일이 까닭의 글에 있거나 할 수 있는 일이 없다
+            case UNSUPPORTED, NO_API, PERMISSION, UNFINISHED, DISK_UNSURE, DISK_NEW, DISK_NEWER, DISK_OLDER, UPDATING, METERED -> new VmStage.Why(null, text(), text(), R.string.home_desktop_failed);
         };
     }
+
+    private static VmStage.Why titled(int title, String message, String phone, int tile) { return new VmStage.Why(Texts.get(title), message, phone, tile); }
+
+    /** 까닭의 글 아래에 할 일 */
+    private VmStage.Why plain(int todo, int tile) { return new VmStage.Why(null, text() + "\n" + Texts.get(todo), text(), tile); }
 
     /** @return 사람이 읽을 글. 부른 스레드의 언어 ({@link Texts#inTerminal}) */
     String text() { return Texts.get(kind.text, (Object[]) args); }

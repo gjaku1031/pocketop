@@ -121,11 +121,8 @@ public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneA
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
-            st.otherApp = gui.desktopOtherApp();
             st.ubuntuOff = gui.desktopUbuntuOff();
             st.failed = gui.desktopFailed();
-            st.shortMb = gui.desktopShortMb();
-            st.ranOut = gui.desktopRanOut();
             st.lost = gui.desktopLost();
             st.startingMs = gui.desktopStartingMs();
             io.github.gjaku1031.pocketop.monitorapp.MonitorApps.boot().read(st);

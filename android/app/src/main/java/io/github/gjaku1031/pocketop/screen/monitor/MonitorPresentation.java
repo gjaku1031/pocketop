@@ -407,11 +407,10 @@ public class MonitorPresentation extends Presentation {
         } else {
             // 모니터 안내 (②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
             MonitorNotice n = session.apps().notice();
-            if (!n.sameTile(lastNotice)) {
+            if (!n.sameOnPhone(lastNotice)) {
                 android.util.Log.i("PocketopPresentation", "모니터 안내: " + n);
-                boolean said = lastNotice != null && lastNotice.kind == n.kind;   // 까닭이 늦게 와 타일의 글만 바뀌었다
                 lastNotice = n;
-                if (n.phone != null && !said) act.toast(PhoneHeadline.Toast.WARN, n.phone);
+                if (n.phone != null) act.toast(PhoneHeadline.Toast.WARN, n.phone);
                 session.apps().noticeChanged();
             }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);

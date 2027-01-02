@@ -4,8 +4,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
-import io.github.gjaku1031.pocketop.R;
-
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
@@ -32,11 +30,19 @@ public final class VmStage {
      * @param step       켜지는 차례. 꺼져 있거나 끄는 중이거나 모르면 null
      * @param stepMs     그 차례가 된 뒤 흐른 시간 (ms)
      * @param diskBroken 디스크를 읽거나 고치지 못해 켜지다 말았다. 가상 머신은 스스로 꺼지지 않는다
-     * @param why        꺼져 있는 까닭의 글. 부른 스레드의 언어다. 켜져 있거나, 우분투 안에서 껐거나, 모르면 null
-     * @param todo       그때 할 일의 글 ({@code R.string}). 까닭의 글에 있거나 까닭이 없으면 0
-     * @param tile       폰의 타일에 적을 글 ({@code R.string}). 따로 없으면 0
+     * @param why        꺼지는 중이거나 꺼져 있는 까닭. 켜져 있거나, 우분투 안에서 껐거나, 모르면 null
      */
-    public record Now(Step step, long stepMs, boolean diskBroken, String why, int todo, int tile) { }
+    public record Now(Step step, long stepMs, boolean diskBroken, Why why) { }
+
+    /**
+     * 우분투가 없는 까닭으로 할 말. 부른 스레드의 언어다.
+     *
+     * @param title   모니터 안내의 제목. 데스크탑이 없다는 여느 제목이면 null
+     * @param message 그 아래의 까닭과 할 일
+     * @param phone   폰에 잠깐 알릴 한 줄
+     * @param tile    폰의 타일에 적을 글 ({@code R.string})
+     */
+    public record Why(String title, String message, String phone, int tile) { }
 
     private final Executor main;
     private final LongSupplier clock;
@@ -85,12 +91,8 @@ public final class VmStage {
      * @return 마지막으로 들은 상태로 만든 답
      */
     public synchronized Now now(long nowMs) {
-        if (last == null) return new Now(null, 0, false, null, 0, 0);
-        VmWhy why = last.why();
-        // 끄는 중의 까닭은 꺼진 뒤에 말한다. 끊고도 멈춘 것을 보지 못한 것은 거기서 끝이다
-        if (why != null && (last.live() && why.kind() != VmWhy.Kind.STUCK || why.kind() == VmWhy.Kind.GUEST_OFF)) why = null;
-        return new Now(step, nowMs - since, last.live() && last.disk() == VmStatus.Disk.BROKEN, why == null ? null : why.text(), why == null ? 0 : why.todo(),
-                why != null && why.kind() == VmWhy.Kind.STORAGE ? R.string.home_desktop_no_storage : 0);
+        if (last == null) return new Now(null, 0, false, null);
+        return new Now(step, nowMs - since, last.live() && last.disk() == VmStatus.Disk.BROKEN, last.why() == null ? null : last.why().notice());
     }
 
     /** @return 우분투에 준 폰의 메모리 (kB): 가상 머신의 메모리와 담아 둔 스왑. 꺼져 있으면 0, 아직 모르면 -1 */

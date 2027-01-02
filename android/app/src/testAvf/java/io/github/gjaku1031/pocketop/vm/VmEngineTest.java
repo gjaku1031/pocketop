@@ -869,7 +869,7 @@ class VmEngineTest {
         });
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
-        assertEquals(596, engine.status().why().shortMb());
+        assertEquals("596", engine.status().why().args()[1]);
         assertEquals(0, vm.started.size());
     }
 
@@ -897,7 +897,7 @@ class VmEngineTest {
         phone.pool = 1798;
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MEMORY);
-        assertEquals(1, engine.status().why().shortMb());
+        assertEquals("1", engine.status().why().args()[1]);
         phone.pool = 1800;
         on();
         phone.pool = 3000;
