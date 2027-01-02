@@ -601,14 +601,14 @@ static void wait_writable(void *data, uint32_t scanouts)
 /* 남은 메모리를 다 쓴 뒤 프로그램이 새로 잡는 빠르기(초마다 바이트)와, 한 번에 가장 오래 붙잡는 시간 */
 #define OWN_SLOW_RATE (64ull << 20)
 #define OWN_HOLD_MAX_NS 1000000000ull
+/* 이 스레드가 배차 스레드다 */
+static _Thread_local bool t_dispatch;
 
 /*
  * virglrenderer 의 링 스레드가 부른다 (vkr_own_memory): 프로그램이 자원을 거치지 않고 잡는 GPU 메모리다. 게스트의 커널은 이것을 모르므로
  * outside_max 로 막지 못한다. 앱이 알려 준 남은 메모리를 다 쓰면 잡기를 늦춘다: 앱이 폰의 쉬는 앱을 정리하고 드라이버가 쥔 것이 돌아올 틈이다.
  * 거절하지는 않는다. 게스트의 드라이버는 답을 기다리지 않고 잡은 것으로 여겨, 거절하면 그 프로그램이 멈춘다
  */
-static _Thread_local bool t_dispatch;
-
 static void own_memory(void *data, int64_t bytes)
 {
 	struct pv_host *host = data;
