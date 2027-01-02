@@ -27,7 +27,7 @@
     <string name="vm_swap_set">%1$s로 설정함</string>
     <string name="vm_gpu_system">system: 데스크톱이 폰의 GPU 드라이버를 사용함</string>
     <string name="vm_gpu_radv">radv: 데스크톱이 앱에 든 RADV 드라이버를 사용함</string>
-    <string name="vm_gpu_unusable">system: 이 폰에서 RADV를 쓸 수 없어 폰의 드라이버를 사용함</string>
+    <string name="vm_gpu_unusable">system: RADV를 시작하지 못해 폰의 드라이버를 사용함. 다시 해 보려면 pocketop vm gpu radv</string>
     <string name="vm_gpu_ended">system: RADV를 쓰던 데스크톱이 갑자기 멈춰 폰의 드라이버를 사용함. 다시 해 보려면 pocketop vm gpu radv</string>
     <string name="vm_gpu_restarted">system: 데스크톱이 RADV를 쓰는 동안 폰이 다시 켜져 폰의 드라이버를 사용함. 다시 해 보려면 pocketop vm gpu radv</string>
     <string name="vm_gpu_next">%1$s로 설정함. 데스크톱을 다음에 연결할 때 적용됨</string>

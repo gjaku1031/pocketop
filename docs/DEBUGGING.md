@@ -188,6 +188,7 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 | `이음 1920x1080` | 게스트가 그리는 크기. `창` 과 다르면 늘려 보이는 것이다 |
 | `그리는 동안 …fps (박자 …ms)` | 움직임이 있던 동안의 장 수와 모니터의 박자. 가만히 있던 때는 빼고 센다 |
 | `놓친 박자` | 그리는 도중에 새 장이 없던 박자의 수 |
+| `GPU 메모리: Samsung Xclipse 960, 창 …` | 렌더러가 쓰는 드라이버. `pocketop vm gpu radv` 로 바꿨으면 `RADV` 가 들어 있다 |
 | `넘긴 뒤 집히기까지` | 게스트의 요청을 읽은 때부터 SurfaceFlinger 가 집은 때까지 |
 
 렌더러만 죽여 보기: `adb shell run-as io.github.gjaku1031.pocketop.avf kill -9 $(adb shell pidof io.github.gjaku1031.pocketop.avf:gpu)`. 우분투는 살아 있고 몇 초 뒤 화면이 돌아와야 한다. 10분 안에 두 번 죽이면 그만두므로 모니터를 다시 꽂거나 데스크탑을 껐다 켠다.

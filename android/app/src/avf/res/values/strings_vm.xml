@@ -27,7 +27,7 @@
     <string name="vm_swap_set">Set to %1$s</string>
     <string name="vm_gpu_system">system: the desktop uses the phone’s own GPU driver</string>
     <string name="vm_gpu_radv">radv: the desktop uses the app’s RADV driver</string>
-    <string name="vm_gpu_unusable">system: RADV doesn’t work on this phone, so the phone’s own driver is used</string>
+    <string name="vm_gpu_unusable">system: RADV couldn’t start, so the phone’s own driver is used. To try again: pocketop vm gpu radv</string>
     <string name="vm_gpu_ended">system: the desktop stopped unexpectedly while using RADV, so the phone’s own driver is used. To try again: pocketop vm gpu radv</string>
     <string name="vm_gpu_restarted">system: the phone restarted while the desktop was using RADV, so the phone’s own driver is used. To try again: pocketop vm gpu radv</string>
     <string name="vm_gpu_next">Set to %1$s. Takes effect the next time the desktop connects</string>
