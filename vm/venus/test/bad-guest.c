@@ -123,8 +123,6 @@ static void ring_write(uint32_t at, const void *data, uint32_t len)
 		win[PV_OFF_REQ + ((at + i) & (PV_REQ_SIZE - 1))] = ((const uint8_t *)data)[i];
 }
 
-static bool quiet; /* 적기만 하고 앱을 깨우지 않는다: 깨우는 길의 스레드가 CPU 를 기다리는 때 */
-
 static void request(struct pv_req req, const void *body)
 {
 	const uint32_t total = (sizeof(req) + req.body_len + 7) & ~7u;
@@ -136,7 +134,7 @@ static void request(struct pv_req req, const void *body)
 	ring_write(tail + sizeof(req), body, req.body_len);
 	tail += total;
 	__atomic_store_n(&ctrl->req_tail, tail, __ATOMIC_SEQ_CST);
-	if (!quiet && __atomic_exchange_n(&ctrl->host_waiting, 0, __ATOMIC_SEQ_CST))
+	if (__atomic_exchange_n(&ctrl->host_waiting, 0, __ATOMIC_SEQ_CST))
 		(void)!send(sock[1], "x", 1, MSG_DONTWAIT | MSG_NOSIGNAL);
 }
 
@@ -954,9 +952,9 @@ static void main_changes(void)
 	       (unsigned long long)stats.copied_frames, slowest * 1000);
 }
 
-/* ---- 늦은 장 찾아보기 ---- */
+/* ---- 도는 동안 앞당김 바꾸기 ---- */
 
-static void show_only(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
+static void drop_frame(void *user, uint32_t buffer, int fd, uint64_t frame, uint64_t flip_ns)
 {
 	(void)user;
 	(void)frame;
@@ -964,71 +962,35 @@ static void show_only(void *user, uint32_t buffer, int fd, uint64_t frame, uint6
 	pocketop_venus_released(venus, buffer, fd);
 }
 
-static void sleep_to(double at)
-{
-	while (now() < at)
-		usleep((useconds_t)((at - now()) * 1e6) + 1);
-}
-
-static unsigned long long looks(void)
-{
-	static const char mark[] = "찾아본 횟수 ";
-	char text[4096];
-	const char *at;
-
-	pocketop_venus_describe(venus, text, sizeof(text));
-	at = strstr(text, mark);
-	return at ? strtoull(at + sizeof(mark) - 1, NULL, 10) : 0;
-}
-
-/*
- * 게스트가 장을 적었는데 깨움이 늦는다. set_pace 의 look 이면 화면이 집기 전에 가져가고, 아니면 다음 깨움까지 그대로다.
- * 장이 오지 않는 화면에서는 스스로 깨지 않는다. 바쁜 기계에서도 갈리게 박자를 0.1초로 둔다.
- */
-static void late_kick(void)
+/* 게스트에 알린 vblank 가 바꾼 만큼 당겨지고, 0 이면 기본(1ms)으로 돌아간다 */
+static void lead_changes(void)
 {
 	static const struct pocketop_venus_display main_screen = {
-		.width = 64, .height = 64, .refresh_mhz = 10000, .buffer_count = 3, .vblank_lead_us = 30000, .present = show_only,
+		.width = 64, .height = 64, .refresh_mhz = 10000, .buffer_count = 3, .vblank_lead_us = 2000, .present = drop_frame,
 	};
 	const struct pv_flip flip = { .width = 64, .height = 64, .stride = 256, .guest_ns = 1 };
-	const double beat = 0.1;
 	const struct pv_disp *disp;
-	uint32_t in_time[2] = { 0 }, sent[2] = { 0 };
-	unsigned long long before, after;
-	double first, took;
+	uint64_t at[3] = { 0 };
+	double took;
 
 	screen = &main_screen;
 	begin();
 	disp = (struct pv_disp *)(win + PV_OFF_DISP);
 	resource_create(1, 0, 1 << 16);
-	first = now() + beat;
-	pocketop_venus_vsync(venus, (uint64_t)(first * 1e9), (uint64_t)(beat * 1e9));
-	pocketop_venus_latched(venus, 0, (uint64_t)(first * 1e9));
-	for (uint32_t i = 1; i <= 80; i++) {
-		const double latch = first + i * beat;
-		const bool look = i > 40;
-
-		if (i == 41)
-			pocketop_venus_set_pace(venus, 30000, true);
-		sleep_to(latch - 0.06);
-		quiet = i % 2; /* 하나 걸러 깨우지 않는다 */
-		request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = i, .body_len = sizeof(flip) }, &flip);
-		sleep_to(latch - 0.005);
-		if (quiet) {
-			sent[look]++;
-			in_time[look] += __atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) >= i;
-		}
-	}
-	quiet = false;
-	usleep(500000);
-	before = looks();
-	usleep(1000000);
-	after = looks();
+	request((struct pv_req){ .type = PV_REQ_FLIP, .res_id = 1, .arg0 = 1, .body_len = sizeof(flip) }, &flip);
+	for (uint32_t i = 0; i < 2000 && __atomic_load_n(&disp->taken, __ATOMIC_ACQUIRE) < 1; i++)
+		usleep(1000);
+	pocketop_venus_vsync(venus, (uint64_t)(now() * 1e9), 100000000);
+	pocketop_venus_latched(venus, 1, (uint64_t)(now() * 1e9));
+	at[0] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 3000);
+	at[1] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
+	pocketop_venus_set_lead(venus, 0);
+	at[2] = __atomic_load_n(&disp->vblank_ns, __ATOMIC_ACQUIRE);
 	if (!stop(&took))
 		result(false, "멈추지 못함");
-	result(!in_time[0] && in_time[1] >= sent[1] * 3 / 4 && before && after == before,
-	       "깨우지 않은 장 가운데 제때 가져간 것: 끔 %u/%u, 켬 %u/%u. 스스로 깬 횟수 %llu, 쉬는 1초에 %llu", in_time[0], sent[0], in_time[1],
-	       sent[1], before, after - before);
+	result(at[0] && at[0] - at[1] == 1000000 && at[2] - at[0] == 1000000, "2ms 에서 3ms 로 바꾸니 %lldus, 기본으로 바꾸니 %lldus 옮겨짐",
+	       (long long)(at[1] - at[0]) / 1000, (long long)(at[2] - at[0]) / 1000);
 }
 
 /* ---- 렌더러가 멈추는 때의 둘째 화면 ---- */
@@ -1118,7 +1080,7 @@ static const struct {
 	{ "second-same", second_same },
 	{ "main-changes", main_changes },
 	{ "second-stop", second_stop },
-	{ "late-kick", late_kick },
+	{ "lead-changes", lead_changes },
 };
 
 int main(int argc, char **argv)

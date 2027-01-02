@@ -264,14 +264,9 @@ pocketop_venus_set_display(struct pocketop_venus *venus, const struct pocketop_v
 POCKETOP_VENUS_API void
 pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_mhz);
 
-/*
- * 첫째 화면의 장을 제때 받는 법. 도는 동안 바꿔도 된다: 다음 박자부터 듣는다. 새 화면(set_display)은 제 것으로 다시 시작한다.
- *   lead_us   vblank_lead_us 와 같다
- *   look      참이면 장이 늘 오던 때에 안 왔을 때, 게스트가 깨워 주기를 기다리지 않고 요청 링을 몇 번 들여다본다. 깨우는 길의 스레드들이
- *             CPU 를 기다리는 동안 이미 적혀 있는 장을 건진다
- */
+/* 첫째 화면의 vblank_lead_us 를 도는 동안 바꾼다. 다음 박자부터 듣는다. 새 화면(set_display)은 제 것으로 다시 시작한다 */
 POCKETOP_VENUS_API void
-pocketop_venus_set_pace(struct pocketop_venus *venus, int32_t lead_us, bool look);
+pocketop_venus_set_lead(struct pocketop_venus *venus, int32_t lead_us);
 
 /*
  * 둘째 화면: 도는 동안 모니터를 하나 더 꽂고 뺀다. 게스트에는 그대로 모니터 하나가 꽂히고 빠진 것으로 보인다. config 에 화면을

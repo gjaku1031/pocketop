@@ -78,7 +78,6 @@ struct Monitor {
     bool direct = false;
     std::string noBuffers;  // 바로 그릴 버퍼를 만들지 못해 복사로 돌아간 까닭
     std::atomic<int32_t> leadUs = 0;
-    std::atomic<bool> look = false;  // 늦은 장을 깨움 없이 찾아본다 (pocketop_venus_set_pace)
     bool shown = false;  // 그림이 나온 적이 있다. Link 의 mutex 로 지킨다
     std::unique_ptr<Screen> screen;
 
@@ -302,7 +301,7 @@ struct Link {
 
     std::string way() {
         const auto m = monitor();
-        const std::string no = m->noBuffers.empty() ? venus->notDirect() : m->noBuffers, lead = (m->leadUs ? "+" + std::to_string(m->leadUs) : "") + (m->look ? "+찾아보기" : "");
+        const std::string no = m->noBuffers.empty() ? venus->notDirect() : m->noBuffers, lead = m->leadUs ? "+" + std::to_string(m->leadUs) : "";
         return (m->direct && no.empty() ? "바로" : "복사") + lead + (no.empty() ? "" : " (바로 그리는 길을 못 씀: " + no + ")") + ", 드라이버 " + venus->driver();
     }
 
@@ -310,9 +309,9 @@ struct Link {
     bool record(const std::string& folder) {
         const std::string want = property("debug.pocketop.frames");
         const auto m = monitor();
-        const bool paced = pace(*m);
-        // 모니터나 장을 받는 법이 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
-        drain(want != scene || m != recorded || paced);
+        const bool moved = lead(*m);
+        // 모니터나 앞에 두는 만큼이 바뀌면 거기서 끝낸다: 한 파일은 한 크기와 한 길의 것이다
+        drain(want != scene || m != recorded || moved);
         if (want == scene) return csv;
         scene = want;
         if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
@@ -329,13 +328,11 @@ struct Link {
     }
 
     // 속성이 바뀌었으면 데스크탑을 켠 채로 듣게 한다. 바뀌었으면 참
-    bool pace(Monitor& m) {
-        const int32_t lead = m.wantedLead();
-        const bool look = property("debug.pocketop.look") == "on";
-        if (lead == m.leadUs && look == m.look) return false;
-        venus->pace(lead, look);
-        m.leadUs = lead;
-        m.look = look;
+    bool lead(Monitor& m) {
+        const int32_t us = m.wantedLead();
+        if (us == m.leadUs) return false;
+        venus->lead(us);
+        m.leadUs = us;
         return true;
     }
 

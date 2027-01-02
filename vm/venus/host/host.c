@@ -484,36 +484,15 @@ static void watch_closing(struct pv_host *host)
 	atomic_store(&host->stuck_ctx, stuck);
 }
 
-/* 스스로 깨어 링을 볼 때까지 남은 시간. 없으면 거짓 */
-static bool until_look(struct pv_host *host, struct timespec *left)
-{
-	struct pv_screen *screen = &host->screens[PV_SCREEN_MAIN];
-	const uint64_t now = pv_now_ns();
-	uint64_t at = 0;
-
-	pthread_mutex_lock(&screen->mutex);
-	if (screen->display)
-		at = pv_display_look_at(screen->display, now);
-	pthread_mutex_unlock(&screen->mutex);
-	if (!at)
-		return false;
-	*left = (struct timespec){ .tv_sec = (time_t)((at - now) / 1000000000), .tv_nsec = (long)((at - now) % 1000000000) };
-	return true;
-}
-
-/* 새 요청이 올 때까지 잔다. 장이 늦으면 깨우지 않아도 일어난다. 끊겼으면 까닭을 돌려준다. */
+/* 새 요청이 올 때까지 잔다. 끊겼으면 까닭을 돌려준다. */
 static const char *sleep_until_kicked(struct pv_host *host)
 {
 	struct pollfd fds[2] = {
 		{ .fd = host->fd, .events = POLLIN },
 		{ .fd = host->stop_fd, .events = POLLIN },
 	};
-	struct timespec left = { .tv_nsec = 500000000 };
 	uint8_t buf[64];
-	bool look;
-	int n_ready;
 
-	host->looked = false;
 	if (host->closing)
 		watch_closing(host);
 	__atomic_store_n(&host->ctrl->host_waiting, 1, __ATOMIC_RELAXED);
@@ -523,14 +502,8 @@ static const char *sleep_until_kicked(struct pv_host *host)
 		return NULL;
 	}
 	atomic_fetch_add(&host->sleeps, 1);
-	look = until_look(host, &left);
-	n_ready = ppoll(fds, 2, look || host->closing ? &left : NULL, NULL);
-	if (n_ready < 0 && errno != EINTR)
+	if (poll(fds, 2, host->closing ? 500 : -1) < 0 && errno != EINTR)
 		return strerror(errno);
-	if (!n_ready && look) {
-		host->looked = true;
-		atomic_fetch_add(&host->looks, 1);
-	}
 	if (fds[0].revents) {
 		const ssize_t n = recv(host->fd, buf, sizeof(buf), MSG_DONTWAIT);
 
@@ -636,9 +609,6 @@ static void *dispatch_thread(void *arg)
 		const uint32_t tail = load_tail(host);
 
 		if (tail != host->req_head) {
-			if (host->looked)
-				atomic_fetch_add(&host->found, 1);
-			host->looked = false;
 			reason = drain_ring(host, tail, body);
 			last = pv_now_ns();
 		} else if (pv_now_ns() - last < host->spin_ns) {
@@ -647,8 +617,7 @@ static void *dispatch_thread(void *arg)
 #endif
 		} else {
 			reason = sleep_until_kicked(host);
-			if (!host->looked) /* 들여다보기만 한 것이면 지켜보지 않고 도로 잔다 */
-				last = pv_now_ns();
+			last = pv_now_ns();
 		}
 	}
 
@@ -1031,9 +1000,6 @@ void pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t siz
 	len = (size_t)snprintf(out, size, "%s, 창 %.1f/%zuMB (가장 큰 빈 자리 %.1fMB), 창 밖 %.1f/%zuMB", host->device, used / 1048576.0,
 			       (host->config.window_size - PV_OFF_DATA) >> 20, hole / 1048576.0,
 			       atomic_load(&host->outside_bytes) / 1048576.0, (size_t)(host->config.outside_max >> 20));
-	if (atomic_load(&host->looks) && len < size)
-		len += (size_t)snprintf(out + len, size - len, ", 늦은 장을 찾아본 횟수 %llu (찾음 %llu)",
-					(unsigned long long)atomic_load(&host->looks), (unsigned long long)atomic_load(&host->found));
 	for (uint32_t i = 0; i < n && len < size; i++)
 		len += (size_t)snprintf(out + len, size - len, "\n  %s#%u 창 %.1fMB, 밖 %.1fMB, 자원 %u",
 					shares[i].owner ? shares[i].name : "화면", shares[i].owner,
@@ -1122,14 +1088,14 @@ void pocketop_venus_set_refresh(struct pocketop_venus *venus, uint32_t refresh_m
 		tell_mode(host, PV_SCREEN_MAIN, width, height, refresh_mhz, direct ? PV_MODE_F_DIRECT : 0);
 }
 
-void pocketop_venus_set_pace(struct pocketop_venus *venus, int32_t lead_us, bool look)
+void pocketop_venus_set_lead(struct pocketop_venus *venus, int32_t lead_us)
 {
 	struct pv_host *host = (struct pv_host *)venus;
 	struct pv_screen *screen = &host->screens[PV_SCREEN_MAIN];
 
 	pthread_mutex_lock(&screen->mutex);
 	if (screen->display)
-		pv_display_pace(screen->display, lead_us, look);
+		pv_display_lead(screen->display, lead_us);
 	pthread_mutex_unlock(&screen->mutex);
 }
 

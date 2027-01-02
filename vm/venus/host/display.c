@@ -45,13 +45,6 @@
 #define MAX_SOURCES 16
 #define MAX_FRAMES 1024
 #define DEFAULT_LEAD_US 1000
-/*
- * 장은 보통 vblank 를 앞당긴 만큼보다 1.4ms 더 일찍 온다 (S26 에서 집기 3.4ms 앞, 앞당김 2ms). 1ms 를 더 기다려도 안 오면
- * 들여다보기 시작한다: 97% 의 장은 그 앞에 와서 더 깨는 일이 없다.
- */
-#define LOOK_BEFORE_LEAD_NS 400000
-#define LOOK_STEP_NS 300000
-#define LOOK_TIMES 5
 #define WRITE_WAIT_NS 100000000ull /* 화면이 놓지 않아도 이만큼(느린 화면은 네 박자) 뒤에는 그리게 한다 */
 #define HOST_POINTER VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT
 #define SYNC_FD VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT
@@ -177,8 +170,6 @@ struct pv_display {
 	int64_t phase_ns;	      /* 화면이 집는 때 - 박자 */
 	bool has_phase;
 	int64_t lead_ns;
-	bool look;
-	uint64_t flip_read_ns; /* 마지막 장이 온 때 */
 	int64_t offset_ns[2]; /* 우리 시계 - 게스트 시계. 가장 작았던 것: 지난 묶음과 이번 묶음 */
 	uint32_t offset_count;
 	uint64_t guest_frames[32]; /* 우리의 장 번호 → 게스트의 장 번호 */
@@ -222,7 +213,6 @@ static void learn_offset(struct pv_display *d, uint64_t guest_ns, uint64_t read_
 	const int64_t offset = (int64_t)(read_ns - guest_ns);
 
 	pthread_mutex_lock(&d->clock_mutex);
-	d->flip_read_ns = read_ns;
 	const bool first = d->offset_ns[0] == INT64_MAX && d->offset_ns[1] == INT64_MAX;
 	if (offset < d->offset_ns[1])
 		d->offset_ns[1] = offset;
@@ -267,35 +257,12 @@ static int64_t lead_of(int32_t us)
 	return us < 0 ? 0 : (us ? us : DEFAULT_LEAD_US) * 1000ll;
 }
 
-void pv_display_pace(struct pv_display *d, int32_t lead_us, bool look)
+void pv_display_lead(struct pv_display *d, int32_t lead_us)
 {
 	pthread_mutex_lock(&d->clock_mutex);
 	d->lead_ns = lead_of(lead_us);
-	d->look = look;
 	publish_clock(d);
 	pthread_mutex_unlock(&d->clock_mutex);
-}
-
-uint64_t pv_display_look_at(struct pv_display *d, uint64_t now)
-{
-	uint64_t at = 0;
-
-	pthread_mutex_lock(&d->clock_mutex);
-	if (d->look && d->period_ns && d->has_phase && d->flip_read_ns) {
-		const int64_t beat = (int64_t)d->period_ns;
-		const int64_t first = d->lead_ns + LOOK_BEFORE_LEAD_NS;
-		const int64_t past = ((int64_t)(now - d->base_ns) - d->phase_ns) % beat;
-		int64_t left = beat - (past < 0 ? past + beat : past); /* 다음에 집을 때까지 */
-
-		/* 이 박자의 장이 벌써 왔거나 들여다볼 때가 다 지났으면 다음 박자 */
-		if ((int64_t)(now - d->flip_read_ns) < beat - left || left <= first - (LOOK_TIMES - 1) * LOOK_STEP_NS)
-			left += beat;
-		/* 장이 이어서 오던 때만. 쉬는 화면은 깨우지 않는다 */
-		if ((int64_t)(now - d->flip_read_ns) + left < beat * 5 / 2)
-			at = now + (uint64_t)(left > first ? left - first : LOOK_STEP_NS - (first - left) % LOOK_STEP_NS);
-	}
-	pthread_mutex_unlock(&d->clock_mutex);
-	return at;
 }
 
 void pv_display_latched(struct pv_display *d, uint64_t frame, uint64_t time_ns)
