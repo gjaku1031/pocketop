@@ -30,7 +30,7 @@ public final class DebugFiles {
     private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
 
     /** {files 아래의 폴더, 이름의 끝}. tools/dev/adb-env.sh 의 도구들이 읽는 것과 같다 */
-    private static final String[][] LOGS = {{"gui", ".log"}, {"", "guest-install.log"}, {"moonlight", "frames.csv"}, {"moonlight/log", ".log"}, {"moonlight/log/bad", ".csv"}};
+    private static final String[][] LOGS = {{"vm", ".log"}, {"moonlight", "frames.csv"}, {"moonlight/log", ".log"}, {"moonlight/log/bad", ".csv"}};
 
     private DebugFiles() { }
 

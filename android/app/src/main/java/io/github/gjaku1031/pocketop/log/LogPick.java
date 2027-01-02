@@ -18,9 +18,9 @@ public final class LogPick {
      * 우리 앱의 태그. 일부러 뺀 것: 친 키를 적는 Pocketop·PocketopKeys·PocketopPhoneTerm, 터미널 글의 PocketopGhostty·PocketopSession, 알림 제목의
      * PocketopNotice, 명령의 인자와 답이 든 PocketopCommand, 주소를 적는 PocketopWeb·PocketopConnect·PocketopDesktopBar, 클립보드의 PocketopClip, 사용자 파일 이름의 PocketopBackup
      */
-    static final Set<String> APP = Set.of("PocketopAudio", "PocketopCamera", "PocketopCapability", "PocketopConnectRace", "PocketopGuestInstall", "PocketopGui",
-            "PocketopKeyGrab", "PocketopKeyboard", "PocketopLayer", "PocketopLinux", "PocketopMedia", "PocketopMemory", "PocketopMic", "PocketopMonitor", "PocketopMoonlight", "PocketopPacesetter",
-            "PocketopPhoneDark", "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
+    static final Set<String> APP = Set.of("PocketopAudio", "PocketopCamera", "PocketopCapability", "PocketopConnectRace", "PocketopGui",
+            "PocketopKeyGrab", "PocketopKeyboard", "PocketopMedia", "PocketopMemory", "PocketopMic", "PocketopMonitor", "PocketopMoonlight", "PocketopPacesetter",
+            "PocketopPhoneDark", "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "PocketopVm", "Fonts");
     static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
 
     /** 앱의 ID: 로그에 나오는 다른 앱의 이름과 가른다 */
@@ -28,8 +28,6 @@ public final class LogPick {
 
     /** logcat -v threadtime (uid 칸이 있을 수도 있다) */
     private static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
-    /** 창의 제목과 사람의 글이 실릴 수 있는 줄 */
-    private static final Pattern PERSONAL = Pattern.compile("(?i)caption|title|clipboard|klipper|notif|wl_?title|app_?id|clipdata");
 
     private LogPick() { }
 
@@ -91,17 +89,6 @@ public final class LogPick {
     }
 
     /**
-     * 데스크탑 로그(files/gui/app.log)의 줄. 우분투에서 연 모든 프로그램의 글이 섞이는 파일이라, 데스크탑을 이루는 프로그램이 적은 것만 담는다.
-     *
-     * @param line 데스크탑 로그 한 줄
-     * @return KWin·plasmashell·Pocketop 도우미 등이 적은 줄이고 창 제목·클립보드 같은 개인 낱말이 없으면 true
-     */
-    public static boolean desktop(String line) { return DESKTOP.matcher(line).find() && !PERSONAL.matcher(line).find(); }
-
-    private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|pocketop-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
-            + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
-
-    /**
      * 문라이트의 날짜별 기록({@code moonlight/log/})에서 스트림이 나빠진 까닭과 연결의 길만. logcat 과 꼴이 다르다: 태그가 없고 수준 한 글자뿐이다.
      * 나머지(10초마다의 수)는 앱 로그의 최근 30분에 있다
      *
@@ -114,21 +101,18 @@ public final class LogPick {
     private static final Pattern STREAM = Pattern.compile("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [IWE] (?:나빠짐|스트림 길): ");
 
     /**
-     * 컴포지터가 10초마다 적는 셈 (compositor.c, pocketoppace)인지. 앱 로그의 거의 다를 차지해, 보고가 크기를 넘으면 이것부터 덜어 낸다.
+     * 가상 머신의 기록({@code pocketop vm log} 가 읽는 것)에서 앱이 켜고 끈 차례, 설치와 부팅의 걸음, 디스크와 화면 장치의 커널 줄만. 콘솔에는 사람이 깐
+     * 서비스와 프로그램의 이름도 찍히므로 그 밖의 줄은 담지 않는다. 디스크 검사의 말에는 파일 이름이 든다
      *
-     * @param line logcat 한 줄
-     * @return 10초 셈 줄이면 true
-     */
-    public static boolean periodic(String line) { return PERIODIC.matcher(line).find(); }
-
-    @NotShown("기록의 줄머리")
-    private static final Pattern PERIODIC = Pattern.compile("DroidDeckWayland\\s*: \\[[\\w-]+\\] (?:last 10 s|최근 10초):");
-
-    /**
-     * 컴포지터 로그 섹션에 담을 줄인지: 창 제목·클립보드·알림 같은 개인 낱말이 든 줄만 뺀다.
-     *
-     * @param line 컴포지터 로그 한 줄
+     * @param line 콘솔 한 줄
      * @return 담아도 되면 true
      */
-    public static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }
+    public static boolean ubuntu(String line) { return UBUNTU.matcher(line).find() && !PROGRAM.matcher(line).find(); }
+
+    @NotShown("기록의 줄머리")
+    private static final Pattern UBUNTU = Pattern.compile("^(?:\\[pocketop \\d\\d:\\d\\d:\\d\\d\\] |pocketop: (?!install running |e2fsck |e2undo)|"
+            + "\\[ *\\d+\\.\\d+\\] (?:Kernel panic|Internal error|Unable to handle|rcu: INFO|pocketop_\\w+: |EXT4-fs|JBD2|I/O error|Buffer I/O))");
+    /** 커널이 프로그램의 이름을 적은 줄 */
+    @NotShown("기록의 낱말")
+    private static final Pattern PROGRAM = Pattern.compile("(?i)\\bcomm\\b|\\(\\d+\\) 에게");
 }

@@ -45,7 +45,14 @@ public final class AndroidReport {
     private AndroidReport() { }
 
     /**
-     * 문제 보고 하나를 모은다: 크래시·설정·앱 로그·스트림·설치·데스크탑·컴포지터 로그를 이 폰이 아는 이름으로 가려 담는다.
+     * 보고에 담을 가상 머신의 기록이 어디 있는지 꽂는다. 거기서도 {@link LogPick#ubuntu} 가 고른 줄만 담는다.
+     *
+     * @param files 앱 폴더 안의 기록 파일들, 오래된 것부터. 아직 없는 것이 있어도 된다
+     */
+    public static void ubuntuLogs(List<File> files) { GuestLogs.ubuntu(files); }
+
+    /**
+     * 문제 보고 하나를 모은다: 크래시·설정·앱 로그·스트림·가상 머신의 기록을 이 폰이 아는 이름으로 가려 담는다.
      * logcat 과 파일을 읽어 오래 걸리므로 메인 스레드에서 부르지 않는다.
      *
      * @param c       아무 Context
@@ -70,9 +77,7 @@ public final class AndroidReport {
         List<String> stream = new ArrayList<>();
         for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
         s.add(new Report.Section(Texts.get(R.string.report_stream_log), stream));
-        s.add(new Report.Section(Texts.get(R.string.report_install_log), GuestLogs.install(files)));
-        s.add(new Report.Section(Texts.get(R.string.report_desktop_log), GuestLogs.desktop(files)));
-        s.add(new Report.Section(Texts.get(R.string.report_compositor_log), GuestLogs.compositor(files)));
+        s.add(new Report.Section(Texts.get(R.string.report_ubuntu_log), GuestLogs.ubuntu()));
         // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));

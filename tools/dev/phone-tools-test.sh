@@ -200,16 +200,16 @@ echo "== 화면·로그"
 fresh; printf 'Display 11 (HWC display 0): port=0 displayName=""\nDisplay 22 (HWC display 2): port=1 displayName="M"\n' > "$F/displays"
 run "$dbg/shot.sh" monitor "$T/m.png"; is "모니터 화면을 뜬다" 0 "$T/m.png"; yes_ "모니터의 번호로 떴다" grep -q 모니터 "$T/m.png"
 sed -i 2d "$F/displays"; run "$dbg/shot.sh" monitor "$T/none.png"; is "모니터가 없으면 1" 1 "monitor 화면이 없음"; yes_ "빈 파일을 남기지 않는다" [ ! -e "$T/none.png" ]
-fresh; mkdir -p "$F/app/files/gui"; echo w > "$F/app/files/gui/wayland.log"; echo g > "$F/app/files/guest-install.log"
+fresh; mkdir -p "$F/app/files/vm"; echo w > "$F/app/files/vm/console.log"; echo g > "$F/app/files/vm/last.log"
 echo "12-01 I x" > "$F/log"; echo "E AndroidRuntime: Process: io.github.gjaku1031.pocketop.avf, PID: 1" > "$F/crash"
 run "$dbg/logs.sh" "$T/logs"; is "로그를 받아 센다" 0 "자바로 죽음: 1 · 네이티브로 죽음: 0"
-yes_ "앱의 파일도 받는다" [ "$(cat "$T/logs/gui/wayland.log" "$T/logs/guest-install.log")" = $'w\ng' ]
+yes_ "앱의 파일도 받는다" [ "$(cat "$T/logs/vm/console.log" "$T/logs/vm/last.log")" = $'w\ng' ]
 touch "$F/release"; run "$dbg/logs.sh" "$T/logs2"; is "release 종류에서 개발자 옵션이 꺼졌으면 3 으로 끝나되 나머지는 받는다" 3 "개발자 옵션" "앱의 파일은 못 받음" "자바로 죽음: 1" "앱의 파일이 빠진 채 받음"
 yes_ "나머지는 받아 두었다" [ -s "$T/logs2/crash.txt" ]
 touch "$F/developer"; : > "$F/log"; run "$dbg/logs.sh" "$T/logs3"; is "켜져 있으면 앱이 복사해 준 것을 받는다" 0 "받음"
-yes_ "내용이 같다" [ "$(cat "$T/logs3/gui/wayland.log" "$T/logs3/guest-install.log")" = $'w\ng' ]
-rm "$F/release"; ln -s 없음 "$F/app/files/gui/a.log"; run "$dbg/logs.sh" "$T/logs4"; is "하나를 못 받아도 나머지를 받고 3 으로 끝난다" 3 "gui/a.log 을 다 받지 못함" "앱의 파일이 빠진 채 받음"
-yes_ "그 뒤의 파일도 받았다" [ "$(cat "$T/logs4/gui/wayland.log" "$T/logs4/guest-install.log")" = $'w\ng' ]
+yes_ "내용이 같다" [ "$(cat "$T/logs3/vm/console.log" "$T/logs3/vm/last.log")" = $'w\ng' ]
+rm "$F/release"; ln -s 없음 "$F/app/files/vm/a.log"; run "$dbg/logs.sh" "$T/logs4"; is "하나를 못 받아도 나머지를 받고 3 으로 끝난다" 3 "vm/a.log 을 다 받지 못함" "앱의 파일이 빠진 채 받음"
+yes_ "그 뒤의 파일도 받았다" [ "$(cat "$T/logs4/vm/console.log" "$T/logs4/vm/last.log")" = $'w\ng' ]
 
 echo "== 문라이트 재기"
 run bash "$dbg/test.sh"; is "분석 스크립트의 시험" 0 "모두 통과"

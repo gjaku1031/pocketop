@@ -385,9 +385,6 @@
     <string name="log_update">Pocketop updates</string>
     <string name="log_pacesetter">reference display</string>
     <string name="log_command">Commands</string>
-    <string name="log_ubuntu_install">Ubuntu install and update log file</string>
-    <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, browser)</string>
-    <string name="log_compositor">compositor stats file (stats and pace every 10 seconds)</string>
     <string name="log_display">monitor connection record, the same as in “Report a problem” (system display log, modes, connection attempts; needs wireless debugging set up)</string>
     <string name="log_read_title">Read logs</string>
     <string name="log_read_desc">Read the end of Pocketop’s logs. source: %1$s. Secrets are masked.</string>
@@ -1244,7 +1241,6 @@
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">No app to share the report with</string>
     <string name="report_cut">(%1$d earlier lines left out)</string>
-    <string name="report_thinned">(%1$d older 10-second lines left out)</string>
     <string name="report_no_names">(Left out because device names couldn’t all be checked. Try again in a moment)</string>
     <string name="report_nothing">(nothing)</string>
     <string name="report_other_value">(another value)</string>
@@ -1272,9 +1268,7 @@
     <string name="report_display_unplugged">(no monitor connected)</string>
     <string name="report_display_unread">(couldn’t read)</string>
     <string name="report_stream_log">Game streaming: when it got worse (last 2 days)</string>
-    <string name="report_install_log">Ubuntu install log</string>
-    <string name="report_desktop_log">Desktop log</string>
-    <string name="report_compositor_log">Monitor display log</string>
+    <string name="report_ubuntu_log">Virtual machine log (this start and the one before)</string>
 
 
     <!-- 요청의 결과 (notice/Outcome) -->

@@ -27,6 +27,7 @@ import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.screen.monitor.PhoneSide;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
 import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
 import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
@@ -66,6 +67,7 @@ final class EngineParts {
         GuestBackup.use(AvfGuestBackup::new);
         ImportCommands.use(() -> new ImportResults(app));
         AppAdb.plugIn();
+        AndroidReport.ubuntuLogs(VmService.logs(app));
         Capabilities.use(VmFacts.ability(app));
         PhoneSide.lead();
         VmCommands.use(vm, new GpuDriver(app.getFilesDir()));

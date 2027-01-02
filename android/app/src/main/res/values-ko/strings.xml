@@ -385,9 +385,6 @@
     <string name="log_update">Pocketop 업데이트</string>
     <string name="log_pacesetter">기준 화면</string>
     <string name="log_command">명령</string>
-    <string name="log_ubuntu_install">우분투 설치·갱신 로그 파일</string>
-    <string name="log_desktop_apps">데스크톱 앱 출력 파일 (KWin·plasmashell·브라우저)</string>
-    <string name="log_compositor">컴포지터 통계 파일 (10초마다 stats·pace)</string>
     <string name="log_display">모니터 연결 기록. 문제 보고에 담는 것과 같다 (시스템의 화면 로그·모드 표·연결 시도, 무선 디버깅 준비 필요)</string>
     <string name="log_read_title">로그 읽기</string>
     <string name="log_read_desc">Pocketop의 로그 끝부분을 읽는다. source: %1$s. 비밀 값은 가려져 나온다.</string>
@@ -1244,7 +1241,6 @@
     <string name="report_not_saved">보고를 저장할 수 없습니다</string>
     <string name="report_not_shared">보고를 공유할 앱 없음</string>
     <string name="report_cut">(앞의 %1$d줄은 길어서 뺌)</string>
-    <string name="report_thinned">(10초마다 적는 줄 %1$d개는 길어서 뺌)</string>
     <string name="report_no_names">(이 폰에 연결된 기기 이름을 모두 확인하지 못해 이 로그를 뺌. 잠시 뒤 다시 열기)</string>
     <string name="report_nothing">(없음)</string>
     <string name="report_other_value">(다른 값)</string>
@@ -1272,9 +1268,7 @@
     <string name="report_display_unplugged">(연결된 모니터 없음)</string>
     <string name="report_display_unread">(읽지 못함)</string>
     <string name="report_stream_log">게임 스트리밍이 나빠진 때 (최근 이틀)</string>
-    <string name="report_install_log">우분투 설치 로그</string>
-    <string name="report_desktop_log">데스크톱 로그</string>
-    <string name="report_compositor_log">모니터 화면 로그</string>
+    <string name="report_ubuntu_log">가상 머신 기록 (이번과 바로 앞에 켠 것)</string>
 
 
     <!-- 요청의 결과 (notice/Outcome) -->
