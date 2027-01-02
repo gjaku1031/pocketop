@@ -8,6 +8,7 @@
 | [`camera/`](camera/README.md) | 폰의 카메라를 `/dev/video0` 으로 보이는 데몬 `pocketop-camera` | `camera/` |
 | `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopLayout` |
 | `net/` | 우분투의 주소로 바로 들어오는 연결을 막는 방화벽, 폰의 네트워크가 바뀐 뒤 살피기 ([README](net/README.md)) | `net/` |
+| `phone/` | 폰의 화면을 둘째 모니터로 쓰는 동안 KWin 이 두 화면을 어떻게 놓았는지 알리는 `pocketop-screens`. 데몬이 아니다: 앱이 그동안만 돌린다 | `gui/LayoutFeed` |
 | `video/` | 영상을 폰의 칩으로 풀지 정하는 `pocketop-video`: 앱이 데스크탑을 켜기 직전에 부른다. 드라이버는 [`vm/video/`](../video/README.md) 가 짓는다 | `gui/GuestVideo` |
 | `import/` | 홈을 들여오고 내보내는 `pocketop-home`: 백업에서 옮겨 오기, 이 판의 백업, 꾸러미 깔기 | `backup/HomeTool` |
 
@@ -27,6 +28,9 @@
 ```sh
 python3 vm/session/clip/test.py          # 가짜 KWin 과 가짜 앱. 40초, CI 도 돈다
 python3 tools/ci/pocketop-ime-test.py    # 입력기
+python3 vm/session/phone/test/test.py    # 가짜 KWin. 1초, CI 도 돈다
+vm/session/phone/desktop-test.sh         # 둘째 모니터를 QEMU 의 KDE 에서 꽂고, 돌리고, 뺀다. 20분. 러너에서는 vm-system.yml 의 phone
+vm/session/ime/test/run.sh               # 한글을 진짜 KWin 에서 Qt 와 GTK4 의 입력란에. 데스크탑의 꾸러미로 이미지를 만든다. docker, 1분
 vm/session/import/test.sh                # 지어낸 백업을 진짜 relay 로 옮기고, 뜨고, 되돌린다. docker, 3분
 vm/session/import/desktop-test.sh        # 같은 것을 QEMU 의 KDE 와 ext4 에서, 전원도 끊어 본다. 러너에서는 vm-system.yml 의 home
 ```

@@ -91,6 +91,7 @@ struct flip {
 struct pv_display {
 	struct pv_host *host;
 	struct pocketop_venus_display config;
+	void *user; /* present 에 넘길 것 */
 	struct pv_disp *shared;
 
 	VkInstance instance;
@@ -1103,7 +1104,7 @@ static void next_frame(struct pv_display *d, const struct flip *flip)
 static void give(struct pv_display *d, uint32_t index, int ready_fd, uint64_t flip_ns)
 {
 	if (!atomic_load(&d->host->stopping))
-		d->config.present(d->host->config.user, index, ready_fd, d->frame, flip_ns);
+		d->config.present(d->user, index, ready_fd, d->frame, flip_ns);
 	else if (ready_fd >= 0)
 		close(ready_fd);
 }
@@ -1299,6 +1300,11 @@ static void *display_thread(void *arg)
 
 /* ---- 밖에서 부르는 것 ---- */
 
+bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info)
+{
+	return info->width == d->config.width && info->height == d->config.height;
+}
+
 /* 배차 스레드가 부른다. 틀리면 까닭을 돌려준다. */
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
 			    uint64_t render_ns)
@@ -1307,7 +1313,7 @@ const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const stru
 	const uint64_t now = pv_now_ns();
 	struct pv_res *old;
 
-	if (info->width != d->config.width || info->height != d->config.height || info->stride % 4 || info->offset % 4 ||
+	if (!pv_display_fits(d, info) || info->stride % 4 || info->offset % 4 ||
 	    info->stride < row ||
 	    (uint64_t)info->offset + (uint64_t)info->stride * (info->height - 1) + row > res->range.size)
 		return "화면에 낼 그림의 꼴이 틀림";
@@ -1526,9 +1532,8 @@ static bool check_config(struct pv_host *host, const struct pocketop_venus_displ
 	return true;
 }
 
-struct pv_display *pv_display_create(struct pv_host *host)
+struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop_venus_display *config, uint32_t shared)
 {
-	const struct pocketop_venus_display *config = host->config.display;
 	pthread_condattr_t monotonic;
 	struct pv_display *d;
 
@@ -1540,7 +1545,8 @@ struct pv_display *pv_display_create(struct pv_host *host)
 	d->host = host;
 	d->config = *config;
 	d->config.buffers = NULL; /* 앱의 배열은 부른 뒤 없어질 수 있다 */
-	d->shared = (struct pv_disp *)(host->win + PV_OFF_DISP);
+	d->user = config->user ? config->user : host->config.user;
+	d->shared = (struct pv_disp *)(host->win + shared);
 	d->busy = d->busy_fd = d->front = -1;
 	d->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
 	d->offset_ns[0] = d->offset_ns[1] = INT64_MAX;

@@ -2,8 +2,8 @@ package io.github.gjaku1031.pocketop.phoneoutput;
 
 /**
  * 두 출력에 걸친 마우스 자리. 모니터 위의 자리는 마우스 쪽({@code MouseController})이 쥐고, 여기는 마우스가
- * 폰 출력으로 넘어갔는지와 그 안의 자리를 쥔다. 옮긴 자리가 다른 출력 안이면 넘어가고, 어느 출력도 아니면 있던 출력의
- * 가장자리에서 멈춘다 (맥·윈도우의 여러 모니터와 같다). 넘어가는지는 여기서만 정한다: 컴포지터는 받은 자리를 그대로 쓴다.
+ * 폰 출력으로 넘어갔는지와 그 안의 자리를 쥔다. 옮긴 자리가 다른 출력 안이거나 두 출력 사이의 좁은 틈이면 넘어가고, 어느 출력도 아니면 있던 출력의
+ * 가장자리에서 멈춘다 (맥·윈도우의 여러 모니터와 같다). 넘어가는지는 여기서만 정한다: 데스크탑 서비스는 받은 자리를 그대로 쓴다.
  * <p>
  * 주고받는 자리는 두 출력의 픽셀이고 배치({@link PhoneOutputLayout})는 KWin 의 논리 좌표다. KDE 의 배율이 100% 가 아니면
  * 둘이 다르므로 출력마다 비율을 곱한다. 순수 계산, 메인 스레드.
@@ -101,7 +101,7 @@ public final class PhoneOutputPointer {
         float px = (float) l.phoneW / phonePxW(), py = (float) l.phoneH / phonePxH();
         if (!onPhone) {
             float gx = l.monitorX + (monitorX + dx) * mx, gy = l.monitorY + (monitorY + dy) * my;
-            if (!l.inMonitor(gx, gy) && l.inPhone(gx, gy)) {
+            if (!l.inMonitor(gx, gy) && l.nearPhone(gx, gy)) {
                 onPhone = true;
                 phoneX = clamp((gx - l.phoneX) / px, phonePxW());
                 phoneY = clamp((gy - l.phoneY) / py, phonePxH());
@@ -110,7 +110,7 @@ public final class PhoneOutputPointer {
             return new Spot(false, clamp(monitorX + dx, monitorPxW()), clamp(monitorY + dy, monitorPxH()));
         }
         float gx = l.phoneX + phoneX * px + dx * mx, gy = l.phoneY + phoneY * py + dy * my;
-        if (!l.inPhone(gx, gy) && l.inMonitor(gx, gy)) {
+        if (!l.inPhone(gx, gy) && l.nearMonitor(gx, gy)) {
             onPhone = false;
             return new Spot(false, clamp((gx - l.monitorX) / mx, monitorPxW()), clamp((gy - l.monitorY) / my, monitorPxH()));
         }

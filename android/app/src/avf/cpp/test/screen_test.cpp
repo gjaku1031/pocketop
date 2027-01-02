@@ -214,6 +214,12 @@ static void 모니터를_뽑고_꽂기() {
     same(fake::take(), "a:2|", "자리는 창마다 한 번만 정한다");
     same(r.take(), "놓음 1|집음 3|", "물러난 장을 돌려준다");
 
+    s->window(&a, {0, 0, 2, 0, 3});
+    fake::deliver();
+    fake::deliver();
+    same(fake::take(), "a:-|a:2 x2.00 (0,0)|", "주사율이 0 이면 안드로이드에 청하지 않는다");
+    same(r.take(), "집음 3|", "자리만 바뀐 장도 돌려주지 않는다");
+
     s->window(nullptr, {});
     fake::deliver();
     same(fake::take(), "a:-|", "뽑으면 창에서 뗀다");
@@ -346,12 +352,23 @@ static void 렌더러() {
     expect(v->stats().contexts == 3, "숫자를 묻는다");
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
+    std::string shown;
+    Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, nullptr, nullptr};
+    second.present = [&](uint32_t buffer, int, uint64_t frame, uint64_t) { shown += std::to_string(buffer) + " " + std::to_string(frame) + "|"; };
+    expect(v->second(&second), "둘째 화면을 꽂는다");
+    same(shown, "1 1|", "둘째의 장은 둘째에게 온다");
+    v->secondReleased(1, 6);
+    v->secondLatched(1, 8);
+    v->secondVsync(3, 5);
+    second.width = 13;
+    expect(!v->second(&second), "못 만들면 거짓");
+    expect(v->second(nullptr), "뺀다");
     window[0] = 3;
     expect(!v->stop(), "못 멈추면 그렇다고 답한다");
     window[0] = 0;
     expect(v->stop(), "멈춘다");
     v.reset();
-    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|stop 0 0|", "알림이 차례로 닿는다");
+    same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
     same(logged, "드라이버|들이지 못함|드라이버|답하지 않음|드라이버|멈춤|", "글은 줄마다 바로 나간다");
 }
 

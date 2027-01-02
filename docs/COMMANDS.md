@@ -90,7 +90,7 @@
 | `stream close` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 끊기 |
 | `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
 | `terminal close` | 개발자 옵션 | 됨 |  | 폰 터미널 닫기 |
-| `second-screen on [--restart]` | 개발자 옵션 |  |  | 폰을 둘째 화면으로 |
+| `second-screen on` | 개발자 옵션 |  |  | 폰을 둘째 화면으로 |
 | `second-screen off` | 개발자 옵션 | 됨 |  | 둘째 화면 끄기 |
 | `second-screen status` | 늘 | 됨 |  | 둘째 화면 상태 |
 | `capture status` | 늘 | 됨 |  | 입력 잡기 상태 |
