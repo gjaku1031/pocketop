@@ -5,7 +5,7 @@
  * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). SIGHUP 이면 <PNG 폴더>/second 를 읽어 둘째 화면을 그 꼴로 다시 꽂거나, off 면 뺀다.
  * SIGQUIT 이면 <PNG 폴더>/main 을 읽어 모니터를 그 꼴로 갈아 끼운다. @75 처럼 주사율만 있으면 그것만 바꾼다.
  * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이고,
- * PV_OUTSIDE_MB 는 outside_max, PV_OWN_FLOOR_MB 와 PV_OWN_HARD_MB 는 own_floor 와 own_hard, PV_HEAP_MB 는 heap_max 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
+ * PV_OUTSIDE_MB 는 outside_max, PV_OWN_FLOOR_MB 와 PV_OWN_HARD_MB 는 own_floor 와 own_hard 다. PV_SHARE 를 주면 그 이름의 추상 유닉스 소켓에서 pocketop_venus_share 를 대신 부른다
  * (앱의 :gpu 가 :video 에 하는 일): 자원 번호 4바이트를 받아 [상태 4바이트][0 4바이트][크기 8바이트] 와 파일 하나를 준다.
  * PV_VULKAN 은 vulkan_driver 다.
  * 5초마다, 그리고 끝날 때 통계 한 줄(화면이 있으면 SCREEN 줄도)을 낸다. SIGUSR1 이면 바로 낸다. SIGUSR2 이면
@@ -258,7 +258,6 @@ int main(int argc, char **argv)
 	config.outside_max = (uint64_t)env_number("PV_OUTSIDE_MB") << 20;
 	config.own_floor = (uint64_t)env_number("PV_OWN_FLOOR_MB") << 20;
 	config.own_hard = (uint64_t)env_number("PV_OWN_HARD_MB") << 20;
-	config.heap_max = (uint64_t)env_number("PV_HEAP_MB") << 20;
 	/* 멈췄을 때 시험 스크립트가 gdb 로 들여다본다 */
 	prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
 	sigemptyset(&set);
