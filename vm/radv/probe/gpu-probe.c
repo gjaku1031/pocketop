@@ -868,7 +868,7 @@ static void modifier_size(struct gpu *w, struct gpu *r, uint8_t *win, uint32_t w
 	const VkBufferImageCopy region = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { width, height, 1 } };
 	VkRenderPass pass;
 	VkDeviceMemory a, b;
-	VkBuffer from = host_buffer(w, win, 36 * MB, type, &a), to = host_buffer(r, win + 36 * MB, 36 * MB, type, &b);
+	VkBuffer from = host_buffer(w, win, 56 * MB, type, &a), to = host_buffer(r, win + 56 * MB, 56 * MB, type, &b);
 
 	VK(w->CreateRenderPass(w->dev, &pass_info, NULL, &pass));
 	w->GetPhysicalDeviceFormatProperties2(w->phys, VK_FORMAT_B8G8R8A8_UNORM, &props);
@@ -931,12 +931,12 @@ static void modifier_size(struct gpu *w, struct gpu *r, uint8_t *win, uint32_t w
 		}
 		external.pNext = &given;
 		ret = r->CreateImage(r->dev, &info, NULL, &ri);
-		if (ret != VK_SUCCESS || req.size > 40 * MB) {
+		if (ret != VK_SUCCESS || req.size > 64 * MB) {
 			result(what, false, "읽는 그림 만들기 %d, %llu 바이트", ret, (unsigned long long)req.size);
 			continue;
 		}
-		VK(import_host(w, win + 76 * MB + 4096, 40 * MB, type, &wm));
-		VK(import_host(r, win + 76 * MB + 4096, 40 * MB, type, &rm));
+		VK(import_host(w, win + 112 * MB + 4096, 64 * MB, type, &wm));
+		VK(import_host(r, win + 112 * MB + 4096, 64 * MB, type, &rm));
 		VK(w->BindImageMemory(w->dev, wi, wm, 0));
 		VK(r->BindImageMemory(r->dev, ri, rm, 0));
 		const VkImageViewCreateInfo view_info = {
@@ -970,7 +970,7 @@ static void modifier_size(struct gpu *w, struct gpu *r, uint8_t *win, uint32_t w
 			barrier(r, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
 			submit(r);
 			wait_gpu(r);
-			const uint32_t *got = (const uint32_t *)(win + 36 * MB);
+			const uint32_t *got = (const uint32_t *)(win + 56 * MB);
 			if (!draw) {
 				copied += wrong(got, bytes, 500 + i) != 0;
 				continue;
@@ -996,13 +996,14 @@ static void modifier_size(struct gpu *w, struct gpu *r, uint8_t *win, uint32_t w
 	r->FreeMemory(r->dev, b, NULL);
 }
 
-/* 2560 은 AMD 의 화면 장치가 압축된 그림에 두는 한도다 (patches/0004). 그 앞뒤와 4K 를 본다 */
+/* 2560 은 AMD 의 화면 장치가 압축된 그림에 두는 한도다 (patches/0004). 그 앞뒤와 4K, 그보다 큰 것을 본다 */
 static void test_modifier(struct gpu *w, struct gpu *r)
 {
 	static const struct { uint32_t w, h, frames; } sizes[] = {
 		{ 1100, 700, 20 }, { 2560, 1440, 6 }, { 2562, 1440, 6 }, { 2620, 1500, 6 }, { 1440, 2562, 6 }, { 3840, 2160, 6 },
+		{ 5265, 2430, 6 }, /* 4K 보다 큰 것 하나 */
 	};
-	uint8_t *win = window(128 * MB);
+	uint8_t *win = window(192 * MB);
 
 	for (uint32_t i = 0; i < sizeof(sizes) / sizeof(*sizes); i++)
 		modifier_size(w, r, win, sizes[i].w, sizes[i].h, sizes[i].frames);
