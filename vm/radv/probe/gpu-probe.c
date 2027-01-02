@@ -8,6 +8,7 @@
  *   gpu-probe modifier <드라이버>           두 프로그램이 나눠 쓰는 창의 그림(수정자마다): 한쪽이 그린 것을 다른 쪽이 똑같이 읽는지
  *   gpu-probe ahb    <쓰는 것> <읽는 것>    화면 버퍼를 한 드라이버가 쓰고 다른 드라이버가 읽어 같은 그림인지, 복사에 드는 시간
  *   gpu-probe submit <드라이버>             들인 메모리의 크기마다 제출 한 번에 드는 CPU 시간과, 드라이버가 커널에 준 버퍼 목록
+ *   gpu-probe free   <드라이버>             GPU 가 바쁠 때 메모리를 놓으면 드라이버가 기다리는지 (놓는 것은 그 일이 쓰지 않는 메모리다)
  *
  * 줄은 GP|<시험>|<무엇>|PASS 또는 FAIL|<수> 이고 끝에 GP|<시험>|done|… 이 온다. 하나라도 FAIL 이면 1 로 끝난다.
  */
@@ -482,6 +483,8 @@ static struct {
 	uint32_t user[64], users;      /* userptr 로 만든 버퍼의 번호 */
 	struct bo_lists lists[256];    /* 미리 만들어 둔 목록 */
 	uint32_t submits, calls, bos, user_bos;
+	uint8_t order[16]; /* 마지막으로 비운 뒤 부른 차례 */
+	uint32_t ordered;
 	double submit_us;
 } seen;
 
@@ -537,6 +540,8 @@ static int seen_ioctl(int fd, unsigned long request, ...)
 
 	if (nr)
 		seen.calls++;
+	if (nr && seen.ordered < 16)
+		seen.order[seen.ordered++] = (uint8_t)nr;
 	if (nr == 0x44) {
 		seen.submits++;
 		seen.submit_us += now_us() - start;
@@ -687,6 +692,56 @@ static void test_submit(struct gpu *g)
 		g->FreeMemory(g->dev, m, NULL);
 	}
 	g->DestroyBuffer(g->dev, own, NULL);
+	g->FreeMemory(g->dev, mem, NULL);
+}
+
+/*
+ * GPU 가 일하는 사이에 들인 메모리를 놓는다. 그 일이 쓰는 메모리를 놓으면 GPU 가 멎을 수 있어, 쓰지 않는 것을 놓는다: 드라이버는 무엇이
+ * 쓰이는지 모르므로(Vulkan 이 프로그램에게 맡긴 일이다) 기다리는 드라이버라면 이때도 기다린다.
+ */
+static void test_free(struct gpu *g)
+{
+	enum { ROUNDS = 10, FILLS = 10 };
+	uint8_t *win = window(16 * MB);
+	uint32_t hooked = 0, type = 0, busy = 0;
+	double took = 0, work = 0;
+	VkDeviceMemory mem;
+	char calls[16 * 5 + 1] = "";
+
+#ifdef __aarch64__
+	dl_iterate_phdr(hook_library, &hooked);
+#endif
+	while (!(host_types(g, win) & 1u << type))
+		type++;
+	VkBuffer target = host_buffer(g, window(64 * MB), 64 * MB, type, &mem);
+
+	for (uint32_t i = 0; i < ROUNDS; i++) {
+		VkDeviceMemory m;
+		VkBuffer b = host_buffer(g, win, 16 * MB, type, &m);
+
+		begin(g);
+		for (uint32_t k = 0; k < FILLS; k++) {
+			g->CmdFillBuffer(g->cmd, target, 0, 64 * MB, k);
+			barrier(g, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+				VK_ACCESS_TRANSFER_WRITE_BIT);
+		}
+		submit(g);
+		const double start = now_us();
+
+		seen.ordered = 0;
+		g->DestroyBuffer(g->dev, b, NULL);
+		g->FreeMemory(g->dev, m, NULL);
+		took += now_us() - start;
+		busy += g->GetFenceStatus(g->dev, g->fence) == VK_NOT_READY;
+		if (!i)
+			for (uint32_t k = 0; k < seen.ordered; k++)
+				snprintf(calls + strlen(calls), 6, "0x%x ", seen.order[k]);
+		wait_gpu(g);
+		work += now_us() - start;
+	}
+	result("while-busy", true, "놓는 데 평균 %.0fus, 그 일은 %.0fus, 놓은 뒤에도 GPU 가 일하던 것 %u/%u, 놓는 동안의 ioctl %s(가로챈 곳 %u)",
+	       took / ROUNDS, work / ROUNDS, busy, (unsigned)ROUNDS, calls, hooked);
+	g->DestroyBuffer(g->dev, target, NULL);
 	g->FreeMemory(g->dev, mem, NULL);
 }
 
@@ -1022,7 +1077,7 @@ int main(int argc, char **argv)
 	static struct gpu a, b;
 
 	if (argc < 3)
-		return fprintf(stderr, "gpu-probe info|host|linear|modifier|submit <드라이버> | ahb <쓰는 것> <읽는 것>\n"), 2;
+		return fprintf(stderr, "gpu-probe info|host|linear|modifier|submit|free <드라이버> | ahb <쓰는 것> <읽는 것>\n"), 2;
 	test = argv[1];
 	open_gpu(&a, argv[2]);
 	if (!strcmp(test, "info"))
@@ -1031,6 +1086,8 @@ int main(int argc, char **argv)
 		test_host(&a);
 	else if (!strcmp(test, "submit"))
 		test_submit(&a);
+	else if (!strcmp(test, "free"))
+		test_free(&a);
 	else if (!strcmp(test, "linear"))
 		test_linear(&a);
 	else if (!strcmp(test, "modifier")) {
