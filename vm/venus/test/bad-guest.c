@@ -100,6 +100,35 @@ void *calloc(size_t count, size_t size)
 	return real_calloc(count, size);
 }
 
+/* ---- 폰의 메모리를 지어내기 ---- */
+
+static atomic_bool fake_phone;
+static atomic_uint phone_left, phone_pool; /* MemAvailable, GpuFreePagePool (MB) */
+
+int open(const char *path, int flags, ...)
+{
+	static int (*real)(const char *, int, ...);
+	mode_t mode = 0;
+
+	if (flags & (O_CREAT | __O_TMPFILE)) {
+		va_list ap;
+
+		va_start(ap, flags);
+		mode = va_arg(ap, mode_t);
+		va_end(ap);
+	}
+	if (atomic_load(&fake_phone) && !strcmp(path, "/proc/meminfo")) {
+		const int fd = memfd_create("meminfo", MFD_CLOEXEC);
+
+		dprintf(fd, "MemTotal: 11910144 kB\nMemAvailable: %u kB\nGpuFreePagePool: %u kB\n", atomic_load(&phone_left) << 10, atomic_load(&phone_pool) << 10);
+		lseek(fd, 0, SEEK_SET);
+		return fd;
+	}
+	if (!real)
+		real = (int (*)(const char *, int, ...))dlsym(RTLD_NEXT, "open");
+	return real(path, flags, mode);
+}
+
 /* ---- 게스트의 커널 모듈 흉내 (vm/venus/PROTOCOL.md) ---- */
 
 /* 무엇이 GPU 메모리를 쓰는지 나눠 적은 번과, short_memory 가 바라는 줄이 나왔는지 */
@@ -165,6 +194,7 @@ static void *say_hello(void *arg)
 	return arg;
 }
 
+static uint64_t own_hard;
 static uint64_t own_floor; /* 바로 잡는 메모리를 막는 선. 보통은 막지 않는다 */
 static const struct pocketop_venus_display *screen; /* 시작할 때 줄 화면. 보통은 없다 */
 
@@ -179,7 +209,7 @@ static int start(void)
 	pthread_create(&hello, NULL, say_hello, NULL);
 	errno = 0;
 	venus = pocketop_venus_start(&(struct pocketop_venus_config){
-		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor });
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped, .display = screen, .own_floor = own_floor, .own_hard = own_hard });
 	error = venus ? 0 : errno ? errno : -1;
 	pthread_join(hello, NULL);
 	return error;
@@ -781,6 +811,104 @@ static void short_memory(void)
 	others_live("메모리가 모자라 거절당한 프로그램");
 }
 
+/* i 번째 메모리를 mb 만큼 잡거나(mb 가 0 이면) 놓는다. 거절당했으면 거짓 */
+static bool take(uint64_t i, uint32_t mb)
+{
+	static uint64_t ids[200];
+	static unsigned long long refused;
+	const VkMemoryAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = (uint64_t)mb << 20 };
+	VkDeviceMemory mem = (VkDeviceMemory)&ids[i];
+	const unsigned long long before = refused;
+	char text[1024];
+	ENCODER(enc);
+
+	ids[i] = 6000 + i;
+	if (mb)
+		vn_encode_vkAllocateMemory(&enc, 0, device, &info, NULL, &mem);
+	else
+		vn_encode_vkFreeMemory(&enc, 0, device, mem, NULL);
+	ring_drained(&enc);
+	pocketop_venus_describe(venus, text, sizeof(text));
+	refused = strtoull(strstr(text, "거절 ") + strlen("거절 "), NULL, 10);
+	return refused == before;
+}
+
+static void phone(uint32_t left, uint32_t pool)
+{
+	atomic_store(&phone_left, left);
+	atomic_store(&phone_pool, pool);
+}
+
+/*
+ * 메모리가 모자란 동안 프로그램들이 늘 수 있는 것은 크기와 상관없이 모두 합쳐 128MB 다. 쓰는 양이 그대로면 얼마든지 놓았다 다시 잡는다. 드라이버가
+ * 쥔 것에서 나오는 것은 늘어난 것이 아니되 마지막 256MB 는 폰의 몫이다. 폰에서 새로 얻는 것은 own_hard 까지만이다
+ */
+static void short_total(void)
+{
+	own_floor = 2432ull << 20;
+	own_hard = 1664ull << 20;
+	phone(4000, 0);
+	atomic_store(&fake_phone, true);
+	begin();
+	if (!open_device(1))
+		result(false, "장치를 열지 못함");
+	resource_create(1, 0, 1 << 20);
+	attach(1, 1);
+	ring_create(1, 1, 0);
+	if (!take(150, 300) || !take(151, 16))
+		result(false, "넉넉한데 거절");
+
+	phone(2300, 0);
+	for (uint32_t i = 0; i < 20; i++)
+		if (!take(151, 0) || !take(151, 16))
+			result(false, "쓰는 양이 그대로인데 %u번째에 거절", i);
+	for (uint32_t i = 0; i < 112; i++) /* 가장 적었던 때부터라, 마지막에 다시 잡은 16MB 도 든다 */
+		if (!take(i, 1))
+			result(false, "%uMB 만 늘었는데 거절", 16 + i);
+	if (take(112, 1))
+		result(false, "1MB 씩 129MB 를 줌");
+
+	/* 놓은 것은 드라이버가 쥔다. 그것을 다시 잡은 뒤에는 더 주지 않는다 */
+	for (uint32_t i = 0; i < 112; i++)
+		take(i, 0);
+	phone(2300, 112);
+	if (!take(0, 112))
+		result(false, "놓은 것을 다시 잡지 못함");
+	phone(2300, 0);
+	if (take(1, 16))
+		result(false, "놓았다 다시 잡은 만큼 더 줌");
+	take(150, 0);
+	phone(2300, 300);
+	if (!take(150, 300))
+		result(false, "크게 놓은 것을 다시 잡지 못함");
+
+	phone(4000, 900);
+	if (!take(1, 1))
+		result(false, "넉넉한데 거절");
+	phone(2000, 900);
+	if (!take(2, 300))
+		result(false, "드라이버가 넉넉히 쥐고 있는데 거절");
+	phone(2000, 600);
+	if (!take(3, 300))
+		result(false, "드라이버가 넉넉히 쥐고 있는데 거절");
+	phone(2000, 300);
+	if (take(4, 300))
+		result(false, "드라이버가 쥔 것의 마지막까지 줌");
+
+	phone(4000, 0);
+	if (!take(4, 1))
+		result(false, "넉넉해졌는데 거절");
+	phone(1670, 0);
+	if (take(5, 16))
+		result(false, "own_hard 가 남지 않는데 줌");
+	phone(1690, 0);
+	if (!take(5, 16))
+		result(false, "own_hard 가 남는데 거절");
+	if (!finish(1) || !context_destroy(1, 10))
+		result(false, "프로그램을 없애지 못함");
+	others_live("조금씩 많이 잡는 프로그램");
+}
+
 /* 영상 해독에 빌려준 자원을 게스트가 없앤다. 빌려 간 쪽이 붙여 두고 있어도 메모리는 돌아오고, 그쪽이 알 수 있어야 한다 */
 static void lent(void)
 {
@@ -1149,7 +1277,7 @@ static const struct {
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 	{ "outside", outside },
-	{ "short-memory", short_memory },
+	{ "short-memory", short_memory }, { "short-total", short_total },
 	{ "lent", lent },
 	{ "second", second },
 	{ "second-same", second_same },

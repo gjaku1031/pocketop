@@ -13,9 +13,9 @@
 
 namespace pocketop {
 
-// 렌더러가 폰의 메모리를 얼마까지 주는지 (바이트, 0 이면 렌더러의 기본). 뜻은 pocketop_venus_config 의 outside_max, own_floor, own_hard, heap_max
+// 렌더러가 폰의 메모리를 얼마까지 주는지 (바이트, 0 이면 렌더러의 기본). 뜻은 pocketop_venus_config 의 outside_max, own_floor, own_hard
 struct MemoryLimits {
-    uint64_t outside = 0, ownFloor = 0, ownHard = 0, heap = 0;
+    uint64_t outside = 0, ownFloor = 0, ownHard = 0;
 };
 
 class Venus {

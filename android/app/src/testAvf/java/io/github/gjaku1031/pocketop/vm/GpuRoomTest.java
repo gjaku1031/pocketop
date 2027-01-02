@@ -20,49 +20,116 @@ class GpuRoomTest {
     }
 
     /**
-     * S26 에서 그림이 많은 쪽 하나로 5초에 2~3GB 가 줄어 꺼진 일의 셈이다. 남은 3446MB 에서 GPU 메모리 2500MB, 가상 머신이 아직 만지지 않은 531MB(2048 − 그때의 1517), 스왑 1000MB 를
-     * 한꺼번에 바라고, 폰은 아무 앱도 정리하지 못한다.
-     *
-     * @param stop     프로그램이 바로 잡는 것을 막는 선 (MB)
-     * @param gpu      GPU 메모리를 잡는 빠르기 (초마다 MB)
-     * @param swapRate 스왑에 맡기는 빠르기
-     * @param touch    가상 머신이 메모리를 새로 만지는 빠르기
-     * @return 가장 적을 때 남은 메모리 (MB)
+     * 그림이 많은 쪽 하나로 5초에 2~3GB 가 줄어 꺼진 일의 셈이다. GPU 메모리 2500MB, 가상 머신이 아직 만지지 않은 531MB(2048 − 그때의 1517), 스왑 1000MB 를 한꺼번에 바라고,
+     * 폰은 아무 앱도 정리하지 못한다. 주는 규칙은 host.c 의 own_fits 와 같다.
      */
-    private static double least(int stop, double gpu, double swapRate, double touch) {
-        final double step = 0.01;
-        double left = 3446, least = left, own = 0, extra = stop == 0 ? 0 : 128, touched = 0, held = 0;   // extra 는 host.c 의 OWN_EXTRA
-        double[] raw = new double[1200];
-        int allow = 0;
-        for (int i = 0; i < raw.length; i++) {
-            if (i % 25 == 0) allow = SwapPlan.allowMb(6784, (int) held, 0, (long) left, 2048, Integer.MAX_VALUE);   // 모자랄 때는 0.25초마다
-            double o = Math.min(gpu * step, 2500 - own);
-            if (left - o < stop) {
-                o = Math.min(o, extra);
-                extra -= o;
-            }
-            double w = Math.min(touch * step, 531 - touched);
-            raw[i] = Math.max(0, Math.min(swapRate * step, Math.min(1000, allow) - held));
-            own += o;
-            touched += w;
-            held += raw[i];
-            left -= o + w + raw[i];
-            if (i >= 10) left += raw[i - 10] * (1 - 1 / 2.9);   // 0.1초 지난 것은 폰이 압축한다
-            least = Math.min(least, left);
+    private static final class Phone {
+        /** 폰에 남은 것, 드라이버가 쥔 것, 프로그램들이 쓰는 것 (MB) */
+        double left, pool, own = 1000;
+        /** 가상 머신과 스왑이 쓰는 것 가운데 커널이 드라이버가 쥔 것에서 돌려받아 대는 몫. 폰에서 0.54 와 0.83 을 봤다 */
+        double share;
+        double mark = Double.MAX_VALUE, keep = 256;
+
+        Phone(double left, double pool, double share) {
+            this.left = left;
+            this.pool = pool;
+            this.share = share;
         }
-        return least;
+
+        boolean take(double mb) {
+            double fresh = Math.max(0, mb - pool), then = Math.max(0, pool - mb);
+            if (left >= GpuRoom.OWN_STOP_MB + fresh) {
+                keep = Math.min(256, then);
+                mark = own + mb + then - keep;
+            } else {
+                keep = Math.min(keep, pool);
+                double before = own + pool - keep, after = own + mb + Math.max(0, then - keep);
+                mark = Math.min(mark, before);
+                if (fresh > 0 && left < GpuRoom.OWN_LEAST_MB + fresh || after > before + 1e-6 && after > mark + 128) return false;
+            }
+            give(mb);
+            return true;
+        }
+
+        void give(double mb) {
+            left -= Math.max(0, mb - pool);
+            pool = Math.max(0, pool - mb);
+            own += mb;
+        }
+
+        void other(double mb) {
+            double back = Math.min(pool, mb * share);
+            pool -= back;
+            left -= mb - back;
+        }
+
+        /**
+         * @param limited  규칙대로 준다. 아니면 바라는 대로
+         * @param gpu      GPU 메모리를 잡는 빠르기 (초마다 MB)
+         * @param swapRate 스왑에 맡기는 빠르기
+         * @param touch    가상 머신이 메모리를 새로 만지는 빠르기
+         * @return 20초 동안 가장 적을 때 남은 메모리 (MB)
+         */
+        double least(boolean limited, double gpu, double swapRate, double touch) {
+            final double step = 0.01;
+            double least = left, got = 0, touched = 0, held = 0;
+            double[] raw = new double[2000];
+            int allow = 0;
+            for (int i = 0; i < raw.length; i++) {
+                if (i % 25 == 0) allow = SwapPlan.allowMb(6784, (int) held, 0, (long) left, 2048, Integer.MAX_VALUE);   // 모자랄 때는 0.25초마다
+                double o = Math.min(gpu * step, 2500 - got);
+                if (o > 0 && !limited) give(o);
+                if (o > 0 && (!limited || take(o))) got += o;
+                double w = Math.min(touch * step, 531 - touched);
+                raw[i] = Math.max(0, Math.min(swapRate * step, Math.min(1000, allow) - held));
+                touched += w;
+                held += raw[i];
+                other(w + raw[i]);
+                if (i >= 10) left += raw[i - 10] * (1 - 1 / 2.9);   // 0.1초 지난 것은 폰이 압축한다
+                least = Math.min(least, left);
+            }
+            return least;
+        }
     }
 
     @Test void 그림이_많은_쪽이_초마다_수백_MB_를_바라도_끄는_선에_닿지_않는다() {
-        assertTrue(least(0, 600, 400, 265) < VmEngine.LOW_MB, "막지 않으면 꺼진다");
-        for (double touch : new double[] {60, 265, 1000}) {   // 천천히 만지면 다른 것이 다 내려간 뒤까지 이어진다
-            assertTrue(least(GpuRoom.OWN_STOP_MB, 600, 400, touch) > VmEngine.LOW_MB + 128);
-            assertTrue(least(GpuRoom.OWN_STOP_MB, 1100, 1000, touch) > VmEngine.LOW_MB + 128, "폰에서 1초마다 적은 빠르기 (GpuTotal 이 3초에 3.3GB)");
-            assertTrue(least(GpuRoom.OWN_STOP_MB, 1500, 1000, touch) > VmEngine.LOW_MB + 128, "두 배 넘게 빨라도");
+        assertTrue(new Phone(3446, 0, 0).least(false, 600, 400, 265) < VmEngine.LOW_MB, "막지 않으면 꺼진다");
+        for (double touch : new double[] {60, 265, 1000})   // 천천히 만지면 다른 것이 다 내려간 뒤까지 이어진다
+            for (double gpu : new double[] {600, 1100, 1500})   // 1100 은 폰에서 1초마다 적은 빠르기 (GpuTotal 이 3초에 3.3GB)
+                assertTrue(new Phone(3446, 0, 0).least(true, gpu, 1000, touch) > VmEngine.LOW_MB + 128);
+    }
+
+    /** 쥐고 있던 것에서 내주는 것이 나중에 가상 머신과 스왑의 몫을 빼앗지 않는지. 3072·2048 은 켜 주는 가장 적은 값, 2014·945 는 거기서 켠 뒤의 값이다 */
+    @Test void 드라이버가_쥔_것에서_내줘도_끄는_선에_닿게_하지_않는다() {
+        for (double[] at : new double[][] {{3072, 2048}, {2014, 945}, {2400, 2500}, {2100, 2500}, {2600, 1000}})
+            for (double share : new double[] {0, 0.5, 0.83})
+                for (double touch : new double[] {60, 1000})
+                    for (double gpu : new double[] {600, 1500}) {
+                        double alone = new Phone(at[0], at[1], share).least(true, 0, 1000, touch), with = new Phone(at[0], at[1], share).least(true, gpu, 1000, touch);
+                        assertTrue(with >= Math.min(alone, VmEngine.LOW_MB + 64) - 1, at[0] + " " + at[1] + " " + share + ": " + with + ", GPU 가 없으면 " + alone);
+                    }
+    }
+
+    @Test void 놓은_만큼은_얼마든지_다시_잡는다() {
+        for (double pool : new double[] {0, 100, 900}) {
+            Phone phone = new Phone(4000, pool, 0);
+            phone.take(1);
+            phone.left = 2200;
+            for (int i = 0; i < 10; i++) {
+                phone.own -= 400;
+                phone.pool += 400;
+                assertTrue(phone.take(400), pool + ": " + i);
+            }
         }
     }
 
+    /** 켜는 선을 낮춘 만큼 켠 뒤에 쓸 것도 있어야 한다: 패널과 브라우저가 128MB 를 나눠 쓰지 않는다 */
+    @Test void 켜_주는_가장_적은_값에서도_프로그램들이_뜬다() {
+        Phone phone = new Phone(2014, 945, 0.5);
+        for (int i = 0; i < 500; i++) assertTrue(phone.take(1));
+    }
+
     @Test void 렌더러에_주는_차례() {
-        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[] {1024 * MB, 2432 * MB, 1664 * MB, 0}, GpuRoom.limits());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new long[] {1024 * MB, 2432 * MB, 1664 * MB}, GpuRoom.limits());
     }
 }

@@ -13,18 +13,14 @@ public final class GpuRoom {
     /** 폰에 남은 메모리가 여기까지 줄면 더 쓰지 않는다 (MB) */
     static final int STOP_MB = VmEngine.LOW_MB + 256;
     /**
-     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다. 그 아래에서 더 나갈 것은
-     * 128MB({@code OWN_EXTRA}, vm/venus/host/host.c), 가상 머신이 아직 만지지 않은 메모리(꺼졌을 때 crosvm 이 쥔 것이 1517MB 라 531MB), {@link SwapPlan#STOP_MB}
-     * 까지의 스왑이다. 셈은 {@code GpuRoomTest} 에 있다
+     * 프로그램이 바로 잡는 GPU 메모리는 잡고 나서 이만큼이 남을 때만 준다 (MB). 초마다 수백 MB 로 늘기도 하는 몫이라 가장 먼저 멈춘다. 그 아래에서는 모두 합쳐 128MB 만
+     * 늘 수 있고, 놓았다 다시 잡는 것과 그래픽 드라이버가 넉넉히 쥐고 있던 것에서 나오는 것은 는 것으로 세지 않는다 ({@code own_fits}, vm/venus/host/host.c). 이 값은 그
+     * 128MB 에, 가상 머신이 아직 만지지 않은 메모리(꺼졌을 때 crosvm 이 쥔 것이 1517MB 라 531MB)와 {@link SwapPlan#STOP_MB} 까지의 스왑이 더 나가도 끄는 선에 닿지 않게
+     * 정했다. 셈은 {@code GpuRoomTest} 에 있다
      */
     static final int OWN_STOP_MB = 2432;
-    /** 놓았다 다시 잡는 것과 위의 128MB 도 여기까지만 준다 (MB) */
+    /** 그 128MB 도, 드라이버가 폰에서 새로 얻어야 하는 것은 여기까지만 준다 (MB) */
     static final int OWN_LEAST_MB = VmEngine.LOW_MB + 128;
-    /**
-     * 프로그램들에 알리는 그래픽 메모리의 크기 (MB). 0 은 드라이버가 말한 그대로다. 줄이면 게스트의 zink 이 놓은 버퍼를 덜 쥐지만(8분의 1까지), 26.2.7 전의 zink 은 작은
-     * 그림 하나를 2MB 로 세어 묶음을 일찍 끊고 GPU 를 기다린다. 1024 면 작은 그림 400개쯤이다. 서버의 크롬에서는 줄여도 꼭대기가 그대로였다 (docs/avf/DESIGN.md)
-     */
-    static final int HEAP_MB = 0;
 
     private GpuRoom() { }
 
@@ -36,6 +32,6 @@ public final class GpuRoom {
      */
     public static long spareBytes(long availableBytes) { return Math.max(0, availableBytes - ((long) STOP_MB << 20)) / 2; }
 
-    /** @return 렌더러를 켤 때 줄 것 (바이트): {@link #MOST_MB}, {@link #OWN_STOP_MB}, {@link #OWN_LEAST_MB}, {@link #HEAP_MB} */
-    public static long[] limits() { return new long[] {(long) MOST_MB << 20, (long) OWN_STOP_MB << 20, (long) OWN_LEAST_MB << 20, (long) HEAP_MB << 20}; }
+    /** @return 렌더러를 켤 때 줄 것 (바이트): {@link #MOST_MB}, {@link #OWN_STOP_MB}, {@link #OWN_LEAST_MB} */
+    public static long[] limits() { return new long[] {(long) MOST_MB << 20, (long) OWN_STOP_MB << 20, (long) OWN_LEAST_MB << 20}; }
 }
