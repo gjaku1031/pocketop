@@ -55,11 +55,6 @@ class SettingsUbuntuTest {
             for (Row r : SettingsUbuntu.rows(u)) assertFalse((r.id() + r.label()).toLowerCase(java.util.Locale.ROOT).contains("chrome"), r.id());
     }
 
-    /** Wine 은 데스크탑의 일부다 (메인 결정 12-20): 켜고 끄는 스위치가 없다 */
-    @Test void Wine_스위치는_없다() {
-        assertNull(row("ubuntu_wine", full(null, null, null)));
-    }
-
     @Test void 까는_중에는_이어서_하라고_하지_않는다() {
         for (String doing : new String[]{null, "우분투 설치 · 푸는 중"})
             assertEquals(doing == null, row("ubuntu_desktop_install", new Ubuntu(true, true, doing, false, null, SIZE, "오늘", null)) != null);

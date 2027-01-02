@@ -505,14 +505,6 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         return stopped.isEmpty() ? null : String.join(", ", stopped);
     }
 
-    @Override public String wine() {
-        GuestState g = GuestState.read();
-        String busy = GuestWork.PROCESS.now();
-        return Texts.get(R.string.cmd_wine_off)
-                + (g.ready() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
-                + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy));
-    }
-
     // ================= 화면 찍기 =================
     @Override public String shot(String screen, String guestPath) throws Exception {
         boolean monitor = screen.equals("monitor");

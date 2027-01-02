@@ -181,7 +181,7 @@ public final class PocketopCommands {
                 new DeveloperCommands.Port() {
                     @Override public void set(boolean on) { developer(on); }
                 },
-                notifier, remote, phoneFiles(), phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
+                notifier, remote, phoneFiles(), phoneScreen.ports()));
     }
 
     /** 우분투에서 폰 파일 쓰기: 값은 설정 명령과 같은 길로 저장하고 알린다 (설정 화면이 다시 그린다) */

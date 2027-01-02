@@ -1517,9 +1517,6 @@
     <string name="cmd_job_stop_desc">폰 화면에서 멈출 수 있는 작업을 멈춘다: 우분투 다시 설치(쓰던 우분투를 바꾸기 전), 게임 스트리밍 페어링. 우분투 갱신과 데스크톱 설치는 중간에 멈추지 않는다 (apt 잠금이 남는다).</string>
     <string name="cmd_job_stopped">중지됨: %1$s</string>
     <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다. 우분투 갱신과 데스크톱 설치는 끝까지 갑니다.</string>
-    <string name="cmd_wine_status_title">Wine 상태</string>
-    <string name="cmd_wine_status_desc">Windows 프로그램이 준비되어 있는지(Wine), 데스크톱이 설치되어 있는지, 지금 도는 우분투 작업.</string>
-    <string name="cmd_wine_off">Windows 프로그램 준비 안 됨</string>
     <string name="cmd_shot_title">화면 찍기</string>
     <string name="cmd_shot_desc">모니터나 폰 화면을 폰 저장소에 PNG로 둔다. 셸 권한(무선 디버깅 페어링)이 있으면 화면 전체라 다른 앱이 담길 수 있고, 없으면 Pocketop 창만. 그때마다 폰에서 허용한다.</string>
     <string name="cmd_shot_screen">monitor, phone (기본 monitor)</string>
@@ -1570,15 +1567,6 @@
     <string name="cmd_debug_bad_area">모르는 진단 낱말: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">진짜 길에는 meta를 넣지 않음: 안드로이드의 시스템 단축키가 될 수 있다</string>
     <string name="cmd_input_real_waiting">폰 허용 요청이 기다리는 중이라 진짜 길로 넣지 않음: 답한 뒤 다시</string>
-    <string name="cmd_appimage_open_title">AppImage 열기</string>
-    <string name="cmd_appimage_open_desc">파일 관리자에서 연 것처럼 실행할지 데스크톱에서 묻는다. 처음 한 번 ~/.local/share/pocketop/appimages에 풀고, 메뉴에 넣을 수 있다. 데스크톱이 열려 있어야 하고 arm64(2형) AppImage만 된다.</string>
-    <string name="cmd_appimage_open_path">우분투 안의 AppImage 파일 (상대 경로는 홈 폴더에서)</string>
-    <string name="cmd_appimage_list_title">풀어 둔 AppImage</string>
-    <string name="cmd_appimage_list_desc">풀어 둔 AppImage를 한 줄씩: id, 이름, 메뉴에 있는지, 크기, 원래 파일.</string>
-    <string name="cmd_appimage_remove_title">풀어 둔 AppImage 제거</string>
-    <string name="cmd_appimage_remove_desc">메뉴 항목과 풀어 둔 파일을 지운다. AppImage 파일과 프로그램의 설정·자료는 남는다. AppImage 파일이 없거나 바뀌었으면 유일한 사본을 지우는 것이라 폰에서 허용을 받는다. 프로그램이 도는 동안에는 거절한다.</string>
-    <string name="cmd_appimage_remove_ask">AppImage id %1$s: 원래 파일이 없거나 바뀌어, 삭제하면 유일한 사본이 사라집니다. 되돌릴 수 없습니다. 프로그램의 설정과 자료는 남습니다.</string>
-    <string name="cmd_appimage_remove_id">`appimage list`가 보이는 id</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
     <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>

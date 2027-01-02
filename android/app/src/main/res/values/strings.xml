@@ -1517,9 +1517,6 @@
     <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu reinstall (before the old Ubuntu is replaced) and game streaming pairing. Ubuntu refresh and desktop install don’t stop halfway (apt would stay locked).</string>
     <string name="cmd_job_stopped">Stopped: %1$s</string>
     <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
-    <string name="cmd_wine_status_title">Wine status</string>
-    <string name="cmd_wine_status_desc">Whether Windows programs are ready (Wine), whether the desktop is installed, and any Ubuntu job running now.</string>
-    <string name="cmd_wine_off">Windows programs not set up</string>
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
@@ -1570,15 +1567,6 @@
     <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">The real path does not take meta: it can trigger Android system shortcuts</string>
     <string name="cmd_input_real_waiting">A phone approval request is waiting: not typing on the real path until it is answered</string>
-    <string name="cmd_appimage_open_title">Open an AppImage</string>
-    <string name="cmd_appimage_open_desc">Ask on the desktop whether to run the AppImage, the same as opening it in the file manager. It is unpacked once under ~/.local/share/pocketop/appimages and can be added to the menu. The desktop must be running, and only arm64 (type 2) AppImages work.</string>
-    <string name="cmd_appimage_open_path">AppImage file in Ubuntu (a relative path starts from the home folder)</string>
-    <string name="cmd_appimage_list_title">Unpacked AppImages</string>
-    <string name="cmd_appimage_list_desc">Each unpacked AppImage on a line: id, name, whether it is in the menu, size, original file.</string>
-    <string name="cmd_appimage_remove_title">Remove an unpacked AppImage</string>
-    <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. If the AppImage file is gone or changed, this deletes the only copy, so the phone asks first. Refused while the program is running.</string>
-    <string name="cmd_appimage_remove_ask">AppImage id %1$s: the original file is gone or changed, so this deletes the only copy. This can’t be undone. The program’s settings and data stay.</string>
-    <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
     <string name="setting_video_decode">Hardware video decoding in Ubuntu</string>
