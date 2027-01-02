@@ -106,6 +106,7 @@ class PhoneDarkTest {
         assertEquals(Mode.OFF, dark.mode(), "그대로면 꺼져 있다");
         phone.facts = to;
         dark.look();
+        if (!to.front()) phone.pass(PhoneDark.AWAY_MS);
         phone.settle();
         assertLit();
     }
@@ -350,6 +351,67 @@ class PhoneDarkTest {
         phone.beats = false;
         dark.look();
         assertEquals(Mode.LIT, dark.mode());
+    }
+
+    /** USB 디버깅이 꺼져 어둡게만 한 폰 */
+    private static Fake dimmed() {
+        Fake p = new Fake();
+        p.facts = new Facts(2, true, true, false, false, false, Panel.USB_OFF);
+        PhoneDark d = p.dark = new PhoneDark(p);
+        d.look();
+        p.pass(PhoneDark.SETTLE_MS);
+        assertNull(d.off());
+        assertEquals(Mode.DIM, d.mode());
+        return p;
+    }
+
+    @Test void 어둡게만_한_것은_글쇠와_만짐과_시간으로는_켜지지_않는다() {
+        Fake p = dimmed();
+        for (int i = 0; i < 60; i++) {
+            p.dark.touched();
+            p.dark.look();
+            p.dark.cycled();
+            p.pass(10_000);
+        }
+        assertEquals(Mode.DIM, p.dark.mode());
+        assertTrue(p.covered && p.dimmed);
+    }
+
+    /** S26 에서 adb 로 상태를 물을 때마다 켜졌다: 명령의 인텐트가 떠 있는 화면을 내렸다 올린다 (onPause → onNewIntent → onResume) */
+    @Test void 우리_화면이_잠깐_내려갔다_올라온_것으로는_켜지_않는다() {
+        Fake dim = dimmed();
+        turnOff();
+        for (Fake p : new Fake[]{dim, phone}) {
+            Mode before = p.dark.mode();
+            Facts in = p.facts, away = new Facts(2, true, false, false, false, false, in.bar());
+            for (int i = 0; i < 20; i++) {
+                p.facts = away;
+                p.dark.look();
+                assertEquals(before, p.dark.mode(), "명령이 읽는 때");
+                p.pass(500);
+                p.facts = in;
+                p.dark.look();
+                p.pass(500);
+            }
+            assertEquals(before, p.dark.mode(), "따로따로 잠깐씩은 더하지 않는다");
+            p.facts = away;
+            p.dark.look();
+            p.pass(PhoneDark.AWAY_MS);
+            assertEquals(Mode.LIT, p.dark.mode(), "다른 화면이 앞에 왔다");
+        }
+    }
+
+    @Test void 어둡게만_한_것도_폰의_사정이_바뀌면_켠다() {
+        for (Facts to : new Facts[]{new Facts(-1, true, true, false, false, false, Panel.USB_OFF), new Facts(3, true, true, false, false, false, Panel.USB_OFF),
+                new Facts(2, true, false, false, false, false, Panel.USB_OFF), new Facts(2, true, true, true, false, false, Panel.USB_OFF),
+                new Facts(2, true, true, false, true, false, Panel.USB_OFF), new Facts(2, true, true, false, false, true, Panel.USB_OFF)}) {
+            Fake p = dimmed();
+            p.facts = to;
+            p.dark.look();
+            if (!to.front()) p.pass(PhoneDark.AWAY_MS);
+            assertEquals(Mode.LIT, p.dark.mode(), to.toString());
+            assertFalse(p.covered || p.dimmed);
+        }
     }
 
     @Test void 상주가_없으면_어둡게만() {

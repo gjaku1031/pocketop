@@ -41,7 +41,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | 본가 커밋 | 들인 것 | 여기 |
 |---|---|---|
 | [`65abc3b8`](https://github.com/moonlight-stream/moonlight-android/commit/65abc3b8b0e9c13d1f4111a4664b3ebbf799d501) (2026-12-26) | HTTP 넘겨주기를 따라가지 않는다. Sunshine 과 Apollo 는 게임 포트(`src/nvhttp.cpp`)에서 넘겨주지 않는다: 넘겨주는 것은 웹 설정 화면(`src/confighttp.cpp`)뿐이고 앱은 거기 붙지 않는다 | `NvHTTP.java` |
-| [`2566159a`](https://github.com/moonlight-stream/moonlight-android/commit/2566159a2eed8fbcb3ddeaf4c1be7d56a1efbef7) (2026-12-23) | 답을 16 MiB 까지만 읽는다. 본가의 `/pair` POST 길은 우리에게 없어, 읽는 곳 둘(`openHttpConnectionToString`, `getAppList`)에만 옮겼다 | `NvHTTP.java` |
+| [`2566159a`](https://github.com/moonlight-stream/moonlight-android/commit/2566159a2eed8fbcb3ddeaf4c1be7d56a1efbef7) (2026-12-23) | 답을 16 MiB 까지만 읽는다. 본가의 `/pair` POST 길은 우리에게 없어, 읽는 곳 둘(`openHttpConnectionToString`, `getAppList`)에만 옮겼다. 넘으면 본가의 `IOException` 대신 그 아래의 `ReplyTooLargeException` 을 던진다: 클립보드가 커서 받지 않은 것을 로그가 말하게 | `NvHTTP.java` |
 | [`fc6140a9`](https://github.com/moonlight-stream/moonlight-android/commit/fc6140a99b33fbffe3943731857356c35f15a26c) (2026-12-23) | `serverinfo` 의 답은 256 KiB 까지만 | `NvHTTP.java` |
 
 위 표의 커밋 뒤로 옮겨 둔 파일이 바뀌었는지는 `tools/upstream/watch.py` 가 본다 (이 표에서 커밋을 읽는다). 따라잡는 차례는 아래 "상류를 따라잡을 때".

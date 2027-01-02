@@ -29,7 +29,7 @@ static void expect(bool ok, const std::string& what) {
 static void same(const std::string& got, const std::string& want, const std::string& what) { expect(got == want, what + (got == want ? "" : "\n  나온 것 " + got + "\n  바란 것 " + want)); }
 
 // ================= 가짜 안드로이드 =================
-struct AHardwareBuffer { int id; };
+struct AHardwareBuffer { int id; uint64_t usage; };
 struct ANativeWindow { std::string name; };
 using Release = void (*)(void*, int);
 struct Shown { AHardwareBuffer* buffer = nullptr; void* context = nullptr; Release release = nullptr; };
@@ -43,6 +43,8 @@ struct ASurfaceTransaction {
     std::string how;
     void* commitContext = nullptr;
     ASurfaceTransaction_OnCommit commit = nullptr;
+    void* completeContext = nullptr;
+    ASurfaceTransaction_OnCommit complete = nullptr;
 };
 struct ALooper {};
 struct AChoreographer {};
@@ -93,8 +95,8 @@ uint32_t beat(int64_t ns) {
 }
 }  // namespace fake
 
-int AHardwareBuffer_allocate(const AHardwareBuffer_Desc*, AHardwareBuffer** out) {
-    *out = new AHardwareBuffer{static_cast<int>(fake::buffers.size())};
+int AHardwareBuffer_allocate(const AHardwareBuffer_Desc* d, AHardwareBuffer** out) {
+    *out = new AHardwareBuffer{static_cast<int>(fake::buffers.size()), d->usage};
     fake::buffers.insert(*out);
     return 0;
 }
@@ -119,6 +121,8 @@ extern "C" __attribute__((visibility("default"))) void ASurfaceTransaction_setBu
 }
 void ASurfaceTransaction_setOnCommit(ASurfaceTransaction* t, void* context, ASurfaceTransaction_OnCommit f) { t->commitContext = context; t->commit = f; }
 int64_t ASurfaceTransactionStats_getLatchTime(ASurfaceTransactionStats* s) { return s->latch; }
+void ASurfaceTransaction_setOnComplete(ASurfaceTransaction* t, void* context, ASurfaceTransaction_OnCommit f) { t->completeContext = context; t->complete = f; }
+int ASurfaceTransactionStats_getPresentFenceFd(ASurfaceTransactionStats*) { return open("/dev/null", O_RDONLY | O_CLOEXEC); }
 void ASurfaceTransaction_apply(ASurfaceTransaction* t) {
     std::lock_guard lock(fake::mutex);
     if (t->gone) {
@@ -134,6 +138,7 @@ void ASurfaceTransaction_apply(ASurfaceTransaction* t) {
         ASurfaceTransactionStats s{at};
         f(c, &s);
     });
+    if (t->complete) fake::callbacks.push_back([f = t->complete, c = t->completeContext] { f(c, nullptr); });
 }
 
 ALooper* ALooper_prepare(int) { static ALooper l; return &l; }
@@ -286,6 +291,38 @@ static void 화면의_박자() {
     fake::take();
 }
 
+static void 장마다의_때() {
+    const int before = openFds();
+    ANativeWindow a{"a"};
+    std::string why;
+    {
+        auto copy = Screen::open(1920, 1080, why);
+        auto s = Screen::open(1920, 1080, why, true);
+        expect(copy->buffers().size() == 4 && !(copy->buffers()[0]->usage & AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN), "복사 길의 버퍼는 그대로다");
+        expect(s->buffers().size() == 6 && (s->buffers()[0]->usage & AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN), "바로 그리는 길의 버퍼는 여섯이고 한 줄씩 놓인다");
+        Renderer r;
+        s->attach(&r);
+        s->window(&a, kFull);
+        s->present(0, fence(), 1, 100);
+        fake::deliver();
+        same(s->log({}, false), "", "켜지 않으면 적지 않는다");
+        s->startLog();
+        s->present(1, fence(), 2, 200);
+        s->present(2, fence(), 3, 300);
+        fake::deliver();
+        s->input(77);
+        const std::string line = s->log({{.frame = 2, .submit_ns = 150, .render_ns = 180, .ready_ns = 190, .copy_us = 9}}, false);
+        expect(line.find("input,77\n2,1,150,200,180,190,") == 0 && line.find(",9,0\n") == line.size() - 5, "놓인 장까지만 적는다: " + line);
+        expect(s->log({}, true).find("3,2,0,300,") == 0, "끄면 남은 것을 모두 적는다");
+        s->present(3, fence(), 4, 400);
+        fake::deliver();
+        same(s->log({}, false), "", "끈 뒤에는 적지 않는다");
+    }
+    fake::deliver();
+    fake::take();
+    expect(openFds() == before, "기록의 울타리를 모두 닫는다");
+}
+
 static void 박자_고르기() {
     const int64_t ms = 1'000'000;
     pocketop::Beat same(8 * ms), half(16 * ms), slow(8 * ms);
@@ -328,7 +365,7 @@ static void 렌더러() {
     std::string why, order;
     bool late = true;
     const auto display = [&] {
-        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, nullptr, nullptr};
+        Venus::Display d{100, 50, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr, nullptr};
         d.present = [&](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             order += std::to_string(buffer) + " " + std::to_string(fd) + " " + std::to_string(frame) + " " + std::to_string(flip) + "|";
         };
@@ -339,21 +376,26 @@ static void 렌더러() {
     same(Venus::problem(), "", "라이브러리를 연다");
     window[0] = 1;
     expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && !late, "거절하면 null");
-    same(why, "드라이버 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
+    same(why, "VK|장치 지어낸 것 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
     window[0] = 2;
     expect(!Venus::start(window, sizeof window, 0, "", 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
-    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, display(), log, why, late);
+    auto straight = display();
+    straight.direct = true;
+    auto v = Venus::start(window, sizeof window, 0, "radv.so", 5, std::move(straight), log, why, late);
     expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);
     v->latched(1, 9);
     v->vsync(2, 7);
     expect(v->stats().contexts == 3, "숫자를 묻는다");
+    same(v->driver(), "지어낸 것", "폰의 드라이버를 안다");
+    same(v->notDirect(), "지어낸 까닭", "바로 그리는 길을 못 쓰면 까닭을 안다");
+    expect(v->frames().size() == 1 && v->jobs().size() == 1, "렌더러가 잰 장들을 받는다");
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
     std::string shown;
-    Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, nullptr, nullptr};
+    Venus::Display second{200, 100, 60000, {nullptr, nullptr, nullptr, nullptr}, false, 0, nullptr, nullptr};
     second.present = [&](uint32_t buffer, int, uint64_t frame, uint64_t) { shown += std::to_string(buffer) + " " + std::to_string(frame) + "|"; };
     expect(v->second(&second), "둘째 화면을 꽂는다");
     same(shown, "1 1|", "둘째의 장은 둘째에게 온다");
@@ -369,12 +411,13 @@ static void 렌더러() {
     expect(v->stop(), "멈춘다");
     v.reset();
     same(window + 1, "start 5 4|radv.so 0 0|released 3 4|latched 1 9|vsync 2 7|second 200 60000|released2 1 6|latched2 1 8|vsync2 3 5|second 13 60000|second 0 0|stop 0 0|", "알림이 차례로 닿는다");
-    same(logged, "드라이버|들이지 못함|드라이버|답하지 않음|드라이버|멈춤|", "글은 줄마다 바로 나간다");
+    same(logged, "VK|장치 지어낸 것|들이지 못함|VK|장치 지어낸 것|답하지 않음|VK|장치 지어낸 것|화면: 바로 그리는 길 끔: 지어낸 까닭|멈춤|", "글은 줄마다 바로 나간다");
 }
 
 int main() {
     모니터를_뽑고_꽂기();
     화면의_박자();
+    장마다의_때();
     박자_고르기();
     낸_장_세기();
     렌더러();

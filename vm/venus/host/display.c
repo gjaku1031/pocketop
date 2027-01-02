@@ -85,7 +85,7 @@ struct source {
 struct flip {
 	struct pv_res *res; /* 참조 하나. NULL 이면 빈 칸 */
 	struct pv_flip info;
-	uint64_t guest_frame, read_ns, render_ns;
+	uint64_t guest_frame, submit_ns, read_ns, render_ns;
 };
 
 struct pv_display {
@@ -142,12 +142,21 @@ struct pv_display {
 	uint32_t stride;
 	uint64_t linear_size;
 	int front; /* 마지막으로 넘긴 버퍼 */
+	/* 게스트에 아직 알리지 않은 장 (owe_taken). 스레드의 것 */
+	struct {
+		uint64_t guest_frame; /* 0 이면 없다 */
+		int before;	      /* 이 버퍼가 놓이면 알린다 */
+		uint64_t until_ns;    /* 안 놓여도 이때는 알린다 */
+		uint32_t late;	      /* 잇달아 때를 넘긴 수 */
+		uint32_t rest;	      /* 늦게 놓는 화면이다: 이만큼의 장은 바로 알린다 */
+	} owed;
 
 	pthread_mutex_t queue_mutex; /* queue 와 pool */
 
 	pthread_mutex_t frame_mutex;
 	struct pocketop_venus_display_frame frames[MAX_FRAMES];
 	uint32_t frame_head, frame_tail;
+	uint64_t direct_frames, copied_frames;
 
 	pthread_mutex_t clock_mutex;
 	uint64_t base_ns, period_ns; /* 앱이 준 박자 */
@@ -892,6 +901,10 @@ static void push_frame(struct pv_display *d, const struct pocketop_venus_display
 {
 	pthread_mutex_lock(&d->frame_mutex);
 	d->frames[d->frame_tail++ % MAX_FRAMES] = *frame;
+	if (frame->copy_us)
+		d->copied_frames++;
+	else
+		d->direct_frames++;
 	if (d->frame_tail - d->frame_head > MAX_FRAMES)
 		d->frame_head = d->frame_tail - MAX_FRAMES;
 	pthread_mutex_unlock(&d->frame_mutex);
@@ -1109,6 +1122,79 @@ static void give(struct pv_display *d, uint32_t index, int ready_fd, uint64_t fl
 		close(ready_fd);
 }
 
+/*
+ * 게스트가 바로 그린 장은 앞 장의 버퍼를 화면이 정말 놓은 뒤에 가져갔다고 알린다. 게스트의 flip 이 그때 끝나고, 컴포지터는
+ * 그때까지 앞 장의 버퍼를 다시 고르지 않는다. 바로 알리면 컴포지터가 아직 보이는 버퍼를 골라 pv_display_wait_writable 에서
+ * 기다린다. KWin 은 그 시간도 그리는 데 든 것으로 세어 그리기를 한 박자 일찍 시작하고, 그래서 또 보이는 버퍼를 고른다:
+ * S26 의 60Hz 에서 장마다 6ms 를 기다리고 커서가 15ms 늦은 채로 굳었다.
+ *
+ * flip 이 늦게 끝나면 컴포지터가 다음 장을 낼 틈이 준다. 그래서 이 장이 집힐 때에서 0.7 박자까지만 기다린다. 잇달아 그때까지
+ * 안 놓이면 그런 화면으로 보고(120Hz 는 한 박자가 놓이는 데 드는 시간과 같다) 한동안 바로 알린다. 한 번은 장이 늦게 집힌
+ * 것이다. OWE_LONGEST_NS 는 게스트가 스스로 flip 을 끝내는 때(flip_timeout_ms, 100ms)보다 짧아야 한다.
+ */
+#define OWE_LATE 3
+#define OWE_REST 600
+#define OWE_LONGEST_NS 80000000
+
+/* now 에 넘긴 장을 화면이 집을 때. 박자를 아직 모르면 0 */
+static uint64_t next_latch(struct pv_display *d, uint64_t now, uint64_t *period)
+{
+	uint64_t at = 0;
+
+	pthread_mutex_lock(&d->clock_mutex);
+	*period = d->period_ns;
+	if (d->period_ns && d->has_phase) {
+		const int64_t beat = (int64_t)d->period_ns;
+		const int64_t past = ((int64_t)(now - d->base_ns) - d->phase_ns) % beat;
+
+		at = now + (uint64_t)(beat - (past < 0 ? past + beat : past));
+	}
+	pthread_mutex_unlock(&d->clock_mutex);
+	return at;
+}
+
+/* 놓였거나 때가 지났으면 밀린 것을 알린다. mutex 를 쥔 채로 부른다 */
+static void pay_taken(struct pv_display *d)
+{
+	if (!d->owed.guest_frame)
+		return;
+	if (!held(&d->images[d->owed.before])) {
+		d->owed.late = 0;
+	} else if (pv_now_ns() < d->owed.until_ns) {
+		return;
+	} else if (++d->owed.late >= OWE_LATE) {
+		d->owed.late = 0;
+		d->owed.rest = OWE_REST;
+		pv_log(d->host, "화면: 물러난 버퍼가 한 박자 가까이 안 놓임. %u 장은 놓이기 전에 알림", OWE_REST);
+	}
+	__atomic_store_n(&d->shared->taken, d->owed.guest_frame, __ATOMIC_RELEASE);
+	d->owed.guest_frame = 0;
+	pv_notify_guest(d->host, true); /* vblank 는 이미 지났다: 깨우지 않으면 다음 vblank 에서야 본다 */
+}
+
+/* before 의 버퍼가 놓이면 알릴 것으로 적는다. 바로 알릴 장이면 거짓 */
+static bool owe_taken(struct pv_display *d, uint64_t guest_frame, int before)
+{
+	const uint64_t now = pv_now_ns();
+	uint64_t period, until = next_latch(d, now, &period);
+	bool owe;
+
+	if (d->owed.rest)
+		d->owed.rest--;
+	if (d->owed.rest || !until)
+		return false;
+	until += period * 7 / 10;
+	pthread_mutex_lock(&d->mutex);
+	owe = before >= 0 && d->images[before].lent && held(&d->images[before]);
+	if (owe) {
+		d->owed.guest_frame = guest_frame;
+		d->owed.before = before;
+		d->owed.until_ns = until < now + OWE_LONGEST_NS ? until : now + OWE_LONGEST_NS;
+	}
+	pthread_mutex_unlock(&d->mutex);
+	return owe;
+}
+
 /* 게스트가 앱의 버퍼에 바로 그린 장: 번호만 넘긴다 */
 static void show_direct(struct pv_display *d, struct flip *flip)
 {
@@ -1116,6 +1202,7 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 	struct image *img = &d->images[index];
 	const bool good = flip->info.stride == d->stride && !flip->info.offset;
 	const uint64_t now = pv_now_ns();
+	const int before = d->front;
 	uint64_t held_back_ns = 0;
 
 	finish_copy(d);
@@ -1142,12 +1229,14 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 		next_frame(d, flip);
 		d->front = index;
 		push_frame(d, &(struct pocketop_venus_display_frame){
-			.frame = d->frame, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
+			.frame = d->frame, .submit_ns = flip->submit_ns, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
 			.ready_ns = flip->render_ns ? flip->render_ns : flip->read_ns,
 			.wait_us = (uint32_t)((now - flip->read_ns + held_back_ns) / 1000),
 		});
 	}
-	__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
+	d->owed.guest_frame = 0; /* 밀린 것이 있었으면 이 장을 알릴 때 함께 끝난다 */
+	if (!good || again || !owe_taken(d, flip->guest_frame, before))
+		__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
 	if (good && !again) {
 		give(d, (uint32_t)index, -1, flip->read_ns);
 	} else {
@@ -1167,6 +1256,7 @@ static void take(struct pv_display *d, const struct flip *flip)
 	pthread_mutex_lock(&d->mutex);
 	d->last_guest = flip->guest_frame;
 	pthread_mutex_unlock(&d->mutex);
+	d->owed.guest_frame = 0;
 	__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
 }
 
@@ -1201,8 +1291,8 @@ static void show(struct pv_display *d, struct flip *flip, uint32_t index, int re
 		d->front = d->busy = (int)index;
 		d->busy_fd = ready_fd >= 0 ? dup(ready_fd) : -1;
 		d->busy_frame = (struct pocketop_venus_display_frame){
-			.frame = d->frame, .flip_ns = flip->read_ns, .render_ns = flip->render_ns, .wait_us = wait_us,
-			.ready_ns = signaled(ready_fd) ? pv_now_ns() : 0,
+			.frame = d->frame, .submit_ns = flip->submit_ns, .flip_ns = flip->read_ns, .render_ns = flip->render_ns,
+			.wait_us = wait_us, .ready_ns = signaled(ready_fd) ? pv_now_ns() : 0,
 		};
 	}
 	if (ok)
@@ -1236,18 +1326,28 @@ static int pick_target(struct pv_display *d)
 /* 볼 것이 생길 때까지 잔다. mutex 를 쥔 채로 부르고 쥔 채로 돌아온다. */
 static void wait_work(struct pv_display *d)
 {
-	struct pollfd fds[2] = { { .fd = d->wake_fd, .events = POLLIN }, { .fd = -1, .events = POLLIN } };
+	struct pollfd fds[3] = { { .fd = d->wake_fd, .events = POLLIN }, { .fd = -1, .events = POLLIN }, { .fd = -1, .events = POLLIN } };
+	int timeout = -1;
 	uint64_t count;
 
 	/* 다음 장의 버퍼를 돌려받았는데 화면이 아직 읽고 있다. held 를 부르는 다른 스레드가 원래 fd 를 닫을 수 있다 */
 	if (d->next.res && d->next.res->lent >= 0 && d->images[d->next.res->lent].ours)
 		fds[1].fd = dup(d->images[d->next.res->lent].release_fd);
+	if (d->owed.guest_frame) {
+		const int64_t left = (int64_t)(d->owed.until_ns - pv_now_ns());
+
+		timeout = left > 0 ? (int)(left / 1000000) + 1 : 0;
+		if (d->images[d->owed.before].ours)
+			fds[2].fd = dup(d->images[d->owed.before].release_fd);
+	}
 	pthread_mutex_unlock(&d->mutex);
-	poll(fds, 2, -1);
+	poll(fds, 3, timeout);
 	if ((fds[0].revents & POLLIN) && read(d->wake_fd, &count, sizeof(count)) < 0 && errno != EAGAIN)
 		pv_log(d->host, "화면: 깨어나기 실패: %s", strerror(errno));
 	if (fds[1].fd >= 0)
 		close(fds[1].fd);
+	if (fds[2].fd >= 0)
+		close(fds[2].fd);
 	pthread_mutex_lock(&d->mutex);
 }
 
@@ -1266,6 +1366,7 @@ static void *display_thread(void *arg)
 	pthread_setname_np(pthread_self(), "pv-display");
 	pthread_mutex_lock(&d->mutex);
 	while (!d->stopping) {
+		pay_taken(d);
 		const int index = pick_target(d);
 
 		if (index >= 0 && d->next.res->lent >= 0) {
@@ -1300,6 +1401,14 @@ static void *display_thread(void *arg)
 
 /* ---- 밖에서 부르는 것 ---- */
 
+void pv_display_count(struct pv_display *d, uint64_t *direct, uint64_t *copied)
+{
+	pthread_mutex_lock(&d->frame_mutex);
+	*direct = d->direct_frames;
+	*copied = d->copied_frames;
+	pthread_mutex_unlock(&d->frame_mutex);
+}
+
 bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info)
 {
 	return info->width == d->config.width && info->height == d->config.height;
@@ -1307,7 +1416,7 @@ bool pv_display_fits(const struct pv_display *d, const struct pv_flip *info)
 
 /* 배차 스레드가 부른다. 틀리면 까닭을 돌려준다. */
 const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			    uint64_t render_ns)
+			    uint64_t submit_ns, uint64_t render_ns)
 {
 	const uint64_t row = (uint64_t)info->width * 4;
 	const uint64_t now = pv_now_ns();
@@ -1321,7 +1430,7 @@ const char *pv_display_flip(struct pv_display *d, struct pv_res *res, const stru
 	pv_res_ref(res);
 	pthread_mutex_lock(&d->mutex);
 	old = d->next.res;
-	d->next = (struct flip){ res, *info, frame, now, render_ns };
+	d->next = (struct flip){ res, *info, frame, submit_ns, now, render_ns };
 	pthread_mutex_unlock(&d->mutex);
 	wake(d);
 	if (old)
@@ -1550,8 +1659,9 @@ struct pv_display *pv_display_create(struct pv_host *host, const struct pocketop
 	d->busy = d->busy_fd = d->front = -1;
 	d->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
 	d->offset_ns[0] = d->offset_ns[1] = INT64_MAX;
-	d->lead_ns = host->config.vblank_lead_us < 0 ? 0 :
-		     (host->config.vblank_lead_us ? host->config.vblank_lead_us : DEFAULT_LEAD_US) * 1000ll;
+	/* 앱이 정한 값은 첫째 화면의 길(복사, 바로)에 맞춘 것이다 */
+	const int32_t lead_us = config == host->config.display ? host->config.vblank_lead_us : 0;
+	d->lead_ns = lead_us < 0 ? 0 : (lead_us ? lead_us : DEFAULT_LEAD_US) * 1000ll;
 	pthread_mutex_init(&d->mutex, NULL);
 	pthread_condattr_init(&monotonic);
 	pthread_condattr_setclock(&monotonic, CLOCK_MONOTONIC);

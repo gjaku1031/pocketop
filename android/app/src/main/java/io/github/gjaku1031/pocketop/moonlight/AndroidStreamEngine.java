@@ -504,7 +504,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             clipPullRunning = true;
             String text = null, why = null;
             try {
-                // NvHTTP 는 답이 16 MiB 를 넘으면 IOException 을 던진다. 1 MiB 상한은 ClipRelay 가 본다
+                // NvHTTP 는 답이 16 MiB 를 넘으면 ReplyTooLargeException 을 던진다. 1 MiB 상한은 ClipRelay 가 본다
                 NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(pc.address, pc.httpPort), pc.httpsPort, uniqueId(), certOf(pc), crypto());
                 text = http.getClipboard();
             } catch (HostHttpResponseException e) {
@@ -513,6 +513,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 why = code == 401 ? "PC 클립보드: 이 기기에 clipboard_read 권한이 없어 PC 가 주지 않음 (Apollo 의 기기 권한에서 켠다)"
                         : code == 403 ? "PC 클립보드: 스트림이 끊긴 뒤라 PC 가 주지 않음 (HTTP 403)"
                         : "PC 클립보드: PC 가 주지 않음 (HTTP " + code + ")";
+            } catch (NvHTTP.ReplyTooLargeException e) {
+                why = "PC 클립보드: 너무 커서 받지 않음 (상한 " + (e.maxBytes >> 20) + " MiB)";
             } catch (Exception e) {
                 // 예외 글에는 요청 주소(기기 id 포함)가 들어 있어 이름만 쓴다
                 warn("PC 클립보드 가져오기 실패: " + e.getClass().getSimpleName());

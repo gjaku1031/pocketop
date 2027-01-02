@@ -11,6 +11,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.vm.GpuRoom;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
@@ -25,8 +26,8 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private final ActivityManager phone;
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
-    private final SecondScreen<Surface> second;
     private final GpuDriver driver;
+    private final SecondScreen<Surface> second;
     /** 네이티브의 것. 0 이면 끝났다. this */
     private long handle;
     private Thread watcher;
@@ -36,6 +37,9 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private int lending;
     /** 네이티브가 다 만들어졌다 */
     private volatile boolean running;
+    /** 두 길을 견주려고 장마다의 때를 적을 폴더와, 지금 적고 있는지 */
+    private final File frames;
+    private volatile boolean recording;
 
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
@@ -56,8 +60,9 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
         this.phone = phone;
         this.machine = machine;
         this.owner = owner;
-        this.second = second;
         this.driver = driver;
+        frames = new File(c.getFilesDir(), "frames");
+        this.second = second;
         byte[][] why = new byte[1][];
         try {
             System.loadLibrary("pocketopscreen");
@@ -95,6 +100,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
         for (int what; (what = nativeNext(handle)) != LEFT; ) {
             if (what == IDLE) {
                 lend();
+                recording = nativeRecord(handle, frames.getPath());
                 continue;
             }
             if (what == PAINTED) {
@@ -164,6 +170,14 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
         }
     }
 
+    /** 게스트에 입력을 보낸 때를 적는다. 적는 중이 아니면 아무 일도 없다 */
+    void touched() {
+        if (!recording) return;
+        synchronized (this) {
+            if (handle != 0) nativeInput(handle);
+        }
+    }
+
     /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
     @NotShown("dumpsys 의 답")
     synchronized String stats() {
@@ -223,6 +237,8 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
     private static native byte[] nativeStopped(long handle);
     private static native void nativeLeave(long handle);
     private static native byte[] nativeStats(long handle);
+    private static native boolean nativeRecord(long handle, String folder);
+    private static native void nativeInput(long handle);
     private static native boolean nativeStop(long handle);
     private static native void nativeFree(long handle);
 }

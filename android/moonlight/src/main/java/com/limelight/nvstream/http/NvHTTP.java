@@ -75,6 +75,17 @@ public class NvHTTP {
     private static final int MAX_HTTP_RESPONSE_BYTES = 16 * 1024 * 1024;
     private static final int MAX_SERVERINFO_RESPONSE_BYTES = 256 * 1024;
 
+    /** Pocketop: 답이 상한을 넘어 받지 않았다. 부르는 쪽이 다른 실패와 가른다. 글에는 크기만 있고 받은 내용이나 주소는 없다 */
+    public static final class ReplyTooLargeException extends IOException {
+        /** 넘은 상한 (바이트) */
+        public final int maxBytes;
+
+        ReplyTooLargeException(String message, int maxBytes) {
+            super(message);
+            this.maxBytes = maxBytes;
+        }
+    }
+
     // Print URL and content to logcat on debug builds
     // Pocketop: 끈다. Pocketop 은 늘 디버그 빌드라 켜 두면 launch·resume 주소의 rikey(입력 암호 키)와 uniqueid 가 logcat 에 남는다
     private static boolean verbose = false;
@@ -542,7 +553,7 @@ public class NvHTTP {
     private static byte[] readResponseBodyBytes(ResponseBody body, int maxBytes) throws IOException {
         long contentLength = body.contentLength();
         if (contentLength > maxBytes) {
-            throw new IOException("HTTP response body too large: " + contentLength);
+            throw new ReplyTooLargeException("HTTP response body too large: " + contentLength, maxBytes);
         }
 
         ByteArrayOutputStream out = new ByteArrayOutputStream(
@@ -554,7 +565,7 @@ public class NvHTTP {
             while ((read = in.read(buffer)) != -1) {
                 total += read;
                 if (total > maxBytes) {
-                    throw new IOException("HTTP response body exceeded maximum size");
+                    throw new ReplyTooLargeException("HTTP response body exceeded maximum size", maxBytes);
                 }
                 out.write(buffer, 0, read);
             }

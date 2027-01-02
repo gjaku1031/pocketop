@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+struct pocketop_venus_display_frame;
+
 namespace pocketop {
 
 class Screen {
@@ -20,8 +22,8 @@ public:
         virtual void vsync(uint64_t ns, uint64_t period) = 0;
     };
 
-    // 게스트의 그림 크기로 버퍼를 만든다. 안 되면 null 이고 까닭은 why 에.
-    static std::unique_ptr<Screen> open(uint32_t width, uint32_t height, std::string& why);
+    // 게스트의 그림 크기로 버퍼를 만든다. 안 되면 null 이고 까닭은 why 에. direct 면 게스트가 바로 그릴 수 있는 꼴로 (pocketop_venus_display.direct).
+    static std::unique_ptr<Screen> open(uint32_t width, uint32_t height, std::string& why, bool direct = false);
     ~Screen();
 
     const std::vector<AHardwareBuffer*>& buffers() const;
@@ -48,6 +50,12 @@ public:
 
     // 지난번에 부른 뒤 낸 장들을 한 줄로.
     std::string shown();
+
+    // ---- 두 길을 견줄 때만: 장마다의 때 (frame_log.h)
+    void startLog();
+    void input(int64_t ns);  // 게스트에 입력을 보낸 때
+    // 지난번 뒤로 정해진 줄들. rendered 는 렌더러가 잰 것. last 면 남은 것을 모두 내고 끈다
+    std::string log(const std::vector<pocketop_venus_display_frame>& rendered, bool last);
 
     struct Core;
 
