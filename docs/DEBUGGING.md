@@ -179,17 +179,17 @@ adb logcat -s PocketopGui PocketopVenus PocketopVm
 
 #### 화면의 길 견주기
 
-게스트의 그림을 모니터에 올리는 길은 둘이다 ([vm/venus](../vm/venus/README.md#화면)). 정식은 복사 길이고, 바로 그리는 길은 견줄 때만 켠다. 둘 다 `adb shell setprop` 으로만 바뀌고 폰을 다시 켜면 사라진다.
+게스트의 그림을 모니터에 올리는 길은 둘이다 ([vm/venus](../vm/venus/README.md#화면)). 75Hz 까지의 모니터는 바로 그리는 길, 그 위는 복사 길이 기본이다. 속성은 `adb shell setprop` 으로 주고 폰을 다시 켜면 사라진다.
 
 | 속성 | 값 | 듣는 때 |
 |---|---|---|
-| `debug.pocketop.screen` | `direct`, 비우면 복사 | 데스크탑을 껐다 켤 때 |
+| `debug.pocketop.screen` | `direct` 나 `copy`, 비우면 기본 | 데스크탑을 껐다 켤 때 |
 | `debug.pocketop.lead` | 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼(µs), 비우면 1000. 75Hz 까지의 바로 그리는 길만 2000 | 데스크탑을 껐다 켤 때 |
 | `debug.pocketop.frames` | 장면의 이름(소문자, 숫자, `-`), 비우면 끔 | 1초 안에 |
 
 `frames` 를 주면 낸 장마다의 때가 앱의 `files/frames/<이름>.csv` 에 쌓인다(CLOCK_MONOTONIC 의 ns, 모르면 0): 게스트가 그리라고 한 때, 낸 때, 다 그려진 때, 안드로이드가 집은 때, 화면에 나타난 때, 화면이 놓은 때, 복사에 든 GPU 시간, 기다린 시간. `input` 으로 시작하는 줄은 입력을 게스트에 보낸 때, `gpu` 로 시작하는 줄은 1초마다 그 사이 GPU 가 끝낸 그리기의 수와 기다린 시간·일한 시간의 합(µs)이다. 첫 줄에 길과 폰의 드라이버가 적힌다.
 
-바로 그리는 길을 켰는데 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
+바로 그리는 길에서 드라이버나 버퍼가 맞지 않으면 복사 길로 돌고, `dumpsys activity service …GuiService` 의 `길` 과 위의 첫 줄에 `바로 그리는 길을 못 씀: <까닭>` 이 붙는다. `켠 뒤로 바로 낸 장` 이 늘지 않으면 켜졌어도 KWin 의 그림이 화면의 버퍼에 그려지지 않는 것이다. 둘째 화면(폰)은 늘 복사 길이다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
 
