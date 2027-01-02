@@ -4,17 +4,23 @@
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 
+#include "frame_log.h"
 #include "pocketop_jni.h"
 #include "screen.h"
 #include "venus.h"
@@ -26,6 +32,19 @@ namespace {
 
 void log(const char* line) { __android_log_write(ANDROID_LOG_INFO, "PocketopVenus", line); }
 
+// 시험할 때 adb 로만 바꾸는 것 (docs/DEBUGGING.md "화면의 길 견주기")
+std::string property(const char* name) {
+    char value[PROP_VALUE_MAX] = {};
+    __system_property_get(name, value);
+    return value;
+}
+
+int64_t monotonic() {
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1'000'000'000LL + t.tv_nsec;
+}
+
 struct ToVenus : Screen::Sink {
     Venus* venus = nullptr;
     void released(uint32_t buffer, int fd) override { venus->released(buffer, fd); }
@@ -33,6 +52,13 @@ struct ToVenus : Screen::Sink {
     void vsync(uint64_t ns, uint64_t period) override { venus->vsync(ns, period); }
 };
 
+// 바로 그리는 길에서 게스트의 vblank 를 화면이 집는 때보다 앞에 두는 만큼. 장이 한 번 박자를 놓치면 앞 장의 버퍼가 한 박자 더
+// 화면에 남아 다음 그리기가 10ms 를 기다리고, KWin 은 그 한 장 때문에 몇 초 동안 일찍 그리기 시작한다. 그래서 복사 길의
+// 1000 보다 넉넉히 둔다. S26 60Hz 에서 집히기 2.5ms 앞에 넘긴 장은 2000장 가운데 하나도 놓치지 않았다.
+constexpr int32_t kDirectLeadUs = 2000;
+// 이보다 빠른 모니터에서는 복사 길이 기본이다: 플립7 의 120Hz 에서 바로 그리는 길은 초당 71~91장, 복사 길은 110~117장이었다.
+// 그 뒤의 고침(물러난 버퍼 기다리기, 앞당김)은 60Hz 에서만 쟀다.
+constexpr uint32_t kDirectMostMhz = 75000;
 struct ToSecond : Screen::Sink {
     Venus* venus = nullptr;
     void released(uint32_t buffer, int fd) override { venus->secondReleased(buffer, fd); }
@@ -47,6 +73,8 @@ constexpr float kSecondHz = 60;
 // 자바가 쥐는 것. 없애는 차례가 뜻이 있다: 렌더러(stop) → 화면 → 공유 메모리
 struct Link {
     uint32_t width, height, refreshMhz;
+    bool direct = false;
+    int32_t leadUs = 0;
     std::unique_ptr<Screen> screen;
     ToVenus sink;
     std::unique_ptr<Venus> venus;
@@ -64,7 +92,12 @@ struct Link {
     std::set<int> lends;  // lend 가 읽고 있는 소켓
     bool lent = false;    // 더 빌려주지 않는다
 
+    // 장마다의 때를 적는 파일. 자바의 watch 스레드만 만진다
+    FILE* csv = nullptr;
+    std::string scene;
+
     ~Link() {
+        if (csv) fclose(csv);
         second.reset();
         screen.reset();
         if (window) munmap(window, size);
@@ -92,7 +125,8 @@ struct Link {
         bool ok = false;
         if (next) {
             next->refresh(kSecondHz);
-            Venus::Display d{w, h, static_cast<uint32_t>(kSecondHz * 1000), next->buffers(), nullptr, nullptr};
+            // 둘째는 늘 복사하는 길이다: 바로 그리는 길은 첫째 화면의 버퍼만 빌려준다
+            Venus::Display d{w, h, static_cast<uint32_t>(kSecondHz * 1000), next->buffers(), false, 0, nullptr, nullptr};
             d.present = [this, to = next.get()](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
                 to->present(buffer, fd, frame, flip);
                 if (frame == 1) set([this] { secondPainted = true; });
@@ -117,7 +151,7 @@ struct Link {
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
         size = bytes;
-        Venus::Display d{width, height, refreshMhz, screen->buffers(), nullptr, nullptr};
+        Venus::Display d{width, height, refreshMhz, screen->buffers(), direct, leadUs, nullptr, nullptr};
         d.present = [this](uint32_t buffer, int fd, uint64_t frame, uint64_t flip) {
             screen->present(buffer, fd, frame, flip);
             if (frame == 1) set([this] { painted = true; });
@@ -169,6 +203,44 @@ struct Link {
         set([&] { lends.erase(socket); });
     }
 
+    std::string way() {
+        const std::string no = venus->notDirect(), lead = leadUs ? "+" + std::to_string(leadUs) : "";
+        return (direct && no.empty() ? "바로" : "복사") + lead + (no.empty() ? "" : " (바로 그리는 길을 못 씀: " + no + ")") + ", 드라이버 " + venus->driver();
+    }
+
+    // 1초에 한 번쯤. debug.pocketop.frames 가 장면의 이름이면 folder/<이름>.csv 에 적는다. 적고 있으면 참
+    bool record(const std::string& folder) {
+        const std::string want = property("debug.pocketop.frames");
+        drain(want != scene);
+        if (want == scene) return csv;
+        scene = want;
+        if (scene.empty() || scene.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos) return false;
+        mkdir(folder.c_str(), 0700);
+        csv = fopen((folder + "/" + scene + ".csv").c_str(), "we");
+        if (!csv) return false;
+        fprintf(csv, "# %ux%u, %u.%03uHz, 버퍼 %zu, 길 %s\n%s", width, height, refreshMhz / 1000, refreshMhz % 1000, screen->buffers().size(), way().c_str(),
+                pocketop::FrameLog::kColumns);
+        venus->frames();  // 켜기 전의 것은 버린다
+        venus->jobs();
+        screen->startLog();
+        return true;
+    }
+
+    void drain(bool last) {
+        if (!csv) return;
+        const std::string lines = screen->log(venus->frames(), last);
+        fwrite(lines.data(), 1, lines.size(), csv);
+        uint64_t queued = 0, gpu = 0;
+        const auto jobs = venus->jobs();
+        for (const auto& j : jobs) queued += j.queued_us, gpu += j.gpu_us;
+        fprintf(csv, "gpu,%lld,%zu,%llu,%llu\n", static_cast<long long>(monotonic()), jobs.size(), static_cast<unsigned long long>(queued),
+                static_cast<unsigned long long>(gpu));
+        fflush(csv);
+        if (!last) return;
+        fclose(csv);
+        csv = nullptr;
+    }
+
     template <typename F>
     void set(F change) {
         std::lock_guard lock(mutex);
@@ -197,7 +269,11 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     l->height = static_cast<uint32_t>(height);
     l->refreshMhz = static_cast<uint32_t>(hz * 1000);
     std::string why = Venus::problem();
-    if (why.empty()) l->screen = Screen::open(l->width, l->height, why);
+    const std::string way = property("debug.pocketop.screen");
+    l->direct = way == "direct" || (way != "copy" && l->refreshMhz <= kDirectMostMhz);
+    l->leadUs = static_cast<int32_t>(strtol(property("debug.pocketop.lead").c_str(), nullptr, 10));
+    if (l->direct && !l->leadUs && l->refreshMhz <= kDirectMostMhz) l->leadUs = kDirectLeadUs;
+    if (why.empty()) l->screen = Screen::open(l->width, l->height, why, l->direct);
     if (l->screen) return reinterpret_cast<jlong>(l.release());
     env->SetObjectArrayElement(outWhy, 0, bytes(env, why));
     return 0;
@@ -286,16 +362,29 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+        s += ", 길 " + l->way() + ", 켠 뒤로 바로 낸 장 " + std::to_string(v.direct_frames) + "·복사한 장 " + std::to_string(v.copied_frames) + ", 프로그램 " + std::to_string(v.contexts) + ", 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
              ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts) + "\nGPU 메모리: " + l->venus->describe();
     }
     return bytes(env, s);
 }
 
+// 장마다의 때를 적는다. 적고 있으면 참
+JNI(jboolean, nativeRecord)(JNIEnv* env, jclass, jlong handle, jstring folder) {
+    const char* f = env->GetStringUTFChars(folder, nullptr);
+    const bool on = link(handle)->record(f);
+    env->ReleaseStringUTFChars(folder, f);
+    return on;
+}
+
+// 게스트에 입력을 보낸 때
+JNI(void, nativeInput)(JNIEnv*, jclass, jlong handle) {
+    link(handle)->screen->input(monotonic());
+}
+
 // 둘째 화면이 지난번에 물은 뒤 낸 장들. 꺼져 있으면 null
 JNI(jbyteArray, nativeSecondStats)(JNIEnv* env, jclass, jlong handle) {
     Link* l = link(handle);
-    return l->second ? bytes(env, l->second->shown()) : nullptr;
+    return l->second ? bytes(env, l->second->shown() + ", 길 복사") : nullptr;
 }
 
 // 렌더러를 멈추고 빌려주던 것을 끊는다. 거짓이면 렌더러가 멈추지 않으니 nativeFree 를 부르지 않고 프로세스를 끝낸다

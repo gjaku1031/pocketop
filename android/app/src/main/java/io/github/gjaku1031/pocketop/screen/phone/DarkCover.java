@@ -38,7 +38,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
     private final BooleanSupplier asking, secondScreen;
     private final Consumer<Boolean> covered;
     private final PhoneDarkFeed feed;
-    private final Runnable move = this::moveHint;
+    private final Runnable move = this::moveHint, words = this::say;
     private boolean front, volumeUp, volumeDown;
     private FrameLayout cover;
     private TextView hint;
@@ -62,18 +62,25 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
     }
 
     /** Activity 가 만들어졌다 */
-    public void attach() { feed.attach(this); }
+    public void attach() {
+        feed.attach(this);
+        feed.addObserver(words);
+    }
 
     /** Activity 가 끝난다: 어두웠으면 켠다 */
-    public void detach() { feed.detach(this); }
+    public void detach() {
+        feed.removeObserver(words);
+        feed.detach(this);
+    }
 
     /**
-     * 이 창이 앞에 왔거나 가려졌다.
+     * 이 창이 앞에 왔거나 가려졌거나, 포커스가 바뀌었다.
      *
-     * @param now 앞이고 포커스가 있다
+     * @param resumed 화면이 onResume 과 onPause 사이다
+     * @param focused 창에 포커스가 있다
      */
-    public void front(boolean now) {
-        front = now;
+    public void front(boolean resumed, boolean focused) {
+        front = PhoneDarkFeed.front(resumed, focused, act.isInMultiWindowMode());
         feed.look();
     }
 
@@ -125,15 +132,22 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
         cover.setBackgroundColor(Color.BLACK);
         cover.setFocusable(false);
         hint = new TextView(act);
-        hint.setText(Texts.get(R.string.phone_dark_hint));
         hint.setTextColor(HINT);
         hint.setTextSize(15);
         hint.setTypeface(Theme.UI);
+        say();
         cover.addView(hint, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         // 창의 맨 위에: 폰 터미널을 여닫으며 내용(setContentView)을 갈아도 남는다
         ((ViewGroup) act.getWindow().getDecorView()).addView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover.post(move);
         covered.accept(true);
+    }
+
+    /** 덮개의 글: 켜는 법과, 어둡게만 했으면 완전히 끄려면 할 일 */
+    private void say() {
+        if (cover == null) return;
+        String tip = PhoneDarkWords.tip(feed.dark()), how = Texts.get(R.string.phone_dark_hint);
+        hint.setText(tip == null ? how : String.join("\n", how, tip));
     }
 
     private void tapped(MotionEvent e) {

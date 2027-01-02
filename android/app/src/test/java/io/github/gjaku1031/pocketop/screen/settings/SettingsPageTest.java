@@ -220,8 +220,8 @@ class SettingsPageTest {
         java.util.function.Function<Known, String> sub = usb -> row(PocketopSettings.PHONE_SCREEN_OFF, values(Map.of(), false, false,
                 new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED, null, null, false, Known.ON, usb))).sub();
         assertEquals(null, sub.apply(Known.ON));
-        assertEquals("USB 디버깅 꺼짐 — 어둡게만", sub.apply(Known.OFF));
-        assertEquals("USB 디버깅 확인 안 됨 — 어둡게만", sub.apply(Known.UNKNOWN));
+        assertEquals("어둡게만 — USB 디버깅을 켜면 꺼짐", sub.apply(Known.OFF));
+        assertEquals("어둡게만 — USB 디버깅 확인 필요", sub.apply(Known.UNKNOWN));
     }
 
     @Test void 한_줄은_한_묶음에만_있다() {

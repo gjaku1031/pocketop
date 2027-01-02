@@ -22,6 +22,7 @@ class LogPickTest {
     @Test
     void 앱_로그는_적힌_태그만() {
         assertTrue(LogPick.app(line("PocketopPacesetter", "상태 APPLIED")));
+        assertTrue(LogPick.app(line("PocketopPhoneDark", "폰 화면 켜기: HIDDEN")));
         assertTrue(LogPick.app(line("PocketopGui     ", "컴포지터 시작")));
         // 친 키, 터미널 글, 알림 제목, 명령의 답
         for (String tag : new String[]{"Pocketop", "PocketopKeys", "PocketopPhoneTerm", "PocketopGhostty", "PocketopSession", "PocketopNotice", "PocketopCommand", "PocketopClip", "PocketopWeb", "chromium"})

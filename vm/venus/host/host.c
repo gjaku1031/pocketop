@@ -279,14 +279,14 @@ static void skip_second(struct pv_host *host)
  * lent 는 첫째 화면의 버퍼에 그려진 그림이라 여기서 읽을 것이 없다.
  */
 static const char *flip_second(struct pv_host *host, struct pv_res *res, const struct pv_flip *info, uint64_t frame,
-			       uint64_t render_ns)
+			       uint64_t submit_ns, uint64_t render_ns)
 {
 	const char *error = NULL;
 
 	pthread_mutex_lock(&host->second_mutex);
 	host->second_seen = frame;
 	if (host->second && pv_display_fits(host->second, info) && res->lent < 0)
-		error = pv_display_flip(host->second, res, info, frame, render_ns);
+		error = pv_display_flip(host->second, res, info, frame, submit_ns, render_ns);
 	else
 		skip_second(host);
 	pthread_mutex_unlock(&host->second_mutex);
@@ -297,7 +297,7 @@ static const char *flip(struct pv_host *host, const struct pv_req *req, const ui
 {
 	struct pv_flip info;
 	struct pv_ctx *ctx = NULL;
-	uint64_t render_ns;
+	uint64_t submit_ns = 0, render_ns = 0;
 
 	if (!host->display || req->arg1 >= PV_SCREENS)
 		return "화면이 없는데 그림을 냄";
@@ -308,10 +308,11 @@ static const char *flip(struct pv_host *host, const struct pv_req *req, const ui
 	memcpy(&info, body, sizeof(info));
 	if (info.fence && info.fence_ctx && info.fence_ctx < PV_CTX_MAX)
 		ctx = atomic_load(&host->ctx[info.fence_ctx]);
-	render_ns = ctx ? pv_ctx_fence_done_ns(ctx, info.fence) : 0;
+	if (ctx)
+		pv_ctx_fence_times(ctx, info.fence, &submit_ns, &render_ns);
 	if (req->arg1 == PV_SCREEN_SECOND)
-		return flip_second(host, host->res[req->res_id], &info, req->arg0, render_ns);
-	return pv_display_flip(host->display, host->res[req->res_id], &info, req->arg0, render_ns);
+		return flip_second(host, host->res[req->res_id], &info, req->arg0, submit_ns, render_ns);
+	return pv_display_flip(host->display, host->res[req->res_id], &info, req->arg0, submit_ns, render_ns);
 }
 
 /* 틀리면 까닭을 돌려준다. 그러면 소켓을 끊는다: 우리 게스트 모듈은 이런 것을 보내지 않는다. */
@@ -850,6 +851,8 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.outside_max = host->config.outside_max,
 		.own_driver = host->own_driver,
 	};
+	if (host->display)
+		pv_display_count(host->display, &stats->direct_frames, &stats->copied_frames);
 }
 
 void pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes)
