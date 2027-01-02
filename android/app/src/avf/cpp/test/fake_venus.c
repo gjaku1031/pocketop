@@ -90,6 +90,14 @@ int pocketop_venus_share(struct pocketop_venus *venus, uint32_t res_id, uint64_t
 	return -1;
 }
 
+uint32_t pocketop_venus_get_threads(struct pocketop_venus *v, int32_t *tids, uint32_t max)
+{
+	(void)v;
+	tids[0] = 7;
+	tids[1] = (int32_t)max;
+	return 2;
+}
+
 uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *v, struct pocketop_venus_display_frame *out, uint32_t max)
 {
 	(void)v;

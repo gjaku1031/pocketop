@@ -50,7 +50,7 @@ screen=$root/android/app/src/avf/cpp
 include=(-I"$screen" -I"$screen/test/fake" -I"$root/vm/venus/include")
 "${CC:-cc}" -std=gnu11 -O1 -g -Wall -Wextra -Werror -shared -fPIC "${include[@]}" -o "$out/libpocketop_venus.so" "$screen/test/fake_venus.c"
 "${CXX:-c++}" -std=c++20 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers "-fsanitize=address,undefined" -fno-sanitize-recover=undefined \
-  -rdynamic -pthread "${include[@]}" -o "$out/screen_test" "$screen/test/screen_test.cpp" "$screen/screen.cpp" "$screen/venus.cpp" -ldl
+  -rdynamic -pthread "${include[@]}" -o "$out/screen_test" "$screen/test/screen_test.cpp" "$screen/hint.cpp" "$screen/screen.cpp" "$screen/venus.cpp" -ldl
 LD_LIBRARY_PATH=$out "$out/screen_test"
 
 # 문라이트의 암호 (#9): 앱에 묶는 것과 같은 OpenSSL 을 이 기계용으로 지어 common-c 의 PlatformCrypto.c 를 시험한다.

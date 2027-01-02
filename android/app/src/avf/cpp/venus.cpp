@@ -26,6 +26,7 @@ struct Library {
     decltype(&pocketop_venus_share) share = nullptr;
     decltype(&pocketop_venus_take_display_frames) frames = nullptr;
     decltype(&pocketop_venus_take_frames) jobs = nullptr;
+    decltype(&pocketop_venus_get_threads) threads = nullptr;
     std::string problem;
 };
 
@@ -43,7 +44,7 @@ const Library& library() {
               find(l.setSecond, "pocketop_venus_set_second") && find(l.secondReleased, "pocketop_venus_second_released") &&
               find(l.secondLatched, "pocketop_venus_second_latched") && find(l.secondVsync, "pocketop_venus_second_vsync") &&
               find(l.describe, "pocketop_venus_describe") && find(l.spare, "pocketop_venus_set_spare") && find(l.share, "pocketop_venus_share") &&
-              find(l.frames, "pocketop_venus_take_display_frames") && find(l.jobs, "pocketop_venus_take_frames")))
+              find(l.frames, "pocketop_venus_take_display_frames") && find(l.jobs, "pocketop_venus_take_frames") && find(l.threads, "pocketop_venus_get_threads")))
             l.problem = "libpocketop_venus.so 에 pocketop_venus.h 의 함수가 없음";
         return l;
     }();
@@ -139,6 +140,12 @@ pocketop_venus_stats Venus::stats() {
 void Venus::spare(uint64_t bytes) { library().spare(venus_, bytes); }
 
 int Venus::share(uint32_t resource, uint64_t& size) { return library().share(venus_, resource, &size); }
+
+std::vector<int32_t> Venus::threads() {
+    std::vector<int32_t> tids(128);
+    tids.resize(library().threads(venus_, tids.data(), static_cast<uint32_t>(tids.size())));
+    return tids;
+}
 
 std::string Venus::describe() {
     char text[4096];

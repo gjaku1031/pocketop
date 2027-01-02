@@ -1,8 +1,10 @@
-// 화면 내기(screen.cpp)를 가짜 SurfaceFlinger 로, 렌더러 붙이기(venus.cpp)를 가짜 라이브러리로 시험한다. tools/ci/native-test.sh 가 돌린다.
+// 화면 내기(screen.cpp)를 가짜 SurfaceFlinger 로, 힌트(hint.cpp)를 가짜 힌트 서비스로, 렌더러 붙이기(venus.cpp)를 가짜 라이브러리로 시험한다. tools/ci/native-test.sh 가 돌린다.
 // 가짜 SurfaceFlinger 의 콜백은 시험이 deliver() 를 부를 때 온다: 진짜처럼 늦게 오고, 차례는 시험이 정한다.
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -12,9 +14,11 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "beat.h"
+#include "hint.h"
 #include "screen.h"
 #include "shown.h"
 #include "venus.h"
@@ -356,6 +360,161 @@ static void 낸_장_세기() {
     expect(s.take(8 * ms).find("장 2048,") == 0, "오래 묻지 않으면 마지막 것만 남는다");
 }
 
+// ================= 힌트 =================
+struct APerformanceHintSession { std::string tids; };
+struct APerformanceHintManager {};
+
+namespace fakehint {
+std::mutex mutex;
+std::string did;      // 만듦·바꿈·닫음
+std::string refused;  // 이 tid 들이면 거절한다
+std::atomic<int> reports{0};
+std::atomic<int64_t> target{0}, actual{0};
+
+std::string join(const int32_t* tids, size_t n) {
+    std::string s;
+    for (size_t i = 0; i < n; i++) s += (i ? " " : "") + std::to_string(tids[i]);
+    return s;
+}
+void note(const std::string& s) {
+    std::lock_guard lock(mutex);
+    did += s + "|";
+}
+std::string take() {
+    std::lock_guard lock(mutex);
+    return std::exchange(did, {});
+}
+// 그 일이 적힐 때까지 2초까지 기다렸다가 준다
+std::string wait(const std::string& last) {
+    for (int i = 0; i < 400; i++) {
+        {
+            std::lock_guard lock(mutex);
+            if (did.find(last) != std::string::npos) return std::exchange(did, {});
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return take();
+}
+}  // namespace fakehint
+
+APerformanceHintManager* APerformanceHint_getManager() { static APerformanceHintManager m; return &m; }
+APerformanceHintSession* APerformanceHint_createSession(APerformanceHintManager*, const int32_t* tids, size_t n, int64_t targetNs) {
+    const std::string s = fakehint::join(tids, n);
+    if (s == fakehint::refused) return nullptr;
+    fakehint::target = targetNs;
+    fakehint::note("만듦 " + s);
+    return new APerformanceHintSession{s};
+}
+int APerformanceHint_setThreads(APerformanceHintSession* s, const int32_t* tids, size_t n) {
+    s->tids = fakehint::join(tids, n);
+    fakehint::note("바꿈 " + s->tids);
+    return 0;
+}
+int APerformanceHint_reportActualWorkDuration(APerformanceHintSession*, int64_t ns) {
+    fakehint::actual = ns;
+    fakehint::reports++;
+    return 0;
+}
+void APerformanceHint_closeSession(APerformanceHintSession* s) {
+    fakehint::note("닫음 " + s->tids);
+    delete s;
+}
+
+static void 움직임_가르기() {
+    const int64_t ms = 1'000'000;
+    pocketop::Motion m;
+    int64_t t = 1000 * ms;
+    m.frame(t);
+    expect(!m.moving(t), "첫 장 하나로는 움직임이 아니다");
+    bool blink = false;
+    for (int i = 0; i < 10; i++) {
+        m.frame(t += 500 * ms);
+        blink |= m.moving(t);
+    }
+    expect(!blink, "깜빡이는 커서는 움직임이 아니다");
+    m.frame(t += 33 * ms);
+    expect(m.moving(t), "둘째 장이 곧 오면 움직임이다");
+    m.frame(t += 100 * ms);
+    expect(m.moving(t + 249 * ms), "도중에 몇 장 빠져도 이어진다");
+    expect(!m.moving(t + 250 * ms), "0.25초 동안 새 장이 없으면 멎은 것이다");
+    m.frame(t += 300 * ms);
+    expect(!m.moving(t), "멎은 뒤의 한 장은 움직임이 아니다");
+}
+
+static void 힌트() {
+    using pocketop::Hint;
+    std::atomic<int> second{9};
+    const auto threads = [&] { return std::vector<int32_t>{4000001, 4000000 + second}; };
+    const auto move = [](Hint& h, int frames) {
+        for (int i = 0; i < frames; i++) {
+            h.frame();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+    };
+    const auto has = [](const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; };
+    const std::string own = std::to_string(getpid());
+    {
+        Hint h;
+        h.period(10'000'000);
+        h.choose("", "");
+        h.open(threads);
+        move(h, 10);
+        same(fakehint::take() + h.describe(), "힌트: 끔", "꺼져 있으면 아무것도 청하지 않는다");
+
+        h.choose("renderer", "4000021");
+        h.frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        same(fakehint::take(), "", "한 장만 나오면 청하지 않는다");
+        move(h, 10);
+        same(fakehint::take(), "만듦 4000001 4000009|", "움직이는 동안 그리기 스레드의 세션 하나를 쥔다");
+        expect(fakehint::target == 10'000'000 && fakehint::actual == 15'000'000 && fakehint::reports > 3, "장마다 한 박자 반 걸렸다고 알린다");
+        expect(has(h.describe(), "renderer, 지금 걸림, 렌더러 스레드 2개 [4000001 4000009], 세션 1 (모두 1)"), "지금 건 것이 상태에 보인다: " + h.describe());
+        same(fakehint::wait("닫음"), "닫음 4000001 4000009|", "멎으면 닫는다");
+        expect(has(h.describe(), "지금 쉼, 세션 0 (모두 1), 걸린 시간 0.") && has(h.describe(), "움직임 1번"), "쉬는 것이 상태에 보인다: " + h.describe());
+
+        std::thread stir([&] { move(h, 130); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        second = 8;
+        stir.join();
+        same(fakehint::wait("닫음"), "만듦 4000001 4000009|바꿈 4000001 4000008|닫음 4000001 4000008|", "그리기 스레드가 바뀌면 따라간다");
+
+        h.choose("vcpu", "4000021,4000022");
+        move(h, 10);
+        same(fakehint::take(), "만듦 4000001 4000008|만듦 4000021 4000022|", "vCPU 는 세션을 따로 쥔다");
+        h.choose("", "");
+        same(fakehint::wait("닫음 4000021 4000022"), "닫음 4000001 4000008|닫음 4000021 4000022|", "끄면 움직이는 중에도 닫는다");
+
+        fakehint::refused = "4000021 4000022";
+        h.choose("vcpu", "4000021,4000022");
+        move(h, 10);
+        same(fakehint::take(), "만듦 4000001 4000008|", "거절된 세션을 장마다 다시 청하지 않는다");
+        expect(has(h.describe(), "안 됨: 안드로이드가 vCPU 의 세션을 거절함 [4000021 4000022]"), "거절된 것이 상태에 보인다: " + h.describe());
+        fakehint::refused.clear();
+        h.choose("vcpu", "12,x");
+        expect(has(h.describe(), "안 됨: vCPU 번호가 아닌 것이 있음: x"), "번호가 아닌 것");
+        h.choose("vcpu", own);
+        expect(has(h.describe(), "안 됨: vCPU 가 아니라 이 프로세스의 스레드임: " + own), "제 프로세스의 번호");
+        h.choose("vcpu", "");
+        expect(has(h.describe(), "안 됨: vCPU 번호를 받지 못함"), "번호가 없음");
+        h.choose("cpu", "");
+        expect(has(h.describe(), "안 됨: 모르는 고르기: cpu"), "모르는 고르기");
+        h.choose("renderer", "");
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));   // 앞의 움직임이 멎을 때까지
+        fakehint::take();
+        move(h, 10);
+        h.close();
+        same(fakehint::take(), "만듦 4000001 4000008|닫음 4000001 4000008|", "화면을 끝내면 닫는다");
+        move(h, 5);
+        same(fakehint::take(), "", "끝난 뒤의 장은 아무 일도 하지 않는다");
+    }
+    Hint h;
+    h.choose("vcpu", "4000021");
+    expect(has(h.describe(), "안 됨: 화면을 잇기 전에 들어 있던"), "앞의 가상 머신의 번호일 수 있는 것은 쓰지 않는다");
+    h.choose("vcpu", "");
+    h.choose("vcpu", "4000021");
+    expect(!has(h.describe(), "안 됨"), "비웠다가 다시 넣으면 쓴다: " + h.describe());
+}
+
 // ================= 렌더러 붙이기 =================
 static std::string logged;
 
@@ -392,6 +551,7 @@ static void 렌더러() {
     same(v->driver(), "지어낸 것", "폰의 드라이버를 안다");
     same(v->notDirect(), "지어낸 까닭", "바로 그리는 길을 못 쓰면 까닭을 안다");
     expect(v->frames().size() == 1 && v->jobs().size() == 1, "렌더러가 잰 장들을 받는다");
+    expect(v->threads() == std::vector<int32_t>{7, 128}, "그리기 스레드를 묻는다");
     expect(v->describe() == "창 1/2MB", "GPU 메모리의 셈을 글로 받는다");
     same(order, "2 -1 1 1000|게스트가 끊음", "스스로 멈춘 까닭이 온다");
     std::string shown;
@@ -420,6 +580,8 @@ int main() {
     장마다의_때();
     박자_고르기();
     낸_장_세기();
+    움직임_가르기();
+    힌트();
     렌더러();
     printf("실패 %d\n", failures);
     return failures != 0;

@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Surface;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.vm.GpuRoom;
@@ -66,7 +67,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
         byte[][] why = new byte[1][];
         try {
             System.loadLibrary("pocketopscreen");
-            handle = nativeOpen(w, h, hz, why);
+            handle = nativeOpen(w, h, hz, BuildConfig.DEBUG, why);
         } catch (UnsatisfiedLinkError e) {
             throw new IOException(e);
         }
@@ -224,7 +225,7 @@ final class RendererLink implements ScreenOwner.Link<Surface>, SecondScreen.Link
 
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
 
-    private static native long nativeOpen(int w, int h, float hz, byte[][] why);
+    private static native long nativeOpen(int w, int h, float hz, boolean trial, byte[][] why);
     private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, String driver, int socket, boolean[] outLate, boolean[] outOwn);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native byte[] nativeSecond(long handle, int w, int h);

@@ -6,7 +6,7 @@
 # 아닌 폰에서는 이 라이브러리가 열리지 않아 RendererLink 가 못 쓴다고 답한다
 enable_language(CXX)
 set(venus_include ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../vm/venus/include)
-add_library(pocketopscreen SHARED desktop_jni.cpp screen.cpp venus.cpp)
+add_library(pocketopscreen SHARED desktop_jni.cpp hint.cpp screen.cpp venus.cpp)
 target_include_directories(pocketopscreen PRIVATE ${venus_include} ${CMAKE_SOURCE_DIR})
 target_compile_features(pocketopscreen PRIVATE cxx_std_20)
 target_compile_options(pocketopscreen PRIVATE --target=aarch64-linux-android35 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden)
